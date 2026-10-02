@@ -413,6 +413,64 @@ export const appUsers = pgTable(
 );
 
 /**
+ * The certificate details BSCJ holds for one engineer.
+ *
+ * **Not a second identity.** `app_user` remains the one answer to who
+ * somebody is, what they may do and whether they are still active. This is a
+ * set of strings that get printed in the *Company / Installer* block of a gas
+ * safety record, keyed by the account they belong to, and it grants nothing.
+ *
+ * **Not the business identity either.** `business_settings` carries who BSCJ
+ * is for invoicing and branding; that stays global. An engineer who carries
+ * out the work under a different trading name puts that name on their
+ * certificates without changing whose invoice the landlord receives.
+ *
+ * **Every value is text, including the numbers.** A telephone number, a Gas
+ * Safe registration and an ID card number are identifiers written with
+ * digits. Stored as anything numeric, `07512851193` loses its leading zero
+ * and becomes a wrong phone number on a legal document.
+ *
+ * `gas_safe_number` is the **business's** registration; `id_card_number` is
+ * the **individual engineer's** licence card. Two different identifiers, two
+ * different lines on the certificate, deliberately two columns.
+ *
+ * Cascade on delete: a profile is detail about an account and has no meaning
+ * without it. Nothing of evidential value is lost, because a certificate that
+ * has been drawn carries a **copy** of these values in its PDF.
+ */
+export const engineerCertificateProfiles = pgTable(
+  "engineer_certificate_profile",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => appUsers.id, { onDelete: "cascade" }),
+    /** The name printed on the certificate. Falls back to `app_user.name`. */
+    printName: text("print_name"),
+    companyName: text("company_name"),
+    /** An array of strings, like the business identity's address. */
+    addressLines: jsonb("address_lines"),
+    postcode: text("postcode"),
+    phone: text("phone"),
+    gasSafeNumber: text("gas_safe_number"),
+    idCardNumber: text("id_card_number"),
+    updatedBy: uuid("updated_by").references(() => appUsers.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    /* One profile per account, enforced by the database rather than a query. */
+    uniqueIndex("engineer_certificate_profile_user_key").on(table.userId),
+  ],
+);
+
+/**
  * A single-use credential for getting into an account: an invitation, or a
  * password reset.
  *

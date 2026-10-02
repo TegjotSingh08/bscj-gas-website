@@ -1,0 +1,33 @@
+-- Reverses 0013.
+--
+-- Drops the per-engineer certificate profiles.
+--
+-- **What is lost.** The certificate details BSCJ has typed for each engineer:
+-- company, address, postcode, telephone, Gas Safe registration and ID card
+-- number. They are configuration that an administrator re-enters, not a
+-- record of anything that happened.
+--
+-- **What is not lost.** Every certificate already drawn. A submitted or
+-- released certificate is a PDF with these values rendered into it, and a
+-- `certificate` row pointing at that PDF; neither is read from this table and
+-- neither is touched here. Nothing reaches back into a document to change
+-- what it says about who carried out an inspection.
+--
+-- **What changes for engineers afterwards.** The Company / Installer block
+-- goes back to being filled from the global business identity and
+-- `app_user.name`, which is where it came from before `0013`. Drafts in
+-- progress keep whatever is already saved on them — the stored draft is laid
+-- over the prefill, so nothing a profile had supplied is removed from a
+-- record somebody is part-way through.
+--
+-- **Code and schema during a rollback.** The running build names this table
+-- when it builds a prefill, so reversing `0013` under a build that expects it
+-- breaks opening the generator on a job. Roll the application back first, or
+-- together. The other direction is safe: an older build never looks at it.
+--
+-- Before running it, see what would be discarded:
+--
+--   SELECT u.name, p.company_name, p.gas_safe_number
+--     FROM engineer_certificate_profile p JOIN app_user u ON u.id = p.user_id;
+
+DROP TABLE IF EXISTS "engineer_certificate_profile";

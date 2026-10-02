@@ -108,8 +108,8 @@ describe("the real migration chain is applied", () => {
     const { rows } = await a.client.query<{ n: string }>(
       "select count(*)::text as n from drizzle.__drizzle_migrations",
     );
-    // 0000 through 0012.
-    assert.equal(Number(rows[0].n), 13);
+    // 0000 through 0013.
+    assert.equal(Number(rows[0].n), 14);
   });
 
   test("the tables and enums a fully migrated deployment has are here", async () => {
@@ -120,14 +120,20 @@ describe("the real migration chain is applied", () => {
       "select count(*)::text as n from pg_type where typtype = 'e'",
     );
     /*
-      25 tables, not 24. `0010` adds `certificate_draft` — the engineer's
-      server-held gas safety record — and adds no enum.
+      26 tables, and no new enum. `0010` added `certificate_draft` — the
+      engineer's server-held gas safety record — and `0013` adds
+      `engineer_certificate_profile`, the certificate details BSCJ holds for
+      each engineer.
 
-      **The pilot is at 24 until `0010` is applied**, which is the deployment
+      **The pilot is at 25 until `0013` is applied**, which is the deployment
       order in the runbook: migrate, then push. This asserts the chain as it
-      stands on disk, which is what a deployment ends up with.
+      stands on disk, which is what a deployment ends up with. The upgrade
+      from the deployed baseline has its own test —
+      `migration-upgrade.test.ts` — because applying the whole chain to an
+      empty database proves nothing about applying one migration to a
+      database that already has thirteen.
     */
-    assert.equal(Number(tables.rows[0].n), 25);
+    assert.equal(Number(tables.rows[0].n), 26);
     assert.equal(Number(enums.rows[0].n), 22);
   });
 
