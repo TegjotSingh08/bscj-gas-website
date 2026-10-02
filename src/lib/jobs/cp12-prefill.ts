@@ -26,13 +26,19 @@
  * request, a session or a database.
  */
 
+import {
+  installerFieldsFromProfile,
+  isProfileEmpty,
+  type EngineerCertificateProfile,
+} from "@/lib/engineers/certificate-profile";
+
 /**
  * Every element the bridge may fill, and nothing else.
  *
- * Thirteen of the sheet's thirty-one static fields. The rest — the appliance
+ * Fourteen of the sheet's thirty-one static fields. The rest — the appliance
  * table, the checks, the dates, the number and the signatures — are the
- * engineer's, and three more (`landlordAddress`, `landlordPostcode`,
- * `instIdCard`) are absent because the application does not hold them.
+ * engineer's, and two more (`landlordAddress`, `landlordPostcode`) are absent
+ * because the application does not hold them.
  */
 export const CP12_PREFILL_FIELDS = [
   // The property being inspected
@@ -51,6 +57,13 @@ export const CP12_PREFILL_FIELDS = [
   "instPostcode",
   "instTel",
   "instGasSafeReg",
+  /*
+    Added when engineers gained certificate profiles. Before that the
+    application held no card number for anybody and the field was listed as a
+    permanent gap; now it is held per engineer, so it is filled when BSCJ has
+    typed it and reported as missing when they have not.
+  */
+  "instIdCard",
 ] as const;
 
 export type Cp12PrefillField = (typeof CP12_PREFILL_FIELDS)[number];
@@ -74,11 +87,6 @@ export const CP12_UNAVAILABLE_FIELDS = [
     label: "Customer / landlord postcode",
     reason:
       "No postcode is stored for the customer. The agency's billing postcode is a finance address and is never used here.",
-  },
-  {
-    id: "instIdCard",
-    label: "Gas Safe ID card number",
-    reason: "Not held against the engineer's account yet.",
   },
   {
     id: "certNo",
@@ -137,7 +145,22 @@ export type Cp12PrefillFacts = {
     is empty — which is exactly how the wrong party got onto the sheet once
     already.
   */
+  /** The account name — the fallback for the printed engineer name. */
   engineerName: string | null;
+  /**
+   * The certificate profile of the engineer **assigned to this job**.
+   *
+   * Derived on the server from the job row, never from anything a browser
+   * sends, and empty when BSCJ has not written one.
+   */
+  engineerProfile: EngineerCertificateProfile;
+  /**
+   * BSCJ's own trading details, from the global business settings.
+   *
+   * Used for the installer block **only when the assigned engineer has no
+   * profile at all** — which is where every certificate came from before
+   * profiles existed, and is correct for an engineer working under BSCJ.
+   */
   business: {
     displayName: string | null;
     addressLines: string[];
@@ -215,15 +238,54 @@ export function buildCp12Fields(
   set("landlordCompany", clean(facts.customer.company));
   set("landlordTel", clean(facts.customer.phone));
 
-  // -- Who is carrying it out -----------------------------------------------
-  set("instEngineer", clean(facts.engineerName));
-  set("instCompany", clean(facts.business.displayName));
-  set("instAddress", lines(...facts.business.addressLines));
-  set("instPostcode", clean(facts.business.postcode));
-  set("instTel", clean(facts.business.phone));
-  set("instGasSafeReg", clean(facts.business.gasSafeNumber));
+  /*
+    -- Who is carrying it out -------------------------------------------------
+
+    **One source, never a blend.** If the assigned engineer has a certificate
+    profile, the whole installer block comes from it. If they have none, the
+    whole block comes from BSCJ's business settings, which is where it came
+    from before profiles existed.
+
+    Mixing the two is the one thing that must not happen. An engineer with a
+    profile naming their own company but no postcode would otherwise print
+    that company above BSCJ's postcode — a certificate that names a business
+    at an address it is not at. A gap stays a gap and is reported; it is never
+    filled from a different business that happens to have one.
+
+    The printed name is the exception, and only downwards: it falls back to
+    the account name, because that line has always been filled from the
+    account and a profile that omits it should not empty it.
+  */
+  if (isProfileEmpty(facts.engineerProfile)) {
+    set("instEngineer", clean(facts.engineerName));
+    set("instCompany", clean(facts.business.displayName));
+    set("instAddress", lines(...facts.business.addressLines));
+    set("instPostcode", clean(facts.business.postcode));
+    set("instTel", clean(facts.business.phone));
+    set("instGasSafeReg", clean(facts.business.gasSafeNumber));
+    /*
+      No card number from this source, ever. It identifies a person and the
+      business settings describe a company; there is nothing in them that
+      could stand in for one.
+    */
+  } else {
+    const installer = installerFieldsFromProfile({
+      profile: facts.engineerProfile,
+      accountName: facts.engineerName,
+    });
+    for (const [key, value] of Object.entries(installer)) {
+      set(key as Cp12PrefillField, value);
+    }
+  }
 
   return fields;
+}
+
+/** Whether the installer block came from a profile, for the right guidance. */
+export function installerSource(
+  facts: Cp12PrefillFacts,
+): "profile" | "business" {
+  return isProfileEmpty(facts.engineerProfile) ? "business" : "profile";
 }
 
 /**
@@ -236,25 +298,36 @@ export type Cp12MissingField = { id: string; label: string; reason: string };
 
 export function cp12MissingFields(
   fields: Partial<Record<Cp12PrefillField, string>>,
+  /**
+   * Where the installer block was drawn from, so the guidance is actionable.
+   *
+   * The two gaps need different sentences. A field the engineer's profile
+   * does not hold is fixed by the office editing that profile; a field the
+   * business settings do not hold is fixed on the business details screen.
+   * Telling an engineer the wrong one wastes the visit.
+   */
+  source: "profile" | "business" = "business",
 ): Cp12MissingField[] {
   const missing: Cp12MissingField[] = CP12_UNAVAILABLE_FIELDS.map((f) => ({
     ...f,
   }));
+
+  const reason =
+    source === "profile"
+      ? "Not on your certificate profile yet. Ask the office to add it."
+      : "The business details have not been set up yet.";
 
   const installer: [Cp12PrefillField, string][] = [
     ["instCompany", "Company name"],
     ["instAddress", "Company address"],
     ["instPostcode", "Company postcode"],
     ["instTel", "Company telephone"],
-    ["instGasSafeReg", "Gas Safe registration"],
+    ["instGasSafeReg", "Gas Safe registration (the business)"],
+    ["instIdCard", "Gas Safe ID card number (the engineer)"],
   ];
   for (const [id, label] of installer) {
     if (fields[id] === undefined) {
-      missing.push({
-        id,
-        label,
-        reason: "The business details have not been set up yet.",
-      });
+      missing.push({ id, label, reason });
     }
   }
 
@@ -292,7 +365,7 @@ export function buildCp12Payload(
     propertyLabel: cp12PropertyLabel(facts),
     generatedAt: now.toISOString(),
     fields,
-    missing: cp12MissingFields(fields),
+    missing: cp12MissingFields(fields, installerSource(facts)),
   };
 }
 

@@ -4,6 +4,7 @@ import { requireEngineerOrThrow } from "@/lib/auth/session";
 import { getJobForPrefill } from "@/lib/jobs/engineer-queries";
 import { getBusinessIdentity } from "@/lib/settings/store";
 import { buildCp12Payload, type Cp12PrefillFacts } from "@/lib/jobs/cp12-prefill";
+import { getProfileFor } from "@/lib/engineers/profile-store";
 import { loadCertificateDraft } from "@/lib/documents/certificate-drafts";
 import { canUploadCertificate } from "@/lib/documents/release";
 import { describeSignatures } from "@/lib/documents/certificate-signatures";
@@ -80,6 +81,14 @@ export async function GET(
       phone: job.customerPhone,
     },
     engineerName: job.engineerName,
+    /*
+      The **assigned** engineer's certificate profile, looked up from the job
+      row. Never the viewer's, and never an id from the request: an
+      administrator opening this on somebody else's job must see that
+      engineer's details, because the certificate records who carried out the
+      inspection rather than who is looking at it.
+    */
+    engineerProfile: await getProfileFor(job.assignedEngineerId),
     business: {
       displayName: identity.displayName,
       addressLines: identity.addressLines,

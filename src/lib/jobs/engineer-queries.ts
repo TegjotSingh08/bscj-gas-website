@@ -249,6 +249,16 @@ export async function getJobForPrefill(
   organisationName: string | null;
   organisationPostcode: string | null;
   engineerName: string | null;
+  /**
+   * The engineer the job is assigned to, for their certificate profile.
+   *
+   * Read from the job row so the profile that reaches the sheet is the
+   * assigned engineer's — not the viewer's. An administrator opening the
+   * generator on somebody's job gets that engineer's details, which is the
+   * only correct answer: the certificate records who carried out the
+   * inspection.
+   */
+  assignedEngineerId: string | null;
 } | null> {
   const db = getDb();
   if (!db || !UUID.test(id)) return null;
@@ -268,6 +278,7 @@ export async function getJobForPrefill(
       organisationName: agentOrganisations.name,
       organisationPostcode: agentOrganisations.billingPostcode,
       engineerName: appUsers.name,
+      assignedEngineerId: jobs.assignedEngineerId,
     })
     .from(jobs)
     .innerJoin(properties, eq(properties.id, jobs.propertyId))

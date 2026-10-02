@@ -1517,6 +1517,11 @@ function unassessedOutcomes(){
   names, certNo, sigDate and nextInspection. A reading, an outcome, a
   signature or a date is the engineer's, and no file may supply one.
 
+  `instIdCard` **is** here, since engineers gained certificate profiles. It
+  is an administrative detail about who carried out the inspection — the
+  same kind of thing as the company name and the registration number — and
+  the office now holds it. It is not a finding.
+
   `landlordAddress` and `landlordPostcode` are absent for a different
   reason. That block names the party the certificate is issued to, and the
   application holds no address for them — only, sometimes, a letting
@@ -1526,7 +1531,7 @@ function unassessedOutcomes(){
 const IMPORT_ALLOWED = [
   'jobName','jobAddress','jobPostcode','jobTel',
   'landlordName','landlordCompany','landlordTel',
-  'instEngineer','instCompany','instAddress','instPostcode','instTel','instGasSafeReg'
+  'instEngineer','instCompany','instAddress','instPostcode','instTel','instGasSafeReg','instIdCard'
 ];
 
 const IMPORT_KIND = 'bscj.cp12-prefill';
@@ -2533,6 +2538,20 @@ async function connectedBoot(){
   }
 
   if(changed.length){
+    /*
+      Every difference is listed before anything is offered, and nothing is
+      applied until the engineer asks. The record on screen is theirs; the job
+      and the engineer's certificate profile may both have moved since they
+      started, and either could be the one that is right.
+
+      **Update these fields** applies exactly the differences shown — nothing
+      else is touched — and then goes through the ordinary save. So the
+      revision check still decides whether it lands, and the server's own rule
+      about signatures still applies: these are fields a signature attests to,
+      so updating them clears the marks and says which, exactly as typing the
+      change by hand would.
+    */
+    pendingProfileUpdates = changed.slice();
     showImportReport('bad','The job details have changed since you started this record',
       '<p>Your record has <strong>not</strong> been altered — what you typed is what ' +
       'is on the sheet. These are the differences, so you can decide:</p><ul>' +
@@ -2540,7 +2559,16 @@ async function connectedBoot(){
         '<li>' + escapeHtml(fieldLabel(c.id)) + ' — this record says <strong>' +
         escapeHtml(c.onRecord || '(blank)') + '</strong>, the job now says <strong>' +
         escapeHtml(c.fromJob) + '</strong></li>').join('') +
-      '</ul><p>Change anything that should follow the job, then save.</p>');
+      '</ul>' +
+      (changed.length > 8 ? '<p>and ' + (changed.length - 8) + ' more.</p>' : '') +
+      '<p><button type="button" id="btnApplyJobDetails">Update these ' +
+      (changed.length === 1 ? 'details' : changed.length + ' details') +
+      '</button> — or change anything by hand, then save. ' +
+      'If this record is already signed, updating clears the signatures, ' +
+      'because they were put against what it said before.</p>');
+
+    const applyBtn = qs('btnApplyJobDetails');
+    if(applyBtn) applyBtn.addEventListener('click', applyJobDetailUpdates);
   }
 
   if(!restored){
@@ -2563,6 +2591,54 @@ async function connectedBoot(){
   clearTimeout(connectedSaveTimer);
   CONNECTED.dirty = false;
   setSaveState('clean', 'resumed');
+}
+
+/**
+ * The differences the last open found, held until the engineer decides.
+ *
+ * Never applied on load. Reopening a record must not change it — that is the
+ * rule the whole prefill-then-overlay order exists to keep — so this only
+ * ever holds what *would* change if asked.
+ */
+let pendingProfileUpdates = [];
+
+/** Applies the listed differences, then saves through the ordinary path. */
+async function applyJobDetailUpdates(){
+  if(CONNECTED.submitted) return;
+  if(!pendingProfileUpdates.length) return;
+
+  const applied = [];
+  for(const change of pendingProfileUpdates){
+    const el = qs(change.id);
+    if(!el) continue;
+    el.value = change.fromJob;
+    applied.push(fieldLabel(change.id));
+  }
+  pendingProfileUpdates = [];
+
+  if(!applied.length) return;
+
+  /*
+    Marked unsaved and sent through `connectedSave`, not written directly.
+    That keeps one path to the server: the revision this screen was built
+    from is what the save states, a conflict is still a conflict, and the
+    server still decides what happens to any signature on the record.
+  */
+  CONNECTED.dirty = true;
+  setSaveState('dirty');
+  const saved = await connectedSave(true);
+  if(!saved) return;
+
+  /*
+    `connectedSave` reports a cleared signature itself. Only say what was
+    updated when it had nothing of its own to say, or this would replace that
+    notice with a cheerier one.
+  */
+  if(qs('importReport').hidden){
+    showImportReport('ok','Updated from the job',
+      '<p>' + applied.map(escapeHtml).join(', ') + '.</p>' +
+      '<p>Nothing else on this record was touched.</p>');
+  }
 }
 
 /** What a field is called on the sheet, for a message a person reads. */

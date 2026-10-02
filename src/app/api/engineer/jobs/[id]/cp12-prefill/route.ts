@@ -9,6 +9,7 @@ import {
   type Cp12PrefillFacts,
 } from "@/lib/jobs/cp12-prefill";
 import { recordAudit } from "@/lib/audit/record";
+import { getProfileFor } from "@/lib/engineers/profile-store";
 
 /**
  * The CP12 prefill payload, as a download.
@@ -98,6 +99,14 @@ export async function GET(
       billing details are not theirs — see `cp12-prefill.ts`.
     */
     engineerName: job.engineerName,
+    /*
+      The **assigned** engineer's certificate profile, looked up from the job
+      row. Never the viewer's, and never an id from the request: an
+      administrator opening this on somebody else's job must see that
+      engineer's details, because the certificate records who carried out the
+      inspection rather than who is looking at it.
+    */
+    engineerProfile: await getProfileFor(job.assignedEngineerId),
     business: {
       displayName: identity.displayName,
       addressLines: identity.addressLines,

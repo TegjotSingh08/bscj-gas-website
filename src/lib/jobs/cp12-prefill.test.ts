@@ -13,6 +13,7 @@ import {
   cp12PropertyLabel,
   type Cp12PrefillFacts,
 } from "./cp12-prefill";
+import { EMPTY_ENGINEER_CERTIFICATE_PROFILE } from "@/lib/engineers/certificate-profile";
 
 /**
  * The prefill is a strict subset, and stays one.
@@ -30,6 +31,12 @@ const GENERATOR = readFileSync(
 
 const facts = (over: Partial<Cp12PrefillFacts> = {}): Cp12PrefillFacts => ({
   reference: "BSCJ-AB1234",
+  /*
+    No certificate profile by default, so these cases keep testing what they
+    always tested: the installer block coming from the global business
+    settings. The profile path has its own tests.
+  */
+  engineerProfile: { ...EMPTY_ENGINEER_CERTIFICATE_PROFILE, addressLines: [] },
   property: {
     houseOrName: "12 Ash Grove",
     street: "Ash Grove",
@@ -504,5 +511,219 @@ describe("the copied generator's importer", () => {
     for (const id of ["jobAddress", "landlordName", "instCompany"]) {
       assert.equal(fn.includes(id), false, `the guard treats ${id} as findings`);
     }
+  });
+});
+
+/* ==========================================================================
+   The installer block, once engineers have certificate profiles
+   ========================================================================== */
+
+describe("where the Company / Installer block comes from", () => {
+  const supplied = {
+    printName: "A. Fixture-Engineer",
+    companyName: "Fixture Gas Ltd",
+    addressLines: ["Unit 11b, Fixture Estate", "Fixture Street"],
+    postcode: "WV1 1AA",
+    phone: "07000000000",
+    gasSafeNumber: "111111",
+    idCardNumber: "222222",
+  };
+
+  test("an engineer with a profile gets their own details, not BSCJ's", () => {
+    const fields = buildCp12Fields(
+      facts({
+        engineerName: "Account Name",
+        engineerProfile: { ...supplied },
+      }),
+    );
+    assert.equal(fields.instEngineer, "A. Fixture-Engineer");
+    assert.equal(fields.instCompany, "Fixture Gas Ltd");
+    assert.equal(
+      fields.instAddress,
+      "Unit 11b, Fixture Estate\nFixture Street",
+    );
+    assert.equal(fields.instPostcode, "WV1 1AA");
+    assert.equal(fields.instTel, "07000000000");
+    assert.equal(fields.instGasSafeReg, "111111");
+    assert.equal(fields.instIdCard, "222222");
+  });
+
+  test("an engineer with no profile still gets BSCJ's, exactly as before", () => {
+    const fields = buildCp12Fields(
+      facts({
+        engineerName: "Account Name",
+        business: {
+          displayName: "BSCJ (FIXTURE)",
+          addressLines: ["1 Fixture Street", "Wolverhampton"],
+          postcode: "WV1 1AA",
+          phone: "01900000000",
+          gasSafeNumber: "555555",
+        },
+      }),
+    );
+    assert.equal(fields.instEngineer, "Account Name");
+    assert.equal(fields.instCompany, "BSCJ (FIXTURE)");
+    assert.equal(fields.instPostcode, "WV1 1AA");
+    assert.equal(fields.instGasSafeReg, "555555");
+    assert.equal(
+      fields.instIdCard,
+      undefined,
+      "there is no card number in the business settings and none is invented",
+    );
+  });
+
+  test("a partial profile is never completed from the business settings", () => {
+    /*
+      **The case this rule exists for.** An engineer whose profile names their
+      own company but has no postcode must not print that company above
+      BSCJ's postcode — that is a certificate naming a business at an address
+      it is not at, and it would have to be reissued.
+    */
+    const fields = buildCp12Fields(
+      facts({
+        engineerName: "Account Name",
+        engineerProfile: {
+          printName: null,
+          companyName: "Fixture Gas Ltd",
+          addressLines: [],
+          postcode: null,
+          phone: null,
+          gasSafeNumber: null,
+          idCardNumber: null,
+        },
+      }),
+    );
+    assert.equal(fields.instCompany, "Fixture Gas Ltd");
+    assert.equal(fields.instPostcode, undefined);
+    assert.equal(fields.instAddress, undefined);
+    assert.equal(fields.instTel, undefined);
+    assert.equal(fields.instGasSafeReg, undefined);
+  });
+
+  test("the gaps in a partial profile are reported, and say who to ask", () => {
+    const base = facts({
+      engineerName: "Account Name",
+      engineerProfile: {
+        printName: null,
+        companyName: "Fixture Gas Ltd",
+        addressLines: [],
+        postcode: null,
+        phone: null,
+        gasSafeNumber: null,
+        idCardNumber: null,
+      },
+    });
+    const payload = buildCp12Payload(base, new Date("2026-10-02T09:00:00Z"));
+    const ids = payload.missing.map((m) => m.id);
+    assert.ok(ids.includes("instPostcode"));
+    assert.ok(ids.includes("instGasSafeReg"));
+    assert.ok(ids.includes("instIdCard"));
+    assert.equal(ids.includes("instCompany"), false);
+
+    const postcode = payload.missing.find((m) => m.id === "instPostcode");
+    assert.ok(postcode);
+    assert.match(
+      postcode.reason,
+      /certificate profile/i,
+      "it points at the profile, not the business details screen",
+    );
+  });
+
+  test("with no profile the guidance points at the business details instead", () => {
+    const payload = buildCp12Payload(
+      facts({
+        engineerName: "Account Name",
+        business: {
+          displayName: null,
+          addressLines: [],
+          postcode: null,
+          phone: null,
+          gasSafeNumber: null,
+        },
+      }),
+      new Date("2026-10-02T09:00:00Z"),
+    );
+    const company = payload.missing.find((m) => m.id === "instCompany");
+    assert.ok(company);
+    assert.match(company.reason, /business details/i);
+  });
+
+  test("two engineers on the same job shape get different blocks", () => {
+    const one = buildCp12Fields(
+      facts({
+        engineerName: "One",
+        engineerProfile: { ...supplied },
+      }),
+    );
+    const two = buildCp12Fields(
+      facts({
+        engineerName: "Two",
+        engineerProfile: {
+          ...supplied,
+          printName: "B. Other-Engineer",
+          companyName: "Other Gas Ltd",
+          gasSafeNumber: "999999",
+          idCardNumber: "888888",
+        },
+      }),
+    );
+    assert.notEqual(one.instEngineer, two.instEngineer);
+    assert.notEqual(one.instCompany, two.instCompany);
+    assert.notEqual(one.instGasSafeReg, two.instGasSafeReg);
+    assert.notEqual(one.instIdCard, two.instIdCard);
+  });
+
+  test("a profile still cannot reach a finding, a date or a signature", () => {
+    const fields = buildCp12Fields(
+      facts({ engineerProfile: { ...supplied } }),
+    );
+    for (const forbidden of [
+      "certNo",
+      "sigDate",
+      "nextInspection",
+      "coFitted",
+      "coTested",
+      "chkBonding",
+      "issuedPrintName",
+      "receivedPrintName",
+      "defects",
+      "comments",
+      "app_1_location",
+    ]) {
+      assert.equal(
+        forbidden in fields,
+        false,
+        `${forbidden} must never be prefilled`,
+      );
+    }
+  });
+
+  test("the payload still carries only allow-listed keys", () => {
+    const payload = buildCp12Payload(
+      facts({ engineerProfile: { ...supplied } }),
+      new Date("2026-10-02T09:00:00Z"),
+    );
+    for (const key of Object.keys(payload.fields)) {
+      assert.ok(
+        (CP12_PREFILL_FIELDS as readonly string[]).includes(key),
+        `${key} is not on the allow-list`,
+      );
+    }
+  });
+
+  test("identifiers reach the sheet as the strings they were typed as", () => {
+    const fields = buildCp12Fields(
+      facts({
+        engineerProfile: {
+          ...supplied,
+          phone: "07512851193",
+          gasSafeNumber: "007412",
+          idCardNumber: "0060701",
+        },
+      }),
+    );
+    assert.equal(fields.instTel, "07512851193");
+    assert.equal(fields.instGasSafeReg, "007412");
+    assert.equal(fields.instIdCard, "0060701");
   });
 });
