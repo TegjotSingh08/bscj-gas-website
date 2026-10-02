@@ -4,8 +4,10 @@
 repository. Update it at the end of every piece of work.
 
 Last updated: 2 October 2026 (admin-managed engineer certificate profiles,
-migration `0013`). **`0000`–`0012` are applied and deployed** — see
-"Owner-observed evidence" below. `0013` is outstanding.
+migration `0013`; then live pilot acceptance of the connected certificate
+workflow). **`0000`–`0012` are applied and deployed** — see "Owner-observed
+evidence" below. `0013` is outstanding. Live acceptance results are under
+"Live pilot acceptance".
 
 ---
 
@@ -1628,22 +1630,143 @@ browser at desktop and phone width against a disposable database.
 
 ---
 
-## Still outstanding — live acceptance
+## Live pilot acceptance — 2 October 2026
 
-**Unchanged by the 2 October release, and not marked complete by any local
-test.** Local verification uses the local document store; it proves the
-screens, the access rules and the lifecycle, and it proves nothing about the
-driver underneath them.
+Driven through the deployed application at `bscj-v2-pilot.vercel.app`, signed
+in as real accounts, against the fictional job **BSCJ-AWZQC6** (*"FICTIONAL
+PILOT PROPERTY — no visit or phone contact"*, Pilot Landlord, Northgate
+Lettings (PILOT)). **No inspection took place.** Every reading on the
+resulting document is simulated, the signature is a deliberately artificial
+scribble, and the record says so on its face.
+
+### What was observed live
+
+| Step | Result |
+| --- | --- |
+| Jagjeet's profile persists across reload | ✅ Supreme Gas Ltd · Marshall Industrial Estate Unit-11b, Sedgley Street · WV2 3AJ · 07512851193 · reg **632741** · card **6070192**. *"Complete. Every box in the installer block will be filled."* |
+| Reassignment through the ordinary admin UI | ✅ *Move this job to* → Jagjeet; history logged it |
+| Connected generator opened as Jagjeet | ✅ |
+| Installer fields match the profile | ✅ all seven, with registration and ID card distinct |
+| Existing draft's difference **shown, not applied** | ✅ listed all 7, *"Your record has not been altered"* |
+| Explicit **Update these 7 details** | ✅ applied and saved |
+| Save and reopen | ✅ persisted; difference notice gone; `localStorage` empty |
+| Submit for review, once | ✅ *"Submitted — waiting for the office to review it"* |
+
+The stored document is **Pilot test 101 - Gas Certificate - 02-10-2026.pdf**,
+about 1417 KB, certificate reference
+`TEST-NOT-VALID-ACCEPTANCE-02OCT2026`, awaiting review.
+
+**The live submission path is therefore no longer untested.** A PDF was drawn
+in a browser on the deployed application, posted to the deployed API, stored
+by the deployed document driver, and listed back on the job screen at a
+plausible size. That is a materially stronger statement than anything the
+local suite can make, and the earlier wording calling it unverified is
+superseded.
+
+### Storage provider — what the evidence does and does not establish
+
+**Established:** a document was stored and listed back by the deployed
+application. The admin and engineer job screens show **no** *"Document
+storage is not available"* banner, so `storageStatus().ready` is true there.
+
+**Inferred, not directly observed:** the driver is Vercel Blob. The reasoning
+is by elimination and rests on premises worth stating — the `local` driver
+refuses to run when `NODE_ENV=production` and a production build folds that
+check in at compile time; `none` is never `ready`; a Vercel deployment runs
+with `NODE_ENV=production`. So a deployment that stores a document at all
+cannot be on `local` or `none`. Sound, but it is an inference about the
+deployed build from code read in this repository.
+
+**Not done, and what would settle it without exposing anything:** confirm a
+Blob store is attached in the Vercel project and that objects appear in it
+after a submission, or read `BSCJ_DOCUMENT_STORE` / the presence of
+`BLOB_READ_WRITE_TOKEN` in the project's environment listing. Neither
+requires revealing a secret value. **No screen in the application names the
+driver** — `storageStatus()` returns it but the pages only render `ready` and
+`requirement` — so the UI alone cannot answer this.
+
+### Still outstanding — live acceptance
 
 | Step | State |
 | --- | --- |
-| Direct PDF submission through **Vercel Blob** | **Not verified.** Every certificate produced in testing went into the local store |
-| Administrator **review and release** of a Blob-stored certificate | **Not verified** |
-| **Agency access** to a released certificate on the pilot | **Not verified** |
+| Administrator opens the **stored PDF** from the review screen | **Not yet done** — blocked on an admin session during the session that submitted it |
+| Administrator **review and release** of a live certificate | **Not done.** Deliberately: release was outside the authorised test scope |
+| **Agency access** to a released certificate on the pilot | **Not done**, and cannot be until a release happens |
+| Direct confirmation that the driver is **Vercel Blob** | **Not done** — see above |
 
-The owner has confirmed the deployment is Ready and that draft saving works
-against it. Draft saving touches Postgres only — it is not evidence about the
-document path.
+Draft saving touches Postgres only and was never evidence about the document
+path; submission now is.
+
+---
+
+## Readiness — 2 October 2026
+
+Four columns, deliberately. **Implemented** means the code exists.
+**Locally tested** means the committed suites exercise it against real
+PostgreSQL. **Live observed** means somebody watched it work on the deployed
+pilot. **Blocked** names what stands between it and use. The three are not the
+same thing and the gap between the second and third is where this project has
+been wrong before.
+
+### 1. Agency onboarding and import
+
+| | |
+| --- | --- |
+| Implemented | Invitation by expiring single-use link, agency owner sets their own password, password reset ends live sessions, CSV portfolio import through a reviewed preview that writes nothing until confirmed |
+| Locally tested | Yes — `onboarding.test.ts`, the import preview and its refusals, `access-boundaries.test.ts` for cross-agency isolation |
+| Live observed | **No.** No real agency has been invited on the pilot |
+| Blocked | The public `/letting-agents` page exists but is behind `BSCJ_AGENCY_PAGE`, absent by default and 404 on the pilot. Publishing it needs **agent pricing figures**, which BSCJ has not supplied — the tier mechanism is built and holds no numbers |
+
+### 2. Booking and tenant scheduling
+
+| | |
+| --- | --- |
+| Implemented | V1 public booking, agency booking against its own property, tenant scheduling by link or reference against the real availability engine |
+| Locally tested | Yes — `journey.test.ts` end to end, plus the scheduling token and slot suites |
+| Live observed | **Yes.** BSCJ-AWZQC6 was booked by a tenant through the pilot on 21 September, with invitation and confirmation emails accepted by the provider |
+| Blocked | Nothing |
+
+### 3. Engineer profiles and certificate submission
+
+| | |
+| --- | --- |
+| Implemented | Per-engineer certificate profiles at `/admin/staff`, connected generator, server-held draft, signature capture, submission with duplicate protection |
+| Locally tested | Yes — `engineer-profiles.test.ts`, `engineer-certificate.test.ts`, the signature suites |
+| Live observed | **Yes, 2 October 2026.** Profile persisted, job reassigned, generator prefilled from the profile, the difference shown and applied through the explicit action, saved, reopened, and one PDF submitted and listed back at ~1417 KB |
+| Blocked | Migration `0013` is **not yet applied to the pilot** — profiles work there because the owner applied it ahead of this test. *(Verify with `db:status`: expect 14 of 14.)* |
+
+### 4. Admin review and release, and agency document access
+
+| | |
+| --- | --- |
+| Implemented | Review screen, release with certificate number and dates, renewal positioning, supersession, delivery to recipients, agency access to released certificates |
+| Locally tested | Yes — `release-to-renewal.test.ts`, `journey.test.ts`, agency access in `access-boundaries.test.ts` |
+| Live observed | **No.** A document is sitting in the pilot's review queue, unopened. Release was outside the authorised test scope and nothing has been released live |
+| Blocked | Nothing technical. It needs a deliberate decision to release something on the pilot — and the live test document must **not** be the thing released, because it certifies nothing |
+
+### 5. Invoicing and business configuration
+
+| | |
+| --- | --- |
+| Implemented | Draft, issue, deliver, settle; numbering from a Postgres sequence; VAT modelled and switched off |
+| Locally tested | Yes — the invoicing suites, including that issuing is refused while configuration is empty |
+| Live observed | **No**, and it cannot be: `canIssueInvoices()` refuses while the settings are empty |
+| Blocked | **BSCJ facts, not code.** The legal entity (incorporation expected around 4–5 October 2026), the invoice footer wording and the payment terms. The sequence is untouched at `BSCJ-001000`, none issued |
+
+### The single highest-priority next action
+
+**Get the agent pricing figures from BSCJ.**
+
+Everything else on this list is either done, waiting on a decision that is
+cheap to make, or waiting on facts with a known date. Agency onboarding is the
+one chain that is complete in code, tested locally, and cannot be exercised at
+all — not even once, with one friendly agency — because there is no price to
+quote. The invitation flow, the import, the portal and the public page are all
+built and idle behind it.
+
+It is also the item whose absence is least visible: nothing fails, no test
+goes red, and the gap only shows up the day somebody tries to sign an agency
+up.
 
 ---
 

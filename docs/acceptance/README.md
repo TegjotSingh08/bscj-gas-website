@@ -545,16 +545,38 @@ the previous deployment, before the changes below.
 
 **Still without evidence of their own:**
 
-- **The pilot's own database, for `0010` and `0011`.** The suites run against a
-  throwaway server and must not touch the pilot. `0009` is owner-confirmed
-  applied there; `0010` and `0011` have only ever been applied to disposable
-  test databases in this session.
-- **The Blob document driver.** Certificate upload, review, release and
-  recovery are now **browser-verified** (§0) — but against the **local**
-  document store. The pilot uses Vercel Blob, which is a live service and was
-  not called. Nothing about the screens changes between the two; what is
-  unverified is the driver underneath them, and it is the one thing in the
-  certificate path that only the pilot can show.
+- ~~**The pilot's own database, for `0010` and `0011`.**~~ **Closed.**
+  `0000`–`0012` are owner-confirmed applied to the pilot and deployed.
+  `0013_engineer_certificate_profile` is the outstanding one; the upgrade from
+  the 13-migration baseline is tested in `migration-upgrade.test.ts`.
+- **The Blob document driver — partly closed, 2 October 2026.**
+
+  **What is now live evidence.** A certificate was drawn in a browser on the
+  **deployed pilot**, submitted through the deployed API and stored by the
+  deployed driver: *Pilot test 101 - Gas Certificate - 02-10-2026.pdf*, about
+  1417 KB, reference `TEST-NOT-VALID-ACCEPTANCE-02OCT2026`, listed back on the
+  job screen and awaiting review. The earlier statement that the driver "was
+  not called" is superseded — it was called, on the pilot, and it stored
+  something.
+
+  **What that does not establish.** That the driver is *Vercel Blob*
+  specifically. No screen names it: `storageStatus()` returns the driver but
+  the pages render only `ready` and `requirement`. The inference is by
+  elimination — `local` refuses when `NODE_ENV=production` and a production
+  build folds that check in at compile time, `none` is never `ready`, and a
+  Vercel deployment is production — so a deployment that stored a document is
+  on neither. Sound, but an inference.
+
+  **What would settle it, without exposing a secret.** Confirm a Blob store is
+  attached to the Vercel project and that an object appeared in it after this
+  submission, or read the presence (not the value) of `BLOB_READ_WRITE_TOKEN`
+  in the project's environment listing.
+
+  **Still unverified on the pilot:** an administrator opening that stored PDF
+  from the review screen, release of a live certificate, and agency access to
+  a released one. Release was outside the authorised scope of the 2 October
+  test, and the test document must never be the one released — it certifies
+  nothing.
 
   The earlier note here said the browser run was blocked because `next start`
   forces production and the local store refuses there. Half of that was wrong
