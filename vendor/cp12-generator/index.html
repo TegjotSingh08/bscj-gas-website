@@ -730,6 +730,12 @@ const CONNECTED = (function(){
     dirty: false,
     saving: false,
     submitting: false,
+    /*
+      What the last save returned, as data. Null until one has been made.
+      See `connectedSaveNow` — callers read this instead of reading the
+      notice box to work out what happened.
+    */
+    lastSave: null,
   };
 })();
 
@@ -1910,6 +1916,7 @@ async function connectedSaveNow(explicit){
     if(response.status === 409){
       const body = await response.json().catch(()=>({}));
       CONNECTED.saving = false;
+      CONNECTED.lastSave = {ok:false, kind:'conflict'};
       setSaveState('conflict');
       showImportReport('bad','This record was saved somewhere else',
         '<p>Another device or tab saved this gas safety record after this screen ' +
@@ -1924,6 +1931,7 @@ async function connectedSaveNow(explicit){
     if(!response.ok){
       const body = await response.json().catch(()=>({}));
       CONNECTED.saving = false;
+      CONNECTED.lastSave = {ok:false, kind:'refused', error: body.error || ''};
       setSaveState('failed');
       if(explicit && body.error){
         showImportReport('bad','Could not save the draft','<p>' + escapeHtml(body.error) + '</p>');
@@ -1934,6 +1942,20 @@ async function connectedSaveNow(explicit){
     const body = await response.json();
     CONNECTED.revision = body.revision;
     CONNECTED.saving = false;
+    /*
+      **What the save actually did, kept as data rather than left on screen.**
+
+      A caller that needs to know whether a signature survived used to have to
+      read the notice box and guess from whether it was visible. That is a
+      DOM-text comparison standing in for a fact the server already returned,
+      and it was wrong the moment a caller rendered its own button inside that
+      box. The server's answer is recorded here and callers read it.
+    */
+    CONNECTED.lastSave = {
+      ok: true,
+      kind: 'ok',
+      cleared: Array.isArray(body.clearedSignatures) ? body.clearedSignatures : [],
+    };
     /*
       The server decides which marks survived this save, from the fields it
       actually stored. This end only mirrors the answer — so a box empties on
@@ -1960,6 +1982,7 @@ async function connectedSaveNow(explicit){
     return true;
   }catch(err){
     CONNECTED.saving = false;
+    CONNECTED.lastSave = {ok:false, kind:'unreachable'};
     setSaveState('failed');
     if(explicit){
       showImportReport('bad','Could not save the draft',
@@ -2602,19 +2625,67 @@ async function connectedBoot(){
  */
 let pendingProfileUpdates = [];
 
+/**
+ * What to show once an update has been attempted, from the save's own result.
+ *
+ * **Pure, and separated out because it is the part that was wrong.** The old
+ * version decided by asking whether the notice box happened to be hidden —
+ * a DOM-text comparison standing in for a fact the server had already
+ * returned. It could never be true here, because the button that starts this
+ * lives inside that very box, so a successful update left the now-obsolete
+ * list of differences on screen until the engineer reloaded.
+ *
+ * Returning `null` means *say nothing more*: either nothing was applied, or
+ * the save failed and has already explained itself far better than this
+ * could. Never a success message on a failed save.
+ *
+ * When a signature was cleared, the two facts are reported **together** in
+ * one notice rather than one replacing the other — the engineer needs to
+ * know both that the details changed and that they have to sign again, and
+ * two notices in the same box means one of them is lost.
+ */
+function updateOutcomeNotice(applied, save){
+  if(!Array.isArray(applied) || applied.length === 0) return null;
+  if(!save || save.ok !== true) return null;
+
+  const cleared = (Array.isArray(save.cleared) ? save.cleared : [])
+    .map(entry => (entry && entry.label) ? entry.label : String(entry))
+    .filter(Boolean);
+
+  if(cleared.length){
+    return {
+      tone: 'bad',
+      title: cleared.length === 1
+        ? 'Updated, and a signature was cleared'
+        : 'Updated, and the signatures were cleared',
+      applied: applied,
+      cleared: cleared,
+    };
+  }
+
+  return {tone: 'ok', title: 'Updated from the job', applied: applied, cleared: []};
+}
+
 /** Applies the listed differences, then saves through the ordinary path. */
 async function applyJobDetailUpdates(){
   if(CONNECTED.submitted) return;
   if(!pendingProfileUpdates.length) return;
 
+  /*
+    Kept, not discarded. If the save is refused — a stale revision, a lost
+    signal, a job no longer theirs — the engineer must be able to press the
+    button again once the cause is dealt with, and that is impossible if the
+    list it works from was thrown away on the way past.
+  */
+  const attempting = pendingProfileUpdates.slice();
+
   const applied = [];
-  for(const change of pendingProfileUpdates){
+  for(const change of attempting){
     const el = qs(change.id);
     if(!el) continue;
     el.value = change.fromJob;
     applied.push(fieldLabel(change.id));
   }
-  pendingProfileUpdates = [];
 
   if(!applied.length) return;
 
@@ -2627,18 +2698,38 @@ async function applyJobDetailUpdates(){
   CONNECTED.dirty = true;
   setSaveState('dirty');
   const saved = await connectedSave(true);
-  if(!saved) return;
+
+  const notice = updateOutcomeNotice(applied, CONNECTED.lastSave);
+
+  if(!saved){
+    /*
+      The sheet now shows the new values and the server does not. That is the
+      ordinary unsaved state and the save path has already said so in the
+      box; this only puts the list back so the button still works.
+    */
+    pendingProfileUpdates = attempting;
+    return;
+  }
 
   /*
-    `connectedSave` reports a cleared signature itself. Only say what was
-    updated when it had nothing of its own to say, or this would replace that
-    notice with a cheerier one.
+    Applied and stored. The differences are no longer differences, so the
+    list goes — a later check reads what is saved rather than this.
   */
-  if(qs('importReport').hidden){
-    showImportReport('ok','Updated from the job',
-      '<p>' + applied.map(escapeHtml).join(', ') + '.</p>' +
-      '<p>Nothing else on this record was touched.</p>');
-  }
+  pendingProfileUpdates = [];
+
+  if(!notice) return;
+
+  showImportReport(notice.tone, notice.title,
+    '<p>' + (notice.applied.length === 1 ? 'This now follows' : 'These now follow') +
+    ' the job: <strong>' +
+    notice.applied.map(escapeHtml).join('</strong>, <strong>') + '</strong>.</p>' +
+    (notice.cleared.length
+      ? '<p>These were signed before the change, so the ' +
+        (notice.cleared.length === 1 ? 'signature has' : 'signatures have') +
+        ' been removed rather than kept over it:</p><ul>' +
+        notice.cleared.map(label => '<li>' + escapeHtml(label) + '</li>').join('') +
+        '</ul><p>Sign again once the record is finished.</p>'
+      : '<p>Nothing else on this record was touched.</p>'));
 }
 
 /** What a field is called on the sheet, for a message a person reads. */

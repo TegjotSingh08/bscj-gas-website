@@ -284,3 +284,181 @@ describe("whether a record is finished", () => {
     }
   });
 });
+
+/* ==========================================================================
+   The notice shown after "Update these details"
+   --------------------------------------------------------------------------
+   A regression test for a defect seen on the live pilot: after the update
+   succeeded, the now-obsolete list of differences stayed on screen until the
+   engineer reloaded.
+
+   The cause was a DOM-text comparison standing in for a fact the server had
+   already returned — the handler only showed its confirmation when the notice
+   box happened to be hidden, and the box can never be hidden there, because
+   the button that starts the update is rendered inside it.
+
+   `updateOutcomeNotice` is the decision, extracted so it is a function of its
+   inputs and nothing else. It is evaluated out of the generator's own source
+   rather than copied, for the same reason the field lists are read from the
+   markup: a copy is a thing that drifts.
+   ========================================================================== */
+
+type UpdateNotice = {
+  tone: string;
+  title: string;
+  applied: string[];
+  cleared: string[];
+} | null;
+
+function loadUpdateOutcomeNotice(): (
+  applied: unknown,
+  save: unknown,
+) => UpdateNotice {
+  const start = GENERATOR.indexOf("function updateOutcomeNotice(");
+  assert.ok(start > 0, "updateOutcomeNotice is in the generator");
+
+  /* Balance the braces so the extraction cannot silently take half of it. */
+  const open = GENERATOR.indexOf("{", start);
+  let depth = 0;
+  let end = -1;
+  for (let i = open; i < GENERATOR.length; i += 1) {
+    if (GENERATOR[i] === "{") depth += 1;
+    else if (GENERATOR[i] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        end = i + 1;
+        break;
+      }
+    }
+  }
+  assert.ok(end > start, "the function body is balanced");
+
+  const source = GENERATOR.slice(start, end);
+  assert.equal(
+    /document\.|qs\(|window\./.test(source),
+    false,
+    "it must stay pure — no DOM, or it cannot be the single place the decision lives",
+  );
+
+  return new Function(`${source}; return updateOutcomeNotice;`)() as (
+    applied: unknown,
+    save: unknown,
+  ) => UpdateNotice;
+}
+
+describe("what is shown after an update is applied", () => {
+  const notice = loadUpdateOutcomeNotice();
+  const applied = ["Company", "Gas Safe Reg"];
+
+  test("an ordinary success replaces the differences with a confirmation", () => {
+    const result = notice(applied, { ok: true, kind: "ok", cleared: [] });
+    assert.ok(result);
+    assert.equal(result.tone, "ok");
+    assert.equal(result.title, "Updated from the job");
+    assert.deepEqual(result.applied, applied);
+    assert.deepEqual(result.cleared, []);
+  });
+
+  test("a cleared signature is reported together with the update, not instead of it", () => {
+    /*
+      Both facts matter and they share one notice box, so one replacing the
+      other loses it. The engineer has to know the details changed *and* that
+      they have to sign again.
+    */
+    const result = notice(applied, {
+      ok: true,
+      kind: "ok",
+      cleared: [{ role: "issued", label: "Issued by (engineer)" }],
+    });
+    assert.ok(result);
+    assert.equal(result.tone, "bad", "it is not good news");
+    assert.match(result.title, /signature was cleared/i);
+    assert.deepEqual(result.applied, applied, "the update is still reported");
+    assert.deepEqual(result.cleared, ["Issued by (engineer)"]);
+  });
+
+  test("both cleared marks are named, and the wording is plural", () => {
+    const result = notice(applied, {
+      ok: true,
+      kind: "ok",
+      cleared: [
+        { role: "issued", label: "Issued by (engineer)" },
+        { role: "received", label: "Received by" },
+      ],
+    });
+    assert.ok(result);
+    assert.match(result.title, /signatures were cleared/i);
+    assert.deepEqual(result.cleared, ["Issued by (engineer)", "Received by"]);
+  });
+
+  test("a stale revision shows no success message at all", () => {
+    /*
+      The save path has already explained a conflict, and it explains it far
+      better than this could. What must never happen is a cheerful
+      confirmation over work the server refused.
+    */
+    assert.equal(notice(applied, { ok: false, kind: "conflict" }), null);
+  });
+
+  test("a refusal and an unreachable server are the same silence", () => {
+    assert.equal(notice(applied, { ok: false, kind: "refused" }), null);
+    assert.equal(notice(applied, { ok: false, kind: "unreachable" }), null);
+  });
+
+  test("no save result is not treated as a success", () => {
+    assert.equal(notice(applied, null), null);
+    assert.equal(notice(applied, undefined), null);
+    assert.equal(notice(applied, {}), null);
+    assert.equal(notice(applied, { ok: "yes" }), null);
+  });
+
+  test("applying nothing says nothing", () => {
+    assert.equal(notice([], { ok: true, kind: "ok", cleared: [] }), null);
+    assert.equal(notice(null, { ok: true, kind: "ok", cleared: [] }), null);
+  });
+
+  test("a malformed cleared list does not invent a label", () => {
+    const result = notice(applied, {
+      ok: true,
+      kind: "ok",
+      cleared: [{ role: "issued" }, null, ""],
+    });
+    assert.ok(result);
+    /* `{role}` with no label stringifies; null and "" are dropped. */
+    assert.equal(result.cleared.includes(""), false);
+    assert.ok(result.cleared.length >= 1);
+  });
+});
+
+describe("the update handler's own state rules", () => {
+  /*
+    Read from the source, because these are the two lines the live defect
+    turned on and both are easy to undo by accident.
+  */
+  const handler = (() => {
+    const start = GENERATOR.indexOf("async function applyJobDetailUpdates(");
+    assert.ok(start > 0);
+    const end = GENERATOR.indexOf("\n}", start);
+    return GENERATOR.slice(start, end);
+  })();
+
+  test("it no longer decides anything from whether the notice box is hidden", () => {
+    assert.equal(
+      /importReport'\)\.hidden/.test(handler),
+      false,
+      "the live defect: the box is never hidden there, so success never showed",
+    );
+  });
+
+  test("it reads the save's structured result", () => {
+    assert.ok(/updateOutcomeNotice\(applied, CONNECTED\.lastSave\)/.test(handler));
+  });
+
+  test("a failed save puts the pending list back so the button still works", () => {
+    assert.ok(/pendingProfileUpdates = attempting/.test(handler));
+  });
+
+  test("a successful save clears it, so a later check reads what is saved", () => {
+    assert.ok(/pendingProfileUpdates = \[\]/.test(handler));
+  });
+});
