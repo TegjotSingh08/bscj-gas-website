@@ -122,6 +122,8 @@ describe("an agency user cannot reach an admin page", () => {
     "/admin/reconcile",
     "/admin/due",
     "/admin/jobs",
+    /* The engineers' certificate profiles — BSCJ's record of who inspects. */
+    "/admin/staff",
   ];
 
   for (const path of adminPages) {
@@ -142,6 +144,55 @@ describe("an agency user cannot reach an admin page", () => {
       assert.ok(served.body.length > 1000, "and it is the real page");
     });
   }
+
+  test("an engineer cannot reach the engineer profiles either", async () => {
+    /*
+      Worth its own test because an engineer is staff and reaches plenty of
+      `/engineer`. These are the office's record of who carried out an
+      inspection, and the person it describes is not the person who edits it.
+    */
+    const engineerSession = await signIn(
+      "engineer@fixture.example.invalid",
+      PASSWORD,
+    );
+    const refused = await get(engineerSession, "/admin/staff");
+    assert.ok(
+      refused.status >= 300 && refused.status < 400,
+      `/admin/staff answered ${refused.status} to an engineer`,
+    );
+    assert.equal(refused.location, "/admin/login");
+
+    const editor = await get(
+      engineerSession,
+      `/admin/staff/${fixture.engineerUserId}`,
+    );
+    assert.ok(
+      editor.status >= 300 && editor.status < 400,
+      "not even their own",
+    );
+  });
+
+  test("an administrator is served the profile editor", async () => {
+    const served = await get(admin, `/admin/staff/${fixture.engineerUserId}`);
+    assert.equal(served.status, 200);
+    assert.match(served.body, /Company \/ Installer/);
+    assert.match(
+      served.body,
+      /Gas Safe ID card number/,
+      "and it names the engineer's card separately from the registration",
+    );
+  });
+
+  test("the editor refuses an account that is not an engineer's", async () => {
+    const forAdmin = await get(admin, `/admin/staff/${fixture.adminUserId}`);
+    assert.equal(
+      forAdmin.status,
+      404,
+      "an administrator does not carry out inspections",
+    );
+    const forAgent = await get(admin, `/admin/staff/${fixture.agentUserId}`);
+    assert.equal(forAgent.status, 404);
+  });
 
   test("the job page too, which carries the mutations", async () => {
     const path = `/admin/jobs/${fixture.jobId}`;

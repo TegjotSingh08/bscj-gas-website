@@ -75,6 +75,20 @@ const JOURNAL = JSON.parse(
 
 const ALL_COUNT = JOURNAL.entries.length;
 
+/** The newest entry, so the guard's line can be checked without a hardcoded tag. */
+const NEWEST = JOURNAL.entries[ALL_COUNT - 1];
+
+/**
+ * The owner's deployed baseline, as of 2 October 2026.
+ *
+ * `0000`–`0012` are applied to the pilot and the deployment is live against
+ * them — owner-reported, and the reason this file now tests two upgrades
+ * rather than one. The first is the historical `0009` → `0012` path, kept
+ * because it is what proved the journal defect; the second is the one that
+ * matters next.
+ */
+const DEPLOYED_COUNT = 13;
+
 before(async () => {
   await start();
   conn = await connect();
@@ -258,7 +272,7 @@ describe("the defect, demonstrated against the baseline", () => {
       than `0009`'s `1790500000000`.
     */
     const asShipped = stageFolder({
-      upTo: ALL_COUNT,
+      upTo: DEPLOYED_COUNT,
       overrideWhen: {
         "0010_engineer_certificate_drafts": 1_790_036_674_090,
         "0011_certificate_submission_lease": 1_790_037_869_192,
@@ -300,7 +314,7 @@ describe("the defect, demonstrated against the baseline", () => {
     await stagePilotBaseline();
 
     const broken = stageFolder({
-      upTo: ALL_COUNT,
+      upTo: DEPLOYED_COUNT,
       overrideWhen: {
         "0010_engineer_certificate_drafts": 1_790_036_674_090,
         "0011_certificate_submission_lease": 1_790_037_869_192,
@@ -380,12 +394,14 @@ describe("the owner's command, run against the baseline", () => {
     */
     assert.match(
       output,
-      /Journal\s+: 13 migrations, ordered, newest 0012_certificate_draft_signatures/,
+      new RegExp(
+        `Journal\\s+: ${ALL_COUNT} migrations, ordered, newest ${NEWEST.tag}`,
+      ),
       `the guard reported the journal it approved; got:\n${output}`,
     );
 
     const ledger = await applied();
-    assert.equal(ledger.length, ALL_COUNT, "13 of 13 applied");
+    assert.equal(ledger.length, ALL_COUNT, `${ALL_COUNT} of ${ALL_COUNT} applied`);
   });
 
   test("every recorded hash matches the file on disk, in order", async () => {
@@ -468,8 +484,8 @@ describe("the owner's command, run against the baseline", () => {
   test("the counts are the ones db:status will print", async () => {
     assert.deepEqual(
       await shape(),
-      { tables: 25, enums: 22 },
-      "25 tables, 22 enums after the upgrade",
+      { tables: 26, enums: 22 },
+      "26 tables, 22 enums once 0013 adds engineer_certificate_profile",
     );
   });
 
@@ -477,7 +493,7 @@ describe("the owner's command, run against the baseline", () => {
     const before = await applied();
 
     const output = runOwnerMigrateCommand();
-    assert.match(output, /13 migrations, ordered/);
+    assert.match(output, new RegExp(`${ALL_COUNT} migrations, ordered`));
 
     const after = await applied();
     assert.equal(after.length, before.length, "no row was added");
@@ -486,7 +502,7 @@ describe("the owner's command, run against the baseline", () => {
       before.map((r) => r.hash),
       "and none was rewritten",
     );
-    assert.deepEqual(await shape(), { tables: 25, enums: 22 });
+    assert.deepEqual(await shape(), { tables: 26, enums: 22 });
 
     /*
       The ledger has one row per migration and no duplicate of any of them,
@@ -643,5 +659,266 @@ describe("the guard stops a bad journal before the database is opened", () => {
       BASELINE_COUNT,
       "and the database is untouched",
     );
+  });
+});
+
+/* ==========================================================================
+   The upgrade the owner is about to run
+   --------------------------------------------------------------------------
+   Everything above starts from `0009`, which is where the pilot was when the
+   journal defect was found. It is not where the pilot is now: `0000`–`0012`
+   are applied and deployed. So the path that matters next is `0012` → `0013`,
+   and it gets its own staging rather than being assumed to follow.
+   ========================================================================== */
+
+/** The deployed pilot: `0000`–`0012` applied, through the real migrator. */
+async function stageDeployedBaseline(): Promise<void> {
+  await emptyTheDatabase();
+  await migrate(conn.db as never, {
+    migrationsFolder: stageFolder({ upTo: DEPLOYED_COUNT }),
+  });
+}
+
+describe("upgrading the deployed pilot from 13 to 14", () => {
+  test("the baseline is what the owner reported: 13 applied, 25 tables", async () => {
+    await stageDeployedBaseline();
+
+    const ledger = await applied();
+    assert.equal(ledger.length, DEPLOYED_COUNT);
+    assert.equal(
+      Number(ledger[ledger.length - 1].created_at),
+      1_790_800_000_000,
+      "the newest created_at is 0012's — what 0013 is compared against",
+    );
+    assert.deepEqual(
+      await shape(),
+      { tables: 25, enums: 22 },
+      "25 tables and 22 enums, exactly as db:status reported after the owner's run",
+    );
+    assert.equal(
+      await count(
+        `select count(*)::text as n from information_schema.tables
+          where table_schema = 'public' and table_name = 'engineer_certificate_profile'`,
+      ),
+      0,
+      "no profile table yet",
+    );
+  });
+
+  test("0013's timestamp is strictly after the newest applied one", () => {
+    /*
+      The whole reason `0010`–`0012` could not be applied. Asserted here as
+      the specific comparison rather than only as the general ordering rule,
+      because this is the number the migrator will actually use.
+    */
+    const thirteen = JOURNAL.entries.find(
+      (entry) => entry.tag === "0013_engineer_certificate_profile",
+    );
+    assert.ok(thirteen);
+    assert.ok(
+      thirteen.when > 1_790_800_000_000,
+      `0013's when (${thirteen.when}) must be after 0012's 1790800000000`,
+    );
+  });
+
+  test("npm run db:migrate applies 0013 and nothing else", async () => {
+    await stageDeployedBaseline();
+
+    const output = runOwnerMigrateCommand();
+    assert.match(
+      output,
+      new RegExp(
+        `Journal\\s+: ${ALL_COUNT} migrations, ordered, newest ${NEWEST.tag}`,
+      ),
+      `the guard approved the journal; got:\n${output}`,
+    );
+
+    const ledger = await applied();
+    assert.equal(ledger.length, ALL_COUNT, "14 of 14 applied");
+
+    /* Every earlier row is exactly as it was — nothing was re-run. */
+    for (const [index, row] of ledger.entries()) {
+      const entry = JOURNAL.entries[index];
+      assert.equal(row.hash, hashOf(entry.tag), `${entry.tag} hash`);
+      assert.equal(Number(row.created_at), entry.when, `${entry.tag} created_at`);
+    }
+  });
+
+  test("engineer_certificate_profile exists, with every column as declared", async () => {
+    const columns = await rows<{
+      column_name: string;
+      data_type: string;
+      is_nullable: string;
+    }>(
+      `select column_name, data_type, is_nullable
+         from information_schema.columns
+        where table_schema = 'public'
+          and table_name = 'engineer_certificate_profile'
+        order by column_name`,
+    );
+    assert.ok(columns.length > 0, "0013 applied");
+
+    const byName = new Map(columns.map((c) => [c.column_name, c]));
+
+    assert.equal(byName.get("user_id")?.is_nullable, "NO");
+    assert.equal(byName.get("address_lines")?.data_type, "jsonb");
+
+    /*
+      **The identifiers are text.** This is the assertion that stops a future
+      migration quietly making one of them numeric: given `bigint`,
+      `07512851193` becomes 7512851193 and the certificate carries a telephone
+      number nobody can ring.
+    */
+    for (const name of [
+      "print_name",
+      "company_name",
+      "postcode",
+      "phone",
+      "gas_safe_number",
+      "id_card_number",
+    ]) {
+      const column = byName.get(name);
+      assert.ok(column, `${name} is present`);
+      assert.equal(column.data_type, "text", `${name} is text`);
+      assert.equal(column.is_nullable, "YES", `${name} may be unknown`);
+    }
+
+    /* Two distinct columns, not one reused. */
+    assert.ok(byName.has("gas_safe_number"));
+    assert.ok(byName.has("id_card_number"));
+
+    const indexes = await rows<{ indexname: string }>(
+      `select indexname from pg_indexes
+        where schemaname = 'public'
+          and tablename = 'engineer_certificate_profile'`,
+    );
+    assert.ok(
+      indexes.map((i) => i.indexname).includes(
+        "engineer_certificate_profile_user_key",
+      ),
+      "one profile per account, enforced by the database",
+    );
+
+    const keys = await rows<{ conname: string }>(
+      `select conname from pg_constraint
+        where conrelid = 'public.engineer_certificate_profile'::regclass
+          and contype = 'f'`,
+    );
+    assert.equal(keys.length, 2, "the account and the editor");
+  });
+
+  test("the counts are the ones db:status will print after the upgrade", async () => {
+    assert.deepEqual(
+      await shape(),
+      { tables: 26, enums: 22 },
+      "26 tables, 22 enums",
+    );
+  });
+
+  test("a repeat run is a no-op", async () => {
+    const before = await applied();
+
+    const output = runOwnerMigrateCommand();
+    assert.match(output, new RegExp(`${ALL_COUNT} migrations, ordered`));
+
+    const after = await applied();
+    assert.equal(after.length, before.length, "no row was added");
+    assert.deepEqual(
+      after.map((r) => r.hash),
+      before.map((r) => r.hash),
+      "and none was rewritten",
+    );
+    assert.deepEqual(
+      after.map((r) => r.created_at),
+      before.map((r) => r.created_at),
+    );
+    assert.deepEqual(await shape(), { tables: 26, enums: 22 });
+    assert.equal(
+      await count(
+        `select count(*)::text as n from (
+           select hash from drizzle.__drizzle_migrations
+            group by hash having count(*) > 1
+         ) as duplicated`,
+      ),
+      0,
+      "no migration is recorded twice",
+    );
+  });
+
+  test("the application can write a profile through the real schema", async () => {
+    /*
+      A column existing is not the same as the application being able to use
+      it. This goes through `schema.ts`, so a name or type disagreement
+      between the migration and the definition the deployed build uses would
+      fail here.
+    */
+    const { engineerCertificateProfiles } = await import(
+      "../../src/lib/db/schema"
+    );
+    const { seed } = await import("../support/fixtures");
+    const fixture = await seed(conn);
+
+    await (conn.db as never as {
+      insert: (t: unknown) => { values: (v: unknown) => Promise<unknown> };
+    })
+      .insert(engineerCertificateProfiles)
+      .values({
+        userId: fixture.engineerUserId,
+        printName: "A. Fixture-Engineer",
+        companyName: "Fixture Gas Ltd",
+        addressLines: ["Unit 11b, Fixture Estate"],
+        postcode: "WV1 1AA",
+        phone: "07000000001",
+        gasSafeNumber: "111111",
+        idCardNumber: "222222",
+      });
+
+    const [row] = await rows<{
+      phone: string;
+      gas_safe_number: string;
+      id_card_number: string;
+      address_lines: unknown;
+    }>(
+      `select phone, gas_safe_number, id_card_number, address_lines
+         from engineer_certificate_profile where user_id = $1`,
+      [fixture.engineerUserId],
+    );
+    assert.ok(row);
+    assert.equal(row.phone, "07000000001", "stored as the string it was given");
+    assert.equal(row.gas_safe_number, "111111");
+    assert.equal(row.id_card_number, "222222");
+    assert.deepEqual(row.address_lines, ["Unit 11b, Fixture Estate"]);
+  });
+
+  test("reversing 0013 leaves every certificate alone", async () => {
+    /*
+      The down file's claim, run rather than described — the pattern
+      `migration-rollback.test.ts` established.
+    */
+    const documents = await count(
+      `select count(*)::text as n from document`,
+    );
+
+    await conn.client.query(
+      readFileSync(
+        "drizzle/down/0013_engineer_certificate_profile.down.sql",
+        "utf8",
+      ),
+    );
+
+    assert.equal(
+      await count(
+        `select count(*)::text as n from information_schema.tables
+          where table_schema = 'public' and table_name = 'engineer_certificate_profile'`,
+      ),
+      0,
+      "the profile table is gone",
+    );
+    assert.equal(
+      await count(`select count(*)::text as n from document`),
+      documents,
+      "and every document is exactly as it was",
+    );
+    assert.deepEqual(await shape(), { tables: 25, enums: 22 });
   });
 });
