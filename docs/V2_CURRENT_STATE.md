@@ -3,12 +3,33 @@
 **Read this first.** It exists so a new session does not have to re-audit the
 repository. Update it at the end of every piece of work.
 
-Last updated: 24 September 2026 (the migration-journal repair that makes
-`0010`–`0012` applicable to the pilot at all; signature capture landed
-23 September. `0009` owner-confirmed applied; `0010`, `0011` and `0012`
-outstanding and now actually appliable).
+Last updated: 2 October 2026 (admin-managed engineer certificate profiles,
+migration `0013`). **`0000`–`0012` are applied and deployed** — see
+"Owner-observed evidence" below. `0013` is outstanding.
 
 ---
+
+## Owner-observed evidence — 2 October 2026
+
+Reported by the owner, not checked from this session. Recorded because the
+previous handover's assumptions no longer hold and nothing here should be
+re-derived from them.
+
+- **Migrations `0000`–`0012` applied** to the pilot: `13` of `13`, **25
+  tables, 22 enums**, pilot endpoint confirmed. The journal repair of
+  24 September worked; the old "10 applied" baseline is gone and must not be
+  assumed again.
+- **Pushed, and the Vercel pilot deployment reported Ready.**
+- **The connected certificate generator was opened as the fictional engineer
+  and draft saving confirmed working** against the deployed pilot.
+
+**What that does and does not establish.** It establishes that the schema, the
+deployment and the server-held draft work on real infrastructure. It does
+**not** establish the document path: direct PDF submission through **Vercel
+Blob**, administrator review and release of a Blob-stored certificate, and an
+agency opening one, are still unverified. Every certificate produced in
+testing here went into the local document store. See "Still outstanding —
+live acceptance".
 
 ## Current milestone
 
@@ -1226,8 +1247,32 @@ full list, not the pilot subset.
     ever sent: no tenant invitation, no certificate, no invoice, and **no
     account invitation or password reset**. An agency invited with no schedule
     running simply never hears from us.
-16. **Migrations `0010`, `0011` and `0012` must be applied** to any database
-    the current commit is deployed against.
+16. **Migration `0013` must be applied** to any database the current commit is
+    deployed against. `0000`–`0012` are applied to the pilot and deployed
+    (owner-reported, 2 October 2026).
+
+    `0013_engineer_certificate_profile` adds one table,
+    `engineer_certificate_profile`. Purely additive: no existing table is
+    altered, no column changes type or nullability, no row is read or
+    rewritten, and there is no pre-condition to check. Journal timestamp
+    `1790900000000`, strictly after `0012`'s `1790800000000`.
+
+    Expect `14` on disk and `13` applied before; `14` / `14` and **26 tables,
+    22 enums** after. Order is unchanged: migrate, verify, *then* push.
+
+    **The upgrade from the deployed baseline is tested**, not assumed —
+    `test/integration/migration-upgrade.test.ts` stages a disposable database
+    at `0000`–`0012` (13 applied, 25 tables), runs the owner's actual
+    `npm run db:migrate`, and checks the result: 14 applied, every earlier
+    hash and `created_at` unchanged, the table present with both identifier
+    columns as `text`, 26 tables / 22 enums. A repeat run adds no row,
+    rewrites none and duplicates none. Reversing `0013` leaves every document
+    untouched.
+
+### Superseded — the 0010–0012 entry this replaces
+
+    **Migrations `0010`, `0011` and `0012` had to be applied**, and could not
+    be until the journal was repaired on 24 September.
 
     **Owner-reported baseline, not checked from here:** `0000`–`0009` are
     applied to the pilot — the owner confirmed `10` of `10` applied and then
@@ -1329,6 +1374,64 @@ Three things now stand between that and a repeat:
 
 **Nothing was applied to, or edited in, any real database.** The repair is
 three numbers in `drizzle/meta/_journal.json`.
+
+## Admin-managed engineer certificate profiles — 2 October 2026
+
+BSCJ holds each engineer's certificate details once, at **`/admin/staff`**.
+When that engineer opens a job they are assigned to, the *Company / Installer*
+block is already filled in.
+
+**Why it was needed.** That block came from the **global business identity**
+plus `app_user.name`. Correct for one engineer under one trading name; wrong
+for anybody else, who would have printed the first engineer's company and
+registration number on every certificate. The Gas Safe ID card number could
+not be filled at all.
+
+**Seven strings per engineer**, in `engineer_certificate_profile` (migration
+`0013`): print name, company, address, postcode, telephone, the **business's**
+Gas Safe registration and the **engineer's own** ID card number. All text —
+`07512851193` read as a number loses its leading zero and becomes a wrong
+number on a legal document.
+
+**Not a second identity and not the business identity.** `app_user` still
+decides who somebody is and what they may do; a profile grants nothing.
+BSCJ's invoice identity, VAT position and the website's branding stay global
+and are untouched — an engineer trading under another name on their
+certificates changes neither.
+
+**One source, never a blend.** A profile that holds anything is the only
+source for the whole installer block; a gap stays a gap and is reported to the
+engineer, never filled from BSCJ's details or another engineer's. An engineer
+with no profile still gets the business settings, exactly as before.
+
+**Nothing existing is overwritten.** A profile edit rewrites no document and
+no draft; a submitted certificate is byte-identical afterwards. Where a detail
+has changed, the generator's existing difference report now offers **Update
+these details**, which applies only what it listed, through the ordinary save
+— so the revision check still applies and the signature rule still clears the
+marks and names them.
+
+Full contract, rules and verification:
+`docs/ENGINEER_CERTIFICATE_WORKFLOW.md`. Mapping:
+`docs/CP12_PREFILL_MAPPING.md`.
+
+### Jagjeet Singh's profile — supplied, not yet enterable
+
+The owner supplied this engineer's certificate details. **They are
+deliberately not in this repository**, in any fixture, seed or test: his login
+email is still pending, no account exists, and this was a development task.
+They are details BSCJ supplied rather than credentials anybody has verified.
+
+To enter them, BSCJ needs one thing that does not exist yet: **a working email
+address for him**, which is what an account is keyed on and where an
+invitation goes. Then — create the engineer account, invite him, and type the
+profile at `/admin/staff`. Values are in the handover section at the end of
+this document.
+
+**Pilot Engineer (TEST) stays a separate fictional account.** Nothing here
+renames, merges or repurposes it. "Lead engineer" is a description of the
+work, not a role: it confers no administrator capability, and the account
+should be created with `role = engineer`.
 
 ### Known issues
 
@@ -1522,3 +1625,70 @@ browser at desktop and phone width against a disposable database.
   `CLAUDE.md` both say ten. The code is authoritative; the doc is stale.
 - `BOOKING_NOTIFICATION_EMAIL` is in `.env.example` but not in `.env.local`,
   so internal booking alerts are silently not sent in development.
+
+---
+
+## Still outstanding — live acceptance
+
+**Unchanged by the 2 October release, and not marked complete by any local
+test.** Local verification uses the local document store; it proves the
+screens, the access rules and the lifecycle, and it proves nothing about the
+driver underneath them.
+
+| Step | State |
+| --- | --- |
+| Direct PDF submission through **Vercel Blob** | **Not verified.** Every certificate produced in testing went into the local store |
+| Administrator **review and release** of a Blob-stored certificate | **Not verified** |
+| **Agency access** to a released certificate on the pilot | **Not verified** |
+
+The owner has confirmed the deployment is Ready and that draft saving works
+against it. Draft saving touches Postgres only — it is not evidence about the
+document path.
+
+---
+
+## Jagjeet Singh's certificate profile — supplied, to enter once an account exists
+
+Supplied by the owner on 2 October 2026. **Not entered, not seeded and not in
+any code or fixture**, because the account does not exist yet and this was a
+development task.
+
+| Field | Value |
+| --- | --- |
+| Print name | Jagjeet Singh |
+| Company | Supreme Gas Ltd |
+| Business address | Marshall Industrial Estate Unit-11b, Sedgley Street |
+| Postcode | WV2 3AJ |
+| Telephone | 07512851193 |
+| Gas Safe registration (the business) | 632741 |
+| ID card number (the engineer) | 6070192 |
+
+**These are details BSCJ supplied, not credentials anybody has verified.**
+Nothing in the application checks a Gas Safe number against a register, and
+nothing here should be described as having done so.
+
+**What is still needed to create the account: a working email address for
+him.** That is the only missing item. An account is keyed on the email, the
+invitation goes to it, and nothing in this codebase may invent one — so until
+BSCJ supplies it, the profile cannot be attached to anybody.
+
+Then, in order:
+
+1. Create the engineer account with that email and `role = engineer`.
+   **"Lead engineer" is a description of the work, not a role** — it confers
+   no administrator capability, and the account should not be an admin.
+2. Invite him; he sets his own password. BSCJ never chooses or sees one.
+3. Open `/admin/staff`, choose his name, and type the seven values above.
+
+**Pilot Engineer (TEST) stays as it is** — a separate fictional account.
+Nothing renames, merges or repurposes it.
+
+**Supreme Gas Ltd belongs to this profile and nowhere else.** It is not
+BSCJ's trading name, not the invoice identity, and must not be entered in
+Business details or appear on any customer-facing page.
+
+**On naming him at all.** `CLAUDE.md` forbids publishing the engineer's
+personal name *anywhere customer-facing*. A gas safety record is not a
+marketing surface — it is a statutory document that has to identify who
+carried out the inspection, and it already did so before this release. The
+rule is about the website, and nothing here renders a name on a public page.

@@ -394,3 +394,171 @@ rather than a developer's — and if the answer is yes, the wording has to come
 from BSCJ too.
 
 Everything else here is implemented and needs no decision.
+
+---
+
+# Engineer certificate profiles — 2 October 2026
+
+BSCJ holds each engineer's certificate details once. When that engineer opens
+a job they are assigned to, the **Company / Installer** block is already
+filled in.
+
+## What it replaces
+
+The installer block came from the **global business identity** — the row an
+invoice draws on — plus `app_user.name`. That is correct for exactly one
+engineer working under exactly one trading name, and quietly wrong for
+anybody else: a second engineer would have printed the first one's company
+and registration number on every certificate they issued. `instIdCard` could
+not be filled at all, because nothing held a card number.
+
+## What is held
+
+Seven strings per engineer, in `engineer_certificate_profile` (migration
+`0013`), edited at **`/admin/staff`** by an administrator and nobody else.
+
+| Field | Certificate line | Notes |
+| --- | --- | --- |
+| Print name | *Engineer* | Falls back to the account name |
+| Company | *Company* | |
+| Business address | *Address* | Up to six lines |
+| Postcode | *Post Code* | |
+| Telephone | *Tel No.* | |
+| Gas Safe registration | *Gas Safe Reg* | The **business's** |
+| ID card number | *ID Card No.* | The **engineer's own** |
+
+**It is not a second identity.** `app_user` remains the one answer to who
+somebody is, what they may do and whether they are still active. A profile
+grants nothing, and editing one changes nothing about signing in.
+
+**It is not the business identity either.** BSCJ's own name, address, VAT
+position, invoice footer and the website's branding are global settings and
+stay global. An engineer carrying out work under a different trading name
+puts that name on their certificates without changing whose invoice the
+landlord receives or what any customer-facing page says.
+
+## The rules
+
+### One source, never a blend
+
+If the assigned engineer has a profile, the **whole** installer block comes
+from it. If they have none, the whole block comes from the business settings,
+as it always did.
+
+Mixing them is the one thing that must not happen. An engineer whose profile
+names their own company but has no postcode would otherwise print that
+company above BSCJ's postcode — a certificate naming a business at an address
+it is not at, which has to be reissued. A gap stays a gap.
+
+The printed name is the single exception, and only downwards: it falls back
+to the account name, because that line has always been filled from the
+account and a profile that omits it should not empty it.
+
+### The two Gas Safe numbers are different things
+
+The **registration** identifies the business; the **ID card number**
+identifies the person. Two columns, two lines on the certificate, and the
+editor says whose each one is in the label and again in the hint — a form
+that put them side by side with similar labels would get them swapped
+eventually.
+
+### Identifiers are text
+
+A telephone number, a registration and a card number are identifiers written
+with digits. Stored or parsed as numbers, `07512851193` loses its leading
+zero and becomes a wrong number on a legal document. Nothing parses, pads,
+reformats or validates the shape of one — BSCJ types what is on the card, and
+that is what prints.
+
+### Missing stays missing, and says who to ask
+
+A gap is never filled from BSCJ's details or from another engineer. It is
+left blank and reported to the engineer, with guidance that points at the
+right screen: a profile gap says *ask the office*, a business-settings gap
+says *the business details have not been set up*.
+
+### Identity and access come from the job, on the server
+
+The profile that reaches a sheet is the **assigned engineer's**, read from
+the job row. Never the viewer's, and never an id from a request — so an
+administrator opening the generator on somebody's job sees that engineer's
+details, which is the only correct answer, and reassigning a job changes
+whose details the certificate will carry.
+
+Nothing about access changed. `canAccessAssignedJob` still decides every read
+and write, a reassigned engineer loses the draft on their next call, and a
+suspended account cannot sign in or hold a job.
+
+### Prefill still fills nothing that is the engineer's
+
+No reading, no outcome, no defect, no comment, no certificate number, no date
+and **no signature**. The card number joined the allow-list because it is an
+administrative fact about who carried out the inspection, like the company
+name — not because the allow-list got looser.
+
+### Editing a profile reaches no existing work
+
+A profile edit rewrites no document and no draft. Certificates already
+submitted or released carry a copy of what was true when they were drawn, and
+a draft in progress keeps what the engineer typed — the generator lays the
+stored draft over the prefill, so their entry always wins.
+
+What the engineer gets instead is the difference, **shown**. Where a detail
+has changed since they started, the existing report lists it and now offers
+**Update these details**, which applies exactly what is listed and nothing
+else, then goes through the ordinary save. So the revision check still
+decides whether it lands, and because these are fields a signature attests
+to, the server's existing rule clears the marks and names them — the same as
+typing the change by hand.
+
+## Verified
+
+**Unit** — `src/lib/engineers/certificate-profile.test.ts` (29) and the new
+cases in `cp12-prefill.test.ts`: leading zeros survive, a number is not
+accepted as an identifier, spacing inside an identifier is left alone, the
+two Gas Safe numbers never stand in for each other, a full profile fills
+every box, a partial one is never completed from the business settings, gaps
+are reported with the right guidance, two engineers get different blocks, and
+no finding, date or signature can come from a profile.
+
+**Integration, against real PostgreSQL** —
+`test/integration/engineer-profiles.test.ts` (29): administrators only (an
+engineer is refused by capability, an agency user by scope — they genuinely
+hold `user:manage` for their own agency, so it is the scope doing the work);
+a profile cannot be written against an administrator, an agency user or a job
+id; the list holds engineers only; save and reopen exactly, including leading
+zeros in the database itself; an over-long value is refused and nothing
+stored; the write is audited by account and never by value; the assigned
+engineer's profile reaches the job; two engineers get their own; reassignment
+changes whose details appear; an unassigned job gets nobody's card number; a
+partial profile leaves gaps and reports them; a draft in progress survives a
+profile edit with its revision unmoved; a profile edit clears no signature,
+while applying it to the sheet does; a stale revision is refused; a submitted
+document is byte-identical after a profile edit; an engineer off the job
+still cannot read its draft; a suspended engineer's profile is still
+editable; deleting an account takes the profile and leaves the documents.
+
+`access-boundaries.test.ts` adds the screens on the wire: `/admin/staff`
+refuses an agency user and an engineer — not even their own — and the editor
+404s for an account that is not an engineer's.
+
+**Browser, signed in, throwaway database, phone width (375px)** — administrator
+→ `/admin/staff` → both engineers listed as having no profile → editor →
+fictional details typed and saved → reopened with every value intact,
+including `0060701` and `007412` → *Complete* → no element wider than the
+375px viewport. Then the assigned engineer → generator on their job → the
+installer block prefilled from the profile, with `certNo`, `sigDate`, the six
+outcomes, both print names and every appliance cell still empty and nothing
+signed → record finished → full reload, values still there and `localStorage`
+empty → signed → submitted → the office opened the stored PDF.
+
+The PDF was extracted and read. The *Company / Installer* block carries the
+profile, and the two identifiers are in their own boxes as the strings they
+were typed as: **Tel No. `07000000001`**, **Gas Safe Reg `007412`**, **ID Card
+No. `0060701`**.
+
+**Still not verified, and unchanged by this release** — the **Vercel Blob**
+path for this workflow. Every document above went into the local store.
+Direct PDF submission through Blob, administrator review and release of a
+Blob-stored certificate, and an agency opening one, remain outstanding live
+acceptance steps.

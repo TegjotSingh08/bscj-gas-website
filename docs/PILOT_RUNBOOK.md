@@ -114,6 +114,29 @@ to send.
 **After the three are applied**
 - `npm run db:status` should report **13 of 13** applied, **25 tables, 22
   enums**. Before them the pilot reports 10 of 13 and 24 tables.
+- **Done, owner-confirmed 2 October 2026**: 13 of 13, 25 tables, 22 enums,
+  pilot endpoint confirmed, pushed, deployment Ready.
+
+**Migration 0013 — the engineers' certificate profiles**
+- Adds one table, `engineer_certificate_profile`: the details that fill the
+  *Company / Installer* block on a gas safety record, held once per engineer.
+  Additive only — no existing table is altered, no column changes type or
+  nullability, no row is read or rewritten, and there is no precheck.
+- **Apply it before the deploy.** The new code reads the table when it builds
+  a prefill, so a deployment serving the connected generator against a
+  database without it will fail on opening a job. An older build never looks
+  at it, so applying early is harmless.
+- After it: `npm run db:status` should report **14 of 14** applied, **26
+  tables, 22 enums**. Before it the pilot reports 13 of 14 and 25 tables.
+- Rolling back is `drizzle/down/0013_engineer_certificate_profile.down.sql`.
+  It discards the certificate details BSCJ has typed — configuration an
+  administrator re-enters — and **touches no certificate**: a drawn
+  certificate is a PDF with those values rendered into it, and nothing reads
+  this table to produce one. Roll the application back first or together; the
+  running build names the table.
+- **Nothing to enter before the deploy.** With no profile, every engineer's
+  certificates fall back to BSCJ's business details exactly as they do today,
+  so the migration changes nothing visible until somebody fills one in.
 
 **If a migration run reports success and applies nothing — 24 September 2026**
 

@@ -62,15 +62,52 @@ later edited.
 
 ### The engineer and the business
 
+**Updated 2 October 2026**, when engineers gained certificate profiles. The
+installer block now has **two possible sources and never a blend of them.**
+
+If the assigned engineer has a certificate profile
+(`engineer_certificate_profile`, migration `0013`), the whole block comes from
+it:
+
 | Element | Source | Notes |
 |---|---|---|
-| `instEngineer` | `app_user.name` of the assigned engineer | See the note below |
+| `instEngineer` | `profile.printName`, falling back to `app_user.name` | See the note below |
+| `instCompany` | `profile.companyName` | |
+| `instAddress` | `profile.addressLines` | Joined with newlines |
+| `instPostcode` | `profile.postcode` | |
+| `instTel` | `profile.phone` | Text. A leading zero is kept |
+| `instGasSafeReg` | `profile.gasSafeNumber` | The **business's** registration |
+| `instIdCard` | `profile.idCardNumber` | The **engineer's own** licence card |
+
+If they have **no profile at all**, the block comes from the global business
+identity, exactly as it did before — which is correct for an engineer working
+under BSCJ:
+
+| Element | Source | Notes |
+|---|---|---|
+| `instEngineer` | `app_user.name` of the assigned engineer | |
 | `instCompany` | `business.identity.displayName` | |
 | `instAddress` | `business.identity.addressLines` | Joined with newlines |
 | `instPostcode` | `business.identity.postcode` | |
 | `instTel` | `business.identity.phone` | |
 | `instGasSafeReg` | `business.identity.gasSafeNumber` | The business registration |
-| `instIdCard` | — | **Not available.** See gaps below |
+| `instIdCard` | — | Not available: the settings describe a company, and a card number identifies a person |
+
+**One source, never a blend, and this is the rule that matters.** An engineer
+whose profile names their own company but has no postcode must not print that
+company above BSCJ's postcode. That is a certificate naming a business at an
+address it is not at, and it would have to be reissued. So a profile that
+holds anything at all is the only source, a gap stays a gap, and the gap is
+reported to the engineer with the one thing they can act on: ask the office.
+
+**The two Gas Safe numbers are different identifiers** and are held in
+different columns. `instGasSafeReg` is the registration of the business;
+`instIdCard` is the engineer's own licence card. Conflating them would put
+the wrong one on every certificate.
+
+**Profiles are the office's, not the engineer's.** Only an administrator can
+write one — `/admin/staff` — because a registration number printed on a
+compliance document is BSCJ's record of who carried out the work.
 
 **On naming the engineer.** `CLAUDE.md` forbids publishing the engineer's
 personal name *anywhere customer-facing*. A gas safety record is not a
@@ -137,7 +174,7 @@ refused until each one has been chosen. See handoff §17.3.
 | Gap | Effect | Where it belongs |
 |---|---|---|
 | `business.identity` is **empty** | Six installer fields arrive blank; the engineer types them once and saves them as defaults, exactly as today | `business_setting`, from BSCJ |
-| The engineer's **Gas Safe ID card number** is stored nowhere | `instIdCard` cannot be prefilled | A column on `app_user`, or per-engineer settings — a schema change, out of scope here |
+| ~~The engineer's **Gas Safe ID card number** is stored nowhere~~ | **Closed 2 October 2026.** Held per engineer in `engineer_certificate_profile` and prefilled when BSCJ has typed it | `/admin/staff`, migration `0013` |
 | No **customer address** is stored | Neither `landlordAddress` nor `landlordPostcode` can be prefilled. An agency's address is not a substitute | `customers` holds name, company, email and phone only. A schema change |
 | No **certificate numbering** decision | `certNo` stays manual | A business decision, then a sequence |
 | The **original is untracked** | The tool BSCJ uses and the baseline can drift apart | Put `~/Gas Cert Generator/` under version control |
