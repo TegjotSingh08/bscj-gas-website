@@ -18,6 +18,7 @@ export type AdminSection =
   | "jobs"
   | "invoices"
   | "organisations"
+  | "staff"
   | "reconcile"
   | "settings"
   | "day";
@@ -36,6 +37,7 @@ export function AdminNav({
     { href: "/admin/invoices", label: "Invoices", key: "invoices" },
     { href: "/admin/organisations", label: "Agencies", key: "organisations" },
     { href: "/admin/reconcile", label: "Reconciliation", key: "reconcile" },
+    { href: "/admin/staff", label: "Engineers", key: "staff" },
     { href: "/engineer", label: "Engineer’s day", key: "day" },
     { href: "/admin/settings", label: "Business details", key: "settings" },
   ] as const;
