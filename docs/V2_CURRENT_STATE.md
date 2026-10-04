@@ -1654,7 +1654,61 @@ scribble, and the record says so on its face.
 
 The stored document is **Pilot test 101 - Gas Certificate - 02-10-2026.pdf**,
 about 1417 KB, certificate reference
-`TEST-NOT-VALID-ACCEPTANCE-02OCT2026`, awaiting review.
+`TEST-NOT-VALID-ACCEPTANCE-02OCT2026`.
+
+### The stored PDF, retrieved and read — 4 October 2026
+
+Fetched as an administrator through the ordinary review link,
+`/api/documents/74f04198-…`: **HTTP 200, `application/pdf`,
+`Content-Disposition: inline` with the filename, 1,450,902 bytes, magic
+`%PDF-1.3`.** A real document came back, not a redirect or an error page, and
+the byte count matches the 1417 KB the job screen reports.
+
+Rendered and read. One page, A4 landscape, nothing clipped.
+
+| On the certificate | Read from the retrieved PDF |
+| --- | --- |
+| Engineer | Jagjeet Singh |
+| Company | Supreme Gas Ltd |
+| Address | Marshall Industrial Estate Unit-11b, Sedgley Street |
+| Post Code | WV2 3AJ |
+| Tel No. | 07512851193 — **leading zero intact** |
+| **Gas Safe Reg** | **632741** |
+| **ID Card No.** | **6070192** |
+
+The two identifiers are in their own boxes and are not transposed, which is
+the single thing most worth checking on this document.
+
+**The test marking is on the face of it**, not merely in our notes:
+
+- Cert. No. `TEST-NOT-VALID-ACCEPTANCE-02OCT2026`
+- Comments: *"TEST / NOT VALID — SOFTWARE ACCEPTANCE TEST, 2 October 2026. No
+  gas safety inspection took place. Every reading and outcome printed on this
+  document is simulated test input…"*
+- *Issued by: Signed* carries a plainly artificial geometric zigzag — nothing
+  resembling anybody's signature — over the print name *"TEST NOT VALID — not
+  an attestation"*
+- *Received by* is **empty**, both the mark and the print name
+
+**Observed, and not a business policy:** *Next inspection due before* printed
+`01/10/2027` against an inspection date of `02/10/2026`. The generator derives
+that itself — a year minus a day — and it was not typed. It is recorded here
+as behaviour that exists, not as a renewal interval anybody has approved. The
+application does not calculate a renewal from it; the release screen says
+*"Read it off the PDF. Nothing here calculates it."*
+
+### Unissued and unmoved — confirmed 4 October 2026
+
+| Check | Observed |
+| --- | --- |
+| Certificate issued | **No.** *1 WAITING FOR REVIEW*, *"Uploaded and not released"* |
+| Agency can see it | **No** — *"The agency cannot see these"* |
+| Anybody emailed | **No** — *"nobody has been emailed"* |
+| Renewal advanced | **No.** The renewal for the property still reads **21 October 2026**. A release carrying the PDF's `01/10/2027` would have moved it into 2027 |
+| History | Ends at `certificate.uploaded · 2 Oct 2026, 02:58 · Jagjeet Singh`. No release event |
+| Duplicate documents | **None.** Exactly one — worth stating, because two clicks missed the Submit button before the third landed, and neither produced a record |
+
+Nothing was released, resent, resubmitted or altered.
 
 **The live submission path is therefore no longer untested.** A PDF was drawn
 in a browser on the deployed application, posted to the deployed API, stored
@@ -1665,9 +1719,12 @@ superseded.
 
 ### Storage provider — what the evidence does and does not establish
 
-**Established:** a document was stored and listed back by the deployed
-application. The admin and engineer job screens show **no** *"Document
-storage is not available"* banner, so `storageStatus().ready` is true there.
+**Established:** a document was stored by the deployed application **and
+retrieved from it** — 1,450,902 bytes of valid PDF came back through
+`/api/documents/…` and rendered correctly. That is a full round trip through
+the deployed driver, not just a row in a list. The admin and engineer job
+screens show **no** *"Document storage is not available"* banner, so
+`storageStatus().ready` is true there.
 
 **Inferred, not directly observed:** the driver is Vercel Blob. The reasoning
 is by elimination and rests on premises worth stating — the `local` driver
@@ -1689,8 +1746,8 @@ driver** — `storageStatus()` returns it but the pages only render `ready` and
 
 | Step | State |
 | --- | --- |
-| Administrator opens the **stored PDF** from the review screen | **Not yet done** — blocked on an admin session during the session that submitted it |
-| Administrator **review and release** of a live certificate | **Not done.** Deliberately: release was outside the authorised test scope |
+| ~~Administrator opens the **stored PDF**~~ | ✅ **Done 4 October 2026** — retrieved, rendered and read; see above |
+| Administrator **review and release** of a live certificate | **Not done.** Deliberately: release was outside the authorised test scope, and this document must never be the one released |
 | **Agency access** to a released certificate on the pilot | **Not done**, and cannot be until a release happens |
 | Direct confirmation that the driver is **Vercel Blob** | **Not done** — see above |
 
@@ -1741,7 +1798,7 @@ been wrong before.
 | --- | --- |
 | Implemented | Review screen, release with certificate number and dates, renewal positioning, supersession, delivery to recipients, agency access to released certificates |
 | Locally tested | Yes — `release-to-renewal.test.ts`, `journey.test.ts`, agency access in `access-boundaries.test.ts` |
-| Live observed | **No.** A document is sitting in the pilot's review queue, unopened. Release was outside the authorised test scope and nothing has been released live |
+| Live observed | **Partly.** The review screen was used and the stored PDF was retrieved and read (4 October 2026). **Release itself has never run live** — it was outside the authorised scope, and nothing has been released on the pilot |
 | Blocked | Nothing technical. It needs a deliberate decision to release something on the pilot — and the live test document must **not** be the thing released, because it certifies nothing |
 
 ### 5. Invoicing and business configuration

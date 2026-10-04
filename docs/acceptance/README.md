@@ -552,12 +552,19 @@ the previous deployment, before the changes below.
 - **The Blob document driver — partly closed, 2 October 2026.**
 
   **What is now live evidence.** A certificate was drawn in a browser on the
-  **deployed pilot**, submitted through the deployed API and stored by the
-  deployed driver: *Pilot test 101 - Gas Certificate - 02-10-2026.pdf*, about
-  1417 KB, reference `TEST-NOT-VALID-ACCEPTANCE-02OCT2026`, listed back on the
-  job screen and awaiting review. The earlier statement that the driver "was
-  not called" is superseded — it was called, on the pilot, and it stored
-  something.
+  **deployed pilot**, submitted through the deployed API, stored by the
+  deployed driver, and — on 4 October — **retrieved from it and read**:
+  `/api/documents/74f04198-…` returned HTTP 200, `application/pdf`,
+  1,450,902 bytes, magic `%PDF-1.3`, which rendered as one A4 landscape page
+  carrying Jagjeet's profile (Supreme Gas Ltd, reg **632741**, ID card
+  **6070192**, telephone `07512851193` with its leading zero), the reference
+  `TEST-NOT-VALID-ACCEPTANCE-02OCT2026`, a comments block stating that no
+  inspection took place, and an obviously artificial signature over the print
+  name *"TEST NOT VALID — not an attestation"*.
+
+  The earlier statement that the driver "was not called" is superseded. It was
+  called, on the pilot, and it stored and returned a document — a full round
+  trip, not an upload that nobody read back.
 
   **What that does not establish.** That the driver is *Vercel Blob*
   specifically. No screen names it: `storageStatus()` returns the driver but
@@ -572,11 +579,16 @@ the previous deployment, before the changes below.
   submission, or read the presence (not the value) of `BLOB_READ_WRITE_TOKEN`
   in the project's environment listing.
 
-  **Still unverified on the pilot:** an administrator opening that stored PDF
-  from the review screen, release of a live certificate, and agency access to
-  a released one. Release was outside the authorised scope of the 2 October
-  test, and the test document must never be the one released — it certifies
-  nothing.
+  **Still unverified on the pilot:** release of a live certificate, and agency
+  access to a released one. Release was outside the authorised scope, and the
+  test document must never be the one released — it certifies nothing, and
+  releasing it would make it visible to the agency as though it did.
+
+  Confirmed alongside the retrieval, on 4 October: the record remains
+  **unissued** (*1 WAITING FOR REVIEW*, *"the agency cannot see these"*,
+  *"nobody has been emailed"*), its history ends at `certificate.uploaded`,
+  the property's renewal still reads **21 October 2026** rather than anything
+  derived from the document, and exactly **one** document exists on the job.
 
   The earlier note here said the browser run was blocked because `next start`
   forces production and the local store refuses there. Half of that was wrong
