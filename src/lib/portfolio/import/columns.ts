@@ -6,12 +6,15 @@
  * template and forgotten in the parser, or explained one way and validated
  * another.
  *
- * **CSV only, and the label says so.** Spreadsheets arrive as .xlsx far more
- * often than as .csv, and pretending otherwise would be the wrong kind of
- * silence: every screen says CSV, the file input accepts CSV, and an .xlsx is
- * refused by name with the one-line instruction that fixes it. Reading .xlsx
- * means a parser for a zipped XML format, shared strings, number formats and
- * date serials — real work with real failure modes, and not this phase's.
+ * **CSV and .xlsx.** Spreadsheets arrive as .xlsx far more often than as .csv,
+ * so both are read — see `xlsx.ts` for the workbook reader and `workbook.ts`
+ * for the two questions a workbook raises that a CSV cannot: which sheet, and
+ * which row carries the headings. Neither is answered silently.
+ *
+ * Older `.xls`, Numbers and OpenDocument files are **not** read, and are
+ * refused by name with the instruction that fixes it. A parser producing
+ * plausible nonsense from a format it does not understand is worse than a
+ * refusal somebody can act on.
  */
 
 export type ColumnKey =

@@ -55,6 +55,20 @@ export function ImportWizard() {
     PreviewState,
     FormData
   >(previewImportAction, {});
+  /*
+    **The chosen file, held here as well as in the input.**
+
+    React resets an uncontrolled form after a server action completes, so by
+    the time the sheet question comes back the file input is empty. Asking
+    somebody to find their spreadsheet again just to say "the second tab" is
+    the kind of small cruelty that gets a feature abandoned, so the file is
+    kept and re-sent with the answer.
+
+    It is re-sent, not trusted: the server reads and re-parses the bytes from
+    scratch on every call and derives everything itself. This only saves the
+    person a trip to the file picker.
+  */
+  const [chosenFile, setChosenFile] = useState<File | null>(null);
   const [confirmed, confirmAction, confirmPending] = useActionState<
     ConfirmState,
     FormData
@@ -116,10 +130,34 @@ export function ImportWizard() {
             id="file"
             name="file"
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             required
+            onChange={(event) => setChosenFile(event.target.files?.[0] ?? null)}
             className="block w-full rounded-xl border-2 border-navy-200 bg-white px-4 py-3 text-sm text-navy-900 file:mr-4 file:rounded-lg file:border-0 file:bg-navy-100 file:px-4 file:py-2 file:text-sm file:font-bold file:text-navy-900"
           />
+
+          {/*
+            A workbook's two questions. They are rendered **inside the same
+            form** on purpose: the file input still holds the file, so
+            answering costs one click rather than finding the file again.
+          */}
+          {preview.choose && (
+            <WorkbookChoice
+              choose={preview.choose}
+              pending={previewPending}
+              disabled={chosenFile === null}
+              onAnswer={(answer) => {
+                if (!chosenFile) return;
+                const data = new FormData();
+                data.set("file", chosenFile);
+                data.set("sheetIndex", String(answer.sheetIndex));
+                if (answer.headerRow !== undefined) {
+                  data.set("headerRow", String(answer.headerRow));
+                }
+                previewAction(data);
+              }}
+            />
+          )}
 
           <button
             type="submit"
@@ -134,6 +172,14 @@ export function ImportWizard() {
           </p>
         </form>
       </section>
+
+      {(preview.valueConcernSummary || preview.skippedRows) && (
+        <ValueConcerns
+          summary={preview.valueConcernSummary}
+          concerns={preview.valueConcerns}
+          skipped={preview.skippedRows}
+        />
+      )}
 
       {preview.plan && preview.sealed && (
         <Review
@@ -860,6 +906,233 @@ function Result({ state }: { state: ConfirmState }) {
           Import another file
         </Link>
       </div>
+    </section>
+  );
+}
+
+/**
+ * The two questions a workbook asks that a CSV does not.
+ *
+ * Shown rather than answered. A sheet chosen for somebody is how last year's
+ * archive gets imported over this year, and a heading row guessed wrong puts
+ * a title line where the column names should be — both silent, both expensive.
+ *
+ * Each option carries the sheet's size and its first rows, because "Sheet1"
+ * and "Sheet2" tell nobody anything and the content does.
+ */
+function WorkbookChoice({
+  choose,
+  pending,
+  disabled,
+  onAnswer,
+}: {
+  choose: NonNullable<PreviewState["choose"]>;
+  pending: boolean;
+  disabled: boolean;
+  onAnswer: (answer: { sheetIndex: number; headerRow?: number }) => void;
+}) {
+  const askingAboutHeader = choose.reason === "header";
+  const sheet =
+    choose.sheetIndex !== undefined
+      ? choose.sheets.find((option) => option.index === choose.sheetIndex)
+      : undefined;
+
+  const [sheetIndex, setSheetIndex] = useState(
+    choose.sheetIndex ?? choose.sheets[0]?.index ?? 0,
+  );
+  const [headerRow, setHeaderRow] = useState(sheet?.headerRow ?? 0);
+
+  return (
+    <section
+      data-testid="workbook-choice"
+      className="mb-4 rounded-2xl border-2 border-flame-500 bg-flame-400/10 p-4"
+    >
+      <h3 className="text-sm font-extrabold text-navy-900">
+        {askingAboutHeader
+          ? "Which row has the column headings?"
+          : "Which sheet holds the portfolio?"}
+      </h3>
+      <p className="mt-1 text-xs text-navy-700">
+        {askingAboutHeader
+          ? "This sheet does not start with headings that are recognised, so it needs checking rather than guessing."
+          : "This workbook has more than one sheet with something in it. Nothing is read until you say which."}
+      </p>
+
+      {!askingAboutHeader && (
+        <ul className="mt-3 grid gap-2">
+          {choose.sheets.map((option) => (
+            <li key={option.index}>
+              <label className="flex cursor-pointer gap-3 rounded-xl border-2 border-navy-200 bg-white p-3">
+                <input
+                  type="radio"
+                  name="chooseSheet"
+                  value={option.index}
+                  checked={sheetIndex === option.index}
+                  onChange={() => setSheetIndex(option.index)}
+                  className="mt-1"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-navy-900">
+                    {option.name}
+                  </span>
+                  <span className="block text-xs text-navy-600">
+                    {option.rows} row{option.rows === 1 ? "" : "s"},{" "}
+                    {option.columns} column{option.columns === 1 ? "" : "s"} ·{" "}
+                    {option.headerReason}
+                  </span>
+                  {option.sample[0] && (
+                    <span className="mt-1 block truncate text-xs text-navy-500">
+                      Starts: {option.sample[0].filter(Boolean).join(" · ")}
+                    </span>
+                  )}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {askingAboutHeader && sheet && (
+        <>
+          <p className="mt-2 text-xs font-semibold text-navy-900">
+            {sheet.headerReason}
+          </p>
+          <ul className="mt-3 grid gap-2">
+            {sheet.sample.map((row, index) => (
+              <li key={index}>
+                <label className="flex cursor-pointer gap-3 rounded-xl border-2 border-navy-200 bg-white p-3">
+                  <input
+                    type="radio"
+                    name="chooseHeaderRow"
+                    value={index}
+                    checked={headerRow === index}
+                    onChange={() => setHeaderRow(index)}
+                    className="mt-1"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-bold text-navy-600">
+                      Row {index + 1}
+                    </span>
+                    <span className="block truncate text-sm text-navy-900">
+                      {row.filter(Boolean).join(" · ") || "(empty)"}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-navy-600">
+            Rows above the one you pick are skipped, and shown on the preview so
+            you can check none of them was data.
+          </p>
+        </>
+      )}
+
+      {/*
+        `type="button"`, deliberately. Submitting the surrounding form would
+        send an empty file input — React has already reset it — so this sends
+        the file the browser still holds, together with the answer.
+      */}
+      <button
+        type="button"
+        disabled={pending || disabled}
+        onClick={() =>
+          onAnswer(
+            askingAboutHeader
+              ? { sheetIndex, headerRow }
+              : { sheetIndex },
+          )
+        }
+        className="mt-3 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+      >
+        {pending
+          ? "Reading…"
+          : askingAboutHeader
+            ? "Use this row"
+            : "Use this sheet"}
+      </button>
+      {disabled && (
+        <p className="mt-2 text-xs text-navy-700">
+          Choose the file again to continue — the browser cleared it.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * What the spreadsheet had already lost before it was uploaded.
+ *
+ * **Reported, never repaired.** Excel stores `07512851193` typed into a
+ * General cell as the number 7512851193, and the zero is gone from the file.
+ * Adding one back here would be this software inventing a telephone number,
+ * which on a gas safety record is a number nobody can ring — so the screen
+ * says what happened and who can fix it.
+ */
+function ValueConcerns({
+  summary,
+  concerns,
+  skipped,
+}: {
+  summary?: string;
+  concerns?: { row: number; heading: string; message: string }[];
+  skipped?: string[][];
+}) {
+  return (
+    <section
+      data-testid="value-concerns"
+      className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-5"
+    >
+      <h2 className="text-sm font-extrabold text-navy-900">
+        What the spreadsheet had already changed
+      </h2>
+
+      {summary ? (
+        <>
+          <p className="mt-1 text-sm text-navy-700">{summary}</p>
+          <ul className="mt-3 grid gap-2">
+            {concerns?.slice(0, 8).map((concern, index) => (
+              <li
+                key={`${concern.row}-${concern.heading}-${index}`}
+                className="rounded-xl border-2 border-navy-200 bg-navy-50 px-3 py-2 text-xs text-navy-800"
+              >
+                <strong>
+                  Row {concern.row}, “{concern.heading}”
+                </strong>{" "}
+                — {concern.message}
+              </li>
+            ))}
+          </ul>
+          {concerns && concerns.length > 8 && (
+            <p className="mt-2 text-xs text-navy-600">
+              and {concerns.length - 8} more like it.
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="mt-1 text-sm text-navy-700">
+          Nothing in the file looks as though it lost a leading zero.
+        </p>
+      )}
+
+      {skipped && skipped.length > 0 && (
+        <>
+          <h3 className="mt-4 text-xs font-extrabold uppercase tracking-wide text-navy-600">
+            Rows skipped above the headings
+          </h3>
+          <ul className="mt-2 grid gap-1">
+            {skipped.slice(0, 5).map((row, index) => (
+              <li key={index} className="truncate text-xs text-navy-600">
+                {row.filter(Boolean).join(" · ")}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-navy-600">
+            These were above the heading row, so they were not imported. If one
+            of them was a property, choose a different heading row.
+          </p>
+        </>
+      )}
     </section>
   );
 }

@@ -66,7 +66,24 @@ function tidy(value: string): string {
  * Accepts commas or newlines as separators — exports use both, and a cell that
  * came from a textarea often carries the latter.
  */
-export function splitAddress(value: string): SplitResult {
+export function splitAddress(
+  value: string,
+  /**
+   * A postcode the file supplied in its own column.
+   *
+   * **Why this exists.** A great many exports carry the address as one field
+   * *and* the postcode as another — "Flat 2, 14 Ash Grove, Wolverhampton"
+   * beside "WV1 1AA". Without this, such a row was refused for having "no
+   * postcode at the end of the address", which is true and useless: the
+   * postcode was right there in the next column.
+   *
+   * It is only a fallback. A postcode found inside the address still wins,
+   * because that is the one the person typed as part of the address, and
+   * disagreeing columns are worth surfacing rather than silently resolving
+   * in favour of either.
+   */
+  knownPostcode?: string,
+): SplitResult {
   /*
     Split **before** collapsing whitespace. `tidy` turns a newline into a
     space, so tidying first would erase the very separator a textarea export
@@ -110,6 +127,14 @@ export function splitAddress(value: string): SplitResult {
         break;
       }
     }
+  }
+
+  if (!postcode && knownPostcode && looksLikePostcode(knownPostcode)) {
+    /*
+      The address has no postcode in it and the file gave one separately. The
+      remaining parts are therefore all address, and nothing is popped.
+    */
+    postcode = normalisePostcode(knownPostcode);
   }
 
   if (!postcode) {

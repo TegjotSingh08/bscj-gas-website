@@ -14,6 +14,16 @@ import {
   LIMITS,
   parseCsv,
 } from "@/lib/portfolio/import/csv";
+import { describeXlsxProblem, readWorkbook } from "@/lib/portfolio/import/xlsx";
+import {
+  describeValueConcerns,
+  gridFromSheet,
+  sheetChoiceIsObvious,
+  summariseConcerns,
+  summariseSheets,
+  type SheetSummary,
+  type WorkbookGrid,
+} from "@/lib/portfolio/import/workbook";
 import {
   buildImportPlan,
   type ImportPlan,
@@ -49,9 +59,41 @@ import type { RowValues } from "@/lib/portfolio/import/rows";
  * say is whose portfolio it is describing.
  */
 
+/**
+ * A workbook needs two decisions a CSV does not: which sheet, and which row
+ * carries the headings. Neither is taken silently — the action returns the
+ * choice, the wizard asks, and the same upload comes back with the answer.
+ */
+export type SheetChoice = {
+  index: number;
+  name: string;
+  rows: number;
+  columns: number;
+  sample: string[][];
+  headerRow: number;
+  headerConfidence: "clear" | "uncertain";
+  headerReason: string;
+};
+
 export type PreviewState = {
   /** A problem with the file as a whole. */
   error?: string;
+  /**
+   * Set when the uploaded workbook has more than one sheet with content, or
+   * when the heading row is not obvious. The wizard shows the options and
+   * posts the same file back with a decision.
+   */
+  choose?: {
+    reason: "sheet" | "header";
+    sheets: SheetChoice[];
+    /** Which sheet the header question is about, once one is chosen. */
+    sheetIndex?: number;
+  };
+  /** Values the spreadsheet itself has already damaged. Reported, never repaired. */
+  valueConcerns?: { row: number; heading: string; message: string }[];
+  valueConcernSummary?: string;
+  /** Rows above the chosen headings, so somebody can notice if they were data. */
+  skippedRows?: string[][];
   /** Column headers that could not be matched, reported rather than ignored. */
   unknownColumns?: string[];
   /** How every heading in the file was understood, for the mapping panel. */
@@ -112,7 +154,7 @@ export async function previewImportAction(
 
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) {
-    return { error: "Choose a CSV file to upload." };
+    return { error: "Choose a CSV or Excel (.xlsx) file to upload." };
   }
 
   /*
@@ -134,17 +176,88 @@ export async function previewImportAction(
     rather than a parser producing nonsense from zipped XML.
   */
   const filename = file.name.slice(0, 200);
-  if (/\.(xlsx|xls|numbers|ods)$/i.test(filename)) {
+
+  /*
+    **Formats are named, and the ones that are not supported say why.**
+
+    `.xlsx` is read here. `.xls` is the old binary format and is a different
+    parser entirely; `.numbers` and `.ods` are different formats again. Each
+    is refused with the one-line instruction that fixes it, because a parser
+    producing nonsense from a format it does not understand is worse than a
+    refusal somebody can act on.
+  */
+  if (/\.(xls|numbers|ods)$/i.test(filename)) {
     return {
       error:
-        "That is a spreadsheet, not a CSV. Open it, choose File → Save As, and pick CSV — then upload that.",
+        "That spreadsheet is not in a format this reads. Open it, choose File → Save As, and pick either Excel Workbook (.xlsx) or CSV — then upload that.",
+      filename,
     };
   }
 
-  const parsed = parseCsv(new Uint8Array(await file.arrayBuffer()));
-  if (!parsed.ok) return { error: describeCsvProblem(parsed.problem), filename };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const isWorkbook = /\.xlsx$/i.test(filename);
 
-  const { header, rows, lineNumbers } = parsed.table;
+  let header: string[];
+  let rows: string[][];
+  let lineNumbers: number[];
+  let valueGrid: WorkbookGrid | null = null;
+
+  if (isWorkbook) {
+    const workbook = readWorkbook(bytes);
+    if (!workbook.ok) {
+      return { error: describeXlsxProblem(workbook.problem), filename };
+    }
+
+    const summaries = summariseSheets(workbook.sheets);
+    const chosenSheet = chosenIndex(form.get("sheetIndex"), summaries.length);
+
+    /*
+      **Never chosen here when there is a choice.** A workbook whose second
+      tab is last year's archive is the ordinary case, and a reader that
+      picks the first sheet would import it over this year without a word.
+    */
+    if (chosenSheet === null) {
+      if (!sheetChoiceIsObvious(summaries)) {
+        return { filename, choose: { reason: "sheet", sheets: toChoices(summaries) } };
+      }
+    }
+
+    const sheetIndex = chosenSheet ?? 0;
+    const sheet = workbook.sheets[sheetIndex];
+    if (!sheet) return { error: "That sheet is no longer in the file.", filename };
+
+    const proposal = summaries[sheetIndex].proposal;
+    const chosenHeader = chosenIndex(form.get("headerRow"), sheet.rows.length);
+
+    /*
+      The heading row is proposed, not decided, and an uncertain proposal is
+      shown rather than used. "Best candidate" is a reason to look, not a
+      reason to continue.
+    */
+    if (chosenHeader === null && proposal.confidence === "uncertain") {
+      return {
+        filename,
+        choose: { reason: "header", sheets: toChoices(summaries), sheetIndex },
+      };
+    }
+
+    const headerRow = chosenHeader ?? proposal.row;
+    valueGrid = gridFromSheet(sheet, headerRow);
+    header = valueGrid.headers;
+    rows = valueGrid.rows;
+    /*
+      Line numbers are what the preview points at when a row is wrong. For a
+      workbook they are the spreadsheet's own row numbers, so "row 14" means
+      row 14 when somebody opens the file.
+    */
+    lineNumbers = rows.map((_, index) => headerRow + 2 + index);
+  } else {
+    const parsed = parseCsv(bytes);
+    if (!parsed.ok) return { error: describeCsvProblem(parsed.problem), filename };
+    header = parsed.table.header;
+    rows = parsed.table.rows;
+    lineNumbers = parsed.table.lineNumbers;
+  }
 
   /*
     Headers are matched to columns once, and anything unmatched is **reported**.
@@ -290,6 +403,15 @@ export async function previewImportAction(
     detail: { rows: plan.rows.length, counts: plan.counts },
   });
 
+  /*
+    What the spreadsheet had already lost before anybody uploaded it. Reported
+    on the preview beside the rows it affects, and never repaired: a leading
+    zero added here would be a telephone number this code invented.
+  */
+  const concerns = valueGrid
+    ? describeValueConcerns(valueGrid, resolution.byKey)
+    : [];
+
   return {
     plan,
     sealed: sealEnvelope(envelope),
@@ -298,7 +420,44 @@ export async function previewImportAction(
     resolved: resolution.columns,
     profileConfigured: configured,
     profile,
+    valueConcerns: concerns.length
+      ? concerns.slice(0, 20).map((concern) => ({
+          row: concern.row,
+          heading: concern.heading,
+          message: concern.message,
+        }))
+      : undefined,
+    valueConcernSummary: summariseConcerns(concerns) ?? undefined,
+    skippedRows: valueGrid && valueGrid.skipped.length ? valueGrid.skipped : undefined,
   };
+}
+
+/**
+ * A choice the browser sent back, as an index this can trust.
+ *
+ * Anything that is not a whole number inside the range is treated as "not
+ * chosen", which sends the question back rather than guessing — the same
+ * rule the rest of this file follows for every value a form supplies.
+ */
+function chosenIndex(value: FormDataEntryValue | null, length: number): number | null {
+  if (typeof value !== "string" || value.trim() === "") return null;
+  const index = Number(value);
+  if (!Number.isInteger(index) || index < 0 || index >= length) return null;
+  return index;
+}
+
+/** The sheet summaries, flattened for the wizard. */
+function toChoices(summaries: SheetSummary[]) {
+  return summaries.map((summary) => ({
+    index: summary.index,
+    name: summary.name,
+    rows: summary.rows,
+    columns: summary.columns,
+    sample: summary.sample,
+    headerRow: summary.proposal.row,
+    headerConfidence: summary.proposal.confidence,
+    headerReason: summary.proposal.reason,
+  }));
 }
 
 

@@ -174,7 +174,15 @@ export default async function ImportPage() {
           <div className="rounded-2xl border-2 border-navy-200 bg-white p-5">
             <h2 className="text-sm font-extrabold text-navy-900">Limits</h2>
             <ul className="mt-2 space-y-1 text-sm text-navy-700">
-              <li>CSV files only, for now.</li>
+              <li>
+                <strong>CSV or Excel (.xlsx).</strong> A workbook with several
+                sheets will ask which one to read, and will show you which row
+                it thinks the headings are on before anything is imported.
+              </li>
+              <li>
+                Older <code>.xls</code>, Numbers and OpenDocument files are not
+                read. Save them as .xlsx or CSV first.
+              </li>
               <li>Up to {LIMITS.rows} properties at a time.</li>
               <li>Up to {LIMITS.bytes / 1024 / 1024} MB per file.</li>
             </ul>

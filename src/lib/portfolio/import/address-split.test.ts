@@ -158,3 +158,44 @@ describe("it refuses rather than guesses", () => {
     assert.equal(new Set(messages).size, messages.length);
   });
 });
+
+describe("a postcode the file supplied in its own column", () => {
+  /*
+    Reproduced from a realistic export during the workbook work: one address
+    field — "Flat 2, 14 Ash Grove, Wolverhampton" — beside a separate
+    "Post code" column. Every such row was refused for having no postcode at
+    the end of the address, which was true and useless.
+  */
+  test("an address with no postcode is split using the separate column", () => {
+    const result = splitAddress("Flat 2, 14 Ash Grove, Wolverhampton", "WV1 1AA");
+    assert.ok(result.ok);
+    /* The sub-premise stays with the number, as the splitter has always done. */
+    assert.equal(result.value.houseOrName, "Flat 2, 14");
+    assert.equal(result.value.street, "Ash Grove");
+    assert.equal(result.value.town, "Wolverhampton");
+    assert.equal(result.value.postcode, "WV1 1AA");
+  });
+
+  test("a postcode inside the address still wins", () => {
+    /*
+      Two columns disagreeing is worth surfacing rather than resolving
+      silently, and the one the person typed into the address is the one the
+      address means.
+    */
+    const result = splitAddress("14 Ash Grove, Wolverhampton, WV1 1AA", "WV9 9ZZ");
+    assert.ok(result.ok);
+    assert.equal(result.value.postcode, "WV1 1AA");
+  });
+
+  test("a separate value that is not a postcode does not rescue the row", () => {
+    const result = splitAddress("Flat 2, 14 Ash Grove", "not a postcode");
+    assert.equal(result.ok, false);
+  });
+
+  test("without a separate column the refusal is unchanged", () => {
+    const result = splitAddress("Flat 2, 14 Ash Grove, Wolverhampton");
+    assert.equal(result.ok, false);
+    assert.ok(!result.ok);
+    assert.equal(result.problem, "no_postcode");
+  });
+});

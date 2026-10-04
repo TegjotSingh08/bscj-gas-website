@@ -159,7 +159,13 @@ function applyFullAddress(
     (values.postcode ?? "").trim();
   if (alreadySeparate) return { values, error: null };
 
-  const split = splitAddress(combined);
+  /*
+    The separately-supplied postcode is offered as a fallback. An export with
+    one address field and its own postcode column is an ordinary shape, and
+    refusing it for "no postcode at the end of the address" was true and
+    useless — the postcode was in the next column.
+  */
+  const split = splitAddress(combined, (values.postcode ?? "").trim() || undefined);
   if (!split.ok) {
     return {
       values,
