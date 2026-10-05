@@ -70,9 +70,11 @@ export async function resendInvitationAction(
   if (!job) return { error: "That job could not be found." };
 
   if (!INVITABLE.includes(job.lifecycleStatus)) {
+    const finished = ["completed", "cancelled"].includes(job.lifecycleStatus);
     return {
-      error:
-        "This job is finished, so there is nothing for a tenant to book. No invitation was queued.",
+      error: finished
+        ? "This job is finished, so there is nothing for a tenant to book. No invitation was queued."
+        : "An engineer is already allocated or on site, so a tenant link is no longer the way to change this appointment. No invitation was queued.",
     };
   }
 
