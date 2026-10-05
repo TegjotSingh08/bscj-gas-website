@@ -77,7 +77,7 @@ portal's "invoiced <agency>" wording; invoice VAT is fixed in code as "Not
 registered"; the agency job list shows the raw lifecycle word.
 
 ## Next action
-Owner acceptance on the pilot per `docs/DEMO_SCRIPT.md` is not part of this
+Owner acceptance on the pilot is the read-only smoke check in `docs/RELEASE_HANDOVER.md` (the demo script is **disposable-environment only**); it is not part of this
 branch. Remaining local work, if wanted: walk invoice void and a Paid invoice
 from the agency side, certificate email send, and the engineer/admin completion
 steps at 375px (`BSCJ_STUB_PROVIDERS=1 npm run browser:session`).
@@ -112,6 +112,45 @@ earlier "hard-coded assumption" framing was wrong and is corrected in the matrix
 
 **No migration, no configuration change, nothing pushed or deployed.**
 
-**Next action:** none required on this branch. Owner acceptance on the pilot
-follows the deployment order in the handover; remaining local ideas are product
+**Next action:** none required on this branch. Deployment follows
+`docs/RELEASE_HANDOVER.md`; remaining local ideas are product
 questions listed at the end of the matrix.
+
+
+---
+
+# Tenant-identity correction (5 October 2026, latest)
+
+Commit `d9154cd` made email correction work by repointing every open job to a
+newly created tenancy — which also fired when a different person moved in.
+**Replaced.** What stands now:
+
+- `updateTenancyContact` edits the same tenancy in place (prefilled form;
+  compare-and-set on `updated_at`; audit records field *names* only). Waiting
+  messages read the corrected value, so the original pending invitation goes
+  once and no second one is queued.
+- `replaceTenancy` moves nothing. Concurrent replacements of one property are
+  serialised on the property row (a deterministic test fails without it; I could
+  not reproduce an actual double-open outcome in the harness, so this is a
+  proven-necessary guard rather than a reproduced production failure).
+- A job whose tenancy has ended: outbox parks tenant messages as
+  `tenant_replaced` (never sent to the old or the new occupant), tenant
+  self-service refuses (generic message), the engineer sees a notice and no old
+  number, the certificate prefill offers no occupier, "send again" is refused,
+  the agency job page offers **Use the current tenant for this job**
+  (`reassignJobTenant`: one job, compare-and-set, old links revoked, any
+  appointment kept, not for in-progress/finished/cancelled, other agencies get
+  not-found). Vacancy leaves jobs with the old tenancy and offers no target.
+- Not changed, by design: saved certificate drafts keep what the engineer
+  typed; already-sent messages and the audit history are untouched; nothing
+  infers identity from a matching name or email.
+- Tests: `test/integration/tenant-contact.test.ts` (17, including two-backend
+  concurrency and a held-lock proof), plus unit tests for the resend guard,
+  queue state and prefill.
+- Browser (disposable): Path A (prefilled correction; the original invitation
+  went once to the corrected address; one open tenancy) and Path B
+  (replacement; banner; old door closed; admin note; engineer notice; explicit
+  reassignment; links revoked; audit).
+- Open: after reassigning, the success message disappears with the banner (the
+  job simply stops showing it); vacancy was covered by integration tests, not
+  walked in the browser.

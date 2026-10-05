@@ -19,6 +19,7 @@ Four columns, kept apart on purpose.
 | Import sends nothing, books nothing | ✔ | ✔ | — | — |
 | Work request, server-priced (CP12 £45, boiler £60, bundle £90; +£15 per appliance beyond three on the two certificate products) | ✔ | ✔ prices checked for 1 and 6 appliances; double-click → one job; keyboard-only booking | — | **Agent pricing is not agreed** |
 | Tenant self-scheduling by reference + postcode | ✔ | ✔ desktop and 375px; wrong postcode refused; double-confirm → one booking; works with no tenant on file | first tenant journey observed 21 Sep | Real calendar behaviour is live-only |
+| Correct the same tenant's details (prefilled, in place) vs replace the tenant (nothing moves; per-job reassignment; old door closed; messages parked, never sent to either occupant) | ✔ new | ✔ both paths in the browser; vacancy, concurrency, other agencies and historical tenancies in integration | — | Decide whether an import's tenant change should ever be treated as a correction (today it is a replacement, and open jobs then need reassigning) |
 | Tenant without an email: what blocks delivery, the self-service route, recovery | ✔ new | ✔ BSCJ and agency screens say why; resend refused; agency adds the email; the original invitation went once; the appointment confirmation followed | — | Policy for phone-only tenants (see owner list) |
 | Admin engineer allocation | ✔ | ✔ | — | — |
 | Engineer: start visit, connected record, profile drift update, signature, save/reopen, submit | ✔ | ✔ at 375px (JS-driven pointer strokes on the real signature pad) and desktop | connected PDF submission succeeded on the pilot | Engineer profile for each real engineer |
@@ -73,7 +74,7 @@ all four. No parallel stub framework was added.
 
 Fixed in this pass: agency invoice wording; raw status words in the property's
 job list; the only agency route to add a tenant email did not reach an open job
-(a replaced tenancy left the job pointing at the old, address-less one);
+(the first fix (repointing every open job) was too broad and is replaced by an in-place contact correction plus a per-job reassignment);
 "send again" could queue a second invitation while one was pending; the
 boiler-only job inherited CP12 screens, wording and the tenant email subject;
 a no-tenant job said "we will contact the tenant"; raw message-kind labels.
@@ -85,8 +86,9 @@ Still open (product questions, not defects):
 
 - Tenants with **no email** can only be reached by phone and the reference
   route; there is no SMS or WhatsApp sending (by design).
-- "Change tenant" **replaces** the tenancy and its form is blank, so adding
-  just an email means retyping the name and phone.
+- An import that changes a property's tenant is a **replacement**: its open
+  jobs then wait for the agency to give them over (the preview already says the
+  current tenancy is ended).
 - A job on a property with **no tenant** cannot be given an appointment by BSCJ
   in the UI; the route is the tenant (or the agency) using the reference and
   postcode at `/schedule`.

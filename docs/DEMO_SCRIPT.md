@@ -1,7 +1,11 @@
 # Demonstration script — fictional data, disposable database
 
-Nothing here touches the pilot, a real calendar, a real mailbox or a real
-customer. Everything is `.example.invalid`. Every step below was walked on
+**This script is for the disposable environment only. Do not run it on the
+pilot or any live system** — it releases certificates, issues invoices and
+sends (stub) email. It touches no real calendar, mailbox or customer, and
+everything is `.example.invalid`. The pilot's pending specimen
+`TEST-NOT-VALID-ACCEPTANCE-02OCT2026` stays unreleased; the pilot gets only the
+read-only smoke check in `docs/RELEASE_HANDOVER.md`. Every step below was walked on
 5 October 2026 through the real screens; where a step needed a workaround it
 says so.
 
@@ -66,6 +70,18 @@ Sign out between roles (button top right). The demo workbook is
 | 22 | Admin · invoice | Mark as paid (date + note). | Admin and agency both show Paid. |
 | 23 | Admin · invoice | **Void this invoice** (a reason is required), then **Raise an invoice** again on the job and issue it. | Old number stays, marked Void with its reason; the new one gets the next number; the agency lists only the live one. While one is live the job offers no second. |
 | 24 | Admin · job | Under "Send this certificate" tick one recipient, **Queue the email**, run the outbox worker. | One message with the PDF to that recipient only; their checkbox is then disabled; wording says "accepted… not proof of delivery". |
+
+### A tenant's details corrected vs a different tenant
+
+| # | Role · screen | Do | Expect |
+| --- | --- | --- | --- |
+| C1 | Agency · property | Open **Correct this tenant's details**. | Name, mobile, email are filled in. The note says it is for the *same person*. |
+| C2 | Same | Add the missing email, **Save corrections**. | "Saved. Work already booked… now use these details." No new tenancy appears in the history. A message still waiting for them goes out once at the next worker run. |
+| N1 | Agency · property | **Change tenant (someone new has moved in)**; read the note; enter a different person. | The note says booked work stays with the previous tenant until each job is given over. |
+| N2 | Agency · job booked for the old tenant | Open it. | "The tenant has changed…" with **Use the current tenant (name) for this job**. The old tenant's `/schedule` lookup now fails with the usual generic message. |
+| N3 | Admin · same job | Read the Tenant row and Messages; try **Send the tenant their link again**. | "moved out… not given to the new tenant"; the resend is refused; nothing goes to either occupant. |
+| N4 | Engineer · same job | Open it. | Notice instead of the old tenant's number. |
+| N5 | Agency · job | Click **Use the current tenant…**. | The job now belongs to the new tenant, the old links are revoked, any appointment is kept (check it with them), and a message still waiting goes to the new tenant once. |
 
 ### Tenant with no email address (agency 1, property 3 Bee Street)
 

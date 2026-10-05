@@ -1,5 +1,14 @@
 # Acceptance pack — 22 September 2026
 
+> **Read first (5 October 2026): do not release anything on the live pilot from
+> this pack.** Sections that upload, release, send or invoice a TEST document
+> were written for the earlier acceptance and describe what *was* done. The
+> pilot holds a pending specimen, `TEST-NOT-VALID-ACCEPTANCE-02OCT2026`, which
+> must stay **unreleased and untouched**. Fictional release, renewal, delivery
+> and invoice demonstrations belong in the disposable environment
+> (`docs/DEMO_SCRIPT.md`). What may be done on the pilot is the read-only smoke
+> check in `docs/RELEASE_HANDOVER.md`.
+
 > **Superseded in part, 5 October 2026 (owner-reported).** Migrations are
 > **14 of 14 applied, through `0013`**; `0010` and `0011` are **not**
 > outstanding, and the "twelve on disk, ten applied" counts below are history.
