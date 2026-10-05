@@ -34,17 +34,28 @@ The agency cannot change these; they see them on every preview.
 - [ ] Same landlord name, different people? (Never merged on name alone.)
 - [ ] Who answers questions about held rows, and how quickly?
 
+## 4b. Things the walk-through showed to ask about
+- [ ] **Tenant email addresses.** A tenant with only a phone number gets neither
+      the scheduling invitation nor the confirmation. Can the export supply tenant
+      emails, or will the agency pass the reference on by phone (the tenant then
+      uses the "Find your appointment" page with reference + postcode)?
+- [ ] **Landlord address.** The gas safety record has a landlord address box.
+      Imports carry none, and nothing stops a record being submitted without it.
+      Who supplies it?
+
 ## 5. Responsibilities
 - [ ] **Booking:** the agency requests work per property; the tenant picks the
       time; BSCJ allocates the engineer. Import books nothing and sends nothing.
 - [ ] **Documents:** a certificate is visible to the agency only after BSCJ
       reviews and releases it. Queries on a document go through the portal.
 - [ ] **Billing:** who is invoiced (agency or landlord), when, how it is paid.
+      Today an invoice is addressed to the landlord but listed in the agency's
+      portal as something BSCJ "has invoiced" the agency for — decide which is true.
 
 ## 6. Commercial details the owner must agree before real use
 None of these exist in the code; the product refuses to invent them.
 - [ ] Agency pricing (the £45 CP12 is the public price; agent pricing is not agreed).
-- [ ] VAT status and number · bank details · payment terms · invoice wording.
+- [ ] VAT status and number (invoices currently state "Not registered"; that is fixed in code and must be confirmed before a real invoice is issued) · bank details · payment terms · invoice wording.
 - [ ] CP12 renewal interval used for reminders.
 - [ ] Whether the public `/letting-agents` page is switched on (separate from
       whether an existing agency can use the portal).
