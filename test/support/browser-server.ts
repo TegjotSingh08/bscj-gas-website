@@ -174,6 +174,19 @@ export function isolatedEnvironment(): NodeJS.ProcessEnv {
     replaced for the whole process, so none of them can reach a real service.
   */
   if (process.env.BSCJ_STUB_PROVIDERS === "1") {
+    /*
+      The interceptor itself refuses to load under `NODE_ENV=production` and
+      without `BSCJ_TEST_FIXTURES=1`. This is the harness's own refusal, made
+      before anything is spawned: the stubs are for a disposable session only,
+      so a production environment, or any database other than the disposable
+      one, stops the start rather than reaching a child process.
+    */
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("BSCJ_STUB_PROVIDERS must never be used with NODE_ENV=production.");
+    }
+    if (environment.DATABASE_URL !== DISPOSABLE_URL) {
+      throw new Error("BSCJ_STUB_PROVIDERS is only for the disposable database.");
+    }
     const { privateKey } = generateKeyPairSync("rsa", {
       modulusLength: 2048,
       privateKeyEncoding: { type: "pkcs8", format: "pem" },

@@ -743,6 +743,29 @@ describe("the browser harness keeps its promises", () => {
     assert.match(String(fixed.DATABASE_URL), /127\.0\.0\.1:55433/);
   });
 
+  test("the provider stubs are opt-in, disposable-only, and refuse production", () => {
+    const keep = { stub: process.env.BSCJ_STUB_PROVIDERS, env: process.env.NODE_ENV };
+    try {
+      delete process.env.BSCJ_STUB_PROVIDERS;
+      assert.equal(isolatedEnvironment().BSCJ_TEST_FIXTURES, undefined, "off unless asked for");
+      assert.equal(isolatedEnvironment().RESEND_API_KEY, "", "providers stay absent by default");
+
+      process.env.BSCJ_STUB_PROVIDERS = "1";
+      const stubbed = isolatedEnvironment();
+      assert.equal(stubbed.BSCJ_TEST_FIXTURES, "1");
+      assert.match(String(stubbed.RESEND_API_KEY), /^fixture-/);
+      assert.match(String(stubbed.UPSTASH_REDIS_REST_URL), /\.invalid$/, "no reachable host");
+      assert.match(String(stubbed.DATABASE_URL), /127\.0\.0\.1:55433/);
+
+      (process.env as Record<string, string>).NODE_ENV = "production";
+      assert.throws(() => isolatedEnvironment(), /never be used with NODE_ENV=production/);
+    } finally {
+      if (keep.stub === undefined) delete process.env.BSCJ_STUB_PROVIDERS;
+      else process.env.BSCJ_STUB_PROVIDERS = keep.stub;
+      (process.env as Record<string, string | undefined>).NODE_ENV = keep.env;
+    }
+  });
+
   test("an inherited database name of any kind is removed, not overridden", () => {
     /*
       `DATABASE_URL_UNPOOLED` is only a comment in `.env.example`, so the
