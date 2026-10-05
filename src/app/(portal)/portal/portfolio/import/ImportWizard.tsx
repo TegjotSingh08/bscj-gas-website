@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import {
@@ -74,11 +74,30 @@ export function ImportWizard() {
     FormData
   >(confirmImportAction, {});
 
+  /*
+    The upload form sits below a long reference list, so on a phone the answer
+    to "Check my file" lands well off-screen and nothing appears to happen.
+    When a reading comes back, bring the upload section — which holds the
+    error, the mapping, the warnings and the preview that follows — into view.
+  */
+  const uploadRef = useRef<HTMLElement>(null);
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    uploadRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [preview, confirmed.error]);
+
   if (confirmed.done) return <Result state={confirmed} />;
 
   return (
     <>
-      <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+      <section
+        ref={uploadRef}
+        className="mt-4 scroll-mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5"
+      >
         <h2 className="text-sm font-extrabold text-navy-900">
           2. Upload your file
         </h2>

@@ -44,11 +44,21 @@ lint 0 errors (1 pre-existing warning, `outbox.test.ts:299`); typecheck clean;
 `test:integration` suite was **not** re-run this session (only onboarding);
 `journey.test.ts` covers the rest of the connected journey and was untouched.
 
+## Browser check (5 Oct 2026, disposable session, 375px width)
+Driven through the real screens: admin sign-in → `/admin/organisations/<id>`
+saved a profile (PC → postcode, Email → landlord email) → agency sign-in →
+uploaded `agency-b-portfolio.xlsx` → "How we read your file (8 of 8 columns
+used)", title row shown as skipped, 3 to add, no horizontal overflow.
+Obstacle found and fixed: the result appeared far below the fold (upload
+form is ~2,700px down on a phone) — the wizard now scrolls to it
+(`ImportWizard.tsx`). Not walked in a browser: confirm/reimport, the drift
+warning, sheet chooser, desktop width, and everything after import
+(booking → invoice; covered at service level only).
+
 ## Not done
-1. **Browser-driven click-through** of the whole journey (admin setup → import
-   → … → invoice) via real screens, and the **phone/desktop width review**.
-   The service-level journey is tested; the screens were not walked this
-   session. The demo script lists the steps to do this by hand.
+1. **Browser-driven click-through of the rest of the journey** (see above) and
+   a **desktop-width** review. The service-level journey is tested; the demo
+   script lists the steps to do this by hand.
 2. Wizard UI for the sheet/header chooser and failed-upload states were not
    re-driven in a browser (logic is tested through the action).
 3. Full `test:integration` run.
