@@ -96,3 +96,16 @@ describe("what is refused or reported", () => {
     assert.equal(grid.rows[1][2], "2", "cached result shown, flagged");
   });
 });
+
+describe("namespace-prefixed workbooks", () => {
+  test("elements under a prefix bound to the spreadsheet namespace are read", () => {
+    const rows = texts(load("prefixed-namespaces.xlsx").rows);
+    assert.deepEqual(rows[0], ["Address", "Postcode", ""]);
+    assert.deepEqual(rows[2], ["14 Ash Grove", "", "after"]);
+  });
+
+  test("an unrelated namespace's row/c/t elements are not data", () => {
+    const flat = texts(load("prefixed-namespaces.xlsx").rows).flat();
+    assert.ok(!flat.includes("NOT DATA"));
+  });
+});

@@ -1827,7 +1827,18 @@ up.
 
 ---
 
-## Jagjeet Singh's certificate profile — supplied, to enter once an account exists
+## Jagjeet Singh's certificate profile — entered (corrected 5 October 2026)
+
+> **Correction, owner-reported 5 October 2026.** The account **already
+> exists** (`singh.jagjeet1143@hotmail.com`) and his **engineer profile is
+> saved**. Connected certificate submission and admin retrieval **succeeded on
+> the deployed pilot**; the test document remains **unreleased** and must stay
+> so. The latest migration baseline is **14 of 14, through `0013`**. The
+> paragraphs below were written before that and are kept as history: where they
+> say the account is missing or ask for an email address, they are superseded.
+> These are owner reports, not something checked from this session.
+
+Original text, 2 October 2026:
 
 Supplied by the owner on 2 October 2026. **Not entered, not seeded and not in
 any code or fixture**, because the account does not exist yet and this was a

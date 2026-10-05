@@ -103,14 +103,17 @@ export function readWorkbook(bytes: Uint8Array): XlsxResult {
   const workbookXml = text(zip.entries.get("xl/workbook.xml"));
   if (!workbookXml) return { ok: false, problem: { kind: "not_a_workbook" } };
 
-  const relsXml = text(zip.entries.get("xl/_rels/workbook.xml.rels")) ?? "";
+  const relsXml = text(zip.entries.get("xl/_rels/workbook.xml.rels"), PACKAGE_RELATIONSHIP_NAMESPACE) ?? "";
   const targets = relationshipTargets(relsXml);
 
   const shared = sharedStrings(text(zip.entries.get("xl/sharedStrings.xml")));
   const dateStyles = dateStyleIds(text(zip.entries.get("xl/styles.xml")));
   const date1904 = /<workbookPr\b[^>]*\bdate1904\s*=\s*"(?:1|true)"/i.test(workbookXml);
 
-  const declared = sheetDeclarations(workbookXml);
+  const declared = sheetDeclarations(
+    workbookXml,
+    relationshipAttributePrefix(zip.entries.get("xl/workbook.xml")?.toString("utf8") ?? ""),
+  );
   if (declared.length === 0) return { ok: false, problem: { kind: "no_sheets" } };
 
   const sheets: Sheet[] = [];
@@ -132,11 +135,48 @@ export function readWorkbook(bytes: Uint8Array): XlsxResult {
 
 /* ---------------- The workbook's own parts ---------------- */
 
-function text(buffer: Buffer | undefined): string | null {
+function text(buffer: Buffer | undefined, namespaces: readonly string[] = SPREADSHEET_NAMESPACES): string | null {
   if (!buffer) return null;
   /* A BOM at the front of an XML part is legal and breaks a prefix match. */
   const decoded = buffer.toString("utf8");
-  return decoded.charCodeAt(0) === 0xfeff ? decoded.slice(1) : decoded;
+  return unprefix(decoded.charCodeAt(0) === 0xfeff ? decoded.slice(1) : decoded, namespaces);
+}
+
+const SPREADSHEET_NAMESPACES = [
+  "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+  "http://purl.oclc.org/ooxml/spreadsheetml/main",
+] as const;
+const PACKAGE_RELATIONSHIP_NAMESPACE = [
+  "http://schemas.openxmlformats.org/package/2006/relationships",
+] as const;
+
+/**
+ * Some writers emit `<x:row>` under `xmlns:x="…/spreadsheetml/2006/main"`
+ * instead of a default namespace. The scanners here match local names, so a
+ * part like that read as empty or "not a workbook".
+ *
+ * **Only the prefix the root element binds to the expected namespace is
+ * removed.** Elements under any other prefix — a different namespace that
+ * happens to contain a `row` or `c` — are left exactly as written and so are
+ * never matched. A part with no such prefix (the usual default-namespace
+ * file) is returned untouched. Rebinding a prefix deeper in the tree is not
+ * handled; no spreadsheet writer does it.
+ */
+function unprefix(xml: string, namespaces: readonly string[]): string {
+  const root = /<([A-Za-z_][\w.-]*:)?[A-Za-z_][\w.-]*\b([^>]*)>/.exec(xml.replace(/^<\?xml[^>]*\?>\s*/, ""));
+  if (!root) return xml;
+  for (const declaration of root[2].matchAll(/\bxmlns:([A-Za-z_][\w.-]*)\s*=\s*"([^"]*)"/g)) {
+    if (!namespaces.includes(declaration[2])) continue;
+    const prefix = declaration[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return xml.replace(new RegExp(`<(/?)${prefix}:`, "g"), "<$1");
+  }
+  return xml;
+}
+
+/** The prefix a part's root binds to the officeDocument relationships namespace (usually `r`). */
+function relationshipAttributePrefix(xml: string): string {
+  const match = /\bxmlns:([A-Za-z_][\w.-]*)\s*=\s*"http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006\/relationships"/.exec(xml);
+  return match?.[1] ?? "r";
 }
 
 type SheetDeclaration = { name: string; relationshipId: string };
@@ -149,7 +189,7 @@ type SheetDeclaration = { name: string; relationshipId: string };
  * "hidden" in somebody else's workbook often means "last year's" and the
  * person choosing should be the one to decide that, not this.
  */
-function sheetDeclarations(xml: string): SheetDeclaration[] {
+function sheetDeclarations(xml: string, relPrefix: string): SheetDeclaration[] {
   const sheets: SheetDeclaration[] = [];
   const pattern = /<sheet\b([^>]*)\/?>/g;
   let match: RegExpExecArray | null;
@@ -158,7 +198,7 @@ function sheetDeclarations(xml: string): SheetDeclaration[] {
     const attributes = match[1];
     const name = attribute(attributes, "name");
     const relationshipId =
-      attribute(attributes, "r:id") ?? attribute(attributes, "id");
+      attribute(attributes, `${relPrefix}:id`) ?? attribute(attributes, "r:id") ?? attribute(attributes, "id");
     if (name && relationshipId) {
       sheets.push({ name: decodeXml(name), relationshipId });
     }

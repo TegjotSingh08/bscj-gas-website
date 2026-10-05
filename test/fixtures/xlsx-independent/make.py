@@ -36,3 +36,16 @@ def bomb(name, parts, size):
             z.writestr("xl/worksheets/s%d.xml" % i, b"\0" * size)
 bomb("bomb-single-part.xlsx", 1, 40 * 1024 * 1024)
 bomb("bomb-total.xlsx", 5, 20 * 1024 * 1024)
+
+# Namespace-prefixed workbook (some writers emit x:/ns0: prefixes instead of a
+# default namespace). Also carries an unrelated element sharing a local name
+# ("x14:row"-style) that must NOT be read as data, and a relationships
+# namespace prefix other than "r".
+M = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+RN = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+PR = "http://schemas.openxmlformats.org/package/2006/relationships"
+with zipfile.ZipFile(os.path.join(here, "prefixed-namespaces.xlsx"), "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("[Content_Types].xml", CT)
+    z.writestr("xl/workbook.xml", '<?xml version="1.0"?><x:workbook xmlns:x="%s" xmlns:rel="%s"><x:sheets><x:sheet name="Portfolio" sheetId="1" rel:id="rId1"/></x:sheets></x:workbook>' % (M, RN))
+    z.writestr("xl/_rels/workbook.xml.rels", '<?xml version="1.0"?><p:Relationships xmlns:p="%s"><p:Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/></p:Relationships>' % PR)
+    z.writestr("xl/worksheets/sheet1.xml", '<?xml version="1.0"?><x:worksheet xmlns:x="%s" xmlns:o="urn:other"><x:sheetData><x:row r="1"><x:c r="A1" t="inlineStr"><x:is><x:t>Address</x:t></x:is></x:c><x:c r="B1" t="inlineStr"><x:is><x:t>Postcode</x:t></x:is></x:c></x:row><o:row r="2"><o:c r="A2" t="inlineStr"><o:is><o:t>NOT DATA</o:t></o:is></o:c></o:row><x:row r="3"><x:c r="A3" t="inlineStr"><x:is><x:t>14 Ash Grove</x:t></x:is></x:c><x:c r="B3" s="0"/><x:c r="C3" t="inlineStr"><x:is><x:t>after</x:t></x:is></x:c></x:row></x:sheetData></x:worksheet>' % M)

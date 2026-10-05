@@ -3,6 +3,17 @@
 Branch `v2-compliance-platform`. Update this file at each commit; resume from
 **Next action**.
 
+## Facts corrected 5 Oct 2026 (owner-reported, not checked from here)
+- Jagjeet's account exists (`singh.jagjeet1143@hotmail.com`); engineer profile saved.
+- Connected certificate submission and admin retrieval succeeded on the
+  deployed pilot; `TEST-NOT-VALID-ACCEPTANCE-02OCT2026` remains **unreleased**.
+- Migration baseline **14/14 through 0013**. 0010/0011 are **not** outstanding
+  (earlier lines in this file and the acceptance pack saying otherwise are history).
+- Missing commercial decisions (agent pricing, VAT, bank, terms, renewal
+  interval) **do not block a disposable demonstration**, which uses fictional
+  configuration. They block *real* use only. The one remaining launch blocker
+  that is not a decision is live evidence of a real agency completing the flow.
+
 ## Done
 - **P1 XLSX review (reader).** Reproduced with Python-written workbooks
   (`test/fixtures/xlsx-independent/make.py`, regenerate with `python3`):
@@ -49,9 +60,12 @@ Driven through the real screens: admin sign-in → `/admin/organisations/<id>`
 saved a profile (PC → postcode, Email → landlord email) → agency sign-in →
 uploaded `agency-b-portfolio.xlsx` → "How we read your file (8 of 8 columns
 used)", title row shown as skipped, 3 to add, no horizontal overflow.
-Obstacle found and fixed: the result appeared far below the fold (upload
-form is ~2,700px down on a phone) — the wizard now scrolls to it
-(`ImportWizard.tsx`). Not walked in a browser: confirm/reimport, the drift
+**Mobile obstacle UNRESOLVED.** The upload form is ~2,700px below the top of
+the page on a phone, under a long template reference list. A scroll-to-result
+effect was added (`ImportWizard.tsx`) but that does not fix the placement; a
+person still has to scroll that far to find the form. Fix needed: put the
+upload form first and the template reference after/collapsed. The phone flow
+is **not verified**. Not walked in a browser: confirm/reimport, the drift
 warning, sheet chooser, desktop width, and everything after import
 (booking → invoice; covered at service level only).
 
@@ -62,10 +76,19 @@ warning, sheet chooser, desktop width, and everything after import
 2. Wizard UI for the sheet/header chooser and failed-upload states were not
    re-driven in a browser (logic is tested through the action).
 3. Full `test:integration` run.
-4. Not assessed: XLSX with namespace-prefixed elements (`<x:row>`), which some
-   writers use — such a file reads as empty and says "every sheet is empty".
+4. ~~Namespace-prefixed XLSX~~ **Fixed 5 Oct 2026.** It was rejected (not silently
+   empty). `unprefix()` in `xlsx.ts` now removes only the prefix the root binds
+   to the spreadsheetml (or package-relationships) namespace; other namespaces
+   with `row`/`c`/`t` elements are never read as data. Tests use
+   `prefixed-namespaces.xlsx`. Remaining limit: a prefix rebound mid-document.
 
-## Next action
-Run `npm run browser:session`, follow `docs/DEMO_SCRIPT.md` at 375px and
-desktop width in the in-app browser, fix what obstructs, then run
-`npm run test:integration` once.
+## Next action (resume after the allowance resets, in this order)
+1. Move the upload form above the template reference on the import page (or
+   collapse the reference); re-check at 375px.
+2. `npm run browser:session`; browser-check confirm, reimport, the drift
+   warning, sheet selection (multi-sheet workbook) and a failed upload.
+3. Run the whole isolated journey at phone and desktop widths (`docs/DEMO_SCRIPT.md`);
+   fix reproduced obstacles.
+4. Run `npm run test:integration` once, no overlapping runs.
+No pushes, deployments, live mutations, or release of the pending pilot
+certificate. Do not claim readiness until step 3 is demonstrated.

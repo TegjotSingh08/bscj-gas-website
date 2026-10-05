@@ -1,5 +1,10 @@
 # Acceptance pack — 22 September 2026
 
+> **Superseded in part, 5 October 2026 (owner-reported).** Migrations are
+> **14 of 14 applied, through `0013`**; `0010` and `0011` are **not**
+> outstanding, and the "twelve on disk, ten applied" counts below are history.
+> Connected certificate submission and admin retrieval succeeded on the pilot.
+
 **Nothing in here has been pushed, deployed, migrated or sent.** Every file is
 fictional. The addresses use `.example.invalid`, which cannot receive mail.
 
