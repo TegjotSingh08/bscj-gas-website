@@ -59,8 +59,10 @@ Harness note: in the 375px emulation some tool clicks at lower page positions
 did not register (viewport reports `innerHeight` 1122 vs 812); the controls
 themselves work (a JS `.click()` submitted them). Not an app defect.
 
-## Gates (final commit)
-See "Validation" below.
+## Gates (5 Oct 2026, run once, sequentially, after the browser environment was stopped)
+`npm test` 2449/2449; `npm run typecheck` clean; `npm run lint` 0 errors (1 old
+warning, `outbox.test.ts:299`); `npm run build` OK; `npm run test:integration`
+316/316 (one process, no overlapping runs).
 
 ## Not demonstrated
 Invoice void; agency view of a *Paid* invoice; certificate email delivery; boiler
