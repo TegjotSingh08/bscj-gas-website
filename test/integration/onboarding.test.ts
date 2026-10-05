@@ -41,6 +41,7 @@ import {
 } from "../support/disposable-postgres";
 import { setDbForTesting } from "../../src/lib/db/client";
 import { seed, type Fixture } from "../support/fixtures";
+import { buildXlsx, type FixtureCell } from "../support/xlsx-fixture";
 
 const CSV_DIR = path.resolve(process.cwd(), "docs/acceptance/csv");
 
@@ -589,5 +590,126 @@ describe("two agencies on one system", () => {
     const done = await confirm(state.sealed);
     assert.ok(done.error, "the review is refused rather than reinterpreted");
     assert.match(done.error, /upload the file again/i);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A second, differently-shaped agency, through an XLSX and a saved profile
+// ---------------------------------------------------------------------------
+
+/**
+ * Agency B: one sheet, its own headings (`House / Road / City / PC /
+ * Landlord / Email / Tenant`), a spacing row inside the data, and a title row
+ * above the headings. `PC` and `Email` are not standard aliases, so without
+ * BSCJ's saved profile the import is refused for missing columns.
+ */
+function agencyBWorkbook(rows: FixtureCell[][] = []): File {
+  const bytes = buildXlsx({
+    sheets: [
+      {
+        name: "Portfolio",
+        rows: [
+          ["Fictional Agency B — portfolio export"],
+          ["House", "Road", "City", "PC", "Landlord", "Email", "Tenant", "Tenant phone"],
+          ["3", "Bee Street", "Wolverhampton", "WV7 7BB", "B Landlord", "b1@fixture.example.invalid", "T One", { inline: "07000000001" }],
+          [],
+          ["5", "Bee Street", "Wolverhampton", "WV7 7BB", "B Landlord", "b1@fixture.example.invalid", "", ""],
+          ...rows,
+        ],
+      },
+    ],
+    deflate: true,
+  });
+  return new File([bytes], "agency-b.xlsx", {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+}
+
+async function previewFile(file: File) {
+  const { previewImportAction } = await import(
+    "../../src/app/(portal)/portal/portfolio/import/actions"
+  );
+  const form = new FormData();
+  form.set("file", file);
+  return previewImportAction({}, form);
+}
+
+describe("agency B: an XLSX through BSCJ's saved profile", () => {
+  test("without the profile the headings are refused, naming what is missing", async () => {
+    const baseline = (await propertiesOf(fixture.organisationId)).length;
+    const state = await previewFile(agencyBWorkbook());
+    assert.ok(state.error);
+    assert.ok(state.missingColumns?.length, "the unmatched columns are named");
+    assert.equal(
+      (await propertiesOf(fixture.organisationId)).length,
+      baseline,
+      "a refused file writes nothing",
+    );
+  });
+
+  test("with it: preview, commit, then a reimport that changes nothing", async () => {
+    const [outbox0, jobs0] = [await count("outbound_email"), await count("job")];
+    await configureProfile(fixture.organisationId, {
+      columns: { postcode: "PC", landlordEmail: "Email" },
+    });
+
+    const first = await previewFile(agencyBWorkbook());
+    assert.ok(first.plan && first.sealed, first.error);
+    assert.equal(first.plan.counts.create, 2);
+    assert.equal(first.profileDrift, undefined, "the file matches its settings");
+    /* Source row numbers are the spreadsheet's own, spacing row included. */
+    assert.deepEqual(first.plan.rows.map((row) => row.line), [3, 5]);
+
+    const done = await confirm(first.sealed);
+    assert.equal(done.done?.created, 2);
+
+    /* Phone typed as text keeps its zero. */
+    const { rows: phones } = await conn.client.query<{ phone: string | null }>(
+      `select t.phone from tenancy t join property p on p.id = t.property_id
+        where p.agent_organisation_id = $1`,
+      [fixture.organisationId],
+    );
+    assert.deepEqual(phones.map((r) => r.phone).filter(Boolean).length, 1);
+
+    const again = await previewFile(agencyBWorkbook());
+    assert.ok(again.plan);
+    assert.equal(again.plan.counts.create, 0, "nothing is created twice");
+
+    assert.equal(await count("outbound_email"), outbox0, "importing sends nothing");
+    assert.equal(await count("job"), jobs0, "importing books nothing");
+  });
+
+  test("another agency neither sees these properties nor inherits the profile", async () => {
+    await configureProfile(fixture.organisationId, {
+      columns: { postcode: "PC", landlordEmail: "Email" },
+    });
+    const mine = await previewFile(agencyBWorkbook());
+    assert.ok(mine.sealed);
+    await confirm(mine.sealed);
+
+    sessionOrg = fixture.otherOrganisationId;
+    sessionUser = fixture.otherAgentUserId;
+    const theirs = await previewFile(agencyBWorkbook());
+    assert.ok(theirs.error, "their file is refused: they have no profile");
+    assert.equal((await propertiesOf(fixture.otherOrganisationId)).length, 0);
+  });
+
+  test("an export whose headings have moved on is flagged, not silently read", async () => {
+    await configureProfile(fixture.organisationId, {
+      columns: { postcode: "PC", landlordEmail: "Email" },
+    });
+    const bytes = buildXlsx({
+      sheets: [
+        {
+          name: "Portfolio",
+          rows: [
+            ["House", "Road", "City", "Postal code", "Landlord", "Email"],
+            ["9", "Bee Street", "Wolverhampton", "WV7 7BB", "B Landlord", "b1@fixture.example.invalid"],
+          ],
+        },
+      ],
+    });
+    const state = await previewFile(new File([bytes], "agency-b-v2.xlsx"));
+    assert.match(state.profileDrift ?? "", /“PC”/);
   });
 });

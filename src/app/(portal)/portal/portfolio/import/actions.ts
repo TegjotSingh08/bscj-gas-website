@@ -252,7 +252,8 @@ export async function previewImportAction(
       workbook they are the spreadsheet's own row numbers, so "row 14" means
       row 14 when somebody opens the file.
     */
-    lineNumbers = rows.map((_, index) => headerRow + 2 + index);
+    /* Blank spacing rows are dropped from the grid, so the number is carried, not computed. */
+    lineNumbers = valueGrid.sourceRows;
   } else {
     const parsed = parseCsv(bytes);
     if (!parsed.ok) return { error: describeCsvProblem(parsed.problem), filename };
