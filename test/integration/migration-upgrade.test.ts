@@ -89,6 +89,13 @@ const NEWEST = JOURNAL.entries[ALL_COUNT - 1];
  */
 const DEPLOYED_COUNT = 13;
 
+/**
+ * The pilot as the owner reported it on 5 October 2026: `0000`–`0013` applied
+ * (14 of 14). This is the baseline `0014` is upgraded from, and it is what the
+ * last describe in this file stages.
+ */
+const PILOT_COUNT = 14;
+
 before(async () => {
   await start();
   conn = await connect();
@@ -679,7 +686,7 @@ async function stageDeployedBaseline(): Promise<void> {
   });
 }
 
-describe("upgrading the deployed pilot from 13 to 14", () => {
+describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
   test("the baseline is what the owner reported: 13 applied, 25 tables", async () => {
     await stageDeployedBaseline();
 
@@ -721,7 +728,7 @@ describe("upgrading the deployed pilot from 13 to 14", () => {
     );
   });
 
-  test("npm run db:migrate applies 0013 and nothing else", async () => {
+  test("npm run db:migrate applies everything outstanding after 0012 (0013 and 0014)", async () => {
     await stageDeployedBaseline();
 
     const output = runOwnerMigrateCommand();
@@ -734,7 +741,7 @@ describe("upgrading the deployed pilot from 13 to 14", () => {
     );
 
     const ledger = await applied();
-    assert.equal(ledger.length, ALL_COUNT, "14 of 14 applied");
+    assert.equal(ledger.length, ALL_COUNT, `${ALL_COUNT} of ${ALL_COUNT} applied`);
 
     /* Every earlier row is exactly as it was — nothing was re-run. */
     for (const [index, row] of ledger.entries()) {
@@ -920,5 +927,168 @@ describe("upgrading the deployed pilot from 13 to 14", () => {
       "and every document is exactly as it was",
     );
     assert.deepEqual(await shape(), { tables: 25, enums: 22 });
+  });
+});
+
+
+/* ==========================================================================
+   The upgrade after that: 0013 -> 0014 (returning a record for correction)
+   --------------------------------------------------------------------------
+   The pilot is at 14 of 14. `0014` adds three nullable columns and a check to
+   `document`. Staged exactly as the pilot is, **with documents already in
+   it**, because the claim worth testing is that rows that exist today read as
+   "not returned" afterwards and that nothing is rewritten.
+   ========================================================================== */
+
+describe("upgrading the deployed pilot from 14 to 15 (0014)", () => {
+  let seeded: { documentIds: string[]; jobId: string };
+
+  test("the baseline is the owner's: 14 applied, newest is 0013's timestamp, no return columns", async () => {
+    await emptyTheDatabase();
+    await migrate(conn.db as never, {
+      migrationsFolder: stageFolder({ upTo: PILOT_COUNT }),
+    });
+
+    const ledger = await applied();
+    assert.equal(ledger.length, PILOT_COUNT);
+    assert.equal(
+      Number(ledger[ledger.length - 1].created_at),
+      1_790_900_000_000,
+      "the newest created_at is 0013's — what 0014 is compared against",
+    );
+    assert.deepEqual(await shape(), { tables: 26, enums: 22 });
+    assert.equal(
+      await count(
+        `select count(*)::text as n from information_schema.columns
+          where table_name = 'document' and column_name like 'return%'`,
+      ),
+      0,
+    );
+
+    /* Real rows, written the way the application wrote them before. */
+    const { seed } = await import("../support/fixtures");
+    const fixture = await seed(conn);
+    seeded = { documentIds: fixture.documentIds, jobId: fixture.jobId };
+    await conn.client.query(
+      `insert into certificate_draft (job_id, fields, revision, submitted_document_id, submitted_at, submission_key)
+       values ($1, '{"certNo":"X"}'::jsonb, 4, $2, now(), 'k')`,
+      [fixture.jobId, fixture.documentIds[0]],
+    );
+  });
+
+  test("0014's timestamp is strictly after the newest applied one", () => {
+    const entry = JOURNAL.entries.find((e) => e.tag === "0014_document_returned_for_correction");
+    assert.ok(entry);
+    assert.ok(entry.when > 1_790_900_000_000, `0014's when (${entry.when}) must be after 0013's`);
+    assert.equal(entry.idx, 14);
+  });
+
+  test("npm run db:migrate applies 0014 and nothing else, leaving every earlier row alone", async () => {
+    const before = await applied();
+    const output = runOwnerMigrateCommand();
+    assert.match(
+      output,
+      new RegExp(`Journal\\s+: ${ALL_COUNT} migrations, ordered, newest ${NEWEST.tag}`),
+      `the guard approved the journal; got:\n${output}`,
+    );
+
+    const after = await applied();
+    assert.equal(after.length, before.length + 1, "exactly one migration was applied");
+    for (const [index, row] of before.entries()) {
+      assert.equal(after[index].hash, row.hash, `row ${index} was not rewritten`);
+      assert.equal(after[index].created_at, row.created_at);
+    }
+    assert.equal(after[after.length - 1].hash, hashOf("0014_document_returned_for_correction"));
+    assert.equal(
+      Number(after[after.length - 1].created_at),
+      JOURNAL.entries[14].when,
+    );
+    assert.deepEqual(await shape(), { tables: 26, enums: 22 }, "no table or enum was added");
+  });
+
+  test("the columns are nullable, the old rows read as not returned, the draft is untouched", async () => {
+    const columns = await rows<{ column_name: string; data_type: string; is_nullable: string }>(
+      `select column_name, data_type, is_nullable from information_schema.columns
+        where table_schema = 'public' and table_name = 'document' and column_name like 'return%'
+        order by column_name`,
+    );
+    assert.deepEqual(
+      columns.map((c) => [c.column_name, c.data_type, c.is_nullable]),
+      [
+        ["return_reason", "text", "YES"],
+        ["returned_at", "timestamp with time zone", "YES"],
+        ["returned_by", "uuid", "YES"],
+      ],
+    );
+
+    const old = await rows<{ returned_at: unknown; returned_by: unknown; return_reason: unknown }>(
+      `select returned_at, returned_by, return_reason from document where job_id = $1`,
+      [seeded.jobId],
+    );
+    assert.equal(old.length, 2);
+    for (const row of old) assert.deepEqual(row, { returned_at: null, returned_by: null, return_reason: null });
+
+    const [draft] = await rows<{ revision: number; submitted_document_id: string }>(
+      `select revision, submitted_document_id from certificate_draft where job_id = $1`,
+      [seeded.jobId],
+    );
+    assert.equal(draft.revision, 4);
+    assert.equal(draft.submitted_document_id, seeded.documentIds[0]);
+  });
+
+  test("the check refuses a return without its reason, and accepts a whole one", async () => {
+    await assert.rejects(
+      conn.client.query(`update document set returned_at = now() where id = $1`, [seeded.documentIds[0]]),
+      /document_return_complete/,
+    );
+    await assert.rejects(
+      conn.client.query(`update document set returned_at = now(), return_reason = '   ' where id = $1`, [
+        seeded.documentIds[0],
+      ]),
+      /document_return_complete/,
+    );
+    await assert.rejects(
+      conn.client.query(`update document set return_reason = 'reason only' where id = $1`, [seeded.documentIds[0]]),
+      /document_return_complete/,
+    );
+    await conn.client.query(`update document set returned_at = now(), return_reason = 'fine' where id = $1`, [
+      seeded.documentIds[0],
+    ]);
+    // And the application's own schema can read it back.
+    const { documents } = await import("../../src/lib/db/schema");
+    const got = await (conn.db as never as {
+      select: () => { from: (t: unknown) => Promise<{ returnReason: string | null }[]> };
+    })
+      .select()
+      .from(documents);
+    assert.ok(got.some((d) => d.returnReason === "fine"));
+  });
+
+  test("a repeat run is a no-op", async () => {
+    const before = await applied();
+    runOwnerMigrateCommand();
+    const after = await applied();
+    assert.deepEqual(after, before);
+  });
+
+  test("reversing 0014 removes only the three columns; documents, drafts and the ledger of earlier migrations survive", async () => {
+    const documentsBefore = await count(`select count(*)::text as n from document`);
+    await conn.client.query(
+      readFileSync("drizzle/down/0014_document_returned_for_correction.down.sql", "utf8"),
+    );
+    assert.equal(
+      await count(
+        `select count(*)::text as n from information_schema.columns
+          where table_name = 'document' and column_name like 'return%'`,
+      ),
+      0,
+    );
+    assert.equal(await count(`select count(*)::text as n from document`), documentsBefore);
+    assert.equal(await count(`select count(*)::text as n from certificate_draft`), 1);
+    assert.deepEqual(await shape(), { tables: 26, enums: 22 });
+    // Running the reversal twice is harmless.
+    await conn.client.query(
+      readFileSync("drizzle/down/0014_document_returned_for_correction.down.sql", "utf8"),
+    );
   });
 });

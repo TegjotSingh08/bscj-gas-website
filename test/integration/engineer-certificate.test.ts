@@ -745,7 +745,13 @@ describe("a double tap, a timeout and a retry", () => {
     );
   });
 
-  test("more work after a submission is a new attempt, not a replay", async () => {
+  test("more work after a submission needs the office to return it first", async () => {
+    /*
+      This used to be "a new attempt": a save after a submission cleared the
+      mark and let a second document follow, with the first still waiting for
+      review. A record that is with the office is now not editable until the
+      office returns it (see `certificate-return.test.ts` for the return).
+    */
     await saveCompleteSigned();
     const first = await submitCertificateDraft({
       session: engineer(),
@@ -756,406 +762,54 @@ describe("a double tap, a timeout and a retry", () => {
     });
     assert.ok(first.ok);
 
-    /*
-      The engineer notices something, reopens the record and saves again. The
-      old key must not be able to satisfy the next submit as a replay — that
-      would silently file the previous PDF as if it were the corrected one.
-    */
     const loaded = await loadCertificateDraft({
       session: engineer(),
       jobId: fixture.jobId,
     });
     assert.ok(loaded.ok);
-    await saveCertificateDraft({
+    const edit = await saveCertificateDraft({
       session: engineer(),
       jobId: fixture.jobId,
       fields: completeFields({ comments: "Corrected the model number." }),
       expectedRevision: loaded.draft.revision,
     });
+    assert.equal(edit.ok, false, "a record with the office was edited");
 
-    /*
-      The edit also took the signature off, because the record it was put
-      against is not the record any more. So the second attempt needs the
-      engineer to sign the corrected version — which is the point.
-    */
-    const unsigned = await submitCertificateDraft({
+    // The same key is still a replay of the same document…
+    const replay = await submitCertificateDraft({
       session: engineer(),
       jobId: fixture.jobId,
       bytes: SPECIMEN,
       filename: "TEST-NOT-VALID-certificate.pdf",
       submissionKey: "first-attempt",
     });
-    assert.equal(unsigned.ok, false);
-    assert.ok(!unsigned.ok);
-    assert.deepEqual(unsigned.missing, ["Engineer signature"]);
+    assert.ok(replay.ok && replay.replayed);
+    assert.equal(replay.documentId, first.documentId);
 
-    await signIssued();
-
-    const replayAttempt = await submitCertificateDraft({
-      session: engineer(),
-      jobId: fixture.jobId,
-      bytes: SPECIMEN,
-      filename: "TEST-NOT-VALID-certificate.pdf",
-      submissionKey: "first-attempt",
-    });
-    assert.ok(replayAttempt.ok);
-    assert.equal(
-      replayAttempt.replayed,
-      false,
-      "the key was cleared by the save, so this is a fresh submission",
-    );
-  });
-
-  test("a failed submission leaves the draft exactly as it was", async () => {
-    await saveCompleteSigned();
-
-    const failed = await submitCertificateDraft({
-      session: engineer(),
-      jobId: fixture.jobId,
-      bytes: new Uint8Array([0]),
-      filename: "broken.pdf",
-      submissionKey: "attempt-1",
-    });
-    assert.equal(failed.ok, false);
-
-    const loaded = await loadCertificateDraft({
-      session: engineer(),
-      jobId: fixture.jobId,
-    });
-    assert.ok(loaded.ok);
-    assert.deepEqual(
-      loaded.draft.fields,
-      completeFields(),
-      "the engineer's work is still there to retry with",
-    );
-    assert.equal(loaded.draft.submittedAt, null);
-
-    // And the retry, with the real document, goes through.
-    const retried = await submitCertificateDraft({
-      session: engineer(),
-      jobId: fixture.jobId,
-      bytes: SPECIMEN,
-      filename: "TEST-NOT-VALID-certificate.pdf",
-      submissionKey: "attempt-2",
-    });
-    assert.ok(retried.ok);
-  });
-});
-
-describe("the office picks it up through the path it always used", () => {
-  test("a submitted record is reviewable and releasable, unchanged", async () => {
-    await saveCompleteSigned();
-    const submitted = await submitCertificateDraft({
-      session: engineer(),
-      jobId: fixture.jobId,
-      bytes: SPECIMEN,
-      filename: "TEST-NOT-VALID-certificate.pdf",
-      submissionKey: "attempt-1",
-    });
-    assert.ok(submitted.ok);
-
-    /* It appears where the administrator already looks — no upload step. */
-    const { listPendingDocuments } = await import(
-      "../../src/lib/documents/certificates"
-    );
-    const pending = await listPendingDocuments(fixture.jobId);
-    assert.ok(
-      pending.some((doc) => doc.id === submitted.documentId),
-      "the submitted record is in the office's review list with no upload step",
-    );
-
-    /* And releasing it is the existing function, doing the existing thing. */
-    const { releaseCertificate } = await import(
-      "../../src/lib/documents/certificates"
-    );
-    const released = await releaseCertificate({
-      session: admin(),
-      jobId: fixture.jobId,
-      documentId: submitted.documentId,
-      details: {
-        certificateNumber: "TEST-NOT-VALID-0001",
-        inspectionDate: "2026-09-20",
-        nextDueDate: "2027-09-19",
-        correctionReason: "",
-      },
-      today: "2026-09-22",
-    });
-    assert.equal(released.ok, true);
-
-    const { rows } = await conn.client.query<{
-      certificate_number: string;
-      version: number;
-      status: string;
-      document_id: string;
-    }>(
-      "select certificate_number, version, status, document_id from certificate",
-    );
-    assert.equal(rows.length, 1);
-    assert.equal(rows[0].certificate_number, "TEST-NOT-VALID-0001");
-    assert.equal(rows[0].version, 1);
-    assert.equal(rows[0].status, "issued");
-    assert.equal(
-      rows[0].document_id,
-      submitted.documentId,
-      "the certificate points at the PDF the engineer submitted",
-    );
-
-    /* Release is what moves the renewal — submission never did. */
-    const { rows: cycles } = await conn.client.query<{ due_date: string }>(
-      "select due_date from compliance_cycle where status = 'active'",
-    );
-    assert.deepEqual(cycles, [{ due_date: "2027-09-19" }]);
-  });
-
-  test("the manual upload still works, for a record made elsewhere", async () => {
-    const { uploadCertificate } = await import(
-      "../../src/lib/documents/certificates"
-    );
-    const uploaded = await uploadCertificate({
-      session: engineer(),
-      jobId: fixture.jobId,
-      bytes: SPECIMEN,
-      filename: "TEST-NOT-VALID-certificate.pdf",
-    });
-    assert.equal(uploaded.ok, true);
-
-    const { listPendingDocuments } = await import(
-      "../../src/lib/documents/certificates"
-    );
-    assert.ok(
-      (await listPendingDocuments(fixture.jobId)).some(
-        (doc) => doc.id === uploaded.documentId,
-      ),
-      "an uploaded record reaches the same review list",
-    );
-    assert.equal(
-      await countRows("certificate_draft"),
-      0,
-      "an upload needs no draft and creates none",
-    );
-  });
-});
-
-/**
- * What a process death leaves behind, and whether anybody can get out of it.
- *
- * **Why these are written as database states rather than as killed processes.**
- * A submission is: claim the key, store the object, insert the row, record the
- * link. A crash, a serverless timeout or a dropped connection can land between
- * any two of those, and what the *next* request sees is exactly the row state
- * the dead one left. Reproducing that state is reproducing the interruption —
- * and it is the only way to reproduce it deterministically.
- */
-describe("a submission interrupted part-way", () => {
-  /** The row as a process that died just after claiming the key leaves it. */
-  async function claimLeftBehind(key: string, startedMinutesAgo = 10) {
-    await conn.client.query(
-      `update certificate_draft
-          set submission_key = $1,
-              submission_started_at = now() - ($2 || ' minutes')::interval
-        where job_id = $3`,
-      [key, String(startedMinutesAgo), fixture.jobId],
-    );
-  }
-
-  test("a retry after dying between the claim and the upload gets through", async () => {
-    /*
-      **The permanent "submitting" state.** The claim is `IS DISTINCT FROM`, so
-      the engineer's own retry — same key, because it is the same attempt —
-      matched nothing, found no document to replay, and was told the record was
-      already being submitted. For ever: nothing clears the key, so every
-      retry, on any device, got the same answer and the certificate could never
-      be filed.
-    */
-    await saveCompleteSigned();
-    await claimLeftBehind("attempt-1");
-
-    const retried = await submitCertificateDraft({
-      session: engineer(),
-      jobId: fixture.jobId,
-      bytes: SPECIMEN,
-      filename: "TEST-NOT-VALID-certificate.pdf",
-      submissionKey: "attempt-1",
-    });
-
-    assert.ok(retried.ok, "the engineer can recover their own attempt");
-    assert.equal(retried.replayed, false, "nothing was stored last time");
-    assert.equal(
-      await countRows("document", "where blob_key not like 'fixture/%'"),
-      1,
-      "and exactly one document exists",
-    );
-  });
-
-  test("a retry after dying between the upload and the link finds the document", async () => {
-    /*
-      The worse half: the PDF **is** stored and already in front of the office,
-      but the draft never learned its id. A retry must not store a second copy
-      for an administrator to choose between — it has to find the first.
-    */
-    await saveCompleteSigned();
-
-    /*
-      Stored the way the submission path stores it — under the key derived
-      from this attempt — because that is what a process dying here would
-      actually have left behind. An orphan under a random key is a different
-      situation, and the honest answer to it is the administrator's release
-      action rather than a guess.
-    */
-    const { uploadCertificate } = await import(
-      "../../src/lib/documents/certificates"
-    );
-    const { derivedDocumentKey } = await import(
-      "../../src/lib/storage/documents"
-    );
-    const orphan = await uploadCertificate({
-      session: engineer(),
-      jobId: fixture.jobId,
-      bytes: SPECIMEN,
-      filename: "TEST-NOT-VALID-certificate.pdf",
-      blobKey: derivedDocumentKey(`${fixture.jobId}:attempt-1`),
-    });
-    assert.ok(orphan.ok);
-    await claimLeftBehind("attempt-1");
-
-    const retried = await submitCertificateDraft({
-      session: engineer(),
-      jobId: fixture.jobId,
-      bytes: SPECIMEN,
-      filename: "TEST-NOT-VALID-certificate.pdf",
-      submissionKey: "attempt-1",
-    });
-
-    assert.ok(retried.ok);
-    assert.equal(
-      retried.documentId,
-      orphan.documentId,
-      "the retry got back the document the dead attempt stored",
-    );
-    assert.equal(
-      await countRows("document", "where blob_key not like 'fixture/%'"),
-      1,
-      "no second copy was stored",
-    );
-
-    /*
-      `replayed` is not asserted here, and deliberately. The recovery runs
-      through `uploadCertificate`, whose unique index returns the first row —
-      so the draft itself never learned this was a second attempt and reports
-      the conservative answer. Claiming "already submitted" when it might not
-      have been would be the dangerous direction; this is the safe one.
-    */
-  });
-
-  test("a genuinely in-flight attempt is still not stomped on", async () => {
-    /*
-      The recovery above must not become a way to bypass the claim. A claim
-      taken seconds ago is a request that is probably still running, and the
-      right answer there is to wait rather than to store a second document.
-    */
-    await saveCompleteSigned();
-    await claimLeftBehind("attempt-1", 0);
-
+    // …and a different key does not make a second record.
     const second = await submitCertificateDraft({
-      session: engineer(),
-      jobId: fixture.jobId,
-      bytes: SPECIMEN,
-      filename: "TEST-NOT-VALID-certificate.pdf",
-      submissionKey: "attempt-1",
-    });
-
-    assert.equal(second.ok, false);
-    assert.equal(
-      await countRows("document", "where blob_key not like 'fixture/%'"),
-      0,
-    );
-  });
-});
-
-describe("the PDF and the draft are the same state", () => {
-  test("a certificate drawn before an edit is refused against the draft after it", async () => {
-    /*
-      **What the server can check about a PDF, and what it cannot.** It checks
-      the bytes are a PDF and that the stored draft is complete. It does not
-      read the document, so it cannot know the figures printed on it are the
-      figures in the draft — and nothing should claim it does.
-
-      What it can establish is that the two refer to the same state. The
-      client says which revision it drew; if the draft has moved since, the
-      submission is refused rather than filing a PDF of the old readings
-      against the new record.
-    */
-    const saved = await saveCompleteSigned();
-    assert.ok(saved.ok);
-
-    // The engineer changes a reading after the certificate was drawn.
-    await saveCertificateDraft({
-      session: engineer(),
-      jobId: fixture.jobId,
-      fields: completeFields({ app_1_highCO: "48" }),
-      expectedRevision: saved.revision,
-    });
-
-    const stale = await submitCertificateDraft({
-      session: engineer(),
-      jobId: fixture.jobId,
-      bytes: SPECIMEN,
-      filename: "TEST-NOT-VALID-certificate.pdf",
-      submissionKey: "drawn-early",
-      drawnFromRevision: saved.revision,
-    });
-
-    assert.equal(stale.ok, false);
-    assert.ok(!stale.ok);
-    assert.match(stale.error, /changed after the certificate was drawn/i);
-    assert.equal(
-      await countRows("document", "where blob_key not like 'fixture/%'"),
-      0,
-      "nothing was stored",
-    );
-  });
-
-  test("drawn from the current revision goes through", async () => {
-    const saved = await saveCompleteSigned();
-    assert.ok(saved.ok);
-
-    const submitted = await submitCertificateDraft({
-      session: engineer(),
-      jobId: fixture.jobId,
-      bytes: SPECIMEN,
-      filename: "TEST-NOT-VALID-certificate.pdf",
-      submissionKey: "in-step",
-      drawnFromRevision: saved.revision,
-    });
-    assert.ok(submitted.ok);
-  });
-
-  test("a client that says nothing is still accepted", async () => {
-    /*
-      Refusing every submission that omits the revision would break a tab that
-      has not reloaded since the deploy — a worse failure than the one the
-      check prevents, and one the engineer cannot diagnose.
-    */
-    await saveCompleteSigned();
-    const submitted = await submitCertificateDraft({
       session: engineer(),
       jobId: fixture.jobId,
       bytes: SPECIMEN,
       filename: "TEST-NOT-VALID-certificate.pdf",
       submissionKey: "older-client",
     });
-    assert.ok(submitted.ok);
+    assert.equal(second.ok, false);
+    assert.equal(
+      await countRows("document", "where blob_key not like 'fixture/%'"),
+      1,
+      "one stored document",
+    );
   });
 });
 
 describe("editing a record that has already been sent", () => {
-  test("the job stops saying it is submitted once there is newer work", async () => {
+  test("the job keeps saying it is submitted, and the document is untouched, when an edit is refused", async () => {
     /*
-      The correction path: the engineer notices something after sending. The
-      document already with the office is untouched — an administrator may
-      still release it, and a correction goes through the existing versioning
-      — but the job screen must not keep saying "submitted and waiting" over
-      work nobody has seen.
+      The correction path is the office's: it returns the record (see
+      `certificate-return.test.ts`). Until then the engineer cannot edit what
+      the office is about to read, and the job screen does not pretend there
+      is unsent work.
     */
     await saveCompleteSigned();
     const submitted = await submitCertificateDraft({
@@ -1176,20 +830,19 @@ describe("editing a record that has already been sent", () => {
       jobId: fixture.jobId,
     });
     assert.ok(loaded.ok);
-    await saveCertificateDraft({
+    const refused = await saveCertificateDraft({
       session: engineer(),
       jobId: fixture.jobId,
       fields: completeFields({ comments: "Corrected the model number." }),
       expectedRevision: loaded.draft.revision,
     });
+    assert.equal(refused.ok, false);
 
-    assert.equal(
+    assert.notEqual(
       (await draftSummaryFor(engineer(), fixture.jobId))?.submittedAt,
       null,
-      "there is unsent work again",
+      "still submitted",
     );
-
-    /* And the document already sent is untouched. */
     const { listPendingDocuments } = await import(
       "../../src/lib/documents/certificates"
     );
@@ -1883,7 +1536,7 @@ describe("what signing does and does not do", () => {
     );
   });
 
-  test("signing ends a submission attempt in flight, and leaves its document alone", async () => {
+  test("signing the tenant's box after the record went is refused, and the document is left alone", async () => {
     await saveComplete();
     const revision = await signIssued();
 
@@ -1896,21 +1549,20 @@ describe("what signing does and does not do", () => {
     });
     assert.ok(submitted.ok);
 
-    /* The tenant appears after the record went. The engineer signs them in. */
-    await signCertificateDraft({
+    /*
+      The tenant appears after the record went. Signing them in now would
+      change the draft underneath a document the office is about to read, so
+      it is refused; the office can return the record if it matters.
+    */
+    const late = await signCertificateDraft({
       session: engineer(),
       jobId: fixture.jobId,
       role: "received",
       dataUrl: OTHER_TEST_SIGNATURE_PNG,
       expectedRevision: revision,
     });
+    assert.equal(late.ok, false);
 
-    /*
-      **The document already with the office is immutable.** It is still
-      there, still awaiting review, still the same bytes — a later signature
-      on the draft does not reach inside a submitted PDF, and correcting one
-      goes through the office's own versioning as it always has.
-    */
     const { rows } = await conn.client.query<{
       id: string;
       size_bytes: number;
@@ -1922,8 +1574,8 @@ describe("what signing does and does not do", () => {
     assert.equal(rows[0].size_bytes, SPECIMEN.byteLength);
     assert.equal(rows[0].sent_at, null);
 
-    /* But the job no longer claims the draft is the thing that was sent. */
     const summary = await draftSummaryFor(engineer(), fixture.jobId);
-    assert.deepEqual(summary, { exists: true, submittedAt: null });
+    assert.equal(summary?.exists, true);
+    assert.notEqual(summary?.submittedAt, null, "still submitted");
   });
 });

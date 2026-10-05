@@ -11,6 +11,7 @@ import {
   activities,
   agentOrganisations,
   appUsers,
+  certificateDrafts,
   certificates,
   customers,
   documents,
@@ -33,6 +34,7 @@ import { checkPdf } from "./validate";
 import {
   canUploadCertificate,
   checkRelease,
+  checkReturnReason,
   isCertificateRecipient,
   uploadRefusal,
   type CertificateRecipient,
@@ -87,6 +89,8 @@ export type DocumentResult =
 
 const NOT_FOUND = "That job could not be found.";
 const NO_DATABASE = "The database is not available.";
+const RETURNED_REFUSAL =
+  "That record was returned to the engineer for correction, so it cannot be released. Release the corrected one when it arrives.";
 
 // ---------------------------------------------------------------------------
 // Upload
@@ -355,7 +359,11 @@ export async function releaseCertificate(input: {
   if (!job) return { ok: false, error: NOT_FOUND };
 
   const [document] = await db
-    .select({ id: documents.id, filename: documents.filename })
+    .select({
+      id: documents.id,
+      filename: documents.filename,
+      returnedAt: documents.returnedAt,
+    })
     .from(documents)
     .where(
       and(
@@ -366,6 +374,7 @@ export async function releaseCertificate(input: {
     )
     .limit(1);
   if (!document) return { ok: false, error: "That document could not be found." };
+  if (document.returnedAt) return { ok: false, error: RETURNED_REFUSAL };
 
   // Already released? Releasing the same document twice is a double submit.
   const [alreadyThis] = await db
@@ -405,7 +414,29 @@ export async function releaseCertificate(input: {
       all — a job with two `issued` certificates, or none where there was
       one, are both worse than a failed release the administrator can retry.
     */
-    const statements = [];
+    const statements = [
+      /*
+        **Serialised with a return of the same job.** Both this and
+        `returnCertificateForCorrection` open their batch by locking the job
+        row, so whichever reaches it second waits for the first to commit and
+        then runs every later statement against what the first left. Without
+        it each could read "not released" and "not returned" at once, and a
+        record the office had sent back could also be released.
+      */
+      db.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, job.id)).for("update"),
+      /*
+        The re-check, after the lock. Raises (division by zero) when the
+        document was returned in the moment since it was read above, which
+        rolls the whole batch back — nothing is superseded and nothing is
+        inserted.
+      */
+      db.select({
+        ok: sql<number>`1 / (case when exists (
+          select 1 from ${documents}
+           where ${documents.id} = ${document.id} and ${documents.returnedAt} is not null
+        ) then 0 else 1 end)`,
+      }),
+    ] as unknown[];
     if (current) {
       statements.push(
         db
@@ -442,6 +473,20 @@ export async function releaseCertificate(input: {
     const inserted = results[results.length - 1] as { id: string }[];
     certificateId = inserted[0].id;
   } catch {
+    /*
+      Why it failed, if that is knowable: a record returned a moment ago is a
+      different answer from a number that is already in use.
+    */
+    try {
+      const [again] = await db
+        .select({ returnedAt: documents.returnedAt })
+        .from(documents)
+        .where(eq(documents.id, document.id))
+        .limit(1);
+      if (again?.returnedAt) return { ok: false, error: RETURNED_REFUSAL };
+    } catch {
+      // Fall through to the general answer.
+    }
     return {
       ok: false,
       error:
@@ -528,6 +573,177 @@ export async function releaseCertificate(input: {
       applied.status === "ok" && applied.message
         ? `${released} ${applied.message}`
         : released,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Return for correction
+// ---------------------------------------------------------------------------
+
+/**
+ * Sending a record back to the engineer instead of releasing it.
+ *
+ * **What it does, in one transaction:**
+ *
+ * 1. marks the document returned, with who, when and why — the PDF, its row
+ *    and its stored bytes are untouched, so the original and its history stay;
+ * 2. if the engineer's connected draft is the record that was submitted,
+ *    **opens the draft again** — same readings, *signatures cleared*,
+ *    submission claim cleared, revision moved — so the corrected record needs
+ *    a fresh signature and a fresh submission;
+ * 3. records it on the job's timeline.
+ *
+ * **What it does not do.** It issues nothing, moves no renewal and emails
+ * nobody. The corrected record arrives as a *new* document and has to be read
+ * and released like any other.
+ *
+ * **Only a document waiting for review can be returned.** A released
+ * certificate is already a record the agency may hold; correcting that is the
+ * existing act of releasing a new version, with a reason.
+ *
+ * **Return and release cannot both win.** Both open their transaction by
+ * locking the job row, so the second to arrive sees what the first left and is
+ * refused — rather than each reading "neither has happened" and both landing.
+ */
+export async function returnCertificateForCorrection(input: {
+  session: Session;
+  jobId: string;
+  documentId: string;
+  reason: unknown;
+}): Promise<DocumentResult> {
+  const { session, jobId, documentId } = input;
+  assertCan(session.user.role, "certificate:correct");
+  if (session.scope.kind !== "all") return { ok: false, error: NOT_FOUND };
+
+  const db = getDb();
+  if (!db) return { ok: false, error: NO_DATABASE };
+  if (!UUID.test(jobId) || !UUID.test(documentId)) {
+    return { ok: false, error: NOT_FOUND };
+  }
+
+  const checked = checkReturnReason(input.reason);
+  if (!checked.ok) return { ok: false, error: checked.error };
+
+  const [job] = await db
+    .select({
+      id: jobs.id,
+      reference: jobs.reference,
+      propertyId: jobs.propertyId,
+      agentOrganisationId: jobs.agentOrganisationId,
+    })
+    .from(jobs)
+    .where(eq(jobs.id, jobId))
+    .limit(1);
+  if (!job) return { ok: false, error: NOT_FOUND };
+
+  const refusal = async (): Promise<string | null> => {
+    const [row] = await db
+      .select({
+        id: documents.id,
+        returnedAt: documents.returnedAt,
+        certificateId: certificates.id,
+      })
+      .from(documents)
+      .leftJoin(certificates, eq(certificates.documentId, documents.id))
+      .where(
+        and(
+          eq(documents.id, documentId),
+          eq(documents.jobId, jobId),
+          eq(documents.kind, "certificate"),
+        ),
+      )
+      .limit(1);
+    if (!row) return "That document could not be found.";
+    if (row.certificateId) {
+      return "That certificate has already been released. A released certificate is corrected by releasing a new version, with the reason.";
+    }
+    if (row.returnedAt) return "That record has already been returned.";
+    return null;
+  };
+
+  const before = await refusal();
+  if (before) return { ok: false, error: before };
+
+  const now = new Date();
+  try {
+    await db.batch([
+      // Serialise with a release (and another return) of this job.
+      db.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, job.id)).for("update"),
+      // Re-check under the lock; raises, and rolls everything back, if it changed.
+      db.select({
+        ok: sql<number>`1 / (case when exists (
+          select 1 from ${documents}
+           where ${documents.id} = ${documentId}
+             and ${documents.jobId} = ${job.id}
+             and ${documents.kind} = 'certificate'
+             and ${documents.returnedAt} is null
+             and not exists (select 1 from ${certificates} where ${certificates.documentId} = ${documents.id})
+        ) then 1 else 0 end)`,
+      }),
+      db
+        .update(documents)
+        .set({
+          returnedAt: now,
+          returnedBy: session.user.id,
+          returnReason: checked.reason,
+        })
+        .where(and(eq(documents.id, documentId), isNull(documents.returnedAt))),
+      /*
+        Open the draft again — only if *this* document is the one it submitted.
+        A different, later submission is somebody's current work and is left
+        alone. Fields are kept; the signatures are not, because they attested
+        to a record the office has said is wrong.
+      */
+      db
+        .update(certificateDrafts)
+        .set({
+          signatures: null,
+          revision: sql`${certificateDrafts.revision} + 1`,
+          submittedDocumentId: null,
+          submittedAt: null,
+          submissionKey: null,
+          submissionStartedAt: null,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(certificateDrafts.jobId, job.id),
+            eq(certificateDrafts.submittedDocumentId, documentId),
+          ),
+        ),
+      db.insert(activities).values({
+        jobId: job.id,
+        propertyId: job.propertyId,
+        agentOrganisationId: job.agentOrganisationId,
+        kind: "certificate.returned",
+        actor: `user:${session.user.id}`,
+        detail: { documentId, reason: checked.reason },
+      }),
+    ] as unknown as Parameters<typeof db.batch>[0]);
+  } catch {
+    const why = await refusal().catch(() => null);
+    return {
+      ok: false,
+      error:
+        why ??
+        "The record could not be returned. Nothing was changed — try again.",
+    };
+  }
+
+  await recordAudit({
+    actorUserId: session.user.id,
+    actorDescription: session.user.email,
+    kind: "certificate.returned",
+    subjectType: "document",
+    subjectId: documentId,
+    detail: { reference: job.reference },
+  });
+
+  return {
+    ok: true,
+    documentId,
+    message:
+      "Returned to the engineer. The original is kept, nothing was issued, and they will see your reason when they open the job. A corrected record will need a fresh signature and your review before it can be released.",
   };
 }
 
@@ -1071,9 +1287,105 @@ export async function listPendingDocuments(
         eq(documents.jobId, jobId),
         eq(documents.kind, "certificate"),
         isNull(certificates.id),
+        // Sent back for correction: not waiting for review any more.
+        isNull(documents.returnedAt),
       ),
     )
     .orderBy(asc(documents.uploadedAt));
+}
+
+export type ReturnedDocument = {
+  id: string;
+  filename: string;
+  sizeBytes: number;
+  uploadedAt: Date;
+  returnedAt: Date;
+  reason: string;
+  returnedByName: string | null;
+};
+
+/**
+ * Records the office sent back, oldest first. Never deleted, never released:
+ * this is the history of what was wrong and who said so.
+ */
+export async function listReturnedDocuments(
+  jobId: string,
+): Promise<ReturnedDocument[]> {
+  const db = getDb();
+  if (!db || !UUID.test(jobId)) return [];
+
+  const rows = await db
+    .select({
+      id: documents.id,
+      filename: documents.filename,
+      sizeBytes: documents.sizeBytes,
+      uploadedAt: documents.uploadedAt,
+      returnedAt: documents.returnedAt,
+      reason: documents.returnReason,
+      returnedByName: appUsers.name,
+    })
+    .from(documents)
+    .leftJoin(appUsers, eq(appUsers.id, documents.returnedBy))
+    .where(
+      and(
+        eq(documents.jobId, jobId),
+        eq(documents.kind, "certificate"),
+        sql`${documents.returnedAt} is not null`,
+      ),
+    )
+    .orderBy(asc(documents.returnedAt));
+
+  return rows.flatMap((row) =>
+    row.returnedAt && row.reason ? [{ ...row, returnedAt: row.returnedAt, reason: row.reason }] : [],
+  );
+}
+
+/**
+ * The return the engineer still has to answer, if there is one.
+ *
+ * **Derived, not stored.** A return is open while the most recent returned
+ * document has no certificate document uploaded after it — resubmitting (or
+ * uploading a replacement) is what closes it. Nothing has to remember to clear
+ * a flag, so there is no flag to get out of step.
+ */
+export async function latestOpenReturn(
+  jobId: string,
+): Promise<{ documentId: string; reason: string; returnedAt: Date } | null> {
+  const db = getDb();
+  if (!db || !UUID.test(jobId)) return null;
+
+  const [latest] = await db
+    .select({
+      id: documents.id,
+      reason: documents.returnReason,
+      returnedAt: documents.returnedAt,
+    })
+    .from(documents)
+    .where(
+      and(
+        eq(documents.jobId, jobId),
+        eq(documents.kind, "certificate"),
+        sql`${documents.returnedAt} is not null`,
+      ),
+    )
+    .orderBy(desc(documents.returnedAt))
+    .limit(1);
+  if (!latest || !latest.returnedAt || !latest.reason) return null;
+
+  const [answered] = await db
+    .select({ id: documents.id })
+    .from(documents)
+    .where(
+      and(
+        eq(documents.jobId, jobId),
+        eq(documents.kind, "certificate"),
+        sql`${documents.uploadedAt} > ${latest.returnedAt}`,
+      ),
+    )
+    .limit(1);
+  if (answered) return null;
+
+  return { documentId: latest.id, reason: latest.reason, returnedAt: latest.returnedAt };
 }
 
 /**
@@ -1089,7 +1401,13 @@ export async function countPendingReview(): Promise<number> {
       .select({ n: sql<number>`COUNT(*)` })
       .from(documents)
       .leftJoin(certificates, eq(certificates.documentId, documents.id))
-      .where(and(eq(documents.kind, "certificate"), isNull(certificates.id)));
+      .where(
+        and(
+          eq(documents.kind, "certificate"),
+          isNull(certificates.id),
+          isNull(documents.returnedAt),
+        ),
+      );
     return Number(row?.n ?? 0);
   } catch {
     return 0;

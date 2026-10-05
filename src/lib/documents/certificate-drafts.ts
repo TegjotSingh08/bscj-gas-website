@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import { certificateDrafts, jobs } from "@/lib/db/schema";
@@ -195,7 +195,14 @@ export async function loadCertificateDraft(input: {
       fields: sanitiseDraftFields(row.fields),
       revision: row.revision,
       updatedAt: row.updatedAt,
-      submittedAt: row.submittedAt,
+      /*
+        A document with the office is a submission, whatever `submitted_at`
+        says. Before saves were refused on a submitted record, a save cleared
+        that column and left the document in the review queue; such a row is
+        still *submitted* and is shown as it is — the office can return it.
+      */
+      submittedAt:
+        row.submittedAt ?? (row.submittedDocumentId ? row.updatedAt : null),
       submittedDocumentId: row.submittedDocumentId,
       /*
         Sanitised on the way out for the same reason the fields are: a mark
@@ -217,6 +224,72 @@ function emptyDraft(): CertificateDraft {
     submittedDocumentId: null,
     signatures: {},
   };
+}
+
+
+/**
+ * The condition under which a draft may be edited, as SQL.
+ *
+ * **A draft is editable only while it is not with the office and nobody is
+ * mid-way through sending it.** Both halves matter and both were missing:
+ *
+ * - `submitted_document_id is null` — once a submission has produced a
+ *   document, saving or signing is refused until the office returns it. The
+ *   old behaviour cleared `submitted_at` and left the document in the review
+ *   queue, so a second device could start rewriting a record the office was
+ *   about to release, with nothing to say so.
+ * - a submission **claim** younger than the lease blocks an edit, because the
+ *   PDF being uploaded was drawn from the revision the claim was made at. A
+ *   claim older than the lease is abandoned and does not block (the edit
+ *   clears it, exactly as before).
+ *
+ * Placed in the `UPDATE`'s own `WHERE`, so it is decided by the row at the
+ * moment of writing and not by an earlier read that another request could
+ * have outrun.
+ */
+const OPEN_FOR_EDITING = sql`(
+  ${certificateDrafts.submittedDocumentId} is null
+  and (
+    ${certificateDrafts.submissionKey} is null
+    or ${certificateDrafts.submissionStartedAt} is null
+    or ${certificateDrafts.submissionStartedAt} < now() - ${sql.raw(`interval '${SUBMISSION_LEASE_SECONDS} seconds'`)}
+  )
+)`;
+
+const SUBMITTED_REFUSAL =
+  "This record has been submitted to the office, so it cannot be changed here. If it needs correcting, the office can return it to you.";
+const SUBMITTING_REFUSAL =
+  "This record is being submitted. Wait a moment, then open the job again to see whether it arrived.";
+
+/** Why an edit was refused, from the row as it stands now. */
+async function editRefusal(
+  session: Session,
+  jobId: string,
+): Promise<
+  | { conflict: true; submitted: boolean; error: string; draft: CertificateDraft }
+  | null
+> {
+  const db = getDb();
+  if (!db) return null;
+  const [row] = await db
+    .select({
+      submittedDocumentId: certificateDrafts.submittedDocumentId,
+      submissionKey: certificateDrafts.submissionKey,
+    })
+    .from(certificateDrafts)
+    .where(eq(certificateDrafts.jobId, jobId))
+    .limit(1);
+  if (!row) return null;
+
+  const current = await loadCertificateDraft({ session, jobId });
+  const draft = current.ok ? current.draft : emptyDraft();
+  if (row.submittedDocumentId) {
+    return { conflict: true, submitted: true, error: SUBMITTED_REFUSAL, draft };
+  }
+  if (row.submissionKey) {
+    return { conflict: true, submitted: false, error: SUBMITTING_REFUSAL, draft };
+  }
+  return null;
 }
 
 export type SaveResult =
@@ -242,7 +315,14 @@ export type SaveResult =
    * able to replace the work done afterwards on a tablet, and the way to make
    * that true without losing anybody's work is to refuse and say so.
    */
-  | { ok: false; conflict: true; error: string; draft: CertificateDraft }
+  | {
+      ok: false;
+      conflict: true;
+      /** The record is with the office; only a return reopens it. */
+      submitted?: boolean;
+      error: string;
+      draft: CertificateDraft;
+    }
   | { ok: false; conflict?: false; error: string };
 
 /**
@@ -345,25 +425,19 @@ export async function saveCertificateDraft(input: {
       updatedBy: session.user.id,
       updatedAt: now,
       /*
-        Saving again after a submission starts a new attempt: the old key must
-        not be able to satisfy a later submit as a replay. The submitted
-        document itself is untouched — it is already in front of an
-        administrator and belongs to the certificate lifecycle, not to this.
+        An edit ends an abandoned submission claim (a live one refuses the
+        edit above). There is no "un-submitting" here any more: a record that
+        is with the office is not editable at all until the office returns it,
+        so this can only ever be a draft that was never submitted.
       */
       submissionKey: null,
       submissionStartedAt: null,
-      /*
-        And it is no longer *this* draft that was submitted. The document
-        already with the office is untouched — it belongs to the certificate
-        lifecycle — but the job screen must stop saying "submitted and waiting"
-        over work the office has not seen.
-      */
-      submittedAt: null,
     })
     .where(
       and(
         eq(certificateDrafts.jobId, job.id),
         eq(certificateDrafts.revision, expectedRevision),
+        OPEN_FOR_EDITING,
       ),
     )
     .returning({ revision: certificateDrafts.revision });
@@ -380,6 +454,8 @@ export async function saveCertificateDraft(input: {
 
 /** The refusal, with whatever is actually stored attached to it. */
 async function conflict(session: Session, jobId: string): Promise<SaveResult> {
+  const refused = await editRefusal(session, jobId);
+  if (refused) return { ok: false, ...refused };
   const current = await loadCertificateDraft({ session, jobId });
   return {
     ok: false,
@@ -396,7 +472,13 @@ export type SignResult =
       revision: number;
       signatures: CertificateSignatures;
     }
-  | { ok: false; conflict: true; error: string; draft: CertificateDraft }
+  | {
+      ok: false;
+      conflict: true;
+      submitted?: boolean;
+      error: string;
+      draft: CertificateDraft;
+    }
   | { ok: false; conflict?: false; error: string };
 
 /**
@@ -469,6 +551,8 @@ export async function signCertificateDraft(input: {
     };
   }
   if (row.revision !== expectedRevision) {
+    const refused = await editRefusal(session, jobId);
+    if (refused) return { ok: false, ...refused };
     const current = await loadCertificateDraft({ session, jobId });
     return {
       ok: false,
@@ -505,25 +589,25 @@ export async function signCertificateDraft(input: {
       updatedBy: session.user.id,
       updatedAt: new Date(),
       /*
-        Signing changes the record, so it ends any submission attempt in
-        flight for exactly the reasons an ordinary save does. The document
-        already with the office is untouched — it is immutable and belongs to
-        the certificate lifecycle — but this draft is no longer the one that
-        was sent.
+        Signing changes the record, so it ends an *abandoned* submission claim
+        for the same reason an ordinary save does. A live claim, or a record
+        already with the office, refuses it in the `WHERE` below.
       */
       submissionKey: null,
       submissionStartedAt: null,
-      submittedAt: null,
     })
     .where(
       and(
         eq(certificateDrafts.jobId, job.id),
         eq(certificateDrafts.revision, expectedRevision),
+        OPEN_FOR_EDITING,
       ),
     )
     .returning({ revision: certificateDrafts.revision });
 
   if (updated.length === 0) {
+    const refused = await editRefusal(session, jobId);
+    if (refused) return { ok: false, ...refused };
     const current = await loadCertificateDraft({ session, jobId });
     return {
       ok: false,
@@ -629,6 +713,19 @@ export async function submitCertificateDraft(input: {
   }
 
   /*
+    **A record that is already with the office is not submitted again** under a
+    different key — a second tab, a retry from before a page reload. The same
+    key was answered above as the replay it is.
+  */
+  if (existing.submittedDocumentId) {
+    return {
+      ok: false,
+      error:
+        "This record has already been submitted and is with the office. If it needs correcting, the office can return it to you.",
+    };
+  }
+
+  /*
     The server decides whether the record is complete, from what is stored.
     The generator checks too, so the engineer is told before a PDF is drawn —
     but a check that only runs in a browser is not a check.
@@ -696,25 +793,19 @@ export async function submitCertificateDraft(input: {
     .where(
       and(
         eq(certificateDrafts.jobId, job.id),
-        or(
-          sql`${certificateDrafts.submissionKey} is distinct from ${submissionKey}`,
-          /*
-            **Or this attempt's own claim, abandoned.** A process that dies
-            between claiming and storing leaves its key behind with no
-            document under it. The engineer's retry is the *same* key — it is
-            the same attempt — so without this it matched nothing, found
-            nothing to replay, and was told for ever that a submission was
-            already in flight. Past the lease, the attempt takes its own claim
-            back.
-          */
-          sql`(
-            ${certificateDrafts.submittedDocumentId} is null
-            and (
-              ${certificateDrafts.submissionStartedAt} is null
-              or ${certificateDrafts.submissionStartedAt} < now() - ${sql.raw(`interval '${SUBMISSION_LEASE_SECONDS} seconds'`)}
-            )
-          )`,
-        ),
+        /*
+          The same condition that lets a draft be edited: no document yet, and
+          no *live* claim by anybody — this attempt's own included. A claim
+          older than the lease is abandoned (a process that died between
+          claiming and storing leaves its key behind with nothing under it),
+          and the retry, which carries the same key, takes it back.
+
+          This used to be "a different key, or this key's own abandoned
+          claim", which let two attempts with *different* keys both claim at
+          once and both store a document. One live claim now excludes every
+          other.
+        */
+        OPEN_FOR_EDITING,
       ),
     )
     .returning({ id: certificateDrafts.id });

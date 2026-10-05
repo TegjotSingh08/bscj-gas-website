@@ -123,6 +123,8 @@ export async function PUT(
         {
           error: result.error,
           conflict: true,
+          /* The record is with the office; only a return reopens it. */
+          submitted: result.submitted === true,
           draft: {
             fields: result.draft.fields,
             revision: result.draft.revision,

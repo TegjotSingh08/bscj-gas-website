@@ -24,6 +24,7 @@
  */
 
 import {
+  check,
   index,
   integer,
   boolean,
@@ -1075,9 +1076,32 @@ export const documents = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }),
     /** The addresses it actually went to, recorded at send time. */
     sentTo: jsonb("sent_to"),
+    /**
+     * Set when the office sent this certificate document back for correction
+     * instead of releasing it.
+     *
+     * **The document is kept.** Nothing here deletes or edits the PDF, and a
+     * returned document stays readable by the office and the engineer; what
+     * changes is that it is no longer waiting for review and can never be
+     * released. The corrected record is a *new* document.
+     *
+     * Columns rather than a table because a document is returned at most once
+     * and the three facts are about that one row. The check below keeps them
+     * together: a return always carries its time and its reason.
+     */
+    returnedAt: timestamp("returned_at", { withTimezone: true }),
+    returnedBy: uuid("returned_by").references(() => appUsers.id, {
+      onDelete: "set null",
+    }),
+    returnReason: text("return_reason"),
   },
   (table) => [
     index("document_job_idx").on(table.jobId),
+    check(
+      "document_return_complete",
+      sql`(${table.returnedAt} is null and ${table.returnedBy} is null and ${table.returnReason} is null)
+        or (${table.returnedAt} is not null and ${table.returnReason} is not null and length(btrim(${table.returnReason})) > 0)`,
+    ),
     index("document_organisation_idx").on(table.agentOrganisationId),
     uniqueIndex("document_blob_key").on(table.blobKey),
   ],

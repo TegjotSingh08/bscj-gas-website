@@ -6,6 +6,7 @@ import { getBusinessIdentity } from "@/lib/settings/store";
 import { buildCp12Payload, type Cp12PrefillFacts } from "@/lib/jobs/cp12-prefill";
 import { getProfileFor } from "@/lib/engineers/profile-store";
 import { loadCertificateDraft } from "@/lib/documents/certificate-drafts";
+import { latestOpenReturn } from "@/lib/documents/certificates";
 import { canUploadCertificate } from "@/lib/documents/release";
 import { describeSignatures } from "@/lib/documents/certificate-signatures";
 
@@ -62,6 +63,8 @@ export async function GET(
   if (!job) return notFound();
 
   const identity = await getBusinessIdentity();
+  /* The office's reason, when it sent this record back and it is still open. */
+  const returned = await latestOpenReturn(loaded.job.id);
 
   const facts: Cp12PrefillFacts = {
     reference: job.reference,
@@ -122,6 +125,9 @@ export async function GET(
         */
         signatures: describeSignatures(loaded.draft.signatures),
       },
+      returned: returned
+        ? { reason: returned.reason, returnedAt: returned.returnedAt.toISOString() }
+        : null,
     },
     {
       status: 200,

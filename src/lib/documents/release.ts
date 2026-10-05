@@ -52,6 +52,39 @@ export const MAX_CERTIFICATE_NUMBER = 40;
 /** A correction has to say why. Long enough for a sentence. */
 export const MAX_CORRECTION_REASON = 500;
 
+/** A return has to say what is wrong. Long enough for a few sentences. */
+export const MIN_RETURN_REASON = 3;
+export const MAX_RETURN_REASON = 1000;
+
+export type ReturnReasonCheck =
+  | { ok: true; reason: string }
+  | { ok: false; error: string };
+
+/**
+ * What the office typed when it sent a record back.
+ *
+ * The engineer reads this on their phone and nobody else is told, so it has to
+ * be there, and it has to be about the record. Whitespace is collapsed to
+ * single spaces for the stored copy; the wording is otherwise the office's.
+ */
+export function checkReturnReason(value: unknown): ReturnReasonCheck {
+  const reason =
+    typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+  if (reason.length < MIN_RETURN_REASON) {
+    return {
+      ok: false,
+      error: "Say what needs correcting. The engineer will read this.",
+    };
+  }
+  if (reason.length > MAX_RETURN_REASON) {
+    return {
+      ok: false,
+      error: `That is longer than ${MAX_RETURN_REASON} characters.`,
+    };
+  }
+  return { ok: true, reason };
+}
+
 export type ReleaseInput = {
   certificateNumber: unknown;
   inspectionDate: unknown;
