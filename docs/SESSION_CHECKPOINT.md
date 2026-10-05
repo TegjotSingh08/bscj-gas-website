@@ -1,129 +1,81 @@
-# Session checkpoint — product-readiness pass (started 5 Oct 2026)
+# Session checkpoint — product-readiness pass (5 October 2026)
 
-Branch `v2-compliance-platform`. Update this file at each commit; resume from
-**Next action**.
+Branch `v2-compliance-platform`. Nothing pushed or deployed. Read
+`docs/READINESS_MATRIX.md` for the implemented / demonstrated / live / owner
+split, and `docs/DEMO_SCRIPT.md` for the steps.
 
-## Facts corrected 5 Oct 2026 (owner-reported, not checked from here)
-- Jagjeet's account exists (`singh.jagjeet1143@hotmail.com`); engineer profile saved.
-- Connected certificate submission and admin retrieval succeeded on the
-  deployed pilot; `TEST-NOT-VALID-ACCEPTANCE-02OCT2026` remains **unreleased**.
-- Migration baseline **14/14 through 0013**. 0010/0011 are **not** outstanding
-  (earlier lines in this file and the acceptance pack saying otherwise are history).
-- Missing commercial decisions (agent pricing, VAT, bank, terms, renewal
-  interval) **do not block a disposable demonstration**, which uses fictional
-  configuration. They block *real* use only. The one remaining launch blocker
-  that is not a decision is live evidence of a real agency completing the flow.
+## Owner-reported facts (not checked from here)
+- Jagjeet's account exists (`singh.jagjeet1143@hotmail.com`), profile saved.
+- Connected certificate submission and admin retrieval succeeded on the pilot;
+  `TEST-NOT-VALID-ACCEPTANCE-02OCT2026` remains **unreleased** and was not
+  touched.
+- Migrations 14 of 14 through `0013`. No migration was added in this pass.
+- Missing commercial decisions do not block a disposable demonstration (fictional
+  configuration is used); they block *real* use only.
 
-## Done
-- **P1 XLSX review (reader).** Reproduced with Python-written workbooks
-  (`test/fixtures/xlsx-independent/make.py`, regenerate with `python3`):
-  - styled empty `<c/>` / empty `<row/>` swallowed the next cell/row (wrong
-    value in wrong column) — fixed in `xlsx.ts`.
-  - numeric character reference > U+10FFFF threw `RangeError` (upload crash) — fixed.
-  - `date1904` workbooks read dates 4 years 1 day early — fixed.
-  - formula cells were indistinguishable from typed values; now flagged
-    (`Cell.formula/error`) and surfaced on the preview with the *spreadsheet*
-    row number. Never evaluated.
-  - total decompressed size was unbounded (512 × 32 MB) — 64 MB total cap,
-    only `xl/*.xml|rels` parts inflated, duplicate names refused, ZIP64
-    per-entry sentinels refused.
-  - Verified safe by inspection: no DOM/entity expansion (only 5 standard
-    entities), relationship targets are only archive keys (no fs / network).
-- Tests: `xlsx.independent.test.ts`; `src/lib/portfolio/import/*.test.ts` green.
+## What was done this pass
 
-## Also done (same session)
-- Address vs postcode-column conflict now **holds the row** in `auto` address
-  mode (was: separate column silently won). `combined` mode remains BSCJ's
-  deliberate override. Test that asserted the silent choice was updated.
-- Saved-profile **format-change warning** (`describeProfileDrift`, shown on the
-  preview as "does not match its saved settings"). Warns, never blocks;
-  headings only. Previously claimed in docs but not implemented — corrected.
-- Preview row numbers for workbooks ignored skipped blank rows — fixed
-  (`sourceRows`), asserted as `[3, 5]` in the integration test.
-- Handover mapping count corrected: Agency B is 6 of 8 headings matched, `PC`
-  and `Email` unmatched (docs/AGENCY_READINESS.md).
-- Agency B (second synthetic agency) XLSX: refused without profile → saved
-  profile → preview → commit → reimport (0 created) → other agency isolated →
-  no `outbound_email`/`job` rows from import. `onboarding.test.ts`, real actions
-  against disposable PostgreSQL. Demo workbook:
-  `docs/acceptance/xlsx/agency-b-portfolio.xlsx`.
-- `docs/DEMO_SCRIPT.md`, `docs/AGENCY_MEETING_CHECKLIST.md`.
+**XLSX reader** (`src/lib/portfolio/import/xlsx.ts`, `zip.ts`)
+- Rewritten on `saxes` (namespace-aware SAX; new dependency, +2 packages).
+  Elements match by namespace URI + local name, so a prefix rebound below the
+  root, a foreign `row`/`c`/`t`, and root-declared prefixes are all handled by
+  scope, not by regex. DOCTYPE entities (internal or `SYSTEM`), undeclared
+  prefixes and invalid character references fail explicitly (`malformed_xml`).
+  **The earlier "namespace rebinding unresolved" limitation is closed.**
+- Earlier fixes kept: swallowed `<c/>`/`<row/>`, 1904 dates, formula/error
+  flags, 64 MB total expansion cap, only `xl/*.xml|rels` inflated, duplicate and
+  ZIP64 entries refused, source row numbers carried through blank rows,
+  address-vs-postcode conflicts held, saved-profile drift warning.
+- Independent fixtures: `test/fixtures/xlsx-independent/make.py`.
 
-## Gates (5 Oct 2026, final commit)
-lint 0 errors (1 pre-existing warning, `outbox.test.ts:299`); typecheck clean;
-`npm test` 2441/2441; `next build` OK; `onboarding.test.ts` 21/21. The full
-`test:integration` suite was **not** re-run this session (only onboarding);
-`journey.test.ts` covers the rest of the connected journey and was untouched.
+**Import UI**: upload form first, reference in an expandable guide; no sheet
+pre-selected; chooser cards no longer overflow at 375px; refusal copy no longer
+tells agencies to map columns; "Import another file" does a full load.
 
-## Browser check (5 Oct 2026, disposable session, 375px width)
-Driven through the real screens: admin sign-in → `/admin/organisations/<id>`
-saved a profile (PC → postcode, Email → landlord email) → agency sign-in →
-uploaded `agency-b-portfolio.xlsx` → "How we read your file (8 of 8 columns
-used)", title row shown as skipped, 3 to add, no horizontal overflow.
-**Mobile import layout FIXED 5 Oct 2026 (commit 59e14f1).** The page opens with
-a short "Before you upload" card (formats/limits, template link, "books no
-work, contacts no tenant, charges nothing"), then the upload form, then the
-column guide, date rules and full limits in a native `<details>` (closed by
-default; keyboard-operable). Upload control: ~2,700px -> 478px from the top at
-375px; ~326px at desktop. Browser-verified at 375px and desktop: no horizontal
-overflow (also with the guide open); a failed upload (bad `.xlsx`) shows its
-`role=alert` message in view and moves focus to the upload/review region; the
-guide's 16 columns remain reachable. Steps renumbered 1 Upload / 2 Check /
-3 Confirm. **Still not verified in a browser:** confirm/reimport, the drift
-warning, sheet selection, a keyboard-only walk of the page, desktop review of
-later screens, and everything after import (booking -> invoice; service level
-only).
+**Journey fixes** (found by walking the screens): portal job status words;
+renewal "Source" label for a released certificate; generator banner no longer
+claims a draft can be saved before the visit starts.
 
-## Not done
-1. **Browser-driven click-through of the rest of the journey** (see above) and
-   a **desktop-width** review. The service-level journey is tested; the demo
-   script lists the steps to do this by hand.
-2. Wizard UI for the sheet/header chooser and failed-upload states were not
-   re-driven in a browser (logic is tested through the action).
-3. Full `test:integration` run.
-4. ~~Namespace-prefixed XLSX~~ **Fixed 5 Oct 2026.** It was rejected (not silently
-   empty). `unprefix()` in `xlsx.ts` now removes only the prefix the root binds
-   to the spreadsheetml (or package-relationships) namespace; other namespaces
-   with `row`/`c`/`t` elements are never read as data. Tests use
-   `prefixed-namespaces.xlsx`. **Unresolved limitation: a prefix rebound mid-document (an `xmlns:` redeclaration below the root) is not handled** and such a part could be misread or rejected. "No known writer does this" is not correct handling of arbitrary uploaded XML; closing it needs real namespace-aware parsing.
+**Harness**: `BSCJ_STUB_PROVIDERS=1 npm run browser:session` enables the existing
+in-process Google/Redis/Resend stub in the disposable session (opt-in).
 
-## Browser acceptance: Agency B confirm + reimport (5 Oct 2026, disposable)
-Real UI throughout (admin saved PC->postcode, Email->landlord email; agency
-uploaded `docs/acceptance/xlsx/agency-b-portfolio.xlsx` via a scripted
-`DataTransfer` into the real file input, clicked the real Confirm button).
-Database counts were read-only corroboration (port 55433).
+## Browser evidence (disposable DB, stubbed providers, fictional data)
+Walked through the real screens: profile save → XLSX import (single, multi-sheet,
+header chooser, drift warning, failures) → confirm → reimport (0 added) → rival
+refused → agency booking (double-click: 1 job) → tenant scheduling at desktop
+and 375px (wrong postcode refused; double-confirm: 1 booking, 1 calendar event)
+→ admin allocation → engineer on site → connected record (draft drift update,
+signature, submit; server PDF inspected) → submission issued nothing and moved no
+renewal (0 certificates, 0 cycles) → admin opened PDF (gate), released → renewal
+2027-10-04 only then → agency opened PDF (200), rival 404, anonymous 401 → invoice
+(refused without business details/billing address; issued with typed `ISSUE`;
+`BSCJ-001000`; one live invoice per job; agency sees it Outstanding with PDF) →
+invoice emails queued and "sent" via the stub → marked paid (admin view).
+Phone-width: import page, tenant flow, agency job/property/book, admin job,
+engineer job, generator (page does not overflow; the appliance table scrolls
+inside its box).
 
-| | Northgate props | Northgate customers | Rival props | tenancies | jobs | outbound_email |
-| --- | --- | --- | --- | --- | --- | --- |
-| Before | 65 | 4 | 0 | 0 | 3 | 1 |
-| After import 1 | 68 | 6 | 0 | 2 | 3 | 1 |
-| After upload 2 | 68 | 6 | 0 | 2 | 3 | 1 |
+Harness note: in the 375px emulation some tool clicks at lower page positions
+did not register (viewport reports `innerHeight` 1122 vs 812); the controls
+themselves work (a JS `.click()` submitted them). Not an app defect.
 
-- Preview 1 promised "To be added 3, decisions 0, already match 0"; result
-  screen: Added 3, Updated 0, Left alone 0, Failed 0. DB: +3 properties, +2
-  landlords (B and C — two rows sharing an email grouped), +2 tenancies.
-  Matches the preview. One `portfolio_import` row, `complete`, 3 rows.
-- Upload 2 (identical workbook): "To be added 0, already match 3"; the
-  Confirm button is **disabled** with "nothing to write". No duplicates.
-- No jobs, no outbound email from either import. Rival's portfolio unchanged (0).
-- **Defect reproduced and fixed:** "Import another file" on the result screen
-  was a same-route `<Link>`, so it did nothing — the wizard stayed on
-  "Import finished" and the upload form never came back (only a manual reload
-  did). Now a plain `<a>` (full load). Typecheck/lint clean. **The fix itself
-  was not re-exercised in the browser** (a fresh result screen needs another
-  successful import); verify it next session.
-- Not done here: drift warning, sheet chooser, desktop/phone check of the
-  result screen, keyboard-only walk.
+## Gates (final commit)
+See "Validation" below.
 
-## Next action (resume after the allowance resets)
-1. `npm run browser:session` (prints the agency id). Admin-save the profile,
-   import `agency-b-portfolio.xlsx`, confirm, then click **Import another file**
-   and check the upload form returns (verifies the fix above).
-2. On that fresh page: rename `PC` to `Postal code` in a copy of the workbook
-   to see the drift warning; upload a multi-sheet workbook for the chooser.
-3. Then the full isolated journey at phone and desktop widths
-   (`docs/DEMO_SCRIPT.md`), fixing what is reproduced.
-4. `npm run test:integration` once, no overlapping runs.
-No pushes, deployments, live mutations, or release of the pending pilot
-certificate. Namespace-rebinding limitation stays unresolved. Do not claim
-readiness until step 3 is demonstrated.
+## Not demonstrated
+Invoice void; agency view of a *Paid* invoice; certificate email delivery; boiler
+service / bundle products; engineer **completion** and admin release at phone
+width (the second record, `BSCJ-VHFWT3`, was taken only to allocation and the
+engineer's job/generator screens); a keyboard-only walk beyond the import page.
+
+## Open product questions (details in the matrix)
+Tenants without an email get no invitation/confirmation; a record can be
+submitted with a blank landlord address; invoice payer (landlord) vs the agency
+portal's "invoiced <agency>" wording; invoice VAT is fixed in code as "Not
+registered"; the agency job list shows the raw lifecycle word.
+
+## Next action
+Owner acceptance on the pilot per `docs/DEMO_SCRIPT.md` is not part of this
+branch. Remaining local work, if wanted: walk invoice void and a Paid invoice
+from the agency side, certificate email send, and the engineer/admin completion
+steps at 375px (`BSCJ_STUB_PROVIDERS=1 npm run browser:session`).
