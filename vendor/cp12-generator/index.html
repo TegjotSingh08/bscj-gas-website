@@ -2556,8 +2556,8 @@ async function connectedBoot(){
 
   if(!data.job.canSubmit){
     showImportReport('bad','This job is not ready for a certificate',
-      '<p>Start the visit on the job screen first. You can still fill this in and ' +
-      'save it as a draft.</p>');
+      '<p>Start the visit on the job screen first. Nothing can be saved or submitted ' +
+      'until you have; anything typed here before then is lost if you leave.</p>');
   }
 
   if(changed.length){
