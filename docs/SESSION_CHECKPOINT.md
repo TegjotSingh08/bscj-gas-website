@@ -154,3 +154,7 @@ newly created tenancy — which also fired when a different person moved in.
 - Open: after reassigning, the success message disappears with the banner (the
   job simply stops showing it); vacancy was covered by integration tests, not
   walked in the browser.
+
+**Gates for this correction (run once, after the disposable services were
+stopped):** `npm test` 2467/2467; typecheck clean; lint 0 errors (1 old
+warning); build OK; `npm run test:integration` 337/337.
