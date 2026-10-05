@@ -75,6 +75,8 @@ function label(kind: string): string {
   if (kind === "tenant-scheduling-invitation") return "Invitation to book";
   if (kind === "tenant-appointment-confirmation") return "Appointment confirmation";
   if (kind === "late-booking-exception") return "Late-booking alert";
+  if (kind === "certificate-release") return "Gas safety record email";
+  if (kind === "invoice-issue") return "Invoice email";
   return kind;
 }
 
@@ -82,6 +84,7 @@ function who(recipient: string): string {
   if (recipient === "tenant") return "tenant";
   if (recipient === "agent") return "agency";
   if (recipient === "bscj") return "BSCJ";
+  if (recipient === "customer") return "customer";
   return recipient;
 }
 

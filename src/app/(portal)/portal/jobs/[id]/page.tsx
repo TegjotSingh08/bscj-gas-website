@@ -62,7 +62,12 @@ export default async function AgencyJobPage({
   const certificates = await listAgencyJobCertificates(organisationId, id);
 
   const { job, property, landlord, priceSnapshot, invitation, tenantEmailMissing } = found;
-  const status = describeCustomerStatus(job.lifecycleStatus, Boolean(invitation), tenantEmailMissing);
+  const status = describeCustomerStatus(
+    job.lifecycleStatus,
+    /* "We will contact the tenant" is only true when there is one. */
+    Boolean(invitation) && Boolean(job.tenancyId),
+    tenantEmailMissing,
+  );
   const product = productFor(job.productId);
 
   /*
