@@ -979,8 +979,14 @@ function WorkbookChoice({
       ? choose.sheets.find((option) => option.index === choose.sheetIndex)
       : undefined;
 
-  const [sheetIndex, setSheetIndex] = useState(
-    choose.sheetIndex ?? choose.sheets[0]?.index ?? 0,
+  /*
+    **No sheet is pre-selected.** The first tab is as often last year's archive
+    as this year's portfolio, and a default that one click accepts is a choice
+    made for somebody. When the question is the heading row the sheet is
+    already known and this holds it.
+  */
+  const [sheetIndex, setSheetIndex] = useState<number | null>(
+    choose.sheetIndex ?? null,
   );
   const [headerRow, setHeaderRow] = useState(sheet?.headerRow ?? 0);
 
@@ -1077,14 +1083,13 @@ function WorkbookChoice({
       */}
       <button
         type="button"
-        disabled={pending || disabled}
-        onClick={() =>
+        disabled={pending || disabled || sheetIndex === null}
+        onClick={() => {
+          if (sheetIndex === null) return;
           onAnswer(
-            askingAboutHeader
-              ? { sheetIndex, headerRow }
-              : { sheetIndex },
-          )
-        }
+            askingAboutHeader ? { sheetIndex, headerRow } : { sheetIndex },
+          );
+        }}
         className="mt-3 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
       >
         {pending
@@ -1093,6 +1098,9 @@ function WorkbookChoice({
             ? "Use this row"
             : "Use this sheet"}
       </button>
+      {!disabled && sheetIndex === null && (
+        <p className="mt-2 text-xs text-navy-700">Pick a sheet to continue.</p>
+      )}
       {disabled && (
         <p className="mt-2 text-xs text-navy-700">
           Choose the file again to continue — the browser cleared it.

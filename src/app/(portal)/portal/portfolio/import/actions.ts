@@ -320,8 +320,8 @@ export async function previewImportAction(
     return {
       error:
         resolution.duplicated.length > 0
-          ? "Two columns in that file mean the same thing. Map one of them to something else, or remove it."
-          : "That file is missing information the import needs. Map the columns below, or download the template and use its headings.",
+          ? "Two columns in that file mean the same thing. Remove one of them from the file, or ask BSCJ to set up your headings so they are read differently."
+          : "That file is missing information the import needs. Ask BSCJ to set up how your columns are read (you do not need to change your file), or download the template and use its headings.",
       missingColumns: missingColumns.length ? missingColumns : undefined,
       duplicatedColumns: resolution.duplicated.length
         ? resolution.duplicated.map(
