@@ -74,6 +74,15 @@ export type Cell = {
   /** What the cell means, as text. Never invented, never padded. */
   text: string;
   kind: CellKind;
+  /**
+   * The cell holds a formula. **It is never evaluated.** `text` is whatever
+   * the saving application cached beside it — possibly stale, possibly empty
+   * if the file was written by something that does not calculate — so a
+   * formula cell is reported rather than trusted.
+   */
+  formula?: true;
+  /** The cell holds a spreadsheet error such as `#N/A`; `text` is that code. */
+  error?: true;
 };
 
 export type Sheet = {
@@ -99,6 +108,7 @@ export function readWorkbook(bytes: Uint8Array): XlsxResult {
 
   const shared = sharedStrings(text(zip.entries.get("xl/sharedStrings.xml")));
   const dateStyles = dateStyleIds(text(zip.entries.get("xl/styles.xml")));
+  const date1904 = /<workbookPr\b[^>]*\bdate1904\s*=\s*"(?:1|true)"/i.test(workbookXml);
 
   const declared = sheetDeclarations(workbookXml);
   if (declared.length === 0) return { ok: false, problem: { kind: "no_sheets" } };
@@ -111,7 +121,7 @@ export function readWorkbook(bytes: Uint8Array): XlsxResult {
     const xml = path ? text(zip.entries.get(path)) : null;
     if (!xml) continue;
 
-    const parsed = readSheet(xml, sheet.name, shared, dateStyles);
+    const parsed = readSheet(xml, sheet.name, shared, dateStyles, date1904);
     if (!parsed.ok) return parsed;
     if (parsed.sheet.rows.length > 0) sheets.push(parsed.sheet);
   }
@@ -171,10 +181,23 @@ function relationshipTargets(xml: string): Map<string, string> {
 
 /** Relationship targets are relative to `xl/`, and may say so explicitly. */
 function resolveTarget(target: string): string {
+  /*
+    Resolved only ever as a key into the archive's own entries — it is never
+    a filesystem path or a URL, so `..` and `http://` targets simply find
+    nothing. Dot segments are still collapsed so a legitimate `../xl/…` works.
+  */
   const cleaned = target.replace(/^\.\//, "");
-  if (cleaned.startsWith("/")) return cleaned.slice(1);
-  if (cleaned.startsWith("xl/")) return cleaned;
-  return `xl/${cleaned}`;
+  const joined = cleaned.startsWith("/")
+    ? cleaned.slice(1)
+    : cleaned.startsWith("xl/")
+      ? cleaned
+      : `xl/${cleaned}`;
+  const parts: string[] = [];
+  for (const part of joined.split("/")) {
+    if (part === "..") parts.pop();
+    else if (part !== "." && part !== "") parts.push(part);
+  }
+  return parts.join("/");
 }
 
 /**
@@ -191,7 +214,8 @@ function sharedStrings(xml: string | null): string[] {
   const items = xml.split(/<si\b[^>]*>/).slice(1);
 
   for (const item of items) {
-    const body = item.split("</si>")[0] ?? "";
+    /* Phonetic guides (`<rPh>`) are annotations, not part of the text. */
+    const body = (item.split("</si>")[0] ?? "").replace(/<rPh\b[\s\S]*?<\/rPh>/g, "");
     let value = "";
     const runs = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
     let run: RegExpExecArray | null;
@@ -268,15 +292,22 @@ function readSheet(
   name: string,
   shared: string[],
   dateStyles: Set<number>,
+  date1904: boolean,
 ): SheetResult {
   const rows: Cell[][] = [];
   const data = xml.split("<sheetData")[1]?.split("</sheetData>")[0] ?? "";
 
-  const rowPattern = /<row\b([^>]*)>([\s\S]*?)<\/row>|<row\b([^>]*)\/>/g;
+  /*
+    A self-closing element must be matched as one. `[^>]*` followed by `>`
+    also matches `<row r="3"/>` (the slash lands inside the attributes) and
+    then runs on to the *next* `</row>`, swallowing a whole row. Excel writes
+    exactly that for styled empty rows and cells.
+  */
+  const rowPattern = /<row\b((?:[^>"]|"[^"]*")*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
   let rowMatch: RegExpExecArray | null;
 
   while ((rowMatch = rowPattern.exec(data)) !== null) {
-    const attributes = rowMatch[1] ?? rowMatch[3] ?? "";
+    const attributes = rowMatch[1] ?? "";
     const body = rowMatch[2] ?? "";
 
     /*
@@ -297,11 +328,11 @@ function readSheet(
     }
 
     const cells: Cell[] = [];
-    const cellPattern = /<c\b([^>]*)>([\s\S]*?)<\/c>|<c\b([^>]*)\/>/g;
+    const cellPattern = /<c\b((?:[^>"]|"[^"]*")*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
     let cellMatch: RegExpExecArray | null;
 
     while ((cellMatch = cellPattern.exec(body)) !== null) {
-      const cellAttributes = cellMatch[1] ?? cellMatch[3] ?? "";
+      const cellAttributes = cellMatch[1] ?? "";
       const cellBody = cellMatch[2] ?? "";
 
       const reference = attribute(cellAttributes, "r");
@@ -313,7 +344,7 @@ function readSheet(
         };
       }
 
-      const cell = readCell(cellAttributes, cellBody, shared, dateStyles);
+      const cell = readCell(cellAttributes, cellBody, shared, dateStyles, date1904);
       if (cell.text.length > XLSX_LIMITS.cell) {
         return {
           ok: false,
@@ -350,6 +381,20 @@ function readCell(
   body: string,
   shared: string[],
   dateStyles: Set<number>,
+  date1904: boolean,
+): Cell {
+  const cell = readCellValue(attributes, body, shared, dateStyles, date1904);
+  if (/<f\b/.test(body)) cell.formula = true;
+  if ((attribute(attributes, "t") ?? "") === "e") cell.error = true;
+  return cell;
+}
+
+function readCellValue(
+  attributes: string,
+  body: string,
+  shared: string[],
+  dateStyles: Set<number>,
+  date1904: boolean,
 ): Cell {
   const type = attribute(attributes, "t") ?? "n";
   const style = Number(attribute(attributes, "s"));
@@ -383,7 +428,7 @@ function readCell(
   if (!Number.isFinite(numeric)) return { text: value.trim(), kind: "text" };
 
   if (Number.isInteger(style) && dateStyles.has(style)) {
-    const iso = serialToIsoDate(numeric);
+    const iso = serialToIsoDate(date1904 ? numeric + 1462 : numeric);
     if (iso) return { text: iso, kind: "date" };
   }
 
@@ -451,12 +496,26 @@ function decodeXml(value: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) =>
-      String.fromCodePoint(parseInt(code, 16)),
-    )
+    .replace(/&#(\d+);/g, (_, code: string) => codePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => codePoint(parseInt(code, 16)))
     /* Last, or an escaped ampersand would be decoded twice. */
     .replace(/&amp;/g, "&");
+}
+
+/**
+ * A character reference as a character — or nothing, if it is not one.
+ *
+ * `String.fromCodePoint` throws on anything above U+10FFFF, and a control
+ * character or surrogate has no business in a cell. The file is untrusted:
+ * a bad reference is dropped, never allowed to turn an upload into a crash.
+ */
+function codePoint(code: number): string {
+  const allowed =
+    Number.isInteger(code) &&
+    code <= 0x10ffff &&
+    (code >= 0x20 || code === 9 || code === 10 || code === 13) &&
+    !(code >= 0xd800 && code <= 0xdfff);
+  return allowed ? String.fromCodePoint(code) : "";
 }
 
 function isBlankRow(row: Cell[]): boolean {

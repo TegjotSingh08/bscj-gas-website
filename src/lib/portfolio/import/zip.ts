@@ -35,6 +35,11 @@ export const ZIP_LIMITS = {
    * and against the real output afterwards.
    */
   partBytes: 32 * 1024 * 1024,
+  /**
+   * Everything decompressed, summed. The per-part cap alone allows 512 × 32 MB;
+   * this is the bound on what one upload can make the server hold.
+   */
+  totalBytes: 64 * 1024 * 1024,
   /** Entries in the archive. A workbook has tens, not thousands. */
   entries: 512,
 } as const;
@@ -95,6 +100,7 @@ export function readZip(bytes: Uint8Array): ZipResult {
   }
 
   const entries = new Map<string, Buffer>();
+  let expanded = 0;
   let cursor = directoryOffset;
 
   for (let index = 0; index < entryCount; index += 1) {
@@ -122,6 +128,9 @@ export function readZip(bytes: Uint8Array): ZipResult {
     if (method !== 0 && method !== 8) {
       return { ok: false, problem: { kind: "unsupported_compression", method } };
     }
+    if (compressedSize === 0xffffffff || uncompressedSize === 0xffffffff) {
+      return { ok: false, problem: { kind: "zip64" } };
+    }
     if (uncompressedSize > ZIP_LIMITS.partBytes) {
       return { ok: false, problem: { kind: "part_too_large", name } };
     }
@@ -132,7 +141,7 @@ export function readZip(bytes: Uint8Array): ZipResult {
       has no use for, and the cheapest way not to mishandle them is not to
       read them.
     */
-    if (!name.endsWith("/")) {
+    if (!name.endsWith("/") && isWorkbookPart(name)) {
       const part = inflateEntry(
         buffer,
         localOffset,
@@ -141,6 +150,13 @@ export function readZip(bytes: Uint8Array): ZipResult {
         name,
       );
       if (!part.ok) return part;
+      expanded += part.data.length;
+      if (expanded > ZIP_LIMITS.totalBytes) {
+        return { ok: false, problem: { kind: "part_too_large", name } };
+      }
+      if (entries.has(name)) {
+        return { ok: false, problem: { kind: "corrupt", detail: `duplicate ${name}` } };
+      }
       entries.set(name, part.data);
     }
 
@@ -148,6 +164,11 @@ export function readZip(bytes: Uint8Array): ZipResult {
   }
 
   return { ok: true, entries };
+}
+
+/** XML under `xl/` plus the content-types part; images and the rest are never inflated. */
+function isWorkbookPart(name: string): boolean {
+  return /^(xl\/.*\.(xml|rels)|\[Content_Types\]\.xml)$/i.test(name);
 }
 
 type PartResult = { ok: true; data: Buffer } | { ok: false; problem: ZipProblem };
