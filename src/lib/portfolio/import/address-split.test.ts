@@ -176,7 +176,7 @@ describe("a postcode the file supplied in its own column", () => {
     assert.equal(result.value.postcode, "WV1 1AA");
   });
 
-  test("a postcode inside the address still wins", () => {
+  test("a postcode inside the address wins the split (the row layer holds the conflict)", () => {
     /*
       Two columns disagreeing is worth surfacing rather than resolving
       silently, and the one the person typed into the address is the one the
@@ -197,5 +197,33 @@ describe("a postcode the file supplied in its own column", () => {
     assert.equal(result.ok, false);
     assert.ok(!result.ok);
     assert.equal(result.problem, "no_postcode");
+  });
+});
+
+import { parseImportRow } from "./rows";
+import { DEFAULT_PROFILE } from "./profile";
+
+describe("an address and a postcode column that disagree", () => {
+  const base = {
+    fullAddress: "14 Ash Grove, Wolverhampton, WV1 1AA",
+    landlordName: "A Landlord",
+    landlordEmail: "landlord@example.invalid",
+  };
+
+  test("the row is held with both postcodes named, in every address mode", () => {
+    for (const mode of ["auto", "combined"] as const) {
+      const parsed = parseImportRow(
+        { ...base, postcode: "WV9 9ZZ" } as never,
+        { ...DEFAULT_PROFILE, addressMode: mode },
+      );
+      assert.equal(parsed.ok, false, mode);
+      assert.ok(!parsed.ok);
+      assert.match(parsed.errors.map((e) => e.message).join(" "), /WV1 1AA.*WV9 9ZZ/);
+    }
+  });
+
+  test("the same postcode written differently is not a conflict", () => {
+    const parsed = parseImportRow({ ...base, postcode: "wv11aa" } as never);
+    assert.ok(parsed.ok || !parsed.errors.some((e) => /postcode column/.test(e.message)));
   });
 });

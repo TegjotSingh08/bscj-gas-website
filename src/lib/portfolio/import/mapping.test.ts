@@ -195,11 +195,11 @@ describe("a mapped sparse row parses end to end", () => {
     assert.equal(parsed.record.property.postcode, "WV1 1AA");
   });
 
-  test("separate columns win where both are present", () => {
-    // Explicit beats derived: an export carrying both is saying the same thing
-    // twice, and the four columns are the unambiguous half.
+  test("separate columns win where both are present and agree on the postcode", () => {
+    // Explicit beats derived — but only while the two agree about *where*.
+    // A different postcode is a conflict and holds the row (next test).
     const parsed = parseImportRow({
-      fullAddress: "Flat 9, 99 Wrong Road, Elsewhere, WV9 9ZZ",
+      fullAddress: "Flat 9, 99 Wrong Road, Elsewhere, WV1 1AA",
       houseOrName: "14",
       street: "Fixture Street",
       postcode: "WV1 1AA",
@@ -210,6 +210,19 @@ describe("a mapped sparse row parses end to end", () => {
     assert.ok(parsed.ok);
     assert.equal(parsed.record.property.houseOrName, "14");
     assert.equal(parsed.record.property.postcode, "WV1 1AA");
+  });
+
+  test("a postcode that contradicts the address holds the row instead of choosing", () => {
+    const parsed = parseImportRow({
+      fullAddress: "Flat 9, 99 Wrong Road, Elsewhere, WV9 9ZZ",
+      houseOrName: "14",
+      street: "Fixture Street",
+      postcode: "WV1 1AA",
+      landlordName: "A Fixture Landlord",
+      landlordEmail: "landlord@fixture.example.invalid",
+      landlordPhone: "01902 000001",
+    });
+    assert.equal(parsed.ok, false);
   });
 
   test("an address it cannot split names the cell, not a column the file lacks", () => {

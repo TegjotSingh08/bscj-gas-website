@@ -153,6 +153,29 @@ function applyFullAddress(
     beats derived. `combined` is for an export whose separate columns BSCJ
     found unreliable, so it splits regardless.
   */
+  /*
+    **Two postcodes that disagree are a question, not a tie to break.** The
+    address's own postcode and the postcode column naming different places
+    means one of them is wrong, and choosing either would book a gas safety
+    visit at a property that may not be this one. The row is held and says so.
+  */
+  const separatePostcode = (values.postcode ?? "").trim();
+  if (separatePostcode) {
+    const own = splitAddress(combined);
+    if (own.ok && own.value.postcode) {
+      const squash = (value: string) => value.replace(/\s+/g, "").toUpperCase();
+      if (squash(own.value.postcode) !== squash(separatePostcode)) {
+        return {
+          values,
+          error: {
+            column: "full_address",
+            message: `The address ends “${own.value.postcode}” but the postcode column says “${separatePostcode}”. Correct whichever is wrong in the spreadsheet — it will not be guessed.`,
+          },
+        };
+      }
+    }
+  }
+
   const alreadySeparate =
     mode === "auto" &&
     (values.houseOrName ?? "").trim() &&
