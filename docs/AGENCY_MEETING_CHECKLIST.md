@@ -36,7 +36,9 @@ The agency cannot change these; they see them on every preview.
 
 ## 4b. Things the walk-through showed to ask about
 - [ ] **Tenant email addresses.** A tenant with only a phone number gets neither
-      the scheduling invitation nor the confirmation. Can the export supply tenant
+      the scheduling invitation nor the confirmation (BSCJ's screen and the
+      agency's job page both say so, and what to do; adding an address later
+      reaches open jobs). Can the export supply tenant
       emails, or will the agency pass the reference on by phone (the tenant then
       uses the "Find your appointment" page with reference + postcode)?
 - [ ] **Landlord address.** The gas safety record has a landlord address box.

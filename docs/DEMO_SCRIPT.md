@@ -62,10 +62,39 @@ Sign out between roles (button top right). The demo workbook is
 | 18 | Agency 2 | Fetch the same document, job and property URLs. | 404 for all three (anonymous gets 401). |
 | 19 | Admin · `/admin/settings` | Enter clearly fictional business details. | "Saved". |
 | 20 | Admin · job → Raise an invoice | Enter a fictional billing address; Save draft; type `ISSUE`; Issue invoice. | `BSCJ-001000`, no edit controls; the job offers no second invoice until this one is voided. |
-| 21 | Agency 1 · `/portal/invoices` | Open it. | Outstanding, PDF opens. |
+| 21 | Agency 1 · `/portal/invoices` | Open it. | Outstanding, PDF opens, **Billed to** names the landlord. |
+| 22 | Admin · invoice | Mark as paid (date + note). | Admin and agency both show Paid. |
+| 23 | Admin · invoice | **Void this invoice** (a reason is required), then **Raise an invoice** again on the job and issue it. | Old number stays, marked Void with its reason; the new one gets the next number; the agency lists only the live one. While one is live the job offers no second. |
+| 24 | Admin · job | Under "Send this certificate" tick one recipient, **Queue the email**, run the outbox worker. | One message with the PDF to that recipient only; their checkbox is then disabled; wording says "accepted… not proof of delivery". |
 
-## Not covered by this script (see `docs/READINESS_MATRIX.md`)
+### Tenant with no email address (agency 1, property 3 Bee Street)
 
-Invoice delivery, marking paid and voiding; certificate email delivery;
-`/admin/due`; the boiler-service and bundle products; the engineer and admin
-screens at phone width.
+| # | Role · screen | Do | Expect |
+| --- | --- | --- | --- |
+| T1 | Agency · Book work, then the job page | Book the CP12 for a tenant with only a phone number; run the worker. | Job page says no email is on file, nothing has been sent, and how to fix it (Change tenant, or the reference + postcode route at `/schedule`). |
+| T2 | Admin · job · Messages | Read the Invitation row; press **Send the tenant their link again**. | "Cannot be sent — no email address on file" with a *What to do* note; the resend is refused with the reference and the `/schedule` route. No second message is queued. |
+| T3 | Agency · property → Change tenant | Re-enter the tenant with an email. | Open work follows the new tenancy. |
+| T4 | Worker (after the 2-minute retry window) | Run the outbox worker again. | The original invitation is sent once; the appointment confirmation follows once the tenant books. |
+
+### Boiler-service-only and bundle
+
+| # | Role · screen | Do | Expect |
+| --- | --- | --- | --- |
+| B1 | Agency · Book work | Choose Annual Boiler Service. | £60.00, no appliance count; six appliances stay £60. (CP12 ×6 = £90; bundle ×6 = £135.) |
+| B2 | Agency · job page; admin · job page; engineer · job page | Open them. | No "gas safety record" box or generator. Tenant page and invitation say "appointment", not "gas safety appointment". |
+| B3 | Engineer | On site → **Work is done**. | Done, with no certificate step. |
+| B4 | Admin · invoice | Raise. | Line "Annual Boiler Service", £60.00. A bundle job's line is "CP12 + Annual Boiler Service", £90.00 and it does require the record. |
+
+### Landlord address left blank
+
+On **Submit for review**, if the landlord address or postcode is blank the
+generator says so once and offers **Submit as it stands** (or type them into
+the Customer / Landlord box). If submitted blank, the admin job page shows
+"Left blank on the record" beside the release control. Nothing is required and
+the property address is never used in its place.
+
+## What this script does not claim
+
+Every step above was walked on 5 October 2026, with stubbed providers, so "accepted by the email provider" means the stub accepted it. See
+`docs/READINESS_MATRIX.md` for what is observed live versus only demonstrated
+locally, and for the open product questions.
