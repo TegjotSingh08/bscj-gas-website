@@ -158,3 +158,102 @@ newly created tenancy — which also fired when a different person moved in.
 **Gates for this correction (run once, after the disposable services were
 stopped):** `npm test` 2467/2467; typecheck clean; lint 0 errors (1 old
 warning); build OK; `npm run test:integration` 337/337.
+
+---
+
+# FRESH-CHAT BRIEF — functional acceptance first, aesthetics after
+
+**State (verified):** HEAD `44077f9` on `v2-compliance-platform`, working tree
+clean, **41 commits unpublished** (`git log origin/v2-compliance-platform..HEAD`),
+no `drizzle/` change in that range (no migration). **Last gates (once, at HEAD's
+code):** unit 2467/2467, integration 337/337, typecheck clean, lint 0 errors (1
+old warning, `outbox.test.ts:299`), build OK. Disposable services stopped.
+Pilot specimen `TEST-NOT-VALID-ACCEPTANCE-02OCT2026` untouched and unreleased;
+nothing pushed, deployed, migrated or sent. Deployment steps and the read-only
+pilot smoke check: `docs/RELEASE_HANDOVER.md`. Do **not** run the demo script on
+the pilot.
+
+## The two questions, answered from the code
+
+1. **Can BSCJ arrange or change an appointment when a tenant cannot self-book?
+   — Not directly. This is the first real gap.** Admin job actions are only:
+   resend invitation, allocate/unallocate engineer, release certificate, update
+   renewal, queue/requeue certificate email (`src/app/admin/jobs/actions.ts`).
+   There is **no** admin set/move/cancel-appointment action; a job with none shows
+   "no appointment yet, so there is nothing to send an engineer to". The calendar
+   machinery exists and is reusable (`confirmTenantAppointment`,
+   `syncJobToCalendar`, reconcile, availability, 30-minute holds in
+   `src/lib/scheduling/confirm.ts`, `src/lib/booking/*`); `scheduling_method =
+   admin_selected` exists only as a flag set at job creation. **Today's workaround:**
+   give the tenant or agency the reference + postcode for `/schedule`. A tenant
+   can change a booked time only while the job is `tenant_outreach`,
+   `awaiting_tenant` or `scheduled`; after an engineer is allocated an admin must
+   **unallocate** (job returns to `scheduled`) first. Phone-only tenants can use
+   the reference route but get no email. Cancelling a job has no admin/agency UI
+   found in this pass (verify before building).
+2. **Can admin return a submitted certificate for correction, and can the
+   engineer submit a corrected version with history preserved? — Partly; the
+   "return" step is the gap.** Preserved and working: a submitted record is an
+   immutable document; **admin release over an already-issued certificate is a
+   correction** — new `certificate` version, previous marked `superseded`, reason
+   required, renewal follows only the standing version
+   (`releaseCertificate`, `src/lib/documents/certificates.ts`). Missing: **no
+   "return to engineer" action** (`docs/ENGINEER_CERTIFICATE_WORKFLOW.md` says a
+   correction "goes through the office's existing versioning"); once submitted the
+   connected draft is frozen (`submittedAt`; resubmission replays the first
+   document), so the engineer cannot open a corrected connected record. Only
+   escape hatches: engineer **uploads a PDF** from the job screen (statuses
+   `in_progress`/`remedial_required`/`completed`) or BSCJ releases a corrected
+   upload as the next version. A corrected *connected* record with its own
+   signatures needs a deliberate design decision (new draft revision vs new draft
+   seeded from the submitted one) — **decide first, don't improvise.**
+
+## Functional completion checklist (finite, in priority order)
+
+**A. Implemented and demonstrated locally** (disposable DB, stubbed providers —
+see `docs/READINESS_MATRIX.md`): agency profile + CSV/XLSX import (single/multi
+sheet, drift warning, failures); booking and server pricing (CP12 / boiler /
+bundle); tenant self-scheduling; allocation; engineer connected record at 375px
+with signature, save/reopen, submit; admin PDF gate + release; renewal only at
+release; agency document access and isolation; certificate email (one recipient,
+exactly once); invoices (issue, immutable, pay, void + replacement, one live per
+job); boiler-only job without CP12 behaviour; tenant contact correction vs
+replacement with per-job reassignment; keyboard walk of sign-in/booking/tenant
+lookup.
+
+**B. Needs deployment / live verification:** push and deploy the 41 commits; the
+read-only smoke check; real calendar behaviour; real email delivery (stub
+acceptance proved nothing about inboxes); real agency's first import and booking;
+engineer profiles for real engineers; migration state 14/14 re-confirmed.
+
+**C. Genuine missing functionality (in order):**
+1. Admin/agency way to **set, move or cancel an appointment** for a job whose
+   tenant cannot self-book (reuse the scheduling/calendar services).
+2. Admin **return-for-correction** and a corrected connected record (after the
+   design decision above); until then corrections = upload + release v2.
+3. Smaller, only if the owner wants them: SMS/WhatsApp contact for phone-only
+   tenants (explicitly not built); reopening the tenant form shows no persistent
+   success message after reassignment; vacancy and landlord-address-required are
+   product choices, not defects.
+
+**D. Owner configuration / policy decisions:** agent pricing; VAT status for the
+entity that issues invoices after the entity change (current treatment: not
+registered, confirmed 16 Sep 2026); bank details, payment terms, invoice wording,
+legal identity to print; CP12 renewal interval; who is billed (agency vs
+landlord); policy for phone-only tenants; whether a landlord address becomes
+required; whether an import's tenant change may ever be a correction; whether the
+public `/letting-agents` page goes live; real engineer profiles.
+
+**E. Deferred visual pass (only after A–D acceptance):** the generator form's look
+and 375px density; import/portal layout polish; consistent empty/success states;
+copy tone; the admin job page's length; branding of invoices/emails.
+
+## Exact next action
+In the fresh chat: (1) `git status`, confirm `44077f9`; (2) **decide with the
+owner** the correction design (C2) and whether C1 is wanted as a UI or handled by
+phone + `/schedule`; (3) build C1 then C2 against the existing services, with a
+focused integration test each and one browser demonstration each in the
+disposable environment (`BSCJ_STUB_PROVIDERS=1 npm run browser:session`);
+(4) run the gates **once**; (5) hand the owner the deployment order in
+`docs/RELEASE_HANDOVER.md`. Stop there; start the visual pass only after the
+owner accepts function.
