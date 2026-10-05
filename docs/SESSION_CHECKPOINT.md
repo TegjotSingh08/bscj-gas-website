@@ -87,18 +87,43 @@ only).
    with `row`/`c`/`t` elements are never read as data. Tests use
    `prefixed-namespaces.xlsx`. **Unresolved limitation: a prefix rebound mid-document (an `xmlns:` redeclaration below the root) is not handled** and such a part could be misread or rejected. "No known writer does this" is not correct handling of arbitrary uploaded XML; closing it needs real namespace-aware parsing.
 
-## Next action (resume after the allowance resets, in this order)
-1. ~~Move the upload form up~~ done (59e14f1).
-2. **Exact next step:** `npm run browser:session`; as admin
-   (`admin@fixture.example.invalid`) save PC->postcode, Email->landlord email at
-   `/admin/organisations/<agency id printed at start>`; as
-   `agent@fixture.example.invalid` (password `fixture-password-not-a-secret`)
-   upload `docs/acceptance/xlsx/agency-b-portfolio.xlsx` (the file input can be
-   driven with a `DataTransfer` script), confirm, reimport, rename `PC` to see
-   the drift warning, and upload a multi-sheet workbook for the sheet chooser.
-   (Failed upload already checked.)
-3. Run the whole isolated journey at phone and desktop widths (`docs/DEMO_SCRIPT.md`);
-   fix reproduced obstacles.
-4. Run `npm run test:integration` once, no overlapping runs.
+## Browser acceptance: Agency B confirm + reimport (5 Oct 2026, disposable)
+Real UI throughout (admin saved PC->postcode, Email->landlord email; agency
+uploaded `docs/acceptance/xlsx/agency-b-portfolio.xlsx` via a scripted
+`DataTransfer` into the real file input, clicked the real Confirm button).
+Database counts were read-only corroboration (port 55433).
+
+| | Northgate props | Northgate customers | Rival props | tenancies | jobs | outbound_email |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before | 65 | 4 | 0 | 0 | 3 | 1 |
+| After import 1 | 68 | 6 | 0 | 2 | 3 | 1 |
+| After upload 2 | 68 | 6 | 0 | 2 | 3 | 1 |
+
+- Preview 1 promised "To be added 3, decisions 0, already match 0"; result
+  screen: Added 3, Updated 0, Left alone 0, Failed 0. DB: +3 properties, +2
+  landlords (B and C — two rows sharing an email grouped), +2 tenancies.
+  Matches the preview. One `portfolio_import` row, `complete`, 3 rows.
+- Upload 2 (identical workbook): "To be added 0, already match 3"; the
+  Confirm button is **disabled** with "nothing to write". No duplicates.
+- No jobs, no outbound email from either import. Rival's portfolio unchanged (0).
+- **Defect reproduced and fixed:** "Import another file" on the result screen
+  was a same-route `<Link>`, so it did nothing — the wizard stayed on
+  "Import finished" and the upload form never came back (only a manual reload
+  did). Now a plain `<a>` (full load). Typecheck/lint clean. **The fix itself
+  was not re-exercised in the browser** (a fresh result screen needs another
+  successful import); verify it next session.
+- Not done here: drift warning, sheet chooser, desktop/phone check of the
+  result screen, keyboard-only walk.
+
+## Next action (resume after the allowance resets)
+1. `npm run browser:session` (prints the agency id). Admin-save the profile,
+   import `agency-b-portfolio.xlsx`, confirm, then click **Import another file**
+   and check the upload form returns (verifies the fix above).
+2. On that fresh page: rename `PC` to `Postal code` in a copy of the workbook
+   to see the drift warning; upload a multi-sheet workbook for the chooser.
+3. Then the full isolated journey at phone and desktop widths
+   (`docs/DEMO_SCRIPT.md`), fixing what is reproduced.
+4. `npm run test:integration` once, no overlapping runs.
 No pushes, deployments, live mutations, or release of the pending pilot
-certificate. Do not claim readiness until step 3 is demonstrated.
+certificate. Namespace-rebinding limitation stays unresolved. Do not claim
+readiness until step 3 is demonstrated.

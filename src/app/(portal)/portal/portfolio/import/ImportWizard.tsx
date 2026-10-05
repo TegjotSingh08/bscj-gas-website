@@ -935,12 +935,18 @@ function Result({ state }: { state: ConfirmState }) {
         >
           See my portfolio
         </Link>
-        <Link
+        {/*
+          A plain anchor, deliberately. This page is already at this URL, so a
+          client-side <Link> is a no-op that leaves the wizard on "Import
+          finished" with no way back to the upload form; a full load resets it.
+        */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a
           href="/portal/portfolio/import"
           className="rounded-xl border-2 border-navy-200 px-6 py-3 text-base font-bold text-navy-900 hover:border-navy-600"
         >
           Import another file
-        </Link>
+        </a>
       </div>
     </section>
   );
