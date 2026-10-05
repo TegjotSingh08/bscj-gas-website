@@ -257,3 +257,56 @@ disposable environment (`BSCJ_STUB_PROVIDERS=1 npm run browser:session`);
 (4) run the gates **once**; (5) hand the owner the deployment order in
 `docs/RELEASE_HANDOVER.md`. Stop there; start the visual pass only after the
 owner accepts function.
+
+---
+
+# IN PROGRESS (usage limit hit) — appointment controls + certificate return
+
+**Uncommitted-then-WIP-committed, NOT finished, NOT tested, NOT demonstrated.**
+Do not treat as accepted. HEAD before this work: `a1214f9`.
+
+**Appointment controls (admin) — done so far (code only, typechecks):**
+- `src/lib/scheduling/confirm.ts`: `ConfirmInput.office?` — same availability/hold/
+  day-lock/deadline/calendar-intent rules; office actor + `admin_selected`; an
+  `engineer_assigned` job moved by the office loses its allocation in the same
+  UPDATE; `cleanupSupersededEvent` no longer waits for a replacement when the job
+  has no appointment (so cancel leaves no phantom calendar entry).
+- `src/lib/scheduling/office-effects.ts` (pure): per-action allowed/refusal +
+  preview effects for book / move / cancel appointment / cancel job.
+- `src/lib/scheduling/office.ts`: `loadOfficeFacts`, `officeSchedule`,
+  `cancelAppointment` (job → awaiting_tenant, optional fresh link),
+  `cancelJob` (terminal; refused with a live invoice or work under way).
+- `src/lib/auth/roles.ts`: new capability `job:schedule` (admin only).
+**Still to do for appointments:** admin route handler `/api/admin/jobs/[id]/appointment`
+(requireAdminOrThrow + same-origin) calling `officeSchedule`; server actions for the
+two cancels; admin-job-page `AppointmentControls` (preview list from `officeOptions`,
+reason box, "send fresh link" checkbox, cancel-job set apart as a danger zone);
+reuse `TenantScheduler` via props (`confirmUrl`, office wording); timeline labels
+for `appointment.cancelled`/`job.cancelled`; run `roles.test` (matrix snapshot may
+need the new capability); tests: refusals (in_progress, replaced tenant, live
+invoice), duplicate/concurrent confirm, engineer removed on move, cancel →
+calendar cleanup queue, no-email booking leaves confirmation parked, other roles
+refused; browser demo at 375px + desktop.
+
+**Certificate return-for-correction — designed, NOT started** (design in this
+chat): migration `0014` adds `certificate_return` (id, job_id, document_id UNIQUE,
+org, reason NOT NULL, returned_by/at, draft_revision, resubmitted_document_id/at;
+partial unique index = one open return per job) + down file + journal entry with a
+`when` greater than 0013's. `returnSubmittedCertificate` (capability
+`certificate:correct`): one batch — lock the document row, guard "not already
+released" and "draft.submitted_document_id = this doc" (select-with-division trick),
+insert return, reset the draft (clear submitted*/submission*, signatures = NULL,
+revision+1, fields kept). Exclude returned docs from `listPendingDocuments`; make
+`releaseCertificate` take the same document lock and refuse returned docs.
+`saveCertificateDraft`/sign must refuse a submitted draft with no open return
+(today a save silently un-submits it while the old PDF stays pending). Resubmission
+sets `resubmitted_document_id`. Engineer job page + generator session payload show
+the reason; admin page shows Return form, returned history, next-action text.
+Tests: repeat return, stale tab, reassignment, concurrent return vs release,
+signatures cleared, renewal/agency visibility untouched.
+
+**Gates:** not run since `44077f9` (2467 unit / 337 integration passed there).
+Nothing pushed/deployed/migrated; pilot specimen untouched. Disposable services stopped.
+**Exact next action:** finish the appointment UI/route/tests (list above), then
+build the certificate return, then run gates once and update RELEASE_HANDOVER
+(migration 0014 is the only new migration; apply after review, before deploy).

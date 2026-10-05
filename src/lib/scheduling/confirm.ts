@@ -93,6 +93,17 @@ export type ConfirmInput = {
    * appointment look as though it met the deadline.
    */
   acknowledgedLateBooking?: boolean;
+  /**
+   * Set only by the office-assisted path (`office.ts`), never from a request.
+   *
+   * The same availability, hold, day-lock, deadline, calendar-intent and
+   * notification rules apply — this changes three things only: who is
+   * recorded as having acted, the scheduling method (`admin_selected`), and
+   * that an allocated job may be moved. Moving an allocated job **removes the
+   * allocation** in the same write, so the engineer's diary is never changed
+   * silently and an administrator allocates again deliberately.
+   */
+  office?: { userId: string };
 };
 
 /** Which of the two operations a confirmation turned out to be. */
@@ -205,6 +216,7 @@ export async function confirmTenantAppointment(
       propertyId: jobs.propertyId,
       calendarEventId: jobs.calendarEventId,
       calendarPreviousEventId: jobs.calendarPreviousEventId,
+      assignedEngineerId: jobs.assignedEngineerId,
     })
     .from(jobs)
     .where(eq(jobs.id, input.jobId))
@@ -219,7 +231,10 @@ export async function confirmTenantAppointment(
     there is no field a caller could set to claim one or the other.
   */
   let mode: ConfirmMode;
-  if (RESCHEDULABLE.includes(status)) {
+  const reschedulable = input.office
+    ? [...RESCHEDULABLE, "engineer_assigned" as const]
+    : RESCHEDULABLE;
+  if (reschedulable.includes(status)) {
     mode = "reschedule";
   } else if (
     SCHEDULABLE_INITIAL.includes(status) &&
@@ -413,6 +428,8 @@ export async function confirmTenantAppointment(
 
     /** One instant for the exception and the acknowledgement it rests on. */
     const acknowledgedAt = new Date();
+    /** Who is recorded as having made this appointment. */
+    const actorLabel = input.office ? `user:${input.office.userId}` : "tenant";
 
     /*
       Optimistic concurrency, on the exact row this request read.
@@ -437,7 +454,13 @@ export async function confirmTenantAppointment(
         appointmentEnd: end,
         durationMinutes: product.durationMinutes,
         lifecycleStatus: "scheduled",
-        schedulingMethod: "tenant_selected",
+        schedulingMethod: input.office ? "admin_selected" : "tenant_selected",
+        // An allocated job moved by the office loses its allocation here, in
+        // the same statement. The engineer is never moved without anybody
+        // deciding it; the administrator allocates again.
+        ...(input.office && status === "engineer_assigned"
+          ? { assignedEngineerId: null }
+          : {}),
         // The old event is no longer this job's event; the new one does not
         // exist yet. Intent recorded, outcome written by the sync below.
         calendarEventId: null,
@@ -530,7 +553,7 @@ export async function confirmTenantAppointment(
                 propertyId: job.propertyId,
                 agentOrganisationId: job.agentOrganisationId,
                 kind: DEADLINE_EXCEPTION_KIND,
-                actor: "tenant",
+                actor: actorLabel,
                 /*
                   Frozen here, so a later change to either date cannot
                   re-describe what the tenant was actually warned about. Both
@@ -562,7 +585,7 @@ export async function confirmTenantAppointment(
             mode === "reschedule"
               ? "appointment.rescheduled"
               : "appointment.scheduled",
-          actor: "tenant",
+          actor: actorLabel,
           detail: {
             start: start.toISOString(),
             end: end.toISOString(),
@@ -570,6 +593,10 @@ export async function confirmTenantAppointment(
               ? { previousStart: job.appointmentStart.toISOString() }
               : {}),
             ...(late ? { afterDeadline: true } : {}),
+            ...(input.office ? { by: "office" } : {}),
+            ...(input.office && status === "engineer_assigned"
+              ? { engineerUnassigned: true, previousEngineerId: job.assignedEngineerId }
+              : {}),
           },
         }),
         db
@@ -873,6 +900,7 @@ export async function cleanupSupersededEvent(
       previousEventId: jobs.calendarPreviousEventId,
       calendarEventId: jobs.calendarEventId,
       calendarSyncState: jobs.calendarSyncState,
+      appointmentStart: jobs.appointmentStart,
     })
     .from(jobs)
     .where(eq(jobs.id, jobId))
@@ -889,7 +917,15 @@ export async function cleanupSupersededEvent(
     the only appointment the engineer can currently see — deleting it here
     would turn a recoverable inconsistency into a visit nobody knows about.
   */
-  if (job.calendarSyncState !== "synced" || !job.calendarEventId) {
+  /*
+    **Unless there is no appointment any more.** When the office cancels an
+    appointment (or the whole job) the superseded event is not being replaced
+    by anything, so there is no replacement to wait for — and waiting for one
+    would leave a phantom entry in the engineer's diary for ever. A job that
+    still has an appointment keeps the rule above exactly as it was.
+  */
+  const hasAppointment = job.appointmentStart !== null;
+  if (hasAppointment && (job.calendarSyncState !== "synced" || !job.calendarEventId)) {
     return "nothing_to_do";
   }
 

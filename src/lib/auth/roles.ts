@@ -51,6 +51,8 @@ export const CAPABILITIES = [
   "job:create",
   "job:read",
   "job:assign",
+  /** Book, move or cancel an appointment, or cancel a whole job, on BSCJ's behalf. */
+  "job:schedule",
   /** Record results, remedials and completion on an assigned job. */
   "job:work",
   "pricing:read",
