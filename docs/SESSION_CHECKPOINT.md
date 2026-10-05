@@ -60,14 +60,19 @@ Driven through the real screens: admin sign-in → `/admin/organisations/<id>`
 saved a profile (PC → postcode, Email → landlord email) → agency sign-in →
 uploaded `agency-b-portfolio.xlsx` → "How we read your file (8 of 8 columns
 used)", title row shown as skipped, 3 to add, no horizontal overflow.
-**Mobile obstacle UNRESOLVED.** The upload form is ~2,700px below the top of
-the page on a phone, under a long template reference list. A scroll-to-result
-effect was added (`ImportWizard.tsx`) but that does not fix the placement; a
-person still has to scroll that far to find the form. Fix needed: put the
-upload form first and the template reference after/collapsed. The phone flow
-is **not verified**. Not walked in a browser: confirm/reimport, the drift
-warning, sheet chooser, desktop width, and everything after import
-(booking → invoice; covered at service level only).
+**Mobile import layout FIXED 5 Oct 2026 (commit 59e14f1).** The page opens with
+a short "Before you upload" card (formats/limits, template link, "books no
+work, contacts no tenant, charges nothing"), then the upload form, then the
+column guide, date rules and full limits in a native `<details>` (closed by
+default; keyboard-operable). Upload control: ~2,700px -> 478px from the top at
+375px; ~326px at desktop. Browser-verified at 375px and desktop: no horizontal
+overflow (also with the guide open); a failed upload (bad `.xlsx`) shows its
+`role=alert` message in view and moves focus to the upload/review region; the
+guide's 16 columns remain reachable. Steps renumbered 1 Upload / 2 Check /
+3 Confirm. **Still not verified in a browser:** confirm/reimport, the drift
+warning, sheet selection, a keyboard-only walk of the page, desktop review of
+later screens, and everything after import (booking -> invoice; service level
+only).
 
 ## Not done
 1. **Browser-driven click-through of the rest of the journey** (see above) and
@@ -80,13 +85,18 @@ warning, sheet chooser, desktop width, and everything after import
    empty). `unprefix()` in `xlsx.ts` now removes only the prefix the root binds
    to the spreadsheetml (or package-relationships) namespace; other namespaces
    with `row`/`c`/`t` elements are never read as data. Tests use
-   `prefixed-namespaces.xlsx`. Remaining limit: a prefix rebound mid-document.
+   `prefixed-namespaces.xlsx`. **Unresolved limitation: a prefix rebound mid-document (an `xmlns:` redeclaration below the root) is not handled** and such a part could be misread or rejected. "No known writer does this" is not correct handling of arbitrary uploaded XML; closing it needs real namespace-aware parsing.
 
 ## Next action (resume after the allowance resets, in this order)
-1. Move the upload form above the template reference on the import page (or
-   collapse the reference); re-check at 375px.
-2. `npm run browser:session`; browser-check confirm, reimport, the drift
-   warning, sheet selection (multi-sheet workbook) and a failed upload.
+1. ~~Move the upload form up~~ done (59e14f1).
+2. **Exact next step:** `npm run browser:session`; as admin
+   (`admin@fixture.example.invalid`) save PC->postcode, Email->landlord email at
+   `/admin/organisations/<agency id printed at start>`; as
+   `agent@fixture.example.invalid` (password `fixture-password-not-a-secret`)
+   upload `docs/acceptance/xlsx/agency-b-portfolio.xlsx` (the file input can be
+   driven with a `DataTransfer` script), confirm, reimport, rename `PC` to see
+   the drift warning, and upload a multi-sheet workbook for the sheet chooser.
+   (Failed upload already checked.)
 3. Run the whole isolated journey at phone and desktop widths (`docs/DEMO_SCRIPT.md`);
    fix reproduced obstacles.
 4. Run `npm run test:integration` once, no overlapping runs.
