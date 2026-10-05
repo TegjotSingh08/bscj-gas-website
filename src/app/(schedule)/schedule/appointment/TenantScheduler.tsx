@@ -68,6 +68,9 @@ export function TenantScheduler({
   initialDays,
   deadline,
   deadlineOverdue,
+  confirmUrl = SCHEDULING_CONFIRM_PATH,
+  doneHref = "/schedule/confirmed",
+  office = false,
 }: {
   product: Product;
   /** Set when the tenant has already chosen, and is changing their mind. */
@@ -92,6 +95,15 @@ export function TenantScheduler({
   deadline: DeadlineNotice | null;
   /** The cutoff has already gone by, so no time at all can meet it. */
   deadlineOverdue: boolean;
+  /**
+   * Where the confirmation goes. The tenant's own route by default; the
+   * administrator's page names its own, which authenticates by session rather
+   * than by the tenant cookie. Everything else in this component is shared.
+   */
+  confirmUrl?: string;
+  doneHref?: string;
+  /** BSCJ is booking for somebody else: only the wording changes. */
+  office?: boolean;
 }) {
   const router = useRouter();
   const [days, setDays] = useState<DayAvailability[]>(initialDays ?? []);
@@ -239,7 +251,7 @@ export function TenantScheduler({
     setOutcome({ kind: "working" });
 
     try {
-      const response = await fetch(SCHEDULING_CONFIRM_PATH, {
+      const response = await fetch(confirmUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // The job is not sent. It comes from the signed session.
@@ -259,7 +271,7 @@ export function TenantScheduler({
       };
 
       if (response.ok && data.ok) {
-        router.push("/schedule/confirmed");
+        router.push(doneHref);
         return;
       }
 
@@ -322,8 +334,9 @@ export function TenantScheduler({
   if (unavailable) {
     return (
       <p className="mt-6 rounded-xl border-2 border-navy-200 bg-white px-4 py-4 text-sm text-navy-700">
-        We cannot load available times at the moment. Please try again shortly,
-        or call us and we will book it for you.
+        {office
+          ? "Available times could not be loaded. Check the calendar connection and try again."
+          : "We cannot load available times at the moment. Please try again shortly, or call us and we will book it for you."}
       </p>
     );
   }
@@ -332,8 +345,7 @@ export function TenantScheduler({
     <div className="mt-6">
       {existingStart && !reservation && (
         <p className="mb-4 rounded-xl border-2 border-navy-200 bg-white px-4 py-3 text-sm text-navy-700">
-          You already have an appointment booked. Choosing a new time will
-          replace it.
+          {office ? "This job already has an appointment. Choosing a new time replaces it." : "You already have an appointment booked. Choosing a new time will replace it."}
         </p>
       )}
 
@@ -514,7 +526,7 @@ export function TenantScheduler({
       {reservation && !changingTime && (
         <div className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">
-            Confirm your appointment
+            {office ? "Confirm this appointment for the tenant" : "Confirm your appointment"}
           </h2>
           <p className="mt-2 text-sm text-navy-700">
             {longDate(reservation.dateIso)} at {reservation.label}. The engineer

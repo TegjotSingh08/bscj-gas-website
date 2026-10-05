@@ -43,8 +43,14 @@ import { formatPence } from "@/lib/invoices/model";
 import { RaiseInvoice } from "../RaiseInvoice";
 import { InvoiceStatusPill } from "../../invoices/StatusPill";
 import { AdminNav } from "../../AdminNav";
+import { AppointmentControls } from "../AppointmentControls";
+import { loadOfficeFacts } from "@/lib/scheduling/office";
+import { canReinvite, officeOptions } from "@/lib/scheduling/office-effects";
+import { loadAvailability } from "@/lib/booking/availability";
+import { fetchJobDeadline } from "@/lib/scheduling/deadline-lookup";
+import { isDeadlinePast, toNotice } from "@/lib/scheduling/deadline";
 import { draftGapsFor } from "@/lib/documents/draft-gaps";
-import { includesGasSafetyRecord } from "@/lib/booking/products";
+import { includesGasSafetyRecord, isProductId } from "@/lib/booking/products";
 
 export const metadata: Metadata = {
   title: "Job",
@@ -198,6 +204,25 @@ export default async function AdminJobPage({
     ? await fetchRecordedException(job.id, job.appointmentStart)
     : null;
 
+  /*
+    The office's appointment controls. Facts are read fresh and the same pure
+    rules the service enforces decide what is offered. Times are only fetched
+    when booking or moving is actually allowed, so a finished job costs no
+    calendar read.
+  */
+  const officeFacts = await loadOfficeFacts(job.id);
+  const office = officeFacts ? officeOptions(officeFacts) : null;
+  const schedulable =
+    office !== null &&
+    isProductId(job.productId) &&
+    (office.book.allowed || office.move.allowed);
+  const availability = schedulable
+    ? await loadAvailability({ productId: product.id, ownJobId: job.id })
+    : null;
+  const deadlineLookup = schedulable
+    ? await fetchJobDeadline(job.id, bookingConfig.timeZone)
+    : null;
+
   return (
     <>
       <AdminNav userName={user.name} current="jobs" />
@@ -307,6 +332,21 @@ export default async function AdminJobPage({
             />
           </dl>
         </section>
+
+        {office && officeFacts && status !== "completed" && status !== "cancelled" && (
+          <AppointmentControls
+            jobId={job.id}
+            product={product}
+            options={office}
+            existingStart={job.appointmentStart?.toISOString() ?? null}
+            initialDays={availability?.status === "ok" ? availability.days : null}
+            deadline={deadlineLookup ? toNotice(deadlineLookup.deadline) : null}
+            deadlineOverdue={
+              deadlineLookup ? isDeadlinePast(deadlineLookup.deadline, new Date()) : false
+            }
+            reinvite={canReinvite(officeFacts)}
+          />
+        )}
 
         {(includesGasSafetyRecord(job.productId) ||
           pendingDocuments.length > 0 ||

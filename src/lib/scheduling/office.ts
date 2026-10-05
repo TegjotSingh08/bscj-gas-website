@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { assertCan } from "@/lib/auth/roles";
@@ -19,6 +19,7 @@ import { cancelSupersededNotifications } from "@/lib/notifications/outbox";
 import { decideInvitationResend } from "@/lib/notifications/resend-guard";
 import type { JobLifecycleStatus } from "@/lib/jobs/lifecycle";
 import {
+  calendarEventIdForJob,
   cleanupSupersededEvent,
   confirmTenantAppointment,
   reconcileJobCalendar,
@@ -53,9 +54,6 @@ export type OfficeFacts = OfficeJobFacts & {
   agentOrganisationId: string | null;
   tenancyId: string | null;
 };
-
-const NOT_FOUND = "That job could not be found.";
-const MOVED = "This job changed while you were looking at it. Reload and look again.";
 
 /** What the page needs to preview and offer the four acts. */
 export async function loadOfficeFacts(jobId: string): Promise<OfficeFacts | null> {
@@ -204,14 +202,66 @@ function tidyReason(value: unknown): string | null {
   return text.length >= REASON_MIN && text.length <= REASON_MAX ? text : null;
 }
 
+/**
+ * Which calendar event id goes onto the cleanup column when an appointment is
+ * taken away, and what happens to an older one already waiting there.
+ *
+ * - The live event if the job recorded one; otherwise the id the sync *would*
+ *   have used for this appointment. A calendar write that timed out may have
+ *   created an event the row never learned of, and deleting an id Google has
+ *   never heard of is harmless ("absent").
+ * - The column holds one id. An older id already waiting is deleted now; if
+ *   that cannot be done it is written to the timeline as outstanding rather
+ *   than overwritten silently (the same rule a second reschedule follows).
+ */
+async function planCalendarRelease(job: {
+  id: string;
+  propertyId: string;
+  agentOrganisationId: string | null;
+  appointmentStart: Date | null;
+  calendarEventId: string | null;
+  calendarPreviousEventId: string | null;
+}): Promise<string | null> {
+  const derived = job.appointmentStart
+    ? calendarEventIdForJob(job.id, job.appointmentStart.toISOString())
+    : null;
+  const current = job.calendarEventId ?? derived;
+  const carried = job.calendarPreviousEventId;
+
+  if (!current) return carried;
+  if (carried && carried !== current) {
+    let cleared = false;
+    try {
+      const { deleteEvent } = await import("@/lib/google/calendar");
+      await deleteEvent(carried);
+      cleared = true;
+    } catch {
+      cleared = false;
+    }
+    if (!cleared) {
+      try {
+        await getDb()?.insert(activities).values({
+          jobId: job.id,
+          propertyId: job.propertyId,
+          agentOrganisationId: job.agentOrganisationId,
+          kind: "calendar.cleanup_outstanding",
+          actor: "system",
+          detail: { eventId: carried, reason: "superseded_again" },
+        });
+      } catch {
+        // Commentary only; the id is also reachable from the timeline sweep.
+      }
+    }
+  }
+  return current;
+}
+
 /** The event this job has in the calendar, moved onto the cleanup column. */
 async function releaseCalendarEntry(
   jobId: string,
-  eventId: string | null,
-  carried: string | null,
+  toRemove: string | null,
 ): Promise<"cleaned" | "queued" | "none"> {
-  void carried;
-  if (!eventId && !carried) return "none";
+  if (!toRemove) return "none";
   try {
     const outcome = await cleanupSupersededEvent(jobId);
     return outcome === "cleaned" || outcome === "nothing_to_do" ? "cleaned" : "queued";
@@ -273,7 +323,7 @@ export async function cancelAppointment(input: {
     An older id already waiting is deleted first, or recorded, exactly as a
     second reschedule does.
   */
-  const toRemove = job.calendarEventId ?? job.calendarPreviousEventId;
+  const toRemove = await planCalendarRelease({ id: jobId, ...job });
 
   const updated = await db
     .update(jobs)
@@ -345,7 +395,7 @@ export async function cancelAppointment(input: {
     // The outbox recognises a stale row from its key regardless.
   }
 
-  const calendar = await releaseCalendarEntry(jobId, job.calendarEventId, job.calendarPreviousEventId);
+  const calendar = await releaseCalendarEntry(jobId, toRemove);
 
   await recordAudit({
     actorUserId: session.user.id,
@@ -401,7 +451,7 @@ export async function cancelJob(input: {
     .limit(1);
   if (!job) return { status: "not_found" };
 
-  const toRemove = job.calendarEventId ?? job.calendarPreviousEventId;
+  const toRemove = await planCalendarRelease({ id: jobId, ...job });
   const now = new Date();
 
   const updated = await db
@@ -467,7 +517,7 @@ export async function cancelJob(input: {
     // The worker also stands down anything for a cancelled job (`job_cancelled`).
   }
 
-  const calendar = await releaseCalendarEntry(jobId, job.calendarEventId, job.calendarPreviousEventId);
+  const calendar = await releaseCalendarEntry(jobId, toRemove);
 
   await recordAudit({
     actorUserId: session.user.id,
@@ -486,5 +536,3 @@ export async function cancelJob(input: {
   };
 }
 
-/** Kept here so a caller never needs to reach into SQL for "is it cancelled". */
-export const CANCELLED_FILTER = sql`${jobs.lifecycleStatus} = 'cancelled'`;

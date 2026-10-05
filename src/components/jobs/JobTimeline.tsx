@@ -27,6 +27,8 @@ const KIND_LABELS: Readonly<Record<string, string>> = {
   "job.completed": "Work recorded as done",
   "appointment.scheduled": "Appointment booked",
   "appointment.rescheduled": "Appointment moved",
+  "appointment.cancelled": "Appointment cancelled",
+  "job.cancelled": "Job cancelled",
   "appointment.deadline_exception": "Booked after the requested date",
   "invitation.resent": "Tenant sent their link again",
   "compliance.recorded": "Compliance record updated",
@@ -71,6 +73,14 @@ function detailLine(entry: TimelineEntry, timeZone: string): string | null {
 
   if (entry.kind === "job.completed" && d.noteRecorded === true) {
     return "An account of the visit was recorded on the job.";
+  }
+
+  if (
+    (entry.kind === "appointment.cancelled" || entry.kind === "job.cancelled") &&
+    typeof d.reason === "string" &&
+    d.reason.trim() !== ""
+  ) {
+    return d.reason;
   }
 
   if (typeof d.note === "string" && d.note.trim() !== "") return d.note;
