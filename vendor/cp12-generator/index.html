@@ -2053,6 +2053,36 @@ async function connectedSubmit(){
     }
 
     /*
+      **Blank landlord address or postcode: visible, never forced.** The
+      application holds no address for a customer and will not copy the
+      property's into its place, so these boxes are the engineer's to fill.
+      There is no rule that a record must carry them, so this is a prompt and
+      not a block: the engineer is told once per sitting and may submit as it
+      stands. Reviewers see the same gap beside the release control.
+    */
+    if(!CONNECTED.blankAddressAcknowledged){
+      const blanks = [];
+      if(!qs('landlordAddress').value.trim()) blanks.push("the landlord\u2019s address");
+      if(!qs('landlordPostcode').value.trim()) blanks.push("the landlord\u2019s postcode");
+      if(blanks.length){
+        setSaveState('clean');
+        showImportReport('bad','Landlord details are blank',
+          '<p>' + escapeHtml(blanks.join(' and ')) + ' ' + (blanks.length === 1 ? 'is' : 'are') +
+          ' empty on this record. BSCJ does not hold these for a customer, so they are ' +
+          'yours to type in the Customer / Landlord box if you have them.</p>' +
+          '<p>If they genuinely are not known, you can submit as it stands \u2014 the office will see they were left blank.</p>' +
+          '<p><button type="button" id="btnSubmitBlankAddress">Submit as it stands</button></p>');
+        const go = qs('btnSubmitBlankAddress');
+        if(go) go.addEventListener('click', () => {
+          CONNECTED.blankAddressAcknowledged = true;
+          qs('importReport').hidden = true;
+          connectedSubmit();
+        });
+        return;
+      }
+    }
+
+    /*
       The engineer's own mark. The server refuses a submission without one
       too — this is here so the refusal never has to happen, and so the
       engineer is told before a PDF is drawn on a phone.
@@ -2547,6 +2577,10 @@ async function connectedBoot(){
 
   /* The import report is about a file. This is not one. */
   qs('importReport').hidden = true;
+
+  /* Say why these two boxes are empty before anybody wonders. */
+  if(!qs('landlordAddress').value.trim()) qs('landlordAddress').placeholder = 'Not held by BSCJ \u2014 type it if you have it';
+  if(!qs('landlordPostcode').value.trim()) qs('landlordPostcode').placeholder = 'Not held by BSCJ';
 
   if(data.draft.submittedAt){
     CONNECTED.submitted = true;

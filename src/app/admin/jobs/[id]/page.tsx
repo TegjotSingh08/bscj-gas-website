@@ -43,6 +43,7 @@ import { formatPence } from "@/lib/invoices/model";
 import { RaiseInvoice } from "../RaiseInvoice";
 import { InvoiceStatusPill } from "../../invoices/StatusPill";
 import { AdminNav } from "../../AdminNav";
+import { draftGapsFor } from "@/lib/documents/draft-gaps";
 
 export const metadata: Metadata = {
   title: "Job",
@@ -121,6 +122,7 @@ export default async function AdminJobPage({
     allCertificates,
     recipients,
     invoices,
+    gaps,
   ] = await Promise.all([
       listEngineers(scope),
       jobTimeline(scope, job.id),
@@ -129,6 +131,7 @@ export default async function AdminJobPage({
       listJobCertificates(job.id),
       certificateRecipientAddresses(job.id),
       listJobInvoices(job.id),
+      draftGapsFor(job.id),
     ]);
 
   /*
@@ -334,6 +337,25 @@ export default async function AdminJobPage({
                 Uploaded and not released. The agency cannot see these, and
                 nobody has been emailed.
               </p>
+              {gaps && (gaps.landlordAddress || gaps.landlordPostcode) && (
+                <p
+                  role="note"
+                  className="mt-2 rounded-lg border-2 border-flame-500 bg-white px-3 py-2 text-sm text-navy-900"
+                >
+                  <strong>Left blank on the record:</strong>{" "}
+                  {[
+                    gaps.landlordAddress ? "the landlord&rsquo;s address" : null,
+                    gaps.landlordPostcode ? "the landlord&rsquo;s postcode" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" and ")
+                    .replace(/&rsquo;/g, "’")}
+                  . The application does not hold these for a customer and the
+                  property address is not used in their place. If they matter
+                  for this record, raise it with the engineer before you
+                  release.
+                </p>
+              )}
               <div className="mt-3 grid gap-3">
                 {pendingDocuments.map((doc) => (
                   <ReleaseCertificate
