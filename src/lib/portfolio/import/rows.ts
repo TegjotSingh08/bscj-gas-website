@@ -160,7 +160,8 @@ function applyFullAddress(
     visit at a property that may not be this one. The row is held and says so.
   */
   const separatePostcode = (values.postcode ?? "").trim();
-  if (separatePostcode) {
+  /* `combined` is BSCJ's recorded decision that the address column is right. */
+  if (separatePostcode && mode === "auto") {
     const own = splitAddress(combined);
     if (own.ok && own.value.postcode) {
       const squash = (value: string) => value.replace(/\s+/g, "").toUpperCase();

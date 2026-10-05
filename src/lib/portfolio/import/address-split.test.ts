@@ -210,8 +210,8 @@ describe("an address and a postcode column that disagree", () => {
     landlordEmail: "landlord@example.invalid",
   };
 
-  test("the row is held with both postcodes named, in every address mode", () => {
-    for (const mode of ["auto", "combined"] as const) {
+  test("the row is held with both postcodes named (auto mode; `combined` is a deliberate override)", () => {
+    for (const mode of ["auto"] as const) {
       const parsed = parseImportRow(
         { ...base, postcode: "WV9 9ZZ" } as never,
         { ...DEFAULT_PROFILE, addressMode: mode },
