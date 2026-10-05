@@ -295,8 +295,8 @@ function describeStatus(
     case "completed":
       return {
         title: "Completed",
-        detail:
-          "The visit has been carried out. The gas safety record appears below once BSCJ has checked and released it.",
+        /* The record section below says whether a certificate has been released. */
+        detail: "The visit has been carried out.",
       };
     case "cancelled":
       return { title: "Cancelled", detail: "This job will not go ahead." };
