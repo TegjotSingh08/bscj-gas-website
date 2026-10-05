@@ -111,8 +111,12 @@ The profile is **shown in full on every preview**, so the agency can see how
 their file was read, and it is **BSCJ's to set, not theirs** — an agent cannot
 change what a column is taken to mean.
 
-A saved profile is reused on every later import and is checked for staleness,
-so a file whose shape has changed is noticed rather than silently misread.
+A saved profile is reused on every later import. Since 5 October 2026 the
+preview also **warns when the file no longer fits the saved settings** — a
+heading BSCJ mapped is missing, or the file has headings nothing recognises
+(`describeProfileDrift`). It warns rather than blocks, and it compares headings
+only; before that date this paragraph claimed a staleness check that did not
+exist beyond detecting an edited profile between preview and commit.
 
 ### Two worked examples, both fictional
 
@@ -125,9 +129,11 @@ Driven through the real screens on a disposable database, 4 October 2026:
   add, 0 refused**, and the damaged phone reported.
 - **Agency B** — one sheet, separate address columns, headings `House / Road /
   City / PC / Landlord / Email / Tenant / Tenant phone`. Result: 6 of 8
-  columns matched by the standard aliases; `PC` and two others did not. **This
-  is the case the profile exists for** — BSCJ maps those three once and every
-  later import works.
+  headings matched by the standard aliases; `PC` and `Email` did not
+  (checked against `columnFor`, 5 Oct 2026 — an earlier draft said "two
+  others" and "those three", which was wrong; `Email` is deliberately
+  ambiguous between landlord and tenant). **This is the case the profile
+  exists for** — BSCJ maps those two once and every later import works.
 
 Neither agency is named anywhere in the code, and no branch knows which is
 which. What differs is a row of data.

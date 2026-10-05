@@ -6,7 +6,7 @@ import { requireAgent, requireCapability } from "@/lib/auth/session";
 import { recordAudit } from "@/lib/audit/record";
 import { rateLimit } from "@/lib/booking/rate-limit";
 import { COLUMNS, type ColumnKey } from "@/lib/portfolio/import/columns";
-import { resolveHeaders, type ResolvedColumn } from "@/lib/portfolio/import/mapping";
+import { describeProfileDrift, resolveHeaders, type ResolvedColumn } from "@/lib/portfolio/import/mapping";
 import { readProfile } from "@/lib/portfolio/import/profile-store";
 import { profileDigest, type ImportProfile } from "@/lib/portfolio/import/profile";
 import {
@@ -92,6 +92,8 @@ export type PreviewState = {
   /** Values the spreadsheet itself has already damaged. Reported, never repaired. */
   valueConcerns?: { row: number; heading: string; message: string }[];
   valueConcernSummary?: string;
+  /** The saved settings no longer fit this file's headings. A warning, not a block. */
+  profileDrift?: string;
   /** Rows above the chosen headings, so somebody can notice if they were data. */
   skippedRows?: string[][];
   /** Column headers that could not be matched, reported rather than ignored. */
@@ -298,6 +300,13 @@ export async function previewImportAction(
     }
   }
 
+  const profileDrift =
+    describeProfileDrift({
+      headers: resolution.columns.map((column) => column.header),
+      saved: profile.columns,
+      unmapped: resolution.unmapped,
+    }) ?? undefined;
+
   const missingColumns = COLUMNS.filter(
     (column) => column.required && !present.has(column.key),
   ).map((column) => column.header);
@@ -322,6 +331,7 @@ export async function previewImportAction(
       resolved: resolution.columns,
       profileConfigured: configured,
       profile,
+      profileDrift,
       filename,
     };
   }
@@ -428,6 +438,7 @@ export async function previewImportAction(
         }))
       : undefined,
     valueConcernSummary: summariseConcerns(concerns) ?? undefined,
+    profileDrift,
     skippedRows: valueGrid && valueGrid.skipped.length ? valueGrid.skipped : undefined,
   };
 }

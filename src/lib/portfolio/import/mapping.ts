@@ -187,6 +187,50 @@ function invert(mapping: ColumnMapping | undefined): Map<string, ColumnKey> {
 }
 
 /**
+ * Whether a file still looks like the one a saved mapping was made for.
+ *
+ * Proportionate on purpose: it compares headings only. A saved mapping names
+ * the headings BSCJ matched by hand (`PC` → postcode). If the next export no
+ * longer carries one of them, or carries headings nothing recognises, the
+ * agency's system has probably changed its export, and applying the profile
+ * unchanged could read a column as something it no longer is. It warns; it
+ * does not block, because a renamed heading is also the ordinary, harmless
+ * case — the point is that somebody looks.
+ *
+ * Returns null when nothing has drifted or there is no saved mapping to drift
+ * from.
+ */
+export function describeProfileDrift(input: {
+  headers: readonly string[];
+  saved: ColumnMapping | undefined;
+  unmapped: readonly string[];
+}): string | null {
+  const saved = invert(input.saved);
+  if (saved.size === 0) return null;
+
+  const present = new Set(input.headers.map((header) => normaliseHeader(header.trim())));
+  const missing = [...Object.values(input.saved ?? {})].filter(
+    (heading): heading is string =>
+      typeof heading === "string" &&
+      heading.trim() !== "" &&
+      !present.has(normaliseHeader(heading.trim())),
+  );
+
+  if (missing.length === 0 && input.unmapped.length === 0) return null;
+
+  const quote = (items: readonly string[]) =>
+    items.slice(0, 5).map((item) => `“${item.slice(0, 60)}”`).join(", ");
+  const parts: string[] = [];
+  if (missing.length > 0) {
+    parts.push(`The saved settings expect ${quote(missing)}, which this file does not have.`);
+  }
+  if (input.unmapped.length > 0) {
+    parts.push(`This file has ${quote(input.unmapped)}, which nothing recognises.`);
+  }
+  return `This export may have changed since it was set up. ${parts.join(" ")} Check the preview carefully before you commit, and tell BSCJ if the export has changed.`;
+}
+
+/**
  * The mapping worth remembering, from what a resolution actually used.
  *
  * Only headings the file really carried are saved, and `template` matches are

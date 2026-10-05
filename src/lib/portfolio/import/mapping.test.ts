@@ -241,3 +241,26 @@ describe("a mapped sparse row parses end to end", () => {
     assert.ok(!parsed.ok && !parsed.errors.some((e) => e.column === "postcode"));
   });
 });
+
+import { describeProfileDrift } from "./mapping";
+
+describe("a saved profile meeting a changed export", () => {
+  const saved = { postcode: "PC", landlordEmail: "Email" } as never;
+
+  test("an unchanged export raises nothing", () => {
+    assert.equal(
+      describeProfileDrift({ headers: ["House", "pc", "EMAIL"], saved, unmapped: [] }),
+      null,
+    );
+  });
+
+  test("a heading the profile relies on going missing is named", () => {
+    const warning = describeProfileDrift({ headers: ["House", "Postal code", "Email"], saved, unmapped: ["Postal code"] });
+    assert.match(warning ?? "", /“PC”/);
+    assert.match(warning ?? "", /“Postal code”/);
+  });
+
+  test("no saved mapping means nothing to drift from", () => {
+    assert.equal(describeProfileDrift({ headers: ["x"], saved: undefined, unmapped: ["x"] }), null);
+  });
+});

@@ -173,6 +173,19 @@ export function ImportWizard() {
         </form>
       </section>
 
+      {preview.profileDrift && (
+        <section
+          data-testid="profile-drift"
+          role="alert"
+          className="mt-6 rounded-2xl border-2 border-flame-500 bg-white p-5"
+        >
+          <h2 className="text-sm font-extrabold text-navy-900">
+            This file does not match its saved settings
+          </h2>
+          <p className="mt-1 text-sm text-navy-800">{preview.profileDrift}</p>
+        </section>
+      )}
+
       {(preview.valueConcernSummary || preview.skippedRows) && (
         <ValueConcerns
           summary={preview.valueConcernSummary}
