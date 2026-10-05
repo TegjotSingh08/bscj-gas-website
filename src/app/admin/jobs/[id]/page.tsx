@@ -44,6 +44,7 @@ import { RaiseInvoice } from "../RaiseInvoice";
 import { InvoiceStatusPill } from "../../invoices/StatusPill";
 import { AdminNav } from "../../AdminNav";
 import { draftGapsFor } from "@/lib/documents/draft-gaps";
+import { includesGasSafetyRecord } from "@/lib/booking/products";
 
 export const metadata: Metadata = {
   title: "Job",
@@ -307,6 +308,9 @@ export default async function AdminJobPage({
           </dl>
         </section>
 
+        {(includesGasSafetyRecord(job.productId) ||
+          pendingDocuments.length > 0 ||
+          allCertificates.length > 0) && (
         <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">
             Gas safety record
@@ -491,6 +495,7 @@ export default async function AdminJobPage({
             </div>
           )}
         </section>
+        )}
 
         <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Invoice</h2>

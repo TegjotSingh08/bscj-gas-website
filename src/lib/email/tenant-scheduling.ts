@@ -32,6 +32,12 @@ export type InvitationFacts = {
   address: string;
   postcode: string;
   productName: string;
+  /**
+   * Whether the booking produces a gas safety record. Decides the subject:
+   * a standalone boiler service is not a "gas safety appointment". Defaults
+   * to true so a caller that does not say keeps the established wording.
+   */
+  gasSafetyRecord?: boolean;
   appointmentMinutes: number;
   /** Who commissioned the work, where naming them helps the tenant trust it. */
   organisationName: string | null;
@@ -61,7 +67,10 @@ export function renderTenantInvitationEmail(
     ? `${escapeHtml(facts.organisationName)} has arranged for us to carry out work at your home.`
     : "We have been asked to carry out work at your home.";
 
-  const subject = "Choose a time for your gas safety appointment";
+  const subject =
+    facts.gasSafetyRecord === false
+      ? "Choose a time for your appointment"
+      : "Choose a time for your gas safety appointment";
   const preheader = `${facts.address} — pick a time that suits you.`;
 
   /*

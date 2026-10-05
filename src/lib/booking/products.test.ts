@@ -353,3 +353,17 @@ describe("the advertised bundle saving is arithmetic on real prices", () => {
     assert.equal(bundleSavingFor("boiler-service"), null);
   });
 });
+
+import { includesGasSafetyRecord } from "./products";
+
+describe("which products produce a gas safety record", () => {
+  test("the certificate and the bundle do; the standalone service does not", () => {
+    assert.equal(includesGasSafetyRecord("cp12"), true);
+    assert.equal(includesGasSafetyRecord("cp12-boiler-service"), true);
+    assert.equal(includesGasSafetyRecord("boiler-service"), false);
+  });
+
+  test("an unknown id falls back to the default product (the certificate)", () => {
+    assert.equal(includesGasSafetyRecord("nonsense"), true);
+  });
+});

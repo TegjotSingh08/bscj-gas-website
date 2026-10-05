@@ -5,6 +5,7 @@ import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { certificateDrafts, jobs } from "@/lib/db/schema";
 import { canAccessAssignedJob } from "@/lib/auth/scope";
+import { includesGasSafetyRecord } from "@/lib/booking/products";
 import { assertCan } from "@/lib/auth/roles";
 import type { Session } from "@/lib/auth/session";
 import { canUploadCertificate, uploadRefusal } from "./release";
@@ -127,6 +128,7 @@ async function authorisedJob(
       lifecycleStatus: jobs.lifecycleStatus,
       agentOrganisationId: jobs.agentOrganisationId,
       assignedEngineerId: jobs.assignedEngineerId,
+      productId: jobs.productId,
     })
     .from(jobs)
     .where(eq(jobs.id, jobId))
@@ -134,7 +136,15 @@ async function authorisedJob(
 
   if (!job) return null;
   if (!canAccessAssignedJob(session.scope, job)) return null;
-  return job;
+  /*
+    A standalone boiler service is not a gas safety certificate, so there is
+    no record to draft, sign or submit for it. Refused the same way as a job
+    that is not yours: nothing here is a record for this job.
+  */
+  if (!includesGasSafetyRecord(job.productId)) return null;
+  const { productId: _product, ...rest } = job;
+  void _product;
+  return rest;
 }
 
 export type LoadResult =

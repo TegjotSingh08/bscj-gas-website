@@ -207,3 +207,21 @@ export function isProductId(value: unknown): value is ProductId {
 export function productFor(id: unknown): Product {
   return isProductId(id) ? products[id] : products[DEFAULT_PRODUCT_ID];
 }
+
+/**
+ * Whether a booking of this product produces a gas safety record (CP12).
+ *
+ * True for the certificate and for the bundle that includes it; false for the
+ * standalone boiler service. Derived from the registry — the product's own id
+ * or the components a bundle replaces — rather than from a second list, so a
+ * bundle can never drift from what it actually contains.
+ *
+ * Nothing about what a boiler service *does* is implied: only that it is not,
+ * by itself, a gas safety certificate. Screens use this to avoid showing a
+ * "gas safety record" box, a certificate generator or a renewal prompt for a
+ * job that will never have one.
+ */
+export function includesGasSafetyRecord(id: unknown): boolean {
+  const product = productFor(id);
+  return product.id === "cp12" || (product.componentIds?.includes("cp12") ?? false);
+}

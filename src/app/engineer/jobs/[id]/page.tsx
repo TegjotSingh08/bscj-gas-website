@@ -22,6 +22,7 @@ import {
 } from "@/lib/documents/certificates";
 import { storageStatus } from "@/lib/storage/documents";
 import { draftSummaryFor } from "@/lib/documents/certificate-drafts";
+import { includesGasSafetyRecord } from "@/lib/booking/products";
 
 export const metadata: Metadata = {
   title: "Job",
@@ -91,9 +92,10 @@ export default async function EngineerJobPage({
     rendered at all, so there is nothing to read and nothing to pay for.
   */
   const certificateStage =
-    status === "in_progress" ||
-    status === "remedial_required" ||
-    status === "completed";
+    includesGasSafetyRecord(job.productId) &&
+    (status === "in_progress" ||
+      status === "remedial_required" ||
+      status === "completed");
 
   const [pendingDocuments, releasedCertificates] = certificateStage
     ? await Promise.all([listPendingDocuments(job.id), listJobCertificates(job.id)])

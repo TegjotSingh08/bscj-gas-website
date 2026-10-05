@@ -19,7 +19,7 @@ import {
   tenancies,
 } from "@/lib/db/schema";
 import { bookingConfig } from "@/lib/booking/config";
-import { productFor, isProductId } from "@/lib/booking/products";
+import { includesGasSafetyRecord, productFor, isProductId } from "@/lib/booking/products";
 import {
   renderLateBookingAgentEmail,
   renderLateBookingInternalEmail,
@@ -703,6 +703,7 @@ async function deliverInvitation(
     address: addressOf(property),
     postcode: property.postcode,
     productName: product.name,
+    gasSafetyRecord: includesGasSafetyRecord(job.productId),
     appointmentMinutes: product.durationMinutes,
     organisationName: loaded.organisationName,
     link: `${origin.origin}/schedule/${minted.token}`,

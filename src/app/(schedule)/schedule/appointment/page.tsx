@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 import { loadTenantJob } from "@/lib/scheduling/access";
 import { readSchedulingSession, SCHEDULING_COOKIE } from "@/lib/scheduling/session";
-import { productFor } from "@/lib/booking/products";
+import { includesGasSafetyRecord, productFor } from "@/lib/booking/products";
 import { loadAvailability } from "@/lib/booking/availability";
 import { fetchJobDeadline } from "@/lib/scheduling/deadline-lookup";
 import { isDeadlinePast, toNotice } from "@/lib/scheduling/deadline";
@@ -56,7 +56,9 @@ export default async function AppointmentPage() {
   return (
     <main className="mx-auto max-w-2xl px-4 py-8">
       <h1 className="text-2xl font-extrabold text-navy-900">
-        Book your gas safety appointment
+        {includesGasSafetyRecord(job.productId)
+          ? "Book your gas safety appointment"
+          : "Book your appointment"}
       </h1>
       <p className="mt-2 text-sm leading-relaxed text-navy-700">
         {job.requestedBy

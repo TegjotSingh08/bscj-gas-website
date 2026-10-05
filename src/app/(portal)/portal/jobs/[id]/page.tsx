@@ -10,6 +10,7 @@ import { fetchRecordedException } from "@/lib/notifications/outbox";
 import { LateBookingNotice } from "@/components/jobs/LateBookingNotice";
 import { PortalNav } from "../../PortalNav";
 import { describeCustomerStatus } from "@/lib/jobs/customer-status";
+import { includesGasSafetyRecord } from "@/lib/booking/products";
 
 export const metadata: Metadata = {
   title: "Job",
@@ -181,6 +182,7 @@ export default async function AgencyJobPage({
           </dl>
         </section>
 
+        {(includesGasSafetyRecord(job.productId) || certificates.length > 0) && (
         <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">
             Gas safety record
@@ -240,6 +242,7 @@ export default async function AgencyJobPage({
             </ul>
           )}
         </section>
+        )}
 
         <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Price</h2>
