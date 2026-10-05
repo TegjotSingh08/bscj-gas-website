@@ -61,6 +61,10 @@ export type WorkbookGrid = {
   rows: string[][];
   /** How each data cell was stored, parallel to `rows`. */
   kinds: CellKind[][];
+  /** Formula / error marks, parallel to `rows`. Cached results are never trusted silently. */
+  marks: (("formula" | "error") | undefined)[][];
+  /** The spreadsheet row (1-based, as the application numbers it) each data row came from. */
+  sourceRows: number[];
   /** Rows above the headings, kept so the preview can show what was skipped. */
   skipped: string[][];
 };
@@ -191,22 +195,28 @@ export function gridFromSheet(sheet: Sheet, headerRow: number): WorkbookGrid {
 
   const rows: string[][] = [];
   const kinds: CellKind[][] = [];
+  const marks: WorkbookGrid["marks"] = [];
+  const sourceRows: number[] = [];
 
-  for (const row of sheet.rows.slice(safeHeaderRow + 1)) {
-    if (row.every((cell) => cell.text.trim() === "")) continue;
+  for (const [offset, row] of sheet.rows.slice(safeHeaderRow + 1).entries()) {
+    if (row.every((cell) => cell.text.trim() === "" && !cell.formula)) continue;
     const width = headers.length;
     const texts: string[] = [];
     const rowKinds: CellKind[] = [];
+    const rowMarks: WorkbookGrid["marks"][number] = [];
     for (let column = 0; column < width; column += 1) {
       const cell = row[column] ?? { text: "", kind: "blank" as const };
       texts.push(cell.text.trim());
       rowKinds.push(cell.kind);
+      rowMarks.push(cell.error ? "error" : cell.formula ? "formula" : undefined);
     }
     rows.push(texts);
     kinds.push(rowKinds);
+    marks.push(rowMarks);
+    sourceRows.push(safeHeaderRow + 2 + offset);
   }
 
-  return { headers, rows, kinds, skipped };
+  return { headers, rows, kinds, marks, sourceRows, skipped };
 }
 
 /* ---------------- What the file has already lost ---------------- */
@@ -217,7 +227,9 @@ export type ValueConcern = {
   heading: string;
   columnKey: ColumnKey;
   value: string;
-  kind: "stored_as_number";
+  kind: "stored_as_number" | "formula" | "error";
+  /** The row in the spreadsheet itself, which is what the person can go and look at. */
+  sourceRow: number;
   message: string;
 };
 
@@ -257,12 +269,40 @@ export function describeValueConcerns(
   const concerns: ValueConcern[] = [];
 
   for (const [key, index] of Object.entries(byKey) as [ColumnKey, number][]) {
-    if (!IDENTIFIER_COLUMNS.has(key)) continue;
     if (typeof index !== "number" || index < 0) continue;
     const heading = grid.headers[index] ?? "";
 
     grid.rows.forEach((row, rowIndex) => {
       const value = row[index] ?? "";
+      const sourceRow = grid.sourceRows?.[rowIndex] ?? rowIndex + 2;
+      const mark = grid.marks?.[rowIndex]?.[index];
+
+      /*
+        **Formulas are never evaluated.** What is in the cell is whatever the
+        saving application cached last time the file was calculated — fresh,
+        stale, or absent if a script wrote the file. Taken as typed text it
+        would look exactly as trustworthy as anything else, so it is named.
+      */
+      if (mark === "error") {
+        concerns.push({
+          row: rowIndex + 1, heading, columnKey: key, value, kind: "error", sourceRow,
+          message:
+            `Spreadsheet row ${sourceRow} holds an error (“${value}”) rather than a value. ` +
+            `Correct it in the spreadsheet and export again.`,
+        });
+        return;
+      }
+      if (mark === "formula") {
+        concerns.push({
+          row: rowIndex + 1, heading, columnKey: key, value, kind: "formula", sourceRow,
+          message: value === ""
+            ? `Spreadsheet row ${sourceRow} is a formula with no saved result, so there is nothing to import. Replace it with the value, or export as CSV.`
+            : `Spreadsheet row ${sourceRow} is a formula. The importer does not calculate it and uses the result saved in the file (“${value}”), which may be out of date. Check it, or paste the values and export again.`,
+        });
+        return;
+      }
+
+      if (!IDENTIFIER_COLUMNS.has(key)) return;
       if (value === "") return;
       if (grid.kinds[rowIndex]?.[index] !== "number") return;
 
@@ -272,6 +312,7 @@ export function describeValueConcerns(
         columnKey: key,
         value,
         kind: "stored_as_number",
+        sourceRow,
         message:
           `“${value}” is stored in the spreadsheet as a number, not text. ` +
           `If it began with a zero, that zero is already gone from the file — ` +
@@ -287,11 +328,24 @@ export function describeValueConcerns(
 /** A short line for the preview, when there are more concerns than rows shown. */
 export function summariseConcerns(concerns: ValueConcern[]): string | null {
   if (concerns.length === 0) return null;
-  const columns = [...new Set(concerns.map((concern) => concern.heading))];
-  return (
-    `${concerns.length} value${concerns.length === 1 ? "" : "s"} in ` +
-    `${columns.map((column) => `“${column}”`).join(", ")} ` +
-    `${concerns.length === 1 ? "is" : "are"} stored as numbers. ` +
-    `A leading zero would already be missing, and none has been added.`
-  );
+  const numbers = concerns.filter((concern) => concern.kind === "stored_as_number");
+  const calculated = concerns.filter((concern) => concern.kind !== "stored_as_number");
+  const parts: string[] = [];
+  if (numbers.length > 0) {
+    const columns = [...new Set(numbers.map((concern) => concern.heading))];
+    parts.push(
+      `${numbers.length} value${numbers.length === 1 ? "" : "s"} in ` +
+        `${columns.map((column) => `“${column}”`).join(", ")} ` +
+        `${numbers.length === 1 ? "is" : "are"} stored as numbers. ` +
+        `A leading zero would already be missing, and none has been added.`,
+    );
+  }
+  if (calculated.length > 0) {
+    parts.push(
+      `${calculated.length} cell${calculated.length === 1 ? "" : "s"} ` +
+        `${calculated.length === 1 ? "is a formula or an error" : "are formulas or errors"}. ` +
+        `Formulas are never calculated here; the result saved in the file is shown and may be stale.`,
+    );
+  }
+  return parts.join(" ");
 }

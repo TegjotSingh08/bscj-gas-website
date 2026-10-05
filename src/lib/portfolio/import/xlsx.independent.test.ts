@@ -56,3 +56,43 @@ describe("workbooks from an independent writer", () => {
     assert.equal(cell.text, "2025-12-09");
   });
 });
+
+import { gridFromSheet, describeValueConcerns } from "./workbook";
+
+describe("what is refused or reported", () => {
+  const open = (name: string) =>
+    readWorkbook(readFileSync(join(process.cwd(), "test/fixtures/xlsx-independent", name)));
+
+  test("a part that expands past the cap is refused, not inflated", () => {
+    const result = open("bomb-single-part.xlsx");
+    assert.ok(!result.ok);
+    assert.equal(result.problem.kind, "zip");
+  });
+
+  test("parts that are each fine but together too big are refused", () => {
+    const result = open("bomb-total.xlsx");
+    assert.ok(!result.ok);
+    assert.equal(result.problem.kind, "zip");
+  });
+
+  test("a truncated workbook fails clearly instead of throwing", () => {
+    const bytes = readFileSync(
+      join(process.cwd(), "test/fixtures/xlsx-independent/styled-empty-cells.xlsx"),
+    );
+    for (const cut of [10, bytes.length >> 1, bytes.length - 5]) {
+      const result = readWorkbook(bytes.subarray(0, cut));
+      assert.ok(!result.ok, `cut at ${cut}`);
+    }
+  });
+
+  test("a formula is reported with its spreadsheet row, never calculated", () => {
+    const sheet = load("styled-empty-cells.xlsx");
+    const grid = gridFromSheet(sheet, 0);
+    const concerns = describeValueConcerns(grid, { postcode: 1, tenantPhone: 2 } as never);
+    assert.deepEqual(
+      concerns.map((c) => [c.kind, c.sourceRow]),
+      [["formula", 4]],
+    );
+    assert.equal(grid.rows[1][2], "2", "cached result shown, flagged");
+  });
+});

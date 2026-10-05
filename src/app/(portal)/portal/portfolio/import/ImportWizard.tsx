@@ -1111,7 +1111,7 @@ function ValueConcerns({
         </>
       ) : (
         <p className="mt-1 text-sm text-navy-700">
-          Nothing in the file looks as though it lost a leading zero.
+          Nothing in the file looks as though it lost a leading zero, or holds a formula.
         </p>
       )}
 

@@ -25,3 +25,14 @@ body = ('<row r="2"><c r="A2" s="2"/><c r="B2" t="inlineStr"><is><t>WV1 1AA</t><
         '<row r="4"><c r="A4" t="s"><v>4</v></c><c r="B4" t="inlineStr"><is><t>R&amp;D &#128512; &#0; &#99999999;</t></is></c><c r="C4"><f>1+1</f><v>2</v></c><c r="D4"><f>TODAY()</f></c></row>')
 write("styled-empty-cells.xlsx", head + body)
 write("date1904.xlsx", head + '<row r="2"><c r="A2" t="s"><v>4</v></c><c r="D2" s="1"><v>44538</v></c></row>', date1904=True)
+
+# Hostile archives (tiny on disk): one part over the per-part cap, and many
+# in-cap parts whose sum is over the total cap. Generated, not committed large.
+def bomb(name, parts, size):
+    with zipfile.ZipFile(os.path.join(here, name), "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", CT)
+        z.writestr("xl/workbook.xml", wb())
+        for i in range(parts):
+            z.writestr("xl/worksheets/s%d.xml" % i, b"\0" * size)
+bomb("bomb-single-part.xlsx", 1, 40 * 1024 * 1024)
+bomb("bomb-total.xlsx", 5, 20 * 1024 * 1024)
