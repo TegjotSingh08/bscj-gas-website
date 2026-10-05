@@ -78,7 +78,7 @@ export async function resendInvitationAction(
 
   const [tenancy] = job.tenancyId
     ? await db
-        .select({ email: tenancies.email })
+        .select({ email: tenancies.email, endedOn: tenancies.endedOn })
         .from(tenancies)
         .where(eq(tenancies.id, job.tenancyId))
         .limit(1)
@@ -98,6 +98,7 @@ export async function resendInvitationAction(
     reference: job.reference,
     tenancyId: job.tenancyId,
     tenantEmail: tenancy?.email ?? null,
+    tenancyEnded: Boolean(tenancy?.endedOn),
     pendingInvitations: Number(pending),
   });
   if (!decision.ok) return { error: decision.message };

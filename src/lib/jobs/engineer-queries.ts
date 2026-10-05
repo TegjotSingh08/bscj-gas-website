@@ -52,6 +52,8 @@ export type EngineerJobRow = {
   accessNotes: string | null;
   tenantName: string | null;
   tenantPhone: string | null;
+  /** Set when the tenant this job was raised for has since moved out. */
+  tenantEndedOn: string | null;
   customerName: string | null;
   customerPhone: string | null;
   workStartedAt: Date | null;
@@ -73,6 +75,7 @@ const ROW = {
   accessNotes: properties.accessNotes,
   tenantName: tenancies.name,
   tenantPhone: tenancies.phone,
+  tenantEndedOn: tenancies.endedOn,
   customerName: customers.name,
   customerPhone: customers.phone,
   workStartedAt: jobs.workStartedAt,
@@ -243,6 +246,7 @@ export async function getJobForPrefill(
   postcode: string;
   tenantName: string | null;
   tenantPhone: string | null;
+  tenantEndedOn: string | null;
   customerName: string | null;
   customerCompany: string | null;
   customerPhone: string | null;
@@ -272,6 +276,7 @@ export async function getJobForPrefill(
       postcode: properties.postcode,
       tenantName: tenancies.name,
       tenantPhone: tenancies.phone,
+      tenantEndedOn: tenancies.endedOn,
       customerName: customers.name,
       customerCompany: customers.company,
       customerPhone: customers.phone,

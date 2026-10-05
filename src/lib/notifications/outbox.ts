@@ -368,6 +368,8 @@ type LoadedJob = {
   organisationName: string | null;
   organisationEmail: string | null;
   tenantEmail: string | null;
+  /** Set once the tenancy this job was raised for has ended. */
+  tenancyEndedOn: string | null;
   customerEmail: string | null;
 };
 
@@ -409,6 +411,7 @@ async function deliverRow(row: ClaimedRow): Promise<RowOutcome> {
       organisationName: agentOrganisations.name,
       organisationEmail: agentOrganisations.email,
       tenantEmail: tenancies.email,
+      tenancyEndedOn: tenancies.endedOn,
       customerEmail: customers.email,
     })
     .from(jobs)
@@ -667,6 +670,15 @@ async function deliverInvitation(
   if (!INVITABLE.includes(job.lifecycleStatus)) {
     return stand(db, row.id, "job_not_schedulable");
   }
+
+  /*
+    **Never to somebody who has moved out.** The job was raised for a tenancy
+    that has since ended; the person now living there has not been given this
+    job, and the one who left should not be told about a visit to a home that
+    is no longer theirs. It waits, by name, until somebody reassigns the job
+    (or it runs out of attempts and says so) — it is not sent and not lost.
+  */
+  if (loaded.tenancyEndedOn) return await missing(db, row, "tenant_replaced");
 
   const to = loaded.tenantEmail;
   if (!to) return await missing(db, row, "tenant_email_missing");
@@ -1222,6 +1234,9 @@ async function deliverConfirmation(
   loaded: LoadedJob,
 ): Promise<RowOutcome> {
   const { job, property } = loaded;
+
+  /* As for the invitation: not to an occupant whose tenancy has ended. */
+  if (loaded.tenancyEndedOn) return await missing(db, row, "tenant_replaced");
 
   const to = loaded.tenantEmail;
   if (!to) return await missing(db, row, "tenant_email_missing");

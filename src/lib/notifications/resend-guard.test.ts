@@ -35,3 +35,12 @@ describe("queuing another tenant invitation", () => {
     assert.ok(!d.ok && d.reason === "no_email");
   });
 });
+
+describe("a job whose tenant has moved out", () => {
+  test("is refused before anything else, and says who to ask", () => {
+    const d = decideInvitationResend({ ...base, tenancyEnded: true, pendingInvitations: 1 });
+    assert.ok(!d.ok && d.reason === "tenant_replaced");
+    assert.match(d.message, /moved out/);
+    assert.match(d.message, /current tenant/);
+  });
+});

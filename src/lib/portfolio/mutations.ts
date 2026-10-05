@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import {
@@ -11,6 +11,7 @@ import {
   properties,
   tenancies,
   jobs,
+  schedulingTokens,
 } from "@/lib/db/schema";
 import type {
   CompliancePositionInput,
@@ -393,14 +394,18 @@ export async function updateProperty(
 // Tenancies
 // ---------------------------------------------------------------------------
 
-/** Jobs whose tenant contact is still in use. */
-const OPEN_JOB_STATUSES: (typeof jobs.$inferSelect.lifecycleStatus)[] = [
+/**
+ * Jobs a new occupant may deliberately take over.
+ *
+ * Not `in_progress` (a visit under way keeps the person it started with) and
+ * not finished or cancelled (those describe who was dealt with then).
+ */
+export const REASSIGNABLE_JOB_STATUSES: (typeof jobs.$inferSelect.lifecycleStatus)[] = [
   "draft",
   "tenant_outreach",
   "awaiting_tenant",
   "scheduled",
   "engineer_assigned",
-  "in_progress",
 ];
 
 /**
@@ -413,6 +418,12 @@ const OPEN_JOB_STATUSES: (typeof jobs.$inferSelect.lifecycleStatus)[] = [
  *
  * `newTenancy` of null closes the current one and leaves the property empty,
  * which is a real state between lets.
+ *
+ * **It does not move any job.** A job belongs to the person it was raised for.
+ * Open work stays with the tenancy it was booked against and is flagged on the
+ * job (see `reassignJobTenant`) so somebody decides, visibly, whether the new
+ * occupant takes it over. Correcting the *same* person's contact details is a
+ * different act — `updateTenancyContact` — and does not come through here.
  */
 export async function replaceTenancy(
   organisationId: string,
@@ -440,6 +451,18 @@ export async function replaceTenancy(
       .limit(1);
     if (!owned) return { status: "not_found" };
 
+    /*
+      Serialises concurrent replacements of one property. Without it two
+      requests can each close "the current tenancy" before either has inserted
+      its own, and both inserts then succeed — two open tenancies. Updating the
+      property row first makes the second request wait; its next statement
+      then sees the first one's committed result.
+    */
+    const lock: BatchItem = db
+      .update(properties)
+      .set({ updatedAt: new Date() })
+      .where(eq(properties.id, propertyId));
+
     const closeCurrent: BatchItem = db
       .update(tenancies)
       .set({ endedOn, updatedAt: new Date() })
@@ -448,15 +471,6 @@ export async function replaceTenancy(
       );
     const rest: BatchItem[] = [];
 
-    /*
-      **Work still ahead follows the new tenant.** A job points at the tenancy
-      it was raised against, and the invitation, the confirmation and the
-      engineer's "ring the tenant" line all read the contact from that row. If
-      only the tenancy were replaced, correcting a missing email here would
-      change nothing for a visit already booked: the pending message would keep
-      reading the old, address-less tenancy and never go. Finished and
-      cancelled jobs are left alone — those describe who was contacted then.
-    */
     const newTenancyId = newTenancy ? randomUUID() : null;
     if (newTenancy && newTenancyId) {
       rest.push(
@@ -472,20 +486,6 @@ export async function replaceTenancy(
       );
     }
 
-    if (newTenancyId) {
-      const open: BatchItem = db
-        .update(jobs)
-        .set({ tenancyId: newTenancyId, updatedAt: new Date() })
-        .where(
-          and(
-            eq(jobs.propertyId, propertyId),
-            eq(jobs.agentOrganisationId, organisationId),
-            inArray(jobs.lifecycleStatus, OPEN_JOB_STATUSES),
-          ),
-        );
-      rest.push(open);
-    }
-
     rest.push(
       db.insert(activities).values({
         propertyId,
@@ -495,9 +495,240 @@ export async function replaceTenancy(
       }),
     );
 
-    await db.batch([closeCurrent, ...rest]);
+    await db.batch([lock, closeCurrent, ...rest]);
 
     return { status: "ok", value: undefined };
+  } catch {
+    return failed();
+  }
+}
+
+export type ContactUpdateResult =
+  | MutationResult<{ changed: string[] }>
+  /** Somebody else changed or ended this tenancy since the form was opened. */
+  | { status: "stale" }
+  /** Every field blank. Recording a vacancy is "Change tenant", not this. */
+  | { status: "empty" };
+
+/**
+ * Corrects the **same tenant's** details, in place.
+ *
+ * This is the act for "we had the wrong email" or "they have a new mobile":
+ * the tenancy keeps its identity, so every job raised against it, and every
+ * message still waiting for it, simply reads the corrected value. Nothing is
+ * closed and nothing new is created.
+ *
+ * It is deliberately **not** used when a different person has moved in — that
+ * is `replaceTenancy`. Nothing here compares names or addresses to decide
+ * whether two people are the same: the agency says which act it is.
+ *
+ * `expectedUpdatedAt` is what the form was showing. The write only lands if the
+ * row is still exactly that (to the millisecond), so two people editing, or an
+ * edit racing a replacement, cannot silently overwrite each other; the loser
+ * is told to reload. Only the *names* of the fields that changed are recorded
+ * in the audit trail, never their values.
+ */
+export async function updateTenancyContact(
+  organisationId: string,
+  propertyId: string,
+  tenancyId: string,
+  input: TenancyInput,
+  expectedUpdatedAt: string,
+  actorUserId: string,
+): Promise<ContactUpdateResult> {
+  const db = getDb();
+  if (!db) return { status: "not_configured" };
+  if (!isId(propertyId) || !isId(tenancyId)) return { status: "not_found" };
+
+  const expected = new Date(expectedUpdatedAt);
+  if (Number.isNaN(expected.getTime())) return { status: "stale" };
+
+  if (
+    !input.name && !input.email && !input.phone && !input.startedOn && !input.notes
+  ) {
+    return { status: "empty" };
+  }
+
+  try {
+    const [row] = await db
+      .select({
+        name: tenancies.name,
+        email: tenancies.email,
+        phone: tenancies.phone,
+        startedOn: tenancies.startedOn,
+        notes: tenancies.notes,
+      })
+      .from(tenancies)
+      .innerJoin(properties, eq(properties.id, tenancies.propertyId))
+      .where(
+        and(
+          eq(tenancies.id, tenancyId),
+          eq(tenancies.propertyId, propertyId),
+          eq(properties.agentOrganisationId, organisationId),
+        ),
+      )
+      .limit(1);
+    if (!row) return { status: "not_found" };
+
+    const changed = (
+      [
+        ["name", row.name, input.name],
+        ["email", row.email, input.email],
+        ["phone", row.phone, input.phone],
+        ["startedOn", row.startedOn, input.startedOn],
+        ["notes", row.notes, input.notes],
+      ] as const
+    )
+      .filter(([, before, after]) => (before ?? null) !== (after ?? null))
+      .map(([field]) => field);
+
+    const written = await db
+      .update(tenancies)
+      .set({
+        name: input.name,
+        email: input.email,
+        phone: input.phone,
+        startedOn: input.startedOn,
+        notes: input.notes,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(tenancies.id, tenancyId),
+          eq(tenancies.propertyId, propertyId),
+          isNull(tenancies.endedOn),
+          sql`date_trunc('milliseconds', ${tenancies.updatedAt}) = ${expected.toISOString()}::timestamptz`,
+        ),
+      )
+      .returning({ id: tenancies.id });
+
+    /*
+      Nothing written means the row was changed or ended after the form opened
+      (the ownership read above already passed). Say so; never retry blindly.
+    */
+    if (written.length === 0) return { status: "stale" };
+
+    if (changed.length > 0) {
+      await db.insert(activities).values({
+        propertyId,
+        agentOrganisationId: organisationId,
+        kind: "tenancy.contact_updated",
+        actor: `user:${actorUserId}`,
+        detail: { tenancyId, changed },
+      });
+    }
+
+    return { status: "ok", value: { changed } };
+  } catch {
+    return failed();
+  }
+}
+
+export type ReassignResult =
+  | MutationResult<{ hadAppointment: boolean }>
+  | { status: "not_eligible"; lifecycleStatus: string }
+  | { status: "no_current_tenant" }
+  | { status: "already_current" }
+  /** The job or the tenancy changed while this was being decided. */
+  | { status: "conflict" };
+
+/**
+ * Gives one job to the property's **current** tenant, as a deliberate act.
+ *
+ * Needed after `replaceTenancy`: the job was raised for the previous occupant
+ * and stays with them until somebody says otherwise. This is that statement,
+ * one job at a time, visible on the job and in the audit trail.
+ *
+ * What it does and does not change:
+ *
+ * - The job's tenant becomes the current tenancy. Anything still waiting to be
+ *   sent for the job (an invitation, a confirmation) is read from that tenancy
+ *   when the worker runs, so it goes to the new occupant. Nothing already sent
+ *   is recalled, and no new message is queued by this.
+ * - **Every scheduling link for the job is revoked**, so the previous occupant
+ *   cannot keep changing an appointment that is no longer theirs. Done first:
+ *   if the move then loses a race, the safe direction (links off) has already
+ *   happened and a fresh invitation can be sent.
+ * - An appointment that exists is **kept**, not cancelled. The result says it
+ *   did, so the screen can tell the agency to check it with the new tenant.
+ * - Not for `in_progress`, finished or cancelled jobs.
+ *
+ * The write is a compare-and-set on the tenancy the job was showing, so two
+ * people deciding at once, or a decision racing a further replacement, cannot
+ * both land.
+ */
+export async function reassignJobTenant(
+  organisationId: string,
+  jobId: string,
+  actorUserId: string,
+): Promise<ReassignResult> {
+  const db = getDb();
+  if (!db) return { status: "not_configured" };
+  if (!isId(jobId)) return { status: "not_found" };
+
+  try {
+    const [job] = await db
+      .select({
+        id: jobs.id,
+        propertyId: jobs.propertyId,
+        tenancyId: jobs.tenancyId,
+        lifecycleStatus: jobs.lifecycleStatus,
+        appointmentStart: jobs.appointmentStart,
+      })
+      .from(jobs)
+      .where(and(eq(jobs.id, jobId), eq(jobs.agentOrganisationId, organisationId)))
+      .limit(1);
+    if (!job) return { status: "not_found" };
+
+    if (!REASSIGNABLE_JOB_STATUSES.includes(job.lifecycleStatus)) {
+      return { status: "not_eligible", lifecycleStatus: job.lifecycleStatus };
+    }
+
+    const [current] = await db
+      .select({ id: tenancies.id })
+      .from(tenancies)
+      .where(and(eq(tenancies.propertyId, job.propertyId), isNull(tenancies.endedOn)))
+      .limit(1);
+    if (!current) return { status: "no_current_tenant" };
+    if (job.tenancyId === current.id) return { status: "already_current" };
+
+    const now = new Date();
+    await db
+      .update(schedulingTokens)
+      .set({ revokedAt: now })
+      .where(and(eq(schedulingTokens.jobId, jobId), isNull(schedulingTokens.revokedAt)));
+
+    const moved = await db
+      .update(jobs)
+      .set({ tenancyId: current.id, updatedAt: now })
+      .where(
+        and(
+          eq(jobs.id, jobId),
+          eq(jobs.agentOrganisationId, organisationId),
+          job.tenancyId
+            ? eq(jobs.tenancyId, job.tenancyId)
+            : isNull(jobs.tenancyId),
+          inArray(jobs.lifecycleStatus, REASSIGNABLE_JOB_STATUSES),
+          sql`exists (select 1 from tenancy t where t.id = ${current.id} and t.ended_on is null)`,
+        ),
+      )
+      .returning({ id: jobs.id });
+    if (moved.length === 0) return { status: "conflict" };
+
+    await db.insert(activities).values({
+      jobId,
+      propertyId: job.propertyId,
+      agentOrganisationId: organisationId,
+      kind: "job.tenant_reassigned",
+      actor: `user:${actorUserId}`,
+      detail: {
+        fromTenancyId: job.tenancyId,
+        toTenancyId: current.id,
+        hadAppointment: job.appointmentStart !== null,
+      },
+    });
+
+    return { status: "ok", value: { hadAppointment: job.appointmentStart !== null } };
   } catch {
     return failed();
   }

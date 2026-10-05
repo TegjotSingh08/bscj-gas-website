@@ -6,6 +6,7 @@ import {
   replaceTenancyAction,
   setComplianceAction,
   updatePropertyAction,
+  updateTenantContactAction,
   type ActionState,
 } from "../actions";
 import { Field, Notice, fieldClass, primaryClass, secondaryClass } from "../form-parts";
@@ -105,6 +106,98 @@ export function EditPropertyForm({
 }
 
 /**
+ * Correcting the current tenant's details — the same person, so the existing
+ * values are filled in and the tenancy keeps its identity.
+ *
+ * Worded against "Change tenant" on purpose: this one is for a wrong email or a
+ * new mobile; it does not close anything and does not move any work.
+ */
+export function TenantContactForm({
+  propertyId,
+  tenant,
+}: {
+  propertyId: string;
+  tenant: {
+    id: string;
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+    startedOn: string | null;
+    notes: string | null;
+    /** What this form was drawn from; the write only lands if it is unchanged. */
+    updatedAt: string;
+  };
+}) {
+  const [state, action, pending] = useActionState<ActionState, FormData>(
+    updateTenantContactAction,
+    {},
+  );
+  const [open, setOpen] = useState(false);
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className={secondaryClass}>
+        Correct this tenant&rsquo;s details
+      </button>
+    );
+  }
+
+  return (
+    <form action={action} className="mt-2">
+      <input type="hidden" name="propertyId" value={propertyId} />
+      <input type="hidden" name="tenancyId" value={tenant.id} />
+      <input type="hidden" name="expectedUpdatedAt" value={tenant.updatedAt} />
+      {state.message && (
+        <Notice tone={state.message.startsWith("Saved") || state.message === "Nothing was different." ? "info" : "error"}>
+          {state.message}
+        </Notice>
+      )}
+
+      <p className="mb-4 rounded-xl bg-navy-50 px-4 py-3 text-sm text-navy-700">
+        For the <strong>same person</strong> — a wrong email, a new mobile. Work
+        already booked for them, and messages still waiting for them, use the
+        corrected details. If somebody <strong>different</strong> has moved in,
+        use &ldquo;Change tenant&rdquo; instead.
+      </p>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field name="tenantName" label="Name" defaultValue={tenant.name ?? ""} error={state.errors?.tenantName} />
+        <Field
+          name="tenantPhone"
+          label="Mobile"
+          hint="A mobile, so we can send a scheduling link."
+          defaultValue={tenant.phone ?? ""}
+          error={state.errors?.tenantPhone}
+        />
+        <Field
+          name="tenantEmail"
+          label="Email"
+          type="email"
+          defaultValue={tenant.email ?? ""}
+          error={state.errors?.tenantEmail}
+        />
+        <Field
+          name="tenancyStartedOn"
+          label="Tenancy started"
+          type="date"
+          defaultValue={tenant.startedOn ?? ""}
+          error={state.errors?.tenancyStartedOn}
+        />
+      </div>
+
+      <div className="mt-4 flex gap-3">
+        <button type="submit" disabled={pending} className={primaryClass}>
+          {pending ? "Saving…" : "Save corrections"}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className={secondaryClass}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
  * Replacing the tenancy.
  *
  * Deliberately worded as a replacement rather than an edit, because that is
@@ -127,7 +220,7 @@ export function TenancyForm({
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className={secondaryClass}>
-        {hasCurrent ? "Change tenant" : "Add tenant"}
+        {hasCurrent ? "Change tenant (someone new has moved in)" : "Add tenant"}
       </button>
     );
   }
@@ -139,8 +232,14 @@ export function TenancyForm({
 
       {hasCurrent && (
         <p className="mb-4 rounded-xl bg-navy-50 px-4 py-3 text-sm text-navy-700">
-          The current tenancy will be closed and kept in the history. Leave every
-          field blank to record that the property is now empty.
+          Use this when a <strong>different person</strong> has moved in. The
+          current tenancy is closed and kept in the history. Leave every field
+          blank to record that the property is now empty. <strong>Work already
+          booked stays with the previous tenant</strong> — they are not
+          contacted about it from now on, and nothing is passed to the new
+          tenant until you open each job and choose &ldquo;Use the current
+          tenant for this job&rdquo;. To correct the same person&rsquo;s details,
+          cancel and use &ldquo;Correct this tenant&rsquo;s details&rdquo;.
         </p>
       )}
 

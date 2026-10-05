@@ -727,3 +727,21 @@ describe("where the Company / Installer block comes from", () => {
     assert.equal(fields.instIdCard, "0060701");
   });
 });
+
+describe("an occupier nobody has been given the job for", () => {
+  test("neither the old tenant nor the landlord is offered as who is at the property", () => {
+    const fields = buildCp12Fields({
+      reference: "BSCJ-H6FTFF",
+      property: { houseOrName: "3", street: "Bee Street", town: "Wolverhampton", postcode: "WV7 7BB" },
+      tenancy: null,
+      occupierUnknown: true,
+      customer: { name: "B Landlord", company: null, phone: "+447000000009" },
+      engineerName: "Fixture Engineer",
+      engineerProfile: EMPTY_ENGINEER_CERTIFICATE_PROFILE,
+      business: { displayName: null, addressLines: [], postcode: null, phone: null, gasSafeNumber: null },
+    } as never);
+    assert.equal(fields.jobName, undefined);
+    assert.equal(fields.jobTel, undefined);
+    assert.equal(fields.jobAddress?.includes("Bee Street"), true, "the property itself is still filled");
+  });
+});

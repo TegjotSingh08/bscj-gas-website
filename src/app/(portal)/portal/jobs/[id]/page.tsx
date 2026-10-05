@@ -9,6 +9,7 @@ import { productFor } from "@/lib/booking/products";
 import { fetchRecordedException } from "@/lib/notifications/outbox";
 import { LateBookingNotice } from "@/components/jobs/LateBookingNotice";
 import { PortalNav } from "../../PortalNav";
+import { ReassignTenant } from "./ReassignTenant";
 import { describeCustomerStatus } from "@/lib/jobs/customer-status";
 import { includesGasSafetyRecord } from "@/lib/booking/products";
 
@@ -61,11 +62,20 @@ export default async function AgencyJobPage({
   */
   const certificates = await listAgencyJobCertificates(organisationId, id);
 
-  const { job, property, landlord, priceSnapshot, invitation, tenantEmailMissing } = found;
+  const {
+    job,
+    property,
+    landlord,
+    priceSnapshot,
+    invitation,
+    tenantEmailMissing,
+    tenantReplaced,
+    currentTenant,
+  } = found;
   const status = describeCustomerStatus(
     job.lifecycleStatus,
     /* "We will contact the tenant" is only true when there is one. */
-    Boolean(invitation) && Boolean(job.tenancyId),
+    Boolean(invitation) && Boolean(job.tenancyId) && !tenantReplaced,
     tenantEmailMissing,
   );
   const product = productFor(job.productId);
@@ -102,6 +112,43 @@ export default async function AgencyJobPage({
         <div className="mt-4 rounded-2xl border-2 border-navy-200 bg-navy-50 p-5">
           <p className="text-sm font-bold text-navy-900">{status.title}</p>
           <p className="mt-1 text-sm text-navy-700">{status.detail}</p>
+          {tenantReplaced &&
+            ["tenant_outreach", "awaiting_tenant", "scheduled", "engineer_assigned", "draft"].includes(
+              job.lifecycleStatus,
+            ) && (
+              <div className="mt-2 text-sm text-navy-800">
+                <p>
+                  <strong>The tenant has changed.</strong> This job was booked
+                  for the previous tenant, who has moved out. They are no longer
+                  contacted about it and their links no longer work, and nothing
+                  has been passed to the new tenant.
+                </p>
+                {currentTenant ? (
+                  <>
+                    <p className="mt-1">
+                      Choose below to give it to the current tenant — any
+                      appointment already in the diary is kept, so check it with
+                      them. Or cancel the job.
+                    </p>
+                    <ReassignTenant
+                      jobId={job.id}
+                      currentTenantName={currentTenant.name}
+                    />
+                  </>
+                ) : (
+                  <p className="mt-1">
+                    There is no current tenant on the{" "}
+                    <Link
+                      href={`/portal/portfolio/${property.id}`}
+                      className="font-bold text-flame-600 underline"
+                    >
+                      property
+                    </Link>
+                    . Add one first, then come back here.
+                  </p>
+                )}
+              </div>
+            )}
           {tenantEmailMissing &&
             ["tenant_outreach", "awaiting_tenant", "scheduled"].includes(
               job.lifecycleStatus,

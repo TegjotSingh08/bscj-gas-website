@@ -134,6 +134,12 @@ export type Cp12PrefillFacts = {
   };
   /** Null when the job has no tenancy — the customer provides access. */
   tenancy: { name: string | null; phone: string | null } | null;
+  /**
+   * The tenant this job was raised for has moved out and nobody has been given
+   * the job. Who is at the property is then unknown, so neither the old
+   * tenant nor the landlord is offered as the occupier: the engineer types it.
+   */
+  occupierUnknown?: boolean;
   customer: { name: string | null; company: string | null; phone: string | null };
   /*
     There is deliberately **no agency here**.
@@ -206,8 +212,10 @@ export function buildCp12Fields(
     Who is *at* the property, not who pays for the work. On a tenanted job
     that is the tenant; on private work the customer is the occupier.
   */
-  set("jobName", clean(facts.tenancy?.name) ?? clean(facts.customer.name));
-  set("jobTel", clean(facts.tenancy?.phone) ?? clean(facts.customer.phone));
+  if (!facts.occupierUnknown) {
+    set("jobName", clean(facts.tenancy?.name) ?? clean(facts.customer.name));
+    set("jobTel", clean(facts.tenancy?.phone) ?? clean(facts.customer.phone));
+  }
   set(
     "jobAddress",
     lines(facts.property.houseOrName, facts.property.street, facts.property.town),

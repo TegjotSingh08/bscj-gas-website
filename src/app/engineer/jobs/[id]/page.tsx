@@ -143,7 +143,17 @@ export default async function EngineerJobPage({
           )}
 
           <div className="mt-4 grid gap-2">
-            {job.tenantPhone && (
+            {job.tenantEndedOn && (
+              <p
+                role="note"
+                className="rounded-xl border-2 border-flame-500 bg-white px-4 py-3 text-sm font-semibold text-navy-900"
+              >
+                The tenant on this job has moved out since it was booked, so
+                their number is not shown. Check who will be there with the
+                office before you go.
+              </p>
+            )}
+            {job.tenantPhone && !job.tenantEndedOn && (
               <a
                 href={`tel:${job.tenantPhone}`}
                 className="block rounded-xl border-2 border-navy-300 px-4 py-3 text-center text-base font-bold text-navy-900 hover:border-flame-500"

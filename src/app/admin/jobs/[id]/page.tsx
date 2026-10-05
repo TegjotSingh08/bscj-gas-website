@@ -586,7 +586,14 @@ export default async function AdminJobPage({
               label="Tenant"
               value={
                 tenancy
-                  ? [tenancy.name, tenancy.phone].filter(Boolean).join(" — ")
+                  ? [
+                      [tenancy.name, tenancy.phone].filter(Boolean).join(" — "),
+                      tenancy.endedOn
+                        ? `(moved out ${tenancy.endedOn}; the agency has not given this job to the new tenant)`
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")
                   : "Not applicable"
               }
             />

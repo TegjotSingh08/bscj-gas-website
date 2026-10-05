@@ -7,7 +7,12 @@ import { getProperty } from "@/lib/portfolio/queries";
 import { deadlineRisk } from "@/lib/compliance/renewal";
 import { productFor } from "@/lib/booking/products";
 import { PortalNav } from "../../PortalNav";
-import { ComplianceForm, EditPropertyForm, TenancyForm } from "./PropertyForms";
+import {
+  ComplianceForm,
+  EditPropertyForm,
+  TenancyForm,
+  TenantContactForm,
+} from "./PropertyForms";
 import { customerStatusLabel } from "@/lib/jobs/customer-status";
 
 export const metadata: Metadata = {
@@ -170,7 +175,21 @@ export default async function PropertyPage({
             </p>
           )}
 
-          <div className="mt-4">
+          <div className="mt-4 grid justify-items-start gap-3">
+            {current && (
+              <TenantContactForm
+                propertyId={property.id}
+                tenant={{
+                  id: current.id,
+                  name: current.name,
+                  email: current.email,
+                  phone: current.phone,
+                  startedOn: current.startedOn,
+                  notes: current.notes,
+                  updatedAt: current.updatedAt.toISOString(),
+                }}
+              />
+            )}
             <TenancyForm propertyId={property.id} hasCurrent={Boolean(current)} />
           </div>
 

@@ -63,7 +63,7 @@ export type QueueRowInput = {
  * (`tenant_email_missing`, `agent_email_missing`, …), and what they share is
  * the reason.
  */
-const MISSING_RECIPIENT = /_email_missing$/;
+const MISSING_RECIPIENT = /(_email_missing|^tenant_replaced)$/;
 
 export function isMissingRecipient(lastError: string | null): boolean {
   return MISSING_RECIPIENT.test(lastError ?? "");
@@ -122,7 +122,7 @@ export const QUEUE_STATE_EXPLANATION: Readonly<Record<QueueState, string>> = {
   retrying:
     "An attempt did not succeed and another is due. The number of attempts is bounded — after that it stops and says so.",
   needs_information:
-    "There is no email address on file for the recipient this was meant for. Add one on their record; retrying without it will land here again.",
+    "There is nothing to send it to yet: either no email address is on file for the recipient, or the tenant this was meant for has been replaced and the job has not been given to the new one. Fix that on the record; retrying without it will land here again.",
   accepted:
     "The email provider accepted it. That is not a delivery receipt and does not mean anybody has read it — the provider's own dashboard is the next level of evidence.",
   failed:

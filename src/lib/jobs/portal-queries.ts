@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import {
@@ -88,17 +88,34 @@ export async function getAgencyJob(organisationId: string, id: string) {
   */
   const [tenancy] = row.job.tenancyId
     ? await db
-        .select({ email: tenancies.email })
+        .select({ email: tenancies.email, endedOn: tenancies.endedOn })
         .from(tenancies)
         .where(eq(tenancies.id, row.job.tenancyId))
         .limit(1)
     : [];
-  const tenantEmailMissing = Boolean(tenancy) && !(tenancy.email ?? "").trim();
+  const tenantReplaced = Boolean(tenancy?.endedOn);
+  /* A replaced tenant's missing email is not the question; who the job is for is. */
+  const tenantEmailMissing =
+    Boolean(tenancy) && !tenantReplaced && !(tenancy.email ?? "").trim();
+
+  /*
+    The property's current tenant, by name only, so the page can say who the
+    job would go to if the agency chose to give it to them.
+  */
+  const [currentTenancy] = tenantReplaced
+    ? await db
+        .select({ id: tenancies.id, name: tenancies.name })
+        .from(tenancies)
+        .where(and(eq(tenancies.propertyId, row.job.propertyId), isNull(tenancies.endedOn)))
+        .limit(1)
+    : [];
 
   return {
     ...row,
     priceSnapshot: parsePriceSnapshot(row.job.priceSnapshot),
     invitation: invitation ?? null,
     tenantEmailMissing,
+    tenantReplaced,
+    currentTenant: currentTenancy ?? null,
   };
 }

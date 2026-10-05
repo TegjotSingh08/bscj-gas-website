@@ -72,9 +72,10 @@ export async function GET(
       postcode: job.postcode,
     },
     tenancy:
-      job.tenantName || job.tenantPhone
+      (job.tenantName || job.tenantPhone) && !job.tenantEndedOn
         ? { name: job.tenantName, phone: job.tenantPhone }
         : null,
+    occupierUnknown: Boolean(job.tenantEndedOn),
     customer: {
       name: job.customerName,
       company: job.customerCompany,

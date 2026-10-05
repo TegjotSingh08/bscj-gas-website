@@ -7,8 +7,10 @@ import { requireAgent, requireCapability } from "@/lib/auth/session";
 import {
   createLandlord,
   createProperty,
+  reassignJobTenant,
   replaceTenancy,
   setCompliancePosition,
+  updateTenancyContact,
   updateLandlord,
   updateProperty,
 } from "@/lib/portfolio/mutations";
@@ -151,6 +153,102 @@ export async function replaceTenancyAction(
     message: parsed.value
       ? "New tenancy recorded. The previous one has been kept."
       : "Tenancy ended. The record has been kept.",
+  };
+}
+
+/**
+ * Correcting the **same** tenant's details, in place (an email that was wrong,
+ * a new mobile). The tenancy keeps its identity, so work booked against it and
+ * messages waiting for it read the corrected value. A *different* person moving
+ * in is `replaceTenancyAction`.
+ */
+export async function updateTenantContactAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const session = await requireAgent();
+  requireCapability(session, "portfolio:write");
+
+  const propertyId = String(form.get("propertyId") ?? "");
+  const tenancyId = String(form.get("tenancyId") ?? "");
+  const expected = String(form.get("expectedUpdatedAt") ?? "");
+
+  const parsed = parseTenancy(form);
+  if (!parsed.ok) return { errors: parsed.errors };
+  if (!parsed.value) {
+    return {
+      message:
+        "Leave nothing blank here. To record that the property is now empty, use “Change tenant”.",
+    };
+  }
+
+  const result = await updateTenancyContact(
+    session.organisationId,
+    propertyId,
+    tenancyId,
+    parsed.value,
+    expected,
+    session.user.id,
+  );
+
+  if (result.status === "stale") {
+    return {
+      message:
+        "These details changed (or the tenant was replaced) since you opened this form. Reload the page and check before editing again.",
+    };
+  }
+  if (result.status === "empty") {
+    return { message: "Leave nothing blank here. To record that the property is now empty, use “Change tenant”." };
+  }
+  if (result.status === "not_found") return { message: "Not found." };
+  if (result.status !== "ok") return { message: "That could not be saved." };
+
+  revalidatePath(`/portal/portfolio/${propertyId}`);
+  revalidatePath("/portal/jobs");
+  return {
+    message:
+      result.value.changed.length === 0
+        ? "Nothing was different."
+        : "Saved. Work already booked for this tenant, and messages still waiting for them, now use these details.",
+  };
+}
+
+/**
+ * Giving one job to the property's current tenant, after the tenant was
+ * replaced. One job, one explicit click; nothing moves by itself.
+ */
+export async function reassignJobTenantAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const session = await requireAgent();
+  requireCapability(session, "portfolio:write");
+
+  const jobId = String(form.get("jobId") ?? "");
+  const result = await reassignJobTenant(
+    session.organisationId,
+    jobId,
+    session.user.id,
+  );
+
+  if (result.status === "not_found") return { message: "Not found." };
+  if (result.status === "not_eligible") {
+    return { message: "This job is already under way or finished, so its tenant cannot be changed here." };
+  }
+  if (result.status === "no_current_tenant") {
+    return { message: "There is no current tenant on the property. Add one first, or cancel this job." };
+  }
+  if (result.status === "already_current") return { message: "This job already belongs to the current tenant." };
+  if (result.status === "conflict") {
+    return { message: "Something changed while you were doing that. Reload the page and look again." };
+  }
+  if (result.status !== "ok") return { message: "That could not be saved." };
+
+  revalidatePath(`/portal/jobs/${jobId}`);
+  return {
+    message: result.value.hadAppointment
+      ? "Done. The appointment is still in the diary — check it with the new tenant. Links sent to the previous tenant no longer work."
+      : "Done. The new tenant now has this job; links sent to the previous tenant no longer work.",
   };
 }
 

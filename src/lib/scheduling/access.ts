@@ -8,6 +8,7 @@ import {
   jobs,
   properties,
   schedulingTokens,
+  tenancies,
 } from "@/lib/db/schema";
 import { hashToken, isWellFormedToken } from "./token";
 import { normaliseJobReference } from "@/lib/jobs/reference";
@@ -28,18 +29,17 @@ import type { ProductId } from "@/lib/booking/products";
  * Neither door reveals anything until it has fully succeeded, and what it then
  * reveals is one job — see `TenantJobView`, which is deliberately narrow.
  *
- * **Open question, deliberately not answered here: tenancy replacement.** A
- * job holds `tenancy_id` and a frozen `property_snapshot.tenant` from the
- * moment it was created. If the agency later replaces the tenancy — the
- * household moved out — the job keeps pointing at the old one, and an
- * invitation link issued to the previous tenant keeps working until it
- * expires. Whether a replaced tenancy should revoke outstanding links, and
- * whether the new household should inherit the appointment or be invited
- * afresh, is a policy decision with a real cost either way: revoking strands a
- * tenant mid-booking, and not revoking leaves a former occupant able to see an
- * address they have left. It is recorded rather than decided — inventing an
- * answer in an access-control function is how a policy nobody agreed to ends
- * up being enforced.
+ * **A job whose tenancy has ended is not open to a tenant.** A job holds
+ * `tenancy_id` from the moment it is created. If the agency replaces the
+ * tenancy — the household moved out — the job stays with the person it was
+ * raised for until somebody gives it to the new occupant, deliberately, from
+ * the job (`reassignJobTenant`). In the meantime neither door lets anyone in:
+ * a former occupant must not keep changing an appointment at a home that is no
+ * longer theirs, and the new occupant has not been given the job. Decided from
+ * the stored state on every request, so there is nothing to revoke at the
+ * moment of replacement and nothing to forget; reassigning also revokes the
+ * outstanding links outright. The cost is stated: a tenant mid-booking when
+ * the agency replaces them is stopped, and the job page tells the agency why.
  */
 
 /** What a tenant may see. Everything absent from this is absent on purpose. */
@@ -95,6 +95,8 @@ const SELECT = {
    * suspended, not eight hours later when a cookie happens to expire.
    */
   organisationIsActive: agentOrganisations.isActive,
+  /** Set when the tenancy this job was raised for has ended. */
+  tenancyEndedOn: tenancies.endedOn,
 };
 
 /** The statuses a tenant may act on. Anything else is not theirs to change. */
@@ -119,8 +121,11 @@ const SCHEDULABLE = ["tenant_outreach", "awaiting_tenant", "scheduled"];
 function tenantMayAct(row: {
   job: typeof jobs.$inferSelect;
   organisationIsActive: boolean | null;
+  tenancyEndedOn: string | null;
 }): boolean {
   if (!SCHEDULABLE.includes(row.job.lifecycleStatus)) return false;
+  /* See the note at the top: the person it was raised for has moved out. */
+  if (row.tenancyEndedOn) return false;
   if (row.job.agentOrganisationId && row.organisationIsActive === false) {
     return false;
   }
@@ -147,6 +152,7 @@ export async function loadTenantJob(
       agentOrganisations,
       eq(agentOrganisations.id, jobs.agentOrganisationId),
     )
+    .leftJoin(tenancies, eq(tenancies.id, jobs.tenancyId))
     .where(eq(jobs.id, jobId))
     .limit(1);
 
@@ -282,6 +288,7 @@ export async function accessByReference(
       agentOrganisations,
       eq(agentOrganisations.id, jobs.agentOrganisationId),
     )
+    .leftJoin(tenancies, eq(tenancies.id, jobs.tenancyId))
     .where(
       and(
         eq(jobs.reference, reference),

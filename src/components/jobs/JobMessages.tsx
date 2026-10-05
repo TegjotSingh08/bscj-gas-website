@@ -43,6 +43,19 @@ export function JobMessages({
                 {describe(n)}
               </p>
               {n.recipient === "tenant" &&
+                n.lastError === "tenant_replaced" &&
+                (n.state === "pending" || n.state === "failed") && (
+                  <p className="mt-1 rounded-lg bg-navy-50 px-3 py-2 text-xs text-navy-800">
+                    <strong>What to do.</strong> The agency has recorded a different
+                    tenant for this property but has not given them this job.
+                    Nothing is sent to the person who left. Ask the agency to open the
+                    job and choose &ldquo;Use the current tenant for this job&rdquo;, or to cancel it
+                    {n.state === "failed"
+                      ? "; after that use “Send the tenant their link again”."
+                      : "; a message still queued then goes to the new tenant by itself."}
+                  </p>
+                )}
+              {n.recipient === "tenant" &&
                 n.lastError === "tenant_email_missing" &&
                 (n.state === "pending" || n.state === "failed") && (
                   <p className="mt-1 rounded-lg bg-navy-50 px-3 py-2 text-xs text-navy-800">
@@ -117,7 +130,7 @@ function describe(n: JobNotification): string {
       : `Given up after ${n.attempts} attempts — ${reason(n.lastError)}`;
   }
 
-  if (n.lastError?.endsWith("_email_missing")) {
+  if (n.lastError?.endsWith("_email_missing") || n.lastError === "tenant_replaced") {
     return `Cannot be sent — ${reason(n.lastError)}`;
   }
 
@@ -131,6 +144,8 @@ function reason(code: string | null): string {
   switch (code) {
     case "tenant_email_missing":
       return "no email address on file for the tenant";
+    case "tenant_replaced":
+      return "the tenant this job was raised for has moved out, and the job has not been given to the new tenant";
     case "agent_email_missing":
       return "no email address on file for the agency";
     case "bscj_email_missing":

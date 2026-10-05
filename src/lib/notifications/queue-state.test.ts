@@ -339,3 +339,15 @@ describe("the sentence a retry shows", () => {
     assert.equal(/provider should still recognise/i.test(sentence), false);
   });
 });
+
+import { isMissingRecipient as isMissingRecipientForReplaced, QUEUE_STATE_EXPLANATION as EXPLAIN } from "./queue-state";
+
+describe("a message waiting on a replaced tenant", () => {
+  test("is waiting for information, like a missing address, and is not a retry", () => {
+    assert.equal(isMissingRecipientForReplaced("tenant_replaced"), true);
+    assert.equal(isMissingRecipientForReplaced("tenant_email_missing"), true);
+    assert.equal(isMissingRecipientForReplaced("timeout"), false);
+    assert.equal(isMissingRecipientForReplaced("not_tenant_replaced_x"), false);
+    assert.match(EXPLAIN.needs_information, /replaced/);
+  });
+});

@@ -17,12 +17,14 @@
  */
 export type ResendDecision =
   | { ok: true }
-  | { ok: false; reason: "no_tenant" | "no_email" | "already_queued"; message: string };
+  | { ok: false; reason: "no_tenant" | "no_email" | "already_queued" | "tenant_replaced"; message: string };
 
 export function decideInvitationResend(input: {
   reference: string;
   tenancyId: string | null;
   tenantEmail: string | null;
+  /** The job's tenancy has ended: the person it was raised for has moved out. */
+  tenancyEnded?: boolean;
   pendingInvitations: number;
 }): ResendDecision {
   if (!input.tenancyId) {
@@ -30,6 +32,16 @@ export function decideInvitationResend(input: {
       ok: false,
       reason: "no_tenant",
       message: "This job has no tenant on file, so there is nobody to send a link to.",
+    };
+  }
+
+  if (input.tenancyEnded) {
+    return {
+      ok: false,
+      reason: "tenant_replaced",
+      message:
+        "The tenant this job was raised for has moved out, so a link would go to somebody who is no longer there. " +
+        "Ask the agency to give the job to the current tenant (or cancel it) first.",
     };
   }
 
