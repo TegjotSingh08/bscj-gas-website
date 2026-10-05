@@ -189,9 +189,11 @@ export function readWorkbook(bytes: Uint8Array): XlsxResult {
 function readParts(entries: Map<string, Buffer>): XlsxResult {
   /* ---- workbook: sheets, in tab order, and the date system ---- */
   let date1904 = false;
+  let rootIsWorkbook = false;
   const declared: { name: string; relationshipId: string }[] = [];
   const hasWorkbook = walk(entries.get("xl/workbook.xml"), "xl/workbook.xml", {
     open(tag, stack) {
+      if (stack.length === 1) rootIsWorkbook = isMain(tag, "workbook");
       if (isMain(tag, "workbookPr")) {
         const flag = attr(tag, "date1904");
         date1904 = flag === "1" || flag === "true";
@@ -208,7 +210,8 @@ function readParts(entries: Map<string, Buffer>): XlsxResult {
       }
     },
   });
-  if (!hasWorkbook) return { ok: false, problem: { kind: "not_a_workbook" } };
+  /* A zip with an `xl/workbook.xml` whose root is not the spreadsheet vocabulary is not a workbook. */
+  if (!hasWorkbook || !rootIsWorkbook) return { ok: false, problem: { kind: "not_a_workbook" } };
   if (declared.length === 0) return { ok: false, problem: { kind: "no_sheets" } };
 
   /* ---- relationships: id -> archive path. Only ever a key into `entries`. ---- */

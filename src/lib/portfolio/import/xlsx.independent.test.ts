@@ -151,3 +151,19 @@ describe("namespace scope is honoured, not approximated", () => {
     }
   });
 });
+
+describe("the shipped demo workbook", () => {
+  test("opens, with the title row above the headings and a spacing row inside", () => {
+    const r = readWorkbook(readFileSync(join(process.cwd(), "docs/acceptance/xlsx/agency-b-portfolio.xlsx")));
+    assert.ok(r.ok);
+    const rows = texts(r.sheets[0].rows);
+    assert.equal(rows[0][0], "Fictional Agency B - portfolio export");
+    assert.equal(rows[1][3], "PC");
+    assert.deepEqual(rows[3], ["", "", "", "", "", "", "", ""]);
+  });
+
+  test("a zip whose workbook root is not spreadsheetml is not a workbook", () => {
+    const r = readWorkbook(readFileSync(join(process.cwd(), "test/fixtures/xlsx-independent/bomb-single-part.xlsx")));
+    assert.ok(!r.ok);
+  });
+});

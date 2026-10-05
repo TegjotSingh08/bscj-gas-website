@@ -82,3 +82,23 @@ simple("xml-doctype-entity.xlsx", '<?xml version="1.0"?><!DOCTYPE worksheet [<!E
 simple("xml-bad-reference.xlsx", HDR + '<worksheet xmlns="%s"><sheetData>%s</sheetData></worksheet>' % (M, irow(1, "bad &#0; here", "&#99999999;")))
 # 7. External-looking relationship + external entity attempt in a part.
 simple("xml-external-entity.xlsx", '<?xml version="1.0"?><!DOCTYPE worksheet [<!ENTITY x SYSTEM "file:///etc/passwd">]><worksheet xmlns="%s"><sheetData>%s</sheetData></worksheet>' % (M, irow(1, "&x;")))
+
+
+# ---- the demo workbook shipped for docs/DEMO_SCRIPT.md (valid namespaces) ----
+def demo(path, rows):
+    sheet = ""
+    for i, r in enumerate(rows, 1):
+        if not r: continue
+        sheet += '<row r="%d">' % i + "".join('<c r="%s%d" t="inlineStr"><is><t>%s</t></is></c>' % ("ABCDEFGH"[j], i, v.replace("&", "&amp;")) for j, v in enumerate(r) if v != "") + "</row>"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", CT)
+        z.writestr("xl/workbook.xml", wb())
+        z.writestr("xl/_rels/workbook.xml.rels", RELS)
+        z.writestr("xl/worksheets/sheet1.xml", HDR + '<worksheet xmlns="%s"><sheetData>%s</sheetData></worksheet>' % (M, sheet))
+demo(os.path.join(here, "..", "..", "..", "docs", "acceptance", "xlsx", "agency-b-portfolio.xlsx"), [
+    ["Fictional Agency B - portfolio export"],
+    ["House", "Road", "City", "PC", "Landlord", "Email", "Tenant", "Tenant phone"],
+    ["3", "Bee Street", "Wolverhampton", "WV7 7BB", "B Landlord", "b1@fixture.example.invalid", "T One", "07000000001"],
+    [],
+    ["5", "Bee Street", "Wolverhampton", "WV7 7BB", "B Landlord", "b1@fixture.example.invalid", "", ""],
+    ["7", "Bee Street", "Wolverhampton", "WV7 7BB", "C Landlord", "c1@fixture.example.invalid", "T Two", "07000000002"]])
