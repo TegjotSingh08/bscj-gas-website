@@ -60,6 +60,7 @@ export default async function AgencyJobPage({
   const certificates = await listAgencyJobCertificates(organisationId, id);
 
   const { job, property, landlord, priceSnapshot, invitation } = found;
+  const status = describeStatus(job.lifecycleStatus, Boolean(invitation));
   const product = productFor(job.productId);
 
   /*
@@ -92,16 +93,8 @@ export default async function AgencyJobPage({
         </p>
 
         <div className="mt-4 rounded-2xl border-2 border-navy-200 bg-navy-50 p-5">
-          <p className="text-sm font-bold text-navy-900">
-            {job.lifecycleStatus === "tenant_outreach"
-              ? "Booked — we are arranging the appointment"
-              : job.lifecycleStatus.replace(/_/g, " ")}
-          </p>
-          <p className="mt-1 text-sm text-navy-700">
-            {invitation
-              ? "We will contact the tenant to choose a time that suits them, and the appointment will appear here once it is set."
-              : "We will be in touch to arrange access."}
-          </p>
+          <p className="text-sm font-bold text-navy-900">{status.title}</p>
+          <p className="mt-1 text-sm text-navy-700">{status.detail}</p>
         </div>
 
         {exception && (
@@ -257,4 +250,60 @@ export default async function AgencyJobPage({
       </main>
     </>
   );
+}
+
+
+/**
+ * What the agency is told about where a job is, in words rather than the
+ * enum. Each line says only what the lifecycle itself establishes — in
+ * particular it never promises a certificate, which exists only once BSCJ has
+ * checked and released one.
+ */
+function describeStatus(
+  lifecycle: string,
+  invited: boolean,
+): { title: string; detail: string } {
+  switch (lifecycle) {
+    case "tenant_outreach":
+    case "awaiting_tenant":
+      return {
+        title: "Booked — we are arranging the appointment",
+        detail: invited
+          ? "We will contact the tenant to choose a time that suits them, and the appointment will appear here once it is set."
+          : "We will be in touch to arrange access.",
+      };
+    case "scheduled":
+      return {
+        title: "Appointment booked",
+        detail: "A time has been agreed and is shown below.",
+      };
+    case "engineer_assigned":
+      return {
+        title: "Engineer allocated",
+        detail: "An engineer is booked for the appointment shown below.",
+      };
+    case "in_progress":
+      return {
+        title: "Engineer on site",
+        detail: "The visit is under way.",
+      };
+    case "remedial_required":
+      return {
+        title: "Further work needed",
+        detail: "The visit found something that needs attention. We will be in touch.",
+      };
+    case "completed":
+      return {
+        title: "Completed",
+        detail:
+          "The visit has been carried out. The gas safety record appears below once BSCJ has checked and released it.",
+      };
+    case "cancelled":
+      return { title: "Cancelled", detail: "This job will not go ahead." };
+    default:
+      return {
+        title: "Request received",
+        detail: "We will be in touch to arrange access.",
+      };
+  }
 }

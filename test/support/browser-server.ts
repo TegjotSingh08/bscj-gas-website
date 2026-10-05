@@ -39,6 +39,7 @@
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -91,7 +92,7 @@ export function isolatedEnvironment(): NodeJS.ProcessEnv {
     }
   }
 
-  return {
+  const environment: NodeJS.ProcessEnv = {
     ...inherited,
 
     // The throwaway database, and the flag that lets the app use its driver.
@@ -162,6 +163,38 @@ export function isolatedEnvironment(): NodeJS.ProcessEnv {
     */
     NODE_ENV: "development",
   };
+
+  /*
+    **Opt-in provider substitutes (`BSCJ_STUB_PROVIDERS=1`).** Left unset, the
+    providers above are absent and the app reports them as not configured —
+    which is also why a tenant cannot be offered times there. Set, the same
+    in-process interceptor `npm run dev:fixtures` uses answers Google
+    Calendar, Upstash and Resend locally with recorded, fictional state. The
+    credentials are throwaway and `api.resend.com` / `googleapis.com` are
+    replaced for the whole process, so none of them can reach a real service.
+  */
+  if (process.env.BSCJ_STUB_PROVIDERS === "1") {
+    const { privateKey } = generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+      publicKeyEncoding: { type: "spki", format: "pem" },
+    });
+    Object.assign(environment, {
+      GOOGLE_SERVICE_ACCOUNT_EMAIL: "fixture@example.invalid",
+      GOOGLE_PRIVATE_KEY: privateKey,
+      GOOGLE_CALENDAR_ID: "fixture-calendar",
+      UPSTASH_REDIS_REST_URL: "https://fixture-redis.invalid",
+      UPSTASH_REDIS_REST_TOKEN: "fixture-token",
+      RESEND_API_KEY: "fixture-resend-key",
+      BOOKING_EMAIL_FROM: "fixtures@example.invalid",
+      CRON_SECRET: "fixture-cron-secret-not-real",
+      BSCJ_TEST_FIXTURES: "1",
+      BSCJ_FIXTURE_STATE: path.join(tmpdir(), "bscj-disposable-fixture-state.json"),
+      NODE_OPTIONS: `--import ${path.join(SERVER_CWD, "scripts/browser-fixtures.mjs")} ${process.env.NODE_OPTIONS ?? ""}`,
+    });
+  }
+
+  return environment;
 }
 
 /** The keys this harness fixes. Compared against `.env.example` in a test. */

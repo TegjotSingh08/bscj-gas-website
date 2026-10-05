@@ -209,9 +209,17 @@ export default async function PropertyPage({
               <Row
                 label="Source"
                 value={
-                  activeCycle.dueDateSource === "manual"
-                    ? "Entered by your agency"
-                    : "Derived from a completed inspection"
+                  /*
+                    `manual` covers two different things: a date the agency
+                    typed, and a date an administrator read off a certificate
+                    at release. Only the second has a certificate behind it,
+                    and saying "entered by your agency" about that was wrong.
+                  */
+                  activeCycle.certificateId
+                    ? "From the gas safety record BSCJ released"
+                    : activeCycle.dueDateSource === "manual"
+                      ? "Entered by your agency"
+                      : "Derived from a completed inspection"
                 }
               />
             </dl>
