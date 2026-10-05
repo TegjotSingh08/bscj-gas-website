@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { readWorkbook } from "./xlsx";
+import { describeXlsxProblem, readWorkbook } from "./xlsx";
 
 /**
  * Workbooks written by Python's `zipfile`, not by this codebase's fixture
@@ -35,9 +35,9 @@ describe("workbooks from an independent writer", () => {
     assert.equal(rows[3][0], "Flat 2, 14 Ash Grove");
   });
 
-  test("hostile character references cannot crash the reader", () => {
+  test("entities and astral characters decode once", () => {
     const rows = texts(load("styled-empty-cells.xlsx").rows);
-    assert.match(rows[3][1], /^R&D 😀/);
+    assert.equal(rows[3][1], "R&D 😀");
   });
 
   test("formula cells are flagged, with or without a cached value", () => {
@@ -107,5 +107,47 @@ describe("namespace-prefixed workbooks", () => {
   test("an unrelated namespace's row/c/t elements are not data", () => {
     const flat = texts(load("prefixed-namespaces.xlsx").rows).flat();
     assert.ok(!flat.includes("NOT DATA"));
+  });
+});
+
+
+describe("namespace scope is honoured, not approximated", () => {
+  const open = (name: string) =>
+    readWorkbook(readFileSync(join(process.cwd(), "test/fixtures/xlsx-independent", name)));
+  const grid = (name: string) => {
+    const r = open(name);
+    assert.ok(r.ok, `${name} opens`);
+    return texts(r.sheets[0].rows);
+  };
+
+  test("a prefix legitimately rebound below the root reads its rows", () => {
+    assert.deepEqual(grid("ns-rebound-legit.xlsx"), [
+      ["Address", "Postcode"],
+      ["14 Ash Grove", "WV1 1AA"],
+    ]);
+  });
+
+  test("a prefix rebound to a foreign namespace is not spreadsheet data", () => {
+    const rows = grid("ns-rebound-foreign.xlsx").flat();
+    assert.ok(!rows.includes("FOREIGN"));
+    assert.ok(rows.includes("14 Ash Grove"));
+  });
+
+  test("a foreign default namespace's row is not data either", () => {
+    assert.ok(!grid("ns-default-foreign.xlsx").flat().includes("FOREIGN"));
+  });
+
+  test("malformed or unsafe XML fails explicitly, never partially", () => {
+    for (const name of [
+      "ns-undeclared-prefix.xlsx",
+      "xml-doctype-entity.xlsx",
+      "xml-bad-reference.xlsx",
+      "xml-external-entity.xlsx",
+    ]) {
+      const result = open(name);
+      assert.ok(!result.ok, name);
+      assert.equal(result.problem.kind, "malformed_xml", name);
+      assert.match(describeXlsxProblem(result.problem), /not valid XML/);
+    }
   });
 });

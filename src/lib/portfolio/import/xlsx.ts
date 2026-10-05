@@ -1,3 +1,5 @@
+import { SaxesParser, type SaxesTagNS } from "saxes";
+
 import { readZip, describeZipProblem, type ZipProblem } from "./zip";
 
 /**
@@ -34,9 +36,14 @@ import { readZip, describeZipProblem, type ZipProblem } from "./zip";
  * record that is a number nobody can ring. Instead the cell is flagged, the
  * preview says what happened, and a person fixes it at source.
  *
- * Pure, and no dependency: the zip reader is `zip.ts`, the XML is read by
- * scanning rather than by a DOM, and the only thing this returns is strings
- * and flags.
+ * Pure. The zip reader is `zip.ts`. The XML is read with `saxes`, a small
+ * namespace-aware streaming parser, and **elements are matched by namespace
+ * URI and local name, never by prefix**: `<x:row>` under the spreadsheet
+ * namespace is a row, `<o:row>` under any other is not, and a prefix rebound
+ * part-way down a document means what it says at that point. Nothing is
+ * resolved from outside the archive (no DTD or external entity is ever
+ * fetched or expanded), formulas are never evaluated, and malformed XML is
+ * an explicit failure rather than a partial read.
  */
 
 export const XLSX_LIMITS = {
@@ -55,6 +62,7 @@ export type XlsxProblem =
   | { kind: "not_a_workbook" }
   | { kind: "no_sheets" }
   | { kind: "no_content" }
+  | { kind: "malformed_xml"; part: string }
   | { kind: "too_many_rows"; sheet: string; rows: number }
   | { kind: "too_many_columns"; sheet: string; columns: number }
   | { kind: "cell_too_long"; sheet: string; row: number; column: number };
@@ -95,36 +103,179 @@ export type XlsxResult =
   | { ok: true; sheets: Sheet[] }
   | { ok: false; problem: XlsxProblem };
 
+const MAIN = [
+  "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+  "http://purl.oclc.org/ooxml/spreadsheetml/main",
+];
+const REL_DOC = [
+  "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+  "http://purl.oclc.org/ooxml/officeDocument/relationships",
+];
+const REL_PKG = "http://schemas.openxmlformats.org/package/2006/relationships";
+
+class XmlFailure extends Error {
+  problem: XlsxProblem;
+  constructor(problem: XlsxProblem) {
+    super(problem.kind);
+    this.problem = problem;
+  }
+}
+
+/** An element of the spreadsheet vocabulary, by namespace and local name. */
+const isMain = (tag: SaxesTagNS, local: string) =>
+  tag.local === local && MAIN.includes(tag.uri);
+
+/** An attribute by namespace + local name; `""` is the (unprefixed) null namespace. */
+function attr(tag: SaxesTagNS, local: string, uris: readonly string[] = [""]): string | null {
+  for (const attribute of Object.values(tag.attributes)) {
+    if (attribute.local === local && uris.includes(attribute.uri)) return attribute.value;
+  }
+  return null;
+}
+
+/**
+ * Streams one part through `saxes`, namespace-aware. The handlers see an
+ * element stack so context ("a `t` inside an `si`, not inside an `rPh`") is
+ * judged on real structure. Malformed XML — including a DOCTYPE entity,
+ * an undeclared prefix or an invalid character reference — throws, and is
+ * reported by part name.
+ */
+function walk(
+  buffer: Buffer | undefined,
+  part: string,
+  on: {
+    open?: (tag: SaxesTagNS, stack: SaxesTagNS[]) => void;
+    close?: (tag: SaxesTagNS, stack: SaxesTagNS[]) => void;
+    text?: (text: string, stack: SaxesTagNS[]) => void;
+  },
+): boolean {
+  if (!buffer) return false;
+  const parser = new SaxesParser({ xmlns: true, fragment: false });
+  const stack: SaxesTagNS[] = [];
+  parser.on("error", () => {
+    throw new XmlFailure({ kind: "malformed_xml", part });
+  });
+  parser.on("opentag", (tag) => {
+    stack.push(tag);
+    on.open?.(tag, stack);
+  });
+  parser.on("closetag", (tag) => {
+    on.close?.(tag, stack);
+    stack.pop();
+  });
+  parser.on("text", (value) => on.text?.(value, stack));
+  parser.on("cdata", (value) => on.text?.(value, stack));
+  /* A DOCTYPE is where custom entities come from; none is honoured. */
+  parser.on("doctype", () => {
+    throw new XmlFailure({ kind: "malformed_xml", part });
+  });
+  parser.write(buffer.toString("utf8")).close();
+  return true;
+}
+
 /** Every sheet in the workbook that has anything in it. */
 export function readWorkbook(bytes: Uint8Array): XlsxResult {
   const zip = readZip(bytes);
   if (!zip.ok) return { ok: false, problem: { kind: "zip", problem: zip.problem } };
 
-  const workbookXml = text(zip.entries.get("xl/workbook.xml"));
-  if (!workbookXml) return { ok: false, problem: { kind: "not_a_workbook" } };
+  try {
+    return readParts(zip.entries);
+  } catch (error) {
+    if (error instanceof XmlFailure) return { ok: false, problem: error.problem };
+    throw error;
+  }
+}
 
-  const relsXml = text(zip.entries.get("xl/_rels/workbook.xml.rels"), PACKAGE_RELATIONSHIP_NAMESPACE) ?? "";
-  const targets = relationshipTargets(relsXml);
-
-  const shared = sharedStrings(text(zip.entries.get("xl/sharedStrings.xml")));
-  const dateStyles = dateStyleIds(text(zip.entries.get("xl/styles.xml")));
-  const date1904 = /<workbookPr\b[^>]*\bdate1904\s*=\s*"(?:1|true)"/i.test(workbookXml);
-
-  const declared = sheetDeclarations(
-    workbookXml,
-    relationshipAttributePrefix(zip.entries.get("xl/workbook.xml")?.toString("utf8") ?? ""),
-  );
+function readParts(entries: Map<string, Buffer>): XlsxResult {
+  /* ---- workbook: sheets, in tab order, and the date system ---- */
+  let date1904 = false;
+  const declared: { name: string; relationshipId: string }[] = [];
+  const hasWorkbook = walk(entries.get("xl/workbook.xml"), "xl/workbook.xml", {
+    open(tag, stack) {
+      if (isMain(tag, "workbookPr")) {
+        const flag = attr(tag, "date1904");
+        date1904 = flag === "1" || flag === "true";
+      }
+      /*
+        The `state` attribute is deliberately ignored: "hidden" in somebody
+        else's workbook often means "last year's", and the person choosing
+        should decide that, not this.
+      */
+      if (isMain(tag, "sheet") && stack.length >= 2 && isMain(stack[stack.length - 2], "sheets")) {
+        const name = attr(tag, "name");
+        const id = attr(tag, "id", REL_DOC);
+        if (name && id) declared.push({ name, relationshipId: id });
+      }
+    },
+  });
+  if (!hasWorkbook) return { ok: false, problem: { kind: "not_a_workbook" } };
   if (declared.length === 0) return { ok: false, problem: { kind: "no_sheets" } };
 
+  /* ---- relationships: id -> archive path. Only ever a key into `entries`. ---- */
+  const targets = new Map<string, string>();
+  walk(entries.get("xl/_rels/workbook.xml.rels"), "xl/_rels/workbook.xml.rels", {
+    open(tag) {
+      if (tag.local === "Relationship" && tag.uri === REL_PKG) {
+        const id = attr(tag, "Id");
+        const target = attr(tag, "Target");
+        if (id && target && attr(tag, "TargetMode") !== "External") {
+          targets.set(id, resolveTarget(target));
+        }
+      }
+    },
+  });
+
+  /* ---- shared strings ---- */
+  const shared: string[] = [];
+  {
+    let current: string | null = null;
+    walk(entries.get("xl/sharedStrings.xml"), "xl/sharedStrings.xml", {
+      open(tag) {
+        if (isMain(tag, "si")) current = "";
+      },
+      text(value, stack) {
+        if (current !== null && inRunText(stack)) current += value;
+      },
+      close(tag) {
+        if (isMain(tag, "si") && current !== null) {
+          shared.push(current);
+          current = null;
+        }
+      },
+    });
+  }
+
+  /* ---- styles: which cell formats are dates ---- */
+  const dateFormats = new Set<number>([14, 15, 16, 17, 22, 27, 30, 36, 45, 46, 47, 50, 57, 58]);
+  const dateStyles = new Set<number>();
+  {
+    let index = 0;
+    walk(entries.get("xl/styles.xml"), "xl/styles.xml", {
+      open(tag, stack) {
+        if (isMain(tag, "numFmt")) {
+          const id = Number(attr(tag, "numFmtId"));
+          if (Number.isInteger(id) && looksLikeDateFormat(attr(tag, "formatCode") ?? "")) {
+            dateFormats.add(id);
+          }
+        }
+        /* Only `cellXfs` maps a cell's `s` attribute; `cellStyleXfs` does not. */
+        if (isMain(tag, "xf") && stack.length >= 2 && isMain(stack[stack.length - 2], "cellXfs")) {
+          const id = Number(attr(tag, "numFmtId"));
+          if (Number.isInteger(id) && dateFormats.has(id)) dateStyles.add(index);
+          index += 1;
+        }
+      },
+    });
+  }
+
+  /* ---- the sheets ---- */
   const sheets: Sheet[] = [];
-
   for (const sheet of declared.slice(0, XLSX_LIMITS.sheets)) {
-    const target = targets.get(sheet.relationshipId);
-    const path = target ? resolveTarget(target) : null;
-    const xml = path ? text(zip.entries.get(path)) : null;
-    if (!xml) continue;
+    const path = targets.get(sheet.relationshipId);
+    const buffer = path ? entries.get(path) : undefined;
+    if (!path || !buffer) continue;
 
-    const parsed = readSheet(xml, sheet.name, shared, dateStyles, date1904);
+    const parsed = readSheet(buffer, path, sheet.name, shared, dateStyles, date1904);
     if (!parsed.ok) return parsed;
     if (parsed.sheet.rows.length > 0) sheets.push(parsed.sheet);
   }
@@ -133,99 +284,22 @@ export function readWorkbook(bytes: Uint8Array): XlsxResult {
   return { ok: true, sheets };
 }
 
-/* ---------------- The workbook's own parts ---------------- */
-
-function text(buffer: Buffer | undefined, namespaces: readonly string[] = SPREADSHEET_NAMESPACES): string | null {
-  if (!buffer) return null;
-  /* A BOM at the front of an XML part is legal and breaks a prefix match. */
-  const decoded = buffer.toString("utf8");
-  return unprefix(decoded.charCodeAt(0) === 0xfeff ? decoded.slice(1) : decoded, namespaces);
+/**
+ * Whether the current text node is real string content: inside a spreadsheet
+ * `t`, within an `si` or `is`, and **not** inside a phonetic guide (`rPh`).
+ */
+function inRunText(stack: SaxesTagNS[]): boolean {
+  const last = stack[stack.length - 1];
+  if (!last || !isMain(last, "t")) return false;
+  return !stack.some((tag) => isMain(tag, "rPh"));
 }
-
-const SPREADSHEET_NAMESPACES = [
-  "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
-  "http://purl.oclc.org/ooxml/spreadsheetml/main",
-] as const;
-const PACKAGE_RELATIONSHIP_NAMESPACE = [
-  "http://schemas.openxmlformats.org/package/2006/relationships",
-] as const;
 
 /**
- * Some writers emit `<x:row>` under `xmlns:x="…/spreadsheetml/2006/main"`
- * instead of a default namespace. The scanners here match local names, so a
- * part like that read as empty or "not a workbook".
- *
- * **Only the prefix the root element binds to the expected namespace is
- * removed.** Elements under any other prefix — a different namespace that
- * happens to contain a `row` or `c` — are left exactly as written and so are
- * never matched. A part with no such prefix (the usual default-namespace
- * file) is returned untouched. Rebinding a prefix deeper in the tree is not
- * handled; no spreadsheet writer does it.
+ * Relationship targets are relative to `xl/` unless absolute. Resolved only as
+ * a key into the archive's own entries — never a filesystem path or a URL —
+ * so `..` and `http://` targets simply find nothing.
  */
-function unprefix(xml: string, namespaces: readonly string[]): string {
-  const root = /<([A-Za-z_][\w.-]*:)?[A-Za-z_][\w.-]*\b([^>]*)>/.exec(xml.replace(/^<\?xml[^>]*\?>\s*/, ""));
-  if (!root) return xml;
-  for (const declaration of root[2].matchAll(/\bxmlns:([A-Za-z_][\w.-]*)\s*=\s*"([^"]*)"/g)) {
-    if (!namespaces.includes(declaration[2])) continue;
-    const prefix = declaration[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return xml.replace(new RegExp(`<(/?)${prefix}:`, "g"), "<$1");
-  }
-  return xml;
-}
-
-/** The prefix a part's root binds to the officeDocument relationships namespace (usually `r`). */
-function relationshipAttributePrefix(xml: string): string {
-  const match = /\bxmlns:([A-Za-z_][\w.-]*)\s*=\s*"http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006\/relationships"/.exec(xml);
-  return match?.[1] ?? "r";
-}
-
-type SheetDeclaration = { name: string; relationshipId: string };
-
-/**
- * The sheets the workbook declares, **in the order it declares them**.
- *
- * Tab order is what a person sees, so it is what the chooser shows. The
- * `state` attribute is read too: a hidden sheet is still returned, because
- * "hidden" in somebody else's workbook often means "last year's" and the
- * person choosing should be the one to decide that, not this.
- */
-function sheetDeclarations(xml: string, relPrefix: string): SheetDeclaration[] {
-  const sheets: SheetDeclaration[] = [];
-  const pattern = /<sheet\b([^>]*)\/?>/g;
-  let match: RegExpExecArray | null;
-
-  while ((match = pattern.exec(xml)) !== null) {
-    const attributes = match[1];
-    const name = attribute(attributes, "name");
-    const relationshipId =
-      attribute(attributes, `${relPrefix}:id`) ?? attribute(attributes, "r:id") ?? attribute(attributes, "id");
-    if (name && relationshipId) {
-      sheets.push({ name: decodeXml(name), relationshipId });
-    }
-  }
-  return sheets;
-}
-
-function relationshipTargets(xml: string): Map<string, string> {
-  const targets = new Map<string, string>();
-  const pattern = /<Relationship\b([^>]*)\/?>/g;
-  let match: RegExpExecArray | null;
-
-  while ((match = pattern.exec(xml)) !== null) {
-    const id = attribute(match[1], "Id");
-    const target = attribute(match[1], "Target");
-    if (id && target) targets.set(id, decodeXml(target));
-  }
-  return targets;
-}
-
-/** Relationship targets are relative to `xl/`, and may say so explicitly. */
 function resolveTarget(target: string): string {
-  /*
-    Resolved only ever as a key into the archive's own entries — it is never
-    a filesystem path or a URL, so `..` and `http://` targets simply find
-    nothing. Dot segments are still collapsed so a legitimate `../xl/…` works.
-  */
   const cleaned = target.replace(/^\.\//, "");
   const joined = cleaned.startsWith("/")
     ? cleaned.slice(1)
@@ -238,72 +312,6 @@ function resolveTarget(target: string): string {
     else if (part !== "." && part !== "") parts.push(part);
   }
   return parts.join("/");
-}
-
-/**
- * The shared string table.
- *
- * Text in a workbook is pooled: a cell of type `s` holds an index into this.
- * A string may be split across several `<t>` runs when part of it is styled
- * differently, so the runs are concatenated — reading only the first is how
- * "Flat 2, 14 Ash Grove" becomes "Flat 2".
- */
-function sharedStrings(xml: string | null): string[] {
-  if (!xml) return [];
-  const strings: string[] = [];
-  const items = xml.split(/<si\b[^>]*>/).slice(1);
-
-  for (const item of items) {
-    /* Phonetic guides (`<rPh>`) are annotations, not part of the text. */
-    const body = (item.split("</si>")[0] ?? "").replace(/<rPh\b[\s\S]*?<\/rPh>/g, "");
-    let value = "";
-    const runs = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
-    let run: RegExpExecArray | null;
-    while ((run = runs.exec(body)) !== null) value += run[1];
-    strings.push(decodeXml(value));
-  }
-  return strings;
-}
-
-/**
- * Which style indexes mean "this number is a date".
- *
- * A date in a workbook is a number plus a *format*. The built-in format ids
- * for dates and times are fixed and listed below; anything else has to be
- * read out of the custom formats, where a format is a date if it contains a
- * date token outside a literal.
- */
-function dateStyleIds(xml: string | null): Set<number> {
-  const dateFormats = new Set<number>([
-    14, 15, 16, 17, 22, 27, 30, 36, 45, 46, 47, 50, 57, 58,
-  ]);
-
-  if (xml) {
-    const customs = /<numFmt\b([^>]*)\/?>/g;
-    let custom: RegExpExecArray | null;
-    while ((custom = customs.exec(xml)) !== null) {
-      const id = Number(attribute(custom[1], "numFmtId"));
-      const code = decodeXml(attribute(custom[1], "formatCode") ?? "");
-      if (Number.isInteger(id) && looksLikeDateFormat(code)) dateFormats.add(id);
-    }
-  }
-
-  const styles = new Set<number>();
-  if (!xml) return styles;
-
-  /* Only `cellXfs` maps a cell's `s` attribute; `cellStyleXfs` does not. */
-  const block = xml.split("<cellXfs")[1]?.split("</cellXfs>")[0];
-  if (!block) return styles;
-
-  const entries = /<xf\b([^>]*)\/?>/g;
-  let entry: RegExpExecArray | null;
-  let index = 0;
-  while ((entry = entries.exec(block)) !== null) {
-    const id = Number(attribute(entry[1], "numFmtId"));
-    if (Number.isInteger(id) && dateFormats.has(id)) styles.add(index);
-    index += 1;
-  }
-  return styles;
 }
 
 /**
@@ -328,81 +336,107 @@ type SheetResult =
   | { ok: false; problem: XlsxProblem };
 
 function readSheet(
-  xml: string,
+  buffer: Buffer,
+  part: string,
   name: string,
   shared: string[],
   dateStyles: Set<number>,
   date1904: boolean,
 ): SheetResult {
   const rows: Cell[][] = [];
-  const data = xml.split("<sheetData")[1]?.split("</sheetData>")[0] ?? "";
 
-  /*
-    A self-closing element must be matched as one. `[^>]*` followed by `>`
-    also matches `<row r="3"/>` (the slash lands inside the attributes) and
-    then runs on to the *next* `</row>`, swallowing a whole row. Excel writes
-    exactly that for styled empty rows and cells.
-  */
-  const rowPattern = /<row\b((?:[^>"]|"[^"]*")*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
-  let rowMatch: RegExpExecArray | null;
+  /* Row and cell state, filled as the stream passes. */
+  let rowIndex = -1;
+  let cells: Cell[] = [];
+  let cell: {
+    column: number;
+    type: string;
+    style: number;
+    value: string | null;
+    inline: string;
+    hasInline: boolean;
+    formula: boolean;
+  } | null = null;
+  let collecting: "v" | "t" | null = null;
 
-  while ((rowMatch = rowPattern.exec(data)) !== null) {
-    const attributes = rowMatch[1] ?? "";
-    const body = rowMatch[2] ?? "";
-
-    /*
-      The row's own `r` index is honoured, so a gap in the middle of a sheet
-      stays a gap. Collapsing them would silently move every later row up and
-      put the wrong tenant at the wrong address.
-    */
-    const declaredIndex = Number(attribute(attributes, "r"));
-    const rowIndex = Number.isInteger(declaredIndex) && declaredIndex > 0
-      ? declaredIndex - 1
-      : rows.length;
-
-    if (rowIndex >= XLSX_LIMITS.rows + XLSX_LIMITS.preamble) {
-      return {
-        ok: false,
-        problem: { kind: "too_many_rows", sheet: name, rows: rowIndex + 1 },
-      };
-    }
-
-    const cells: Cell[] = [];
-    const cellPattern = /<c\b((?:[^>"]|"[^"]*")*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
-    let cellMatch: RegExpExecArray | null;
-
-    while ((cellMatch = cellPattern.exec(body)) !== null) {
-      const cellAttributes = cellMatch[1] ?? "";
-      const cellBody = cellMatch[2] ?? "";
-
-      const reference = attribute(cellAttributes, "r");
-      const column = reference ? columnIndex(reference) : cells.length;
-      if (column >= XLSX_LIMITS.columns) {
-        return {
-          ok: false,
-          problem: { kind: "too_many_columns", sheet: name, columns: column + 1 },
-        };
-      }
-
-      const cell = readCell(cellAttributes, cellBody, shared, dateStyles, date1904);
-      if (cell.text.length > XLSX_LIMITS.cell) {
-        return {
-          ok: false,
-          problem: {
-            kind: "cell_too_long",
-            sheet: name,
-            row: rowIndex + 1,
-            column: column + 1,
-          },
-        };
-      }
-
-      while (cells.length < column) cells.push({ text: "", kind: "blank" });
-      cells[column] = cell;
-    }
-
-    while (rows.length < rowIndex) rows.push([]);
-    rows[rowIndex] = cells;
+  try {
+    walk(buffer, part, {
+      open(tag, stack) {
+        if (isMain(tag, "row") && stack.length >= 3 && isMain(stack[stack.length - 2], "sheetData")) {
+          const declared = Number(attr(tag, "r"));
+          /*
+            The row's own `r` index is honoured, so a gap in the middle of a
+            sheet stays a gap. Collapsing them would silently move every later
+            row up and put the wrong tenant at the wrong address.
+          */
+          rowIndex = Number.isInteger(declared) && declared > 0 ? declared - 1 : rows.length;
+          if (rowIndex >= XLSX_LIMITS.rows + XLSX_LIMITS.preamble) {
+            throw new XmlFailure({
+              kind: "too_many_rows",
+              sheet: name,
+              rows: rowIndex + 1,
+            });
+          }
+          cells = [];
+        } else if (isMain(tag, "c") && rowIndex >= 0 && isMain(stack[stack.length - 2], "row")) {
+          const reference = attr(tag, "r");
+          const column = reference ? columnIndex(reference) : cells.length;
+          if (column >= XLSX_LIMITS.columns) {
+            throw new XmlFailure({
+              kind: "too_many_columns",
+              sheet: name,
+              columns: column + 1,
+            });
+          }
+          cell = {
+            column,
+            type: attr(tag, "t") ?? "n",
+            style: Number(attr(tag, "s")),
+            value: null,
+            inline: "",
+            hasInline: false,
+            formula: false,
+          };
+        } else if (cell) {
+          const parent = stack[stack.length - 2];
+          if (isMain(tag, "f") && parent && isMain(parent, "c")) cell.formula = true;
+          else if (isMain(tag, "v") && parent && isMain(parent, "c")) {
+            cell.value = "";
+            collecting = "v";
+          } else if (isMain(tag, "is") && parent && isMain(parent, "c")) cell.hasInline = true;
+          else if (isMain(tag, "t") && cell.hasInline) collecting = "t";
+        }
+      },
+      text(value, stack) {
+        if (!cell) return;
+        if (collecting === "v" && cell.value !== null) cell.value += value;
+        else if (collecting === "t" && inRunText(stack)) cell.inline += value;
+      },
+      close(tag, stack) {
+        if (isMain(tag, "v") || isMain(tag, "t")) collecting = null;
+        if (isMain(tag, "c") && cell) {
+          const built = buildCell(cell, shared, dateStyles, date1904);
+          if (built.text.length > XLSX_LIMITS.cell) {
+            throw new XmlFailure({
+              kind: "cell_too_long",
+              sheet: name,
+              row: rowIndex + 1,
+              column: cell.column + 1,
+            });
+          }
+          while (cells.length < cell.column) cells.push({ text: "", kind: "blank" });
+          cells[cell.column] = built;
+          cell = null;
+        } else if (isMain(tag, "row") && rowIndex >= 0 && isMain(stack[stack.length - 2] ?? tag, "sheetData")) {
+          while (rows.length < rowIndex) rows.push([]);
+          rows[rowIndex] = cells;
+          rowIndex = -1;
+        }
+      },
+    });
+  } catch (error) {
+    if (error instanceof XmlFailure) return { ok: false, problem: error.problem };
+    throw error;
   }
 
   /* Trailing rows and columns that hold nothing are not data. */
@@ -416,72 +450,68 @@ function readSheet(
   return { ok: true, sheet: { name, rows } };
 }
 
-function readCell(
-  attributes: string,
-  body: string,
+function buildCell(
+  cell: {
+    type: string;
+    style: number;
+    value: string | null;
+    inline: string;
+    hasInline: boolean;
+    formula: boolean;
+  },
   shared: string[],
   dateStyles: Set<number>,
   date1904: boolean,
 ): Cell {
-  const cell = readCellValue(attributes, body, shared, dateStyles, date1904);
-  if (/<f\b/.test(body)) cell.formula = true;
-  if ((attribute(attributes, "t") ?? "") === "e") cell.error = true;
-  return cell;
+  const built = readCellValue(cell, shared, dateStyles, date1904);
+  /* A formula is reported, never evaluated; what is cached beside it may be stale. */
+  if (cell.formula) built.formula = true;
+  if (cell.type === "e") built.error = true;
+  return built;
 }
 
 function readCellValue(
-  attributes: string,
-  body: string,
+  cell: { type: string; style: number; value: string | null; inline: string },
   shared: string[],
   dateStyles: Set<number>,
   date1904: boolean,
 ): Cell {
-  const type = attribute(attributes, "t") ?? "n";
-  const style = Number(attribute(attributes, "s"));
+  if (cell.type === "inlineStr") return { text: cell.inline.trim(), kind: "text" };
+  if (cell.value === null) return { text: "", kind: "blank" };
+  const value = cell.value;
 
-  if (type === "inlineStr") {
-    let value = "";
-    const runs = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
-    let run: RegExpExecArray | null;
-    while ((run = runs.exec(body)) !== null) value += run[1];
-    return { text: decodeXml(value).trim(), kind: "text" };
-  }
-
-  const raw = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(body)?.[1];
-  if (raw === undefined) return { text: "", kind: "blank" };
-  const value = decodeXml(raw);
-
-  if (type === "s") {
+  if (cell.type === "s") {
     const index = Number(value);
     const resolved = Number.isInteger(index) ? shared[index] : undefined;
     return { text: (resolved ?? "").trim(), kind: "text" };
   }
-  if (type === "str" || type === "e") {
+  if (cell.type === "str" || cell.type === "e") {
     /* A formula's cached result, or an error like #N/A. Both are text here. */
     return { text: value.trim(), kind: "text" };
   }
-  if (type === "b") {
-    return { text: value === "1" ? "TRUE" : "FALSE", kind: "boolean" };
+  if (cell.type === "b") {
+    return { text: value.trim() === "1" ? "TRUE" : "FALSE", kind: "boolean" };
   }
 
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return { text: value.trim(), kind: "text" };
 
-  if (Number.isInteger(style) && dateStyles.has(style)) {
+  if (Number.isInteger(cell.style) && dateStyles.has(cell.style)) {
     const iso = serialToIsoDate(date1904 ? numeric + 1462 : numeric);
     if (iso) return { text: iso, kind: "date" };
   }
 
   /*
     **The number is rendered as it is stored, not as it was displayed.**
-
-    Excel's display rounds; the file keeps the full value. Taking the display
-    would mean a count of `3.0000000001` arriving as `3` and nobody ever
-    learning the sheet had a formula in it. `toString` on a float that is a
-    whole number already drops the point, which is what a count or a phone
-    number needs.
+    Excel's display rounds; the file keeps the full value. `toString` on a
+    float that is a whole number already drops the point, which is what a
+    count or a phone number needs.
   */
   return { text: String(numeric), kind: "number" };
+}
+
+function isBlankRow(row: Cell[]): boolean {
+  return row.every((cell) => cell.text.trim() === "");
 }
 
 /**
@@ -512,13 +542,6 @@ export function serialToIsoDate(serial: number): string | null {
   return `${year}-${month}-${day}`;
 }
 
-/* ---------------- Small shared pieces ---------------- */
-
-function attribute(attributes: string, name: string): string | null {
-  const pattern = new RegExp(`\\b${name.replace(":", "\\:")}\\s*=\\s*"([^"]*)"`);
-  return pattern.exec(attributes)?.[1] ?? null;
-}
-
 /** `BC12` → 54. The letters are the column, the digits are the row. */
 export function columnIndex(reference: string): number {
   let index = 0;
@@ -530,38 +553,6 @@ export function columnIndex(reference: string): number {
   return Math.max(0, index - 1);
 }
 
-function decodeXml(value: string): string {
-  return value
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code: string) => codePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => codePoint(parseInt(code, 16)))
-    /* Last, or an escaped ampersand would be decoded twice. */
-    .replace(/&amp;/g, "&");
-}
-
-/**
- * A character reference as a character — or nothing, if it is not one.
- *
- * `String.fromCodePoint` throws on anything above U+10FFFF, and a control
- * character or surrogate has no business in a cell. The file is untrusted:
- * a bad reference is dropped, never allowed to turn an upload into a crash.
- */
-function codePoint(code: number): string {
-  const allowed =
-    Number.isInteger(code) &&
-    code <= 0x10ffff &&
-    (code >= 0x20 || code === 9 || code === 10 || code === 13) &&
-    !(code >= 0xd800 && code <= 0xdfff);
-  return allowed ? String.fromCodePoint(code) : "";
-}
-
-function isBlankRow(row: Cell[]): boolean {
-  return row.every((cell) => cell.text.trim() === "");
-}
-
 /** What to tell somebody whose workbook could not be read. */
 export function describeXlsxProblem(problem: XlsxProblem): string {
   switch (problem.kind) {
@@ -571,6 +562,8 @@ export function describeXlsxProblem(problem: XlsxProblem): string {
       return "That file is a zip but not a spreadsheet. Upload the .xlsx your system exports.";
     case "no_sheets":
       return "That workbook has no sheets in it.";
+    case "malformed_xml":
+      return `Part of that workbook (${problem.part}) is not valid XML, so it cannot be read safely. Open it, save it again as .xlsx, and upload the new copy.`;
     case "no_content":
       return "Every sheet in that workbook is empty.";
     case "too_many_rows":
