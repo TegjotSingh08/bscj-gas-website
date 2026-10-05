@@ -87,6 +87,8 @@ export function ImportWizard() {
       firstRender.current = false;
       return;
     }
+    /* Focus moves with the view, so a keyboard or screen-reader user lands on the result too. */
+    uploadRef.current?.focus({ preventScroll: true });
     uploadRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [preview, confirmed.error]);
 
@@ -96,10 +98,12 @@ export function ImportWizard() {
     <>
       <section
         ref={uploadRef}
-        className="mt-4 scroll-mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5"
+        tabIndex={-1}
+        aria-label="Upload and review"
+        className="mt-4 scroll-mt-4 rounded-2xl outline-none border-2 border-navy-200 bg-white p-5"
       >
         <h2 className="text-sm font-extrabold text-navy-900">
-          2. Upload your file
+          1. Upload your file
         </h2>
 
         <form action={previewAction} className="mt-4">
@@ -409,7 +413,7 @@ function Review({
 
       <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
         <h2 className="text-sm font-extrabold text-navy-900">
-          3. Check what this will do
+          2. Check what this will do
         </h2>
         {filename && (
           <p className="mt-1 text-xs text-navy-600">
@@ -667,7 +671,7 @@ function Review({
       </section>
 
       <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
-        <h2 className="text-sm font-extrabold text-navy-900">4. Confirm</h2>
+        <h2 className="text-sm font-extrabold text-navy-900">3. Confirm</h2>
         <p className="mt-2 text-sm text-navy-700">
           This adds up to <span className="font-bold">{counts.create}</span>{" "}
           propert{counts.create === 1 ? "y" : "ies"}, plus any differences you

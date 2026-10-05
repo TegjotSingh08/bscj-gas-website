@@ -100,24 +100,46 @@ export default async function ImportPage() {
         </section>
       )}
 
-      <section className="mt-6 grid gap-4 lg:grid-cols-3">
-        <div className="rounded-2xl border-2 border-navy-200 bg-white p-5 lg:col-span-2">
-          <h2 className="text-sm font-extrabold text-navy-900">
-            1. Start from the template
-          </h2>
-          <p className="mt-2 text-sm text-navy-700">
-            The template has the right headings in the right order. If you are
-            exporting from your own system, rename its columns to match these —
-            capitals, spaces and underscores do not matter.
-          </p>
-          <a
-            href="/portal/portfolio/import/template"
-            className="mt-4 inline-block rounded-xl border-2 border-navy-200 px-5 py-2.5 text-sm font-bold text-navy-900 hover:border-navy-600"
-            download={TEMPLATE_FILENAME}
-          >
-            Download the CSV template
-          </a>
+      {/*
+        The essentials come first, so the upload form is the next thing on a
+        phone. Column-by-column documentation is below it, in a native
+        <details> — keyboard-operable and announced by screen readers without
+        any script.
+      */}
+      <section className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <h2 className="text-sm font-extrabold text-navy-900">Before you upload</h2>
+        <ul className="mt-2 space-y-1 text-sm text-navy-700">
+          <li>
+            <strong>CSV or Excel (.xlsx)</strong>, up to {LIMITS.rows} properties
+            and {LIMITS.bytes / 1024 / 1024} MB at a time.
+          </li>
+          <li>
+            Your own export is fine — BSCJ sets up how your columns are read.
+            Otherwise start from the{" "}
+            <a
+              href="/portal/portfolio/import/template"
+              download={TEMPLATE_FILENAME}
+              className="font-bold text-flame-600 underline"
+            >
+              CSV template
+            </a>
+            .
+          </li>
+          <li>
+            <strong>Importing books no work, contacts no tenant and charges
+            nothing.</strong> You request work afterwards, property by property.
+          </li>
+        </ul>
+      </section>
 
+      <ImportWizard />
+
+      <details className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <summary className="cursor-pointer text-sm font-extrabold text-navy-900">
+          Column guide, date rules and file limits
+        </summary>
+        <div className="mt-4 grid gap-4 lg:grid-cols-3">
+          <div className="lg:col-span-2">
           <h3 className="mt-6 text-xs font-extrabold uppercase tracking-wide text-navy-600">
             Required
           </h3>
@@ -149,9 +171,8 @@ export default async function ImportPage() {
               </div>
             ))}
           </dl>
-        </div>
-
-        <aside className="space-y-4">
+          </div>
+          <aside className="space-y-4">
           <div className="rounded-2xl border-2 border-navy-200 bg-white p-5">
             <h2 className="text-sm font-extrabold text-navy-900">Dates</h2>
             <p className="mt-2 text-sm text-navy-700">
@@ -192,24 +213,10 @@ export default async function ImportPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border-2 border-navy-200 bg-white p-5">
-            <h2 className="text-sm font-extrabold text-navy-900">
-              What importing does not do
-            </h2>
-            <ul className="mt-2 space-y-1 text-sm text-navy-700">
-              <li>No work is booked.</li>
-              <li>No tenant is contacted.</li>
-              <li>Nothing is charged.</li>
-            </ul>
-            <p className="mt-2 text-xs text-navy-600">
-              It records your properties. You request work afterwards, property
-              by property, when you want it.
-            </p>
-          </div>
-        </aside>
-      </section>
+          </aside>
+        </div>
+      </details>
 
-      <ImportWizard />
     </main>
   );
 }
