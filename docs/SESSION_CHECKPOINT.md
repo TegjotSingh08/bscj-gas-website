@@ -81,3 +81,37 @@ Owner acceptance on the pilot per `docs/DEMO_SCRIPT.md` is not part of this
 branch. Remaining local work, if wanted: walk invoice void and a Paid invoice
 from the agency side, certificate email send, and the engineer/admin completion
 steps at 375px (`BSCJ_STUB_PROVIDERS=1 npm run browser:session`).
+
+
+---
+
+# Final pass (5 October 2026, later) — supersedes "Not demonstrated" and
+# "Open product questions" above where they differ
+
+Read `docs/READINESS_MATRIX.md` (the authoritative split) and
+`docs/DEMO_SCRIPT.md`.
+
+**Gates, once, sequentially, after the browser services were stopped:**
+`npm test` 2464/2464; `npm run typecheck` clean; `npm run lint` 0 errors (1 old
+warning, `outbox.test.ts:299`); `npm run build` OK; `npm run test:integration`
+323/323 (includes new `tenant-contact`, `boiler-service`, and a stub-boundary
+test).
+
+**Done this pass:** agency invoice "Billed to" wording; customer-facing job
+status labels everywhere; tenant-contact recovery (open jobs follow a replaced
+tenancy; resend cannot queue a second invitation; BSCJ and the agency are told
+what blocks delivery and the `/schedule` route); blank landlord address prompt
+and reviewer note (never required, never copied); boiler-only jobs no longer
+inherit CP12 screens/wording/draft; message labels; stub boundary hardened.
+Journeys demonstrated: engineer flow at 375px through admin release, certificate
+email, paid and voided/replacement invoices, boiler-only and bundle, keyboard
+walk (sign-in, booking, tenant lookup).
+
+**VAT** is a confirmed decision (16 Sep 2026) modelled as configuration — the
+earlier "hard-coded assumption" framing was wrong and is corrected in the matrix.
+
+**No migration, no configuration change, nothing pushed or deployed.**
+
+**Next action:** none required on this branch. Owner acceptance on the pilot
+follows the deployment order in the handover; remaining local ideas are product
+questions listed at the end of the matrix.
