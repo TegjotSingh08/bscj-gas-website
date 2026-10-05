@@ -22,6 +22,9 @@ Four columns, kept apart on purpose.
 | Correct the same tenant's details (prefilled, in place) vs replace the tenant (nothing moves; per-job reassignment; old door closed; messages parked, never sent to either occupant) | ✔ new | ✔ both paths in the browser; vacancy, concurrency, other agencies and historical tenancies in integration | — | Decide whether an import's tenant change should ever be treated as a correction (today it is a replacement, and open jobs then need reassigning) |
 | Tenant without an email: what blocks delivery, the self-service route, recovery | ✔ new | ✔ BSCJ and agency screens say why; resend refused; agency adds the email; the original invitation went once; the appointment confirmation followed | — | Policy for phone-only tenants (see owner list) |
 | Admin engineer allocation | ✔ | ✔ | — | — |
+| **Office appointment controls**: book, move, cancel the appointment, cancel the whole job (preview of effects, reason, typed `CANCEL` for the job; same availability, 30-minute hold, daily cap, deadline rules as a tenant) | ✔ new (6 Oct) | ✔ desktop and 375px: booked for a tenant with no email (confirmation parked and named), moved an allocated job (engineer came off, old calendar entry removed), cancelled an appointment (fresh link queued), cancelled a job (typed word, reason kept after a refusal) | — | Real calendar behaviour is live-only |
+| **Return for correction** of a submitted record (reason; original kept; draft reopened with signatures cleared; fresh signing; admin review before release) | ✔ new (6 Oct) | ✔ engineer submit → admin return (375px) → engineer notice, correct, re-sign, resubmit (375px) → admin release; renewal moved only then | — | Needs **migration 0014** applied before deployment |
+| A submitted record cannot be quietly un-submitted by a stale save or signature | ✔ new (6 Oct) | ✔ a save at the current revision after submission refused (409, `submitted`) | — | — |
 | Engineer: start visit, connected record, profile drift update, signature, save/reopen, submit | ✔ | ✔ at 375px (JS-driven pointer strokes on the real signature pad) and desktop | connected PDF submission succeeded on the pilot | Engineer profile for each real engineer |
 | Submission alone issues nothing and moves no renewal | ✔ | ✔ 0 certificates, 0 renewal cycles after submit | ✔ pilot specimen still unreleased | — |
 | Blank landlord address: prompt before submit, note beside release; never forced, never copied from the property | ✔ new | ✔ both paths (typed → no prompt; "submit as it stands" → admin note) | — | Whether a landlord address should become **required** (not decided) |
@@ -38,7 +41,7 @@ Four columns, kept apart on purpose.
 | Renewals list | ✔ | ✔ | — | — |
 | Keyboard | — | ✔ sign-in, booking form (arrow keys, Enter), tenant lookup (error is `role=alert`), import page | — | Not every admin screen was keyboard-walked |
 | Public `/letting-agents` page | ✔ (flagged off) | — | — | Owner decision; **separate** from the portal, which works without it |
-| Migrations 14 of 14 through `0013` | ✔ | ✔ chain applied on the disposable DB | ✔ owner-reported | — |
+| Migrations: 15 through `0014` | ✔ | ✔ chain applied on the disposable DB; **14 → 15 upgraded with the owner's `npm run db:migrate`** and reversed with the down file | 14 of 14 through `0013` owner-reported | **`0014` is not applied to the pilot** (owner, before deploying) |
 
 ## VAT: historical confirmation, current configuration, what is still an owner decision
 
@@ -89,12 +92,16 @@ Still open (product questions, not defects):
 - An import that changes a property's tenant is a **replacement**: its open
   jobs then wait for the agency to give them over (the preview already says the
   current tenancy is ended).
-- A job on a property with **no tenant** cannot be given an appointment by BSCJ
-  in the UI; the route is the tenant (or the agency) using the reference and
-  postcode at `/schedule`.
-- A submitted gas safety record cannot be reopened by the engineer; a missing
-  landlord address after submission is raised with the engineer, and any
-  correction goes through the office's own versioning.
+- BSCJ **can** now book, move and cancel an appointment (and cancel a job) from
+  the admin job page, including when there is no tenant or no tenant email — no
+  message goes out in that case, and the page says so. Not offered: anything for
+  work under way (`in_progress`, `remedial_required`) or finished, a job whose
+  tenant has moved out until the agency gives it to the new tenant, or cancelling
+  a job with a live invoice (void it first). Nothing is sent to anyone about a
+  cancellation; the office tells the tenant and the agency.
+- An engineer cannot reopen a submitted record; the **office returns it**
+  (pending documents only). A **released** certificate is still corrected by
+  releasing a new version; there is no way to reopen a connected draft for one.
 - Appointment-confirmation emails for a tenant with no address stay pending,
   then fail after five attempts, and are not re-queued by "send again" (which
   re-sends the invitation only).

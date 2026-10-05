@@ -260,53 +260,76 @@ owner accepts function.
 
 ---
 
-# IN PROGRESS (usage limit hit) — appointment controls + certificate return
+# COMPLETED — appointment controls and certificate return (6 October 2026)
 
-**Uncommitted-then-WIP-committed, NOT finished, NOT tested, NOT demonstrated.**
-Do not treat as accepted. HEAD before this work: `a1214f9`.
+Supersedes "IN PROGRESS" and the "Exact next action" of the fresh-chat brief above.
+Branch `v2-compliance-platform`, **49 commits unpublished** (`git log
+origin/v2-compliance-platform..HEAD`). Nothing pushed, deployed or migrated;
+pilot specimen `TEST-NOT-VALID-ACCEPTANCE-02OCT2026` untouched and unreleased;
+nothing real sent. Disposable services stopped.
 
-**Appointment controls (admin) — done so far (code only, typechecks):**
-- `src/lib/scheduling/confirm.ts`: `ConfirmInput.office?` — same availability/hold/
-  day-lock/deadline/calendar-intent rules; office actor + `admin_selected`; an
-  `engineer_assigned` job moved by the office loses its allocation in the same
-  UPDATE; `cleanupSupersededEvent` no longer waits for a replacement when the job
-  has no appointment (so cancel leaves no phantom calendar entry).
-- `src/lib/scheduling/office-effects.ts` (pure): per-action allowed/refusal +
-  preview effects for book / move / cancel appointment / cancel job.
-- `src/lib/scheduling/office.ts`: `loadOfficeFacts`, `officeSchedule`,
-  `cancelAppointment` (job → awaiting_tenant, optional fresh link),
-  `cancelJob` (terminal; refused with a live invoice or work under way).
-- `src/lib/auth/roles.ts`: new capability `job:schedule` (admin only).
-**Still to do for appointments:** admin route handler `/api/admin/jobs/[id]/appointment`
-(requireAdminOrThrow + same-origin) calling `officeSchedule`; server actions for the
-two cancels; admin-job-page `AppointmentControls` (preview list from `officeOptions`,
-reason box, "send fresh link" checkbox, cancel-job set apart as a danger zone);
-reuse `TenantScheduler` via props (`confirmUrl`, office wording); timeline labels
-for `appointment.cancelled`/`job.cancelled`; run `roles.test` (matrix snapshot may
-need the new capability); tests: refusals (in_progress, replaced tenant, live
-invoice), duplicate/concurrent confirm, engineer removed on move, cancel →
-calendar cleanup queue, no-email booking leaves confirmation parked, other roles
-refused; browser demo at 375px + desktop.
+**State found:** HEAD `469283f`, clean, 43 unpublished, as briefed. The WIP service
+layer type-checked but had two defects found only by testing it (below).
 
-**Certificate return-for-correction — designed, NOT started** (design in this
-chat): migration `0014` adds `certificate_return` (id, job_id, document_id UNIQUE,
-org, reason NOT NULL, returned_by/at, draft_revision, resubmitted_document_id/at;
-partial unique index = one open return per job) + down file + journal entry with a
-`when` greater than 0013's. `returnSubmittedCertificate` (capability
-`certificate:correct`): one batch — lock the document row, guard "not already
-released" and "draft.submitted_document_id = this doc" (select-with-division trick),
-insert return, reset the draft (clear submitted*/submission*, signatures = NULL,
-revision+1, fields kept). Exclude returned docs from `listPendingDocuments`; make
-`releaseCertificate` take the same document lock and refuse returned docs.
-`saveCertificateDraft`/sign must refuse a submitted draft with no open return
-(today a save silently un-submits it while the old PDF stays pending). Resubmission
-sets `resubmitted_document_id`. Engineer job page + generator session payload show
-the reason; admin page shows Return form, returned history, next-action text.
-Tests: repeat return, stale tab, reassignment, concurrent return vs release,
-signatures cleared, renewal/agency visibility untouched.
+## Appointment controls (admin) — done
+- `src/lib/scheduling/office.ts`, `office-effects.ts`, `confirm.ts` (`office`
+  option), route `src/app/api/admin/jobs/[id]/appointment/route.ts`, actions
+  `src/app/admin/jobs/appointment-actions.ts`, UI `AppointmentControls.tsx`
+  (reuses `TenantScheduler` via props), timeline labels. Capability `job:schedule`
+  (admin only).
+- **Defects found by testing the WIP and fixed:** cancel did not clean the calendar
+  when the job had never recorded an event id (an ambiguous create could leave a
+  phantom entry — the derived id is now removed); an older id waiting on the
+  cleanup column could be overwritten by a later cancel.
+- **Defects found in the browser and fixed:** the outcome message vanished when
+  the page re-rendered around it; a refused action wiped the reason typed (React
+  resets uncontrolled forms after an action) — fields are now controlled.
+- Tests: `test/integration/office-appointments.test.ts` (27: roles, refusals,
+  double-click, deadline acknowledgement, engineer removed on move, calendar down
+  and recovery by reconciliation, cancel cleanup/recovery, no tenant email,
+  concurrent moves/cancels/cancel-vs-move, invoice and in-progress refusals),
+  route test (5), pure-rules test (8).
 
-**Gates:** not run since `44077f9` (2467 unit / 337 integration passed there).
-Nothing pushed/deployed/migrated; pilot specimen untouched. Disposable services stopped.
-**Exact next action:** finish the appointment UI/route/tests (list above), then
-build the certificate return, then run gates once and update RELEASE_HANDOVER
-(migration 0014 is the only new migration; apply after review, before deploy).
+## Certificate return — done
+- **Reproduced first:** a save at the *current* revision after submission cleared
+  `submitted_at` and left the PDF in the review queue (the submission does not
+  move the revision, so a second device's save still matched); a second submit
+  under a different key made a second document. Both fixed: edits refused while
+  `submitted_document_id` is set or a claim is live (in the `UPDATE`'s own
+  `WHERE`); one live claim excludes every other.
+- **Return**: `returnCertificateForCorrection` (capability `certificate:correct`,
+  admin scope). One transaction that opens by locking the job row (release does
+  the same), re-checks under the lock, marks the document returned, reopens the
+  draft (fields kept, signatures NULL, revision+1, claim cleared) and writes the
+  timeline. `releaseCertificate` refuses a returned document. Pending lists exclude
+  returned; `listReturnedDocuments`, `latestOpenReturn` (derived).
+- **No `certificate_return` table.** Three nullable columns on `document` +
+  check (**migration 0014**) are enough: one return per document, open-ness
+  derived. Journal `when` 1791000000000; down file; upgrade tested 14 → 15 with
+  the owner's `npm run db:migrate`.
+- UI: admin Return form and *Returned for correction* history; engineer job and
+  generator show the reason; generator handles `submitted` refusals.
+- Tests: `test/integration/certificate-return.test.ts` (17, incl. return-vs-release
+  × 6 rounds, double return, stale save/sign/submit, late retry), unit reason test,
+  migration upgrade/rollback additions.
+- Three older tests in `engineer-certificate.test.ts` encoded the old un-submit
+  behaviour and were rewritten to the new rule.
+
+## Browser (disposable, stubbed providers, 6 Oct)
+Admin booked for a no-email tenant (desktop), moved an allocated job (375px: engineer
+off, old entry removed), cancelled an appointment with a fresh link, cancelled a job
+(wrong word refused, reason kept). Engineer submitted at desktop, stale save refused
+live (409 `submitted`); admin returned at 375px; engineer reopened (375px), saw the
+reason, signatures empty, corrected, re-signed, resubmitted; admin released the
+corrected document at desktop; certificate v1, renewal moved only then. Harness note:
+screenshots in the emulated phone view lagged scrolling, so phone evidence is DOM
+reads plus layout checks (`scrollWidth` = viewport); not an app defect.
+
+## Gates (once, sequential, services stopped)
+`npm test` 2483/2483; `npm run test:integration` 379/379; typecheck clean; lint 0
+errors (1 old warning); build OK.
+
+## Next action
+Owner: `docs/FUNCTIONAL_ACCEPTANCE.md` §B in the disposable environment, then the
+deployment order in `docs/RELEASE_HANDOVER.md` (**apply 0014 before the push**).
+Do not start the visual pass until function is accepted.

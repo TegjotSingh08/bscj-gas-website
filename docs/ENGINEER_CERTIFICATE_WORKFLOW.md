@@ -287,13 +287,45 @@ drawing it themselves. When nobody signs, the box prints empty exactly as it
 always has and nothing is written on the certificate about why — see *Still to
 decide*.
 
-### Submitted documents stay immutable
+### Submitted documents stay immutable — and the office can send one back
 
-Signing after a submission behaves exactly as editing after one does: the
-draft is no longer the thing that was sent, so the job stops saying "submitted
-and waiting", and the PDF already with the office is untouched. A correction
-goes through the office's existing versioning and supersession, unchanged. The
-Sign and Clear controls are hidden once a record has been submitted.
+**A record that is with the office cannot be edited, signed or cleared by the
+engineer.** Until 6 October 2026 a save after a submission cleared the
+"submitted" mark and left the PDF waiting for review, so a second device (a
+phone opened before the first one submitted) could start rewriting a record the
+office was about to release, with nothing to say so. Saves and signatures are now
+refused — `409` with `submitted: true`, and the generator says the record is
+already with the office — and so is a *different-key* second submission; the
+same key is still a harmless replay. A submission in progress (a claim younger
+than the lease) also refuses edits, because the PDF being uploaded was drawn
+from the revision the claim was made at.
+
+**Return for correction** is the way back, and it is the office's act:
+
+- An administrator (`certificate:correct`) presses **Something is wrong — send it
+  back to the engineer** beside a document waiting for review, with a reason.
+- In one transaction (serialised with release on the job row, so a return and a
+  release of the same document can never both win): the document is marked
+  returned (`returned_at`, `returned_by`, `return_reason` on `document`), and, if
+  the engineer's connected draft is the record that was submitted, the draft is
+  reopened — **readings kept, signatures cleared, revision moved, submission
+  claim cleared**.
+- The original PDF, its row and its stored bytes are never touched. It stays
+  readable by the office and the engineer, is never released and never visible to
+  the agency, and is listed under *Returned for correction* with its reason.
+- The engineer sees the reason on the job and in the generator, corrects, signs
+  again (submission is refused without a fresh signature) and resubmits. That is a
+  **new document**; it reaches the review list like any other, and the office
+  reads and releases it. Nothing is issued, emailed or renewed by returning or by
+  resubmitting.
+- A return is *open* while the latest returned document has no certificate
+  document uploaded after it; this is derived from the rows, not stored.
+
+Limits, deliberately: only a document **waiting for review** can be returned. A
+**released** certificate is corrected the existing way — release a new version with
+a reason; the old one is kept and marked superseded — and the engineer cannot
+reopen a connected draft for it. A draft left "un-submitted with its document still
+pending" by the old behaviour reads as submitted now; the office can return it.
 
 ### Standalone use is unchanged
 

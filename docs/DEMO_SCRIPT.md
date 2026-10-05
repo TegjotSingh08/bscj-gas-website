@@ -101,6 +101,31 @@ Sign out between roles (button top right). The demo workbook is
 | B3 | Engineer | On site → **Work is done**. | Done, with no certificate step. |
 | B4 | Admin · invoice | Raise. | Line "Annual Boiler Service", £60.00. A bundle job's line is "CP12 + Annual Boiler Service", £90.00 and it does require the record. |
 
+### Office-arranged appointment (disposable only)
+
+Needs a job with no appointment. The fixture job is already in progress, so for
+these steps put a second job in "With the tenant" by hand in the disposable
+database (a tenancy with no email, and one with an email), as the 6 October walk
+did, or book one from the agency side (step 9) and do not let the tenant book it.
+
+| # | Role · screen | Do | Expect |
+| --- | --- | --- | --- |
+| A1 | Admin · job → **Book an appointment** | Read the effects list (no email → "no confirmation will go out"). Pick a date and time; **Confirm this appointment for the tenant**. | "Appointment confirmed and written to the calendar." Status Scheduled; Booked by *admin selected*; calendar sync *synced*. Run the outbox worker: with no tenant email the confirmation is *Cannot be sent — no email address on file* and nothing is sent. |
+| A2 | Admin · job → Allocate, then **Move the appointment** | Choose another time. | The effects say the engineer comes off. After confirming: Scheduled, **nobody allocated**, new time, old calendar entry gone (`calendar_previous_event_id` empty). |
+| A3 | Admin · **Cancel the appointment** | Give a reason (required), tick *fresh booking link* (greyed out with its reason if the tenant has no email), cancel. | "The appointment is cancelled and the job is waiting for a new time. The calendar entry was removed." Job returns to *With the tenant*. The message stays on screen. |
+| A4 | Admin · **Cancel the whole job…** | Give a reason; type something other than `CANCEL`, then `CANCEL`. | First: "Type CANCEL to confirm. Nothing was changed." and your reason is still there. Then: Cancelled; controls gone; the History records who and why. |
+| A5 | Admin · a job in progress, or one with an issued invoice | Look for the controls. | None for work under way; for a live invoice, cancel-job says "Void it first". |
+
+### Returning a record for correction (disposable only)
+
+| # | Role · screen | Do | Expect |
+| --- | --- | --- | --- |
+| R1 | Engineer · record | Submit a record (steps 13–14). From a second tab or device that was open *before* submitting, try to save. | Refused: "This record has been submitted to the office… the office can return it to you." The job still shows *submitted*. |
+| R2 | Admin · job → under the document waiting for review, open **Something is wrong — send it back to the engineer** | Give a reason; **Return for correction**. | The document leaves "waiting for review" and appears under *Returned for correction* with the reason, who and when; its PDF still opens. Nothing is issued; 0 certificates, no renewal. |
+| R3 | Engineer · job and record | Reopen both. | A box with the office's reason. Readings are there; **both signature boxes are empty**; Submit without signing is refused. |
+| R4 | Engineer | Correct, **Sign**, **Submit for review**. | A new document is waiting for review; the original stays returned. |
+| R5 | Admin | Open the new PDF; release it. | Certificate version 1 issued from the corrected document; renewal moves **now**, not before. |
+
 ### Landlord address left blank
 
 On **Submit for review**, if the landlord address or postcode is blank the
