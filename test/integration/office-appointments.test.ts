@@ -757,7 +757,7 @@ describe("cancelling the whole job", () => {
     await tenancy();
     await open();
     await book(slot(12));
-    await concurrently([
+    await concurrently<unknown>([
       () => office.cancelJob({ session: adminSession(), jobId: fixture.jobId, reason: "Cancelled" }),
       () => book(slot(15)),
     ]);
