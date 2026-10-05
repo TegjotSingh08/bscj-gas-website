@@ -1007,10 +1007,10 @@ function WorkbookChoice({
       </p>
 
       {!askingAboutHeader && (
-        <ul className="mt-3 grid gap-2">
+        <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
           {choose.sheets.map((option) => (
-            <li key={option.index}>
-              <label className="flex cursor-pointer gap-3 rounded-xl border-2 border-navy-200 bg-white p-3">
+            <li key={option.index} className="min-w-0">
+              <label className="flex min-w-0 cursor-pointer gap-3 rounded-xl border-2 border-navy-200 bg-white p-3">
                 <input
                   type="radio"
                   name="chooseSheet"
@@ -1045,10 +1045,10 @@ function WorkbookChoice({
           <p className="mt-2 text-xs font-semibold text-navy-900">
             {sheet.headerReason}
           </p>
-          <ul className="mt-3 grid gap-2">
+          <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
             {sheet.sample.map((row, index) => (
-              <li key={index}>
-                <label className="flex cursor-pointer gap-3 rounded-xl border-2 border-navy-200 bg-white p-3">
+              <li key={index} className="min-w-0">
+                <label className="flex min-w-0 cursor-pointer gap-3 rounded-xl border-2 border-navy-200 bg-white p-3">
                   <input
                     type="radio"
                     name="chooseHeaderRow"
@@ -1140,7 +1140,7 @@ function ValueConcerns({
       {summary ? (
         <>
           <p className="mt-1 text-sm text-navy-700">{summary}</p>
-          <ul className="mt-3 grid gap-2">
+          <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
             {concerns?.slice(0, 8).map((concern, index) => (
               <li
                 key={`${concern.row}-${concern.heading}-${index}`}
