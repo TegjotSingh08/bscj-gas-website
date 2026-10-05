@@ -97,6 +97,20 @@ export default async function PortalInvoicePage({
           </table>
 
           <dl className="mt-4 grid gap-2 border-t-2 border-navy-100 pt-4 text-sm sm:grid-cols-2">
+            {invoice.payerName && (
+              <div className="sm:col-span-2">
+                <dt className="text-xs font-bold uppercase tracking-wide text-navy-600">
+                  Billed to
+                </dt>
+                <dd className="text-navy-900">
+                  {invoice.payerName}
+                  <span className="block text-xs text-navy-600">
+                    This invoice is addressed to them. You can see it because
+                    the work was booked through {organisationName}.
+                  </span>
+                </dd>
+              </div>
+            )}
             <div>
               <dt className="text-xs font-bold uppercase tracking-wide text-navy-600">
                 Issued

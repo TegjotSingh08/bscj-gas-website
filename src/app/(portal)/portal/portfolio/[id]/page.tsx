@@ -8,6 +8,7 @@ import { deadlineRisk } from "@/lib/compliance/renewal";
 import { productFor } from "@/lib/booking/products";
 import { PortalNav } from "../../PortalNav";
 import { ComplianceForm, EditPropertyForm, TenancyForm } from "./PropertyForms";
+import { customerStatusLabel } from "@/lib/jobs/customer-status";
 
 export const metadata: Metadata = {
   title: "Property",
@@ -263,7 +264,7 @@ export default async function PropertyPage({
                   <span className="text-navy-700">
                     {" "}
                     · {productFor(job.productId).subjectName} ·{" "}
-                    {job.lifecycleStatus.replace(/_/g, " ")}
+                    {customerStatusLabel(job.lifecycleStatus)}
                   </span>
                 </li>
               ))}

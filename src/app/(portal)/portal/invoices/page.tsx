@@ -40,7 +40,10 @@ export default async function PortalInvoicesPage() {
       <main className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-extrabold text-navy-900">Invoices</h1>
         <p className="mt-2 text-sm text-navy-700">
-          Everything BSCJ has invoiced {organisationName} for.
+          Invoices BSCJ has issued for work on {organisationName}&rsquo;s
+          properties. Each is addressed to the person named under “Billed to”,
+          who may be a landlord rather than {organisationName}; you can see and
+          download it because the work was booked through your account.
         </p>
 
         {invoices.length === 0 ? (
@@ -55,10 +58,11 @@ export default async function PortalInvoicesPage() {
           </div>
         ) : (
           <div className="mt-6 overflow-x-auto rounded-2xl border-2 border-navy-200 bg-white">
-            <table className="w-full min-w-[42rem] text-left text-sm">
+            <table className="w-full min-w-[48rem] text-left text-sm">
               <thead className="border-b-2 border-navy-200 text-xs font-bold uppercase tracking-wide text-navy-600">
                 <tr>
                   <th className="px-4 py-3">Number</th>
+                  <th className="px-4 py-3">Billed to</th>
                   <th className="px-4 py-3">Job</th>
                   <th className="px-4 py-3">Issued</th>
                   <th className="px-4 py-3">Due</th>
@@ -80,6 +84,9 @@ export default async function PortalInvoicesPage() {
                       >
                         {invoice.number}
                       </Link>
+                    </td>
+                    <td className="px-4 py-3 text-navy-700">
+                      {invoice.payerName ?? "—"}
                     </td>
                     <td className="px-4 py-3 text-navy-700">
                       {invoice.jobReference ?? "—"}

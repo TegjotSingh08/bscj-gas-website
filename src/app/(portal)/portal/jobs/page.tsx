@@ -5,6 +5,7 @@ import { requireAgent } from "@/lib/auth/session";
 import { listAgencyJobs } from "@/lib/jobs/portal-queries";
 import { productFor } from "@/lib/booking/products";
 import { PortalNav } from "../PortalNav";
+import { customerStatusLabel } from "@/lib/jobs/customer-status";
 
 export const metadata: Metadata = {
   title: "Jobs",
@@ -94,7 +95,7 @@ export default async function AgencyJobsPage() {
                         : (job.completeByDate ?? "—")}
                     </td>
                     <td className="px-4 py-3 text-navy-700">
-                      {job.lifecycleStatus.replace(/_/g, " ")}
+                      {customerStatusLabel(job.lifecycleStatus)}
                     </td>
                     <td className="px-4 py-3 text-right font-bold text-navy-900">
                       £{(job.priceTotalPence / 100).toFixed(2)}
