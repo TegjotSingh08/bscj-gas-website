@@ -36,6 +36,7 @@ export function CertificateHandoff({
   released,
   storageRequirement,
   draft,
+  returned,
 }: {
   jobId: string;
   reference: string;
@@ -47,6 +48,8 @@ export function CertificateHandoff({
   storageRequirement: string | null;
   /** Whether a record is part-written, so the button says the right thing. */
   draft: { exists: boolean; submittedAt: Date | null } | null;
+  /** The office sent a record back and it has not been answered yet. */
+  returned?: { reason: string; returnedAt: Date } | null;
 }) {
   const resuming = Boolean(draft?.exists) && !draft?.submittedAt;
   const submitted = Boolean(draft?.submittedAt);
@@ -67,6 +70,20 @@ export function CertificateHandoff({
         </p>
       ) : (
         <>
+          {returned && !submitted && (
+            <div
+              role="alert"
+              className="mt-3 rounded-xl border-2 border-flame-500 bg-flame-400/10 px-4 py-3 text-sm text-navy-900"
+            >
+              <p className="font-extrabold">The office has sent this back for correction</p>
+              <p className="mt-1 whitespace-pre-wrap font-semibold">{returned.reason}</p>
+              <p className="mt-2 text-xs leading-relaxed text-navy-800">
+                Your readings are still there. Correct what is wrong, sign it
+                again — the signatures were cleared — and submit it again. The
+                original is kept, and nothing has been issued.
+              </p>
+            </div>
+          )}
           {submitted ? (
             <p
               role="status"
@@ -89,7 +106,9 @@ export function CertificateHandoff({
           >
             {submitted
               ? "Open the record again"
-              : resuming
+              : returned
+                ? "Correct and resubmit"
+                : resuming
                 ? "Continue draft"
                 : "Create gas safety record"}
           </a>

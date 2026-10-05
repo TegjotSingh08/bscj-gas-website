@@ -7,9 +7,13 @@ import {
   releaseCertificateAction,
   updateRenewalAction,
   requeueCertificateEmailAction,
+  returnCertificateAction,
   type ReleaseActionState,
 } from "./actions";
-import { MAX_CERTIFICATE_NUMBER } from "@/lib/documents/release";
+import {
+  MAX_CERTIFICATE_NUMBER,
+  MAX_RETURN_REASON,
+} from "@/lib/documents/release";
 import type {
   JobCertificate,
   PendingDocument,
@@ -524,5 +528,80 @@ export function SendCertificate({
         </>
       )}
     </div>
+  );
+}
+
+
+/**
+ * Sending a record back instead of releasing it.
+ *
+ * Kept visibly apart from the release form and closed by default: releasing is
+ * the usual outcome and this is the exception. It says plainly what it does
+ * and what it does not — the original is kept, nothing is issued — because the
+ * point of asking for a reason is that the engineer acts on it.
+ */
+export function ReturnForCorrection({
+  jobId,
+  documentId,
+}: {
+  jobId: string;
+  documentId: string;
+}) {
+  const [state, action, pending] = useActionState<ReleaseActionState, FormData>(
+    returnCertificateAction,
+    {},
+  );
+
+  return (
+    <details className="mt-3 rounded-xl border-2 border-navy-200 bg-white px-4 py-3">
+      <summary className="cursor-pointer text-sm font-bold text-navy-900">
+        Something is wrong — send it back to the engineer
+      </summary>
+      <form action={action} className="mt-3 grid gap-2">
+        <input type="hidden" name="jobId" value={jobId} />
+        <input type="hidden" name="documentId" value={documentId} />
+        <label
+          htmlFor={`returnReason-${documentId}`}
+          className="block text-xs font-bold uppercase tracking-wide text-navy-600"
+        >
+          What needs correcting
+        </label>
+        <textarea
+          id={`returnReason-${documentId}`}
+          name="reason"
+          required
+          rows={3}
+          minLength={3}
+          maxLength={MAX_RETURN_REASON}
+          className={field}
+        />
+        <p className="text-xs leading-relaxed text-navy-600">
+          The engineer sees this when they open the job. This record is kept
+          exactly as it is and is no longer waiting for review; nothing is
+          issued and nobody is emailed. Their signatures are cleared, so they
+          have to correct it, sign it again and resubmit — and you review the
+          new one before anything is released.
+        </p>
+        <div>
+          <button
+            type="submit"
+            disabled={pending}
+            className="rounded-xl border-2 border-flame-500 bg-white px-4 py-2 text-sm font-extrabold text-navy-900 hover:bg-flame-400/10 disabled:opacity-60"
+          >
+            {pending ? "Returning…" : "Return for correction"}
+          </button>
+        </div>
+        {state.message && (
+          <p role="status" className="text-sm font-semibold text-navy-900">
+            {state.message}
+          </p>
+        )}
+        {state.error && (
+          <p role="alert" className="text-sm font-semibold text-flame-600">
+            {state.error}
+          </p>
+        )}
+      </form>
+    </details>
   );
 }

@@ -18,6 +18,7 @@ import { CompleteWork, StartWork } from "../../WorkControls";
 import { CertificateHandoff } from "../../CertificateHandoff";
 import {
   listJobCertificates,
+  latestOpenReturn,
   listPendingDocuments,
 } from "@/lib/documents/certificates";
 import { storageStatus } from "@/lib/storage/documents";
@@ -112,6 +113,8 @@ export default async function EngineerJobPage({
   const draft = certificateStage
     ? await draftSummaryFor(session, job.id)
     : null;
+  /* The office's reason, while a record it sent back is still unanswered. */
+  const returned = certificateStage ? await latestOpenReturn(job.id) : null;
 
   return (
     <>
@@ -225,6 +228,7 @@ export default async function EngineerJobPage({
             released={releasedCertificates}
             storageRequirement={storage.ready ? null : storage.requirement}
             draft={draft}
+            returned={returned}
           />
         )}
 

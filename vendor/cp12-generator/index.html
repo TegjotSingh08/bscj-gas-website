@@ -465,6 +465,7 @@
 
   <div class="status" id="statusLine">Draft auto-saves in this browser as you type. Certificates save sorted by month → landlord into your chosen folder (📁 Save folder).</div>
   <div class="import-report" id="importReport" role="status" aria-live="polite" hidden></div>
+  <div class="import-report bad" id="returnedNotice" role="alert" hidden></div>
 </div>
 
 <div class="sheet" id="sheet">
@@ -1916,6 +1917,22 @@ async function connectedSaveNow(explicit){
     if(response.status === 409){
       const body = await response.json().catch(()=>({}));
       CONNECTED.saving = false;
+      if(body.submitted){
+        /*
+          The record is with the office — submitted from another tab or device
+          while this one was open. Nothing here was saved, and nothing here
+          can be until the office sends it back.
+        */
+        CONNECTED.lastSave = {ok:false, kind:'submitted'};
+        CONNECTED.submitted = true;
+        connectedSubmitted(true);
+        showImportReport('bad','This record has already been submitted',
+          '<p>It was sent to the office from another device or tab, so <strong>what is on ' +
+          'this screen was not saved</strong> and nothing the office holds has changed.</p>' +
+          '<p>If it needs correcting, the office can send it back to you. ' +
+          '<a href="/engineer/jobs/' + encodeURIComponent(CONNECTED.jobId) + '">Back to the job</a></p>');
+        return false;
+      }
       CONNECTED.lastSave = {ok:false, kind:'conflict'};
       setSaveState('conflict');
       showImportReport('bad','This record was saved somewhere else',
@@ -2177,6 +2194,7 @@ async function connectedSubmit(){
 /** What the engineer sees once it has gone. Unambiguous, and it ends the task. */
 function connectedSubmitted(replayed){
   setSaveState('submitted');
+  qs('returnedNotice').hidden = true;
   qs('btnSubmit').hidden = true;
   qs('btnSaveDraft').hidden = true;
   /*
@@ -2443,6 +2461,14 @@ async function putSignature(role, image){
     });
     const body = await response.json().catch(()=>({}));
 
+    if(response.status === 409 && body.submitted){
+      CONNECTED.submitted = true;
+      connectedSubmitted(true);
+      showImportReport('bad','This record has already been submitted',
+        '<p>It is with the office, so nothing was signed or cleared. If it needs ' +
+        'correcting, the office can send it back to you.</p>');
+      return false;
+    }
     if(response.status === 409){
       setSaveState('conflict');
       showImportReport('bad','This record was saved somewhere else',
@@ -2577,6 +2603,25 @@ async function connectedBoot(){
 
   /* The import report is about a file. This is not one. */
   qs('importReport').hidden = true;
+
+  /*
+    **Sent back by the office.** Shown in its own box, so neither the report
+    about the job's details nor a save message replaces it: the reason is what
+    the engineer has to act on. The record on screen is the one they sent,
+    readings intact — the signatures are not, because they attested to a
+    record the office has said is wrong.
+  */
+  const returnedBox = qs('returnedNotice');
+  if(data.returned && data.returned.reason && !data.draft.submittedAt){
+    returnedBox.innerHTML = '<h3>The office has sent this back for correction</h3>' +
+      '<p style="white-space:pre-wrap">' + escapeHtml(String(data.returned.reason)) + '</p>' +
+      '<p>Your readings are still here. Correct what is wrong, <strong>sign it again</strong> ' +
+      '(the signatures were cleared) and submit it again. The original is kept and nothing has ' +
+      'been issued.</p>';
+    returnedBox.hidden = false;
+  }else{
+    returnedBox.hidden = true;
+  }
 
   /* Say why these two boxes are empty before anybody wonders. */
   if(!qs('landlordAddress').value.trim()) qs('landlordAddress').placeholder = 'Not held by BSCJ \u2014 type it if you have it';

@@ -12,6 +12,7 @@ import { assignEngineer, unassignEngineer } from "@/lib/jobs/work-actions";
 import {
   queueCertificateEmail,
   releaseCertificate,
+  returnCertificateForCorrection,
   requeueCertificateEmail,
   updateRenewalFromCertificate,
 } from "@/lib/documents/certificates";
@@ -240,6 +241,36 @@ export async function releaseCertificateAction(
 
   revalidatePath(`/admin/jobs/${jobId}`);
   revalidatePath(`/portal/jobs/${jobId}`);
+  return { message: result.message };
+}
+
+/**
+ * Sending a submitted record back to the engineer.
+ *
+ * An administrator only, and it needs a reason — the engineer reads it on the
+ * job. The original document is kept and nothing is issued; see
+ * `returnCertificateForCorrection`.
+ */
+export async function returnCertificateAction(
+  _previous: ReleaseActionState,
+  form: FormData,
+): Promise<ReleaseActionState> {
+  const session = await requireAdmin();
+
+  const jobId = String(form.get("jobId") ?? "");
+  const documentId = String(form.get("documentId") ?? "");
+  if (!jobId || !documentId) return { error: "Nothing was named to return." };
+
+  const result = await returnCertificateForCorrection({
+    session,
+    jobId,
+    documentId,
+    reason: form.get("reason"),
+  });
+  if (!result.ok) return { error: result.error };
+
+  revalidatePath(`/admin/jobs/${jobId}`);
+  revalidatePath(`/engineer/jobs/${jobId}`);
   return { message: result.message };
 }
 

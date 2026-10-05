@@ -28,13 +28,16 @@ import { ResendInvitation } from "../ResendInvitation";
 import { AssignEngineer } from "../AssignEngineer";
 import {
   ReleaseCertificate,
+  ReturnForCorrection,
   SendCertificate,
   UpdateRenewal,
 } from "../CertificateReview";
 import {
   certificateRecipientAddresses,
+  latestOpenReturn,
   listJobCertificates,
   listPendingDocuments,
+  listReturnedDocuments,
 } from "@/lib/documents/certificates";
 import { renewalIsOutstanding } from "@/lib/compliance/outstanding";
 import { storageStatus } from "@/lib/storage/documents";
@@ -130,6 +133,8 @@ export default async function AdminJobPage({
     recipients,
     invoices,
     gaps,
+    returnedDocuments,
+    openReturn,
   ] = await Promise.all([
       listEngineers(scope),
       jobTimeline(scope, job.id),
@@ -139,6 +144,8 @@ export default async function AdminJobPage({
       certificateRecipientAddresses(job.id),
       listJobInvoices(job.id),
       draftGapsFor(job.id),
+      listReturnedDocuments(job.id),
+      latestOpenReturn(job.id),
     ]);
 
   /*
@@ -350,6 +357,7 @@ export default async function AdminJobPage({
 
         {(includesGasSafetyRecord(job.productId) ||
           pendingDocuments.length > 0 ||
+          returnedDocuments.length > 0 ||
           allCertificates.length > 0) && (
         <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">
@@ -365,7 +373,9 @@ export default async function AdminJobPage({
             </p>
           )}
 
-          {pendingDocuments.length === 0 && allCertificates.length === 0 ? (
+          {pendingDocuments.length === 0 &&
+          allCertificates.length === 0 &&
+          returnedDocuments.length === 0 ? (
             <p className="mt-2 text-sm text-navy-700">
               Nothing uploaded yet. The engineer uploads the PDF from their own
               screen once they are on site.
@@ -402,14 +412,75 @@ export default async function AdminJobPage({
               )}
               <div className="mt-3 grid gap-3">
                 {pendingDocuments.map((doc) => (
-                  <ReleaseCertificate
-                    key={doc.id}
-                    jobId={job.id}
-                    document={doc}
-                    isCorrection={currentCertificate !== null}
-                  />
+                  <div key={doc.id}>
+                    <ReleaseCertificate
+                      jobId={job.id}
+                      document={doc}
+                      isCorrection={currentCertificate !== null}
+                    />
+                    <ReturnForCorrection jobId={job.id} documentId={doc.id} />
+                  </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {returnedDocuments.length > 0 && (
+            <div className="mt-4">
+              <p className="text-xs font-bold uppercase tracking-wide text-navy-600">
+                Returned for correction
+              </p>
+              {openReturn ? (
+                <p
+                  role="status"
+                  className="mt-1 rounded-lg border-2 border-flame-500 bg-flame-400/10 px-3 py-2 text-sm font-semibold text-navy-900"
+                >
+                  With the engineer. Nothing is waiting for you until they
+                  correct it, sign it again and resubmit; you will then review
+                  the new record before anything is released.
+                </p>
+              ) : (
+                <p className="mt-1 text-sm text-navy-700">
+                  Each of these was sent back and has since been answered, or
+                  replaced by a later record. They are kept as they were.
+                </p>
+              )}
+              <ul className="mt-2 grid gap-3">
+                {returnedDocuments.map((doc) => (
+                  <li
+                    key={doc.id}
+                    className="rounded-xl border-2 border-navy-200 bg-white px-4 py-3"
+                  >
+                    <dl>
+                      <Row
+                        label="Returned"
+                        value={`${when(doc.returnedAt)}${
+                          doc.returnedByName ? ` by ${doc.returnedByName}` : ""
+                        }`}
+                      />
+                      <Row
+                        label="Why"
+                        value={
+                          <span className="whitespace-pre-wrap">{doc.reason}</span>
+                        }
+                      />
+                      <Row
+                        label="Original"
+                        value={
+                          <a
+                            href={`/api/documents/${doc.id}`}
+                            target="_blank"
+                            rel="noopener"
+                            className="font-bold text-flame-600 underline"
+                          >
+                            {doc.filename}
+                          </a>
+                        }
+                      />
+                    </dl>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 
