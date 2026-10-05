@@ -20,14 +20,42 @@ Branch `v2-compliance-platform`. Update this file at each commit; resume from
     entities), relationship targets are only archive keys (no fs / network).
 - Tests: `xlsx.independent.test.ts`; `src/lib/portfolio/import/*.test.ts` green.
 
-## Not yet done
-1. P1: combined-vs-separate postcode conflict check; handover mapping-count
-   inconsistency (docs/AGENCY_READINESS.md / V2_CURRENT_STATE.md); format-change
-   warning for saved profiles; second synthetic agency import via saved profile.
-2. P2: full journey on disposable Postgres with browser (not started).
-3. P3: demo script, agency-meeting checklist, phone/desktop review (not started).
-4. Gates: lint, typecheck, full test, build — run once at the end.
+## Also done (same session)
+- Address vs postcode-column conflict now **holds the row** in `auto` address
+  mode (was: separate column silently won). `combined` mode remains BSCJ's
+  deliberate override. Test that asserted the silent choice was updated.
+- Saved-profile **format-change warning** (`describeProfileDrift`, shown on the
+  preview as "does not match its saved settings"). Warns, never blocks;
+  headings only. Previously claimed in docs but not implemented — corrected.
+- Preview row numbers for workbooks ignored skipped blank rows — fixed
+  (`sourceRows`), asserted as `[3, 5]` in the integration test.
+- Handover mapping count corrected: Agency B is 6 of 8 headings matched, `PC`
+  and `Email` unmatched (docs/AGENCY_READINESS.md).
+- Agency B (second synthetic agency) XLSX: refused without profile → saved
+  profile → preview → commit → reimport (0 created) → other agency isolated →
+  no `outbound_email`/`job` rows from import. `onboarding.test.ts`, real actions
+  against disposable PostgreSQL. Demo workbook:
+  `docs/acceptance/xlsx/agency-b-portfolio.xlsx`.
+- `docs/DEMO_SCRIPT.md`, `docs/AGENCY_MEETING_CHECKLIST.md`.
+
+## Gates (5 Oct 2026, final commit)
+lint 0 errors (1 pre-existing warning, `outbox.test.ts:299`); typecheck clean;
+`npm test` 2441/2441; `next build` OK; `onboarding.test.ts` 21/21. The full
+`test:integration` suite was **not** re-run this session (only onboarding);
+`journey.test.ts` covers the rest of the connected journey and was untouched.
+
+## Not done
+1. **Browser-driven click-through** of the whole journey (admin setup → import
+   → … → invoice) via real screens, and the **phone/desktop width review**.
+   The service-level journey is tested; the screens were not walked this
+   session. The demo script lists the steps to do this by hand.
+2. Wizard UI for the sheet/header chooser and failed-upload states were not
+   re-driven in a browser (logic is tested through the action).
+3. Full `test:integration` run.
+4. Not assessed: XLSX with namespace-prefixed elements (`<x:row>`), which some
+   writers use — such a file reads as empty and says "every sheet is empty".
 
 ## Next action
-Inspect how a combined address and a separate postcode column are reconciled
-(`src/lib/portfolio/import/` rows/plan), add conflict surfacing + test.
+Run `npm run browser:session`, follow `docs/DEMO_SCRIPT.md` at 375px and
+desktop width in the in-app browser, fix what obstructs, then run
+`npm run test:integration` once.

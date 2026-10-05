@@ -620,7 +620,7 @@ function agencyBWorkbook(rows: FixtureCell[][] = []): File {
     ],
     deflate: true,
   });
-  return new File([bytes], "agency-b.xlsx", {
+  return new File([new Uint8Array(bytes)], "agency-b.xlsx", {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
 }
@@ -709,7 +709,7 @@ describe("agency B: an XLSX through BSCJ's saved profile", () => {
         },
       ],
     });
-    const state = await previewFile(new File([bytes], "agency-b-v2.xlsx"));
+    const state = await previewFile(new File([new Uint8Array(bytes)], "agency-b-v2.xlsx"));
     assert.match(state.profileDrift ?? "", /“PC”/);
   });
 });
