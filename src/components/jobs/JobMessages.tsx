@@ -14,9 +14,12 @@ import type { JobNotification } from "@/lib/notifications/outbox";
  */
 export function JobMessages({
   notifications,
+  jobReference,
   children,
 }: {
   notifications: JobNotification[];
+  /** Quoted in the recovery note when a tenant has no address. */
+  jobReference?: string;
   /** The resend control, when the viewer is allowed one. */
   children?: React.ReactNode;
 }) {
@@ -39,6 +42,25 @@ export function JobMessages({
               <p className={n.state === "failed" ? "text-flame-600" : "text-navy-700"}>
                 {describe(n)}
               </p>
+              {n.recipient === "tenant" &&
+                n.lastError === "tenant_email_missing" &&
+                (n.state === "pending" || n.state === "failed") && (
+                  <p className="mt-1 rounded-lg bg-navy-50 px-3 py-2 text-xs text-navy-800">
+                    <strong>What to do.</strong> Ask the agency to add the
+                    tenant&rsquo;s email on the property (Change tenant).{" "}
+                    {n.state === "pending"
+                      ? "While this message is still queued it is sent by itself once an address exists."
+                      : "This one has stopped trying; once an address exists use “Send the tenant their link again”."}{" "}
+                    Until then the tenant can book at <code>/schedule</code>
+                    {jobReference ? (
+                      <>
+                        {" "}
+                        with reference <strong>{jobReference}</strong>
+                      </>
+                    ) : null}{" "}
+                    and the property postcode. Nothing has been sent to them.
+                  </p>
+                )}
             </li>
           ))}
         </ul>

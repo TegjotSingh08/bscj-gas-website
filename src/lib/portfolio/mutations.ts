@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import {
@@ -10,6 +10,7 @@ import {
   customers,
   properties,
   tenancies,
+  jobs,
 } from "@/lib/db/schema";
 import type {
   CompliancePositionInput,
@@ -392,6 +393,16 @@ export async function updateProperty(
 // Tenancies
 // ---------------------------------------------------------------------------
 
+/** Jobs whose tenant contact is still in use. */
+const OPEN_JOB_STATUSES: (typeof jobs.$inferSelect.lifecycleStatus)[] = [
+  "draft",
+  "tenant_outreach",
+  "awaiting_tenant",
+  "scheduled",
+  "engineer_assigned",
+  "in_progress",
+];
+
 /**
  * Replaces the current tenancy.
  *
@@ -437,9 +448,20 @@ export async function replaceTenancy(
       );
     const rest: BatchItem[] = [];
 
-    if (newTenancy) {
+    /*
+      **Work still ahead follows the new tenant.** A job points at the tenancy
+      it was raised against, and the invitation, the confirmation and the
+      engineer's "ring the tenant" line all read the contact from that row. If
+      only the tenancy were replaced, correcting a missing email here would
+      change nothing for a visit already booked: the pending message would keep
+      reading the old, address-less tenancy and never go. Finished and
+      cancelled jobs are left alone — those describe who was contacted then.
+    */
+    const newTenancyId = newTenancy ? randomUUID() : null;
+    if (newTenancy && newTenancyId) {
       rest.push(
         db.insert(tenancies).values({
+          id: newTenancyId,
           propertyId,
           name: newTenancy.name,
           email: newTenancy.email,
@@ -448,6 +470,20 @@ export async function replaceTenancy(
           notes: newTenancy.notes,
         }),
       );
+    }
+
+    if (newTenancyId) {
+      const open: BatchItem = db
+        .update(jobs)
+        .set({ tenancyId: newTenancyId, updatedAt: new Date() })
+        .where(
+          and(
+            eq(jobs.propertyId, propertyId),
+            eq(jobs.agentOrganisationId, organisationId),
+            inArray(jobs.lifecycleStatus, OPEN_JOB_STATUSES),
+          ),
+        );
+      rest.push(open);
     }
 
     rest.push(

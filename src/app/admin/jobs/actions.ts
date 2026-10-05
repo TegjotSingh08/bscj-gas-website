@@ -5,8 +5,9 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/session";
 import { recordAudit } from "@/lib/audit/record";
 import { getDb } from "@/lib/db/client";
-import { activities, jobs, outboundEmails } from "@/lib/db/schema";
-import { invitationRow } from "@/lib/notifications/kinds";
+import { activities, jobs, outboundEmails, tenancies } from "@/lib/db/schema";
+import { OUTBOX_KINDS, invitationRow } from "@/lib/notifications/kinds";
+import { decideInvitationResend } from "@/lib/notifications/resend-guard";
 import { assignEngineer, unassignEngineer } from "@/lib/jobs/work-actions";
 import {
   queueCertificateEmail,
@@ -16,7 +17,7 @@ import {
 } from "@/lib/documents/certificates";
 import { isoDateInZone } from "@/lib/booking/time";
 import { bookingConfig } from "@/lib/booking/config";
-import { eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 
 /**
  * Sending a tenant their link again.
@@ -75,12 +76,31 @@ export async function resendInvitationAction(
     };
   }
 
-  if (!job.tenancyId) {
-    return {
-      error:
-        "This job has no tenant on file, so there is nobody to send a link to.",
-    };
-  }
+  const [tenancy] = job.tenancyId
+    ? await db
+        .select({ email: tenancies.email })
+        .from(tenancies)
+        .where(eq(tenancies.id, job.tenancyId))
+        .limit(1)
+    : [];
+  const [{ pending }] = await db
+    .select({ pending: count() })
+    .from(outboundEmails)
+    .where(
+      and(
+        eq(outboundEmails.jobId, jobId),
+        eq(outboundEmails.kind, OUTBOX_KINDS.invitation),
+        eq(outboundEmails.state, "pending"),
+      ),
+    );
+
+  const decision = decideInvitationResend({
+    reference: job.reference,
+    tenancyId: job.tenancyId,
+    tenantEmail: tenancy?.email ?? null,
+    pendingInvitations: Number(pending),
+  });
+  if (!decision.ok) return { error: decision.message };
 
   const issuedAt = new Date();
 

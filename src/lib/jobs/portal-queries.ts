@@ -3,7 +3,13 @@ import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
-import { customers, jobs, properties, schedulingTokens } from "@/lib/db/schema";
+import {
+  customers,
+  jobs,
+  properties,
+  schedulingTokens,
+  tenancies,
+} from "@/lib/db/schema";
 import { parsePriceSnapshot } from "@/lib/pricing/snapshot";
 
 /**
@@ -76,9 +82,23 @@ export async function getAgencyJob(organisationId: string, id: string) {
     .where(eq(schedulingTokens.jobId, id))
     .limit(1);
 
+  /*
+    Whether the tenant on this job can be emailed. Only the fact — never the
+    address — because the page needs to say why nothing has reached them.
+  */
+  const [tenancy] = row.job.tenancyId
+    ? await db
+        .select({ email: tenancies.email })
+        .from(tenancies)
+        .where(eq(tenancies.id, row.job.tenancyId))
+        .limit(1)
+    : [];
+  const tenantEmailMissing = Boolean(tenancy) && !(tenancy.email ?? "").trim();
+
   return {
     ...row,
     priceSnapshot: parsePriceSnapshot(row.job.priceSnapshot),
     invitation: invitation ?? null,
+    tenantEmailMissing,
   };
 }

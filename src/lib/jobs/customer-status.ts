@@ -9,13 +9,16 @@ export type CustomerStatus = { title: string; detail: string };
 export function describeCustomerStatus(
   lifecycle: string,
   invited = true,
+  tenantEmailMissing = false,
 ): CustomerStatus {
   switch (lifecycle) {
     case "tenant_outreach":
     case "awaiting_tenant":
       return {
         title: "Booked — we are arranging the appointment",
-        detail: invited
+        detail: tenantEmailMissing
+          ? "We have no email address for the tenant, so nothing has been sent to them yet."
+          : invited
           ? "We will contact the tenant to choose a time that suits them, and the appointment will appear here once it is set."
           : "We will be in touch to arrange access.",
       };

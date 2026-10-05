@@ -60,8 +60,8 @@ export default async function AgencyJobPage({
   */
   const certificates = await listAgencyJobCertificates(organisationId, id);
 
-  const { job, property, landlord, priceSnapshot, invitation } = found;
-  const status = describeCustomerStatus(job.lifecycleStatus, Boolean(invitation));
+  const { job, property, landlord, priceSnapshot, invitation, tenantEmailMissing } = found;
+  const status = describeCustomerStatus(job.lifecycleStatus, Boolean(invitation), tenantEmailMissing);
   const product = productFor(job.productId);
 
   /*
@@ -96,6 +96,27 @@ export default async function AgencyJobPage({
         <div className="mt-4 rounded-2xl border-2 border-navy-200 bg-navy-50 p-5">
           <p className="text-sm font-bold text-navy-900">{status.title}</p>
           <p className="mt-1 text-sm text-navy-700">{status.detail}</p>
+          {tenantEmailMissing &&
+            ["tenant_outreach", "awaiting_tenant", "scheduled"].includes(
+              job.lifecycleStatus,
+            ) && (
+              <p className="mt-2 text-sm text-navy-800">
+                <strong>To fix this:</strong> add the tenant&rsquo;s email on{" "}
+                <Link
+                  href={`/portal/portfolio/${property.id}`}
+                  className="font-bold text-flame-600 underline"
+                >
+                  the property
+                </Link>{" "}
+                (Change tenant); BSCJ can then send the invitation. Or give
+                the tenant reference <strong>{job.reference}</strong> and the
+                property postcode to choose a time at{" "}
+                <Link href="/schedule" className="font-bold text-flame-600 underline">
+                  /schedule
+                </Link>
+                .
+              </p>
+            )}
         </div>
 
         {exception && (

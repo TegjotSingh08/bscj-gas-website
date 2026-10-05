@@ -515,7 +515,7 @@ export default async function AdminJobPage({
           )}
         </section>
 
-        <JobMessages notifications={notifications}>
+        <JobMessages notifications={notifications} jobReference={job.reference}>
           <ResendInvitation jobId={job.id} />
         </JobMessages>
 
