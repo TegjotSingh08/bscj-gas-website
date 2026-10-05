@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { TenantScheduler } from "@/app/(schedule)/schedule/appointment/TenantScheduler";
 import type { DayAvailability } from "@/components/booking/BookingFlow";
@@ -75,7 +76,18 @@ export function AppointmentControls({
   deadlineOverdue: boolean;
   reinvite: { ok: boolean; reason?: string };
 }) {
+  const router = useRouter();
   const [panel, setPanel] = useState<Panel>(null);
+  const [booked, setBooked] = useState(false);
+  /*
+    Controlled, because React resets an uncontrolled form after its action
+    runs — including when the action *refused*, which would throw away the
+    reason somebody had just typed. These survive a refusal.
+  */
+  const [apptReason, setApptReason] = useState("");
+  const [freshLink, setFreshLink] = useState(false);
+  const [jobReason, setJobReason] = useState("");
+  const [jobConfirm, setJobConfirm] = useState("");
   const [cancelAppt, cancelApptAction, cancelApptPending] = useActionState<CancelState, FormData>(
     cancelAppointmentAction,
     {},
@@ -85,9 +97,23 @@ export function AppointmentControls({
     {},
   );
 
+  /*
+    Nothing to offer and nothing to report: no section at all. A finished or
+    cancelled job has every act refused, so the section is only there for the
+    moment after something was done — the outcome has to survive the page
+    re-rendering around it, and this component is what outlives the render.
+  */
+  const anythingAllowed = Object.values(options).some((option) => option.allowed);
+  if (!anythingAllowed && !booked && !cancelAppt.message && !cancelWhole.message) {
+    return null;
+  }
+
   const scheduleAction: OfficeAction = existingStart ? "move" : "book";
   const scheduleOption = options[scheduleAction];
-  const toggle = (next: Panel) => setPanel((current) => (current === next ? null : next));
+  const toggle = (next: Panel) => {
+    setBooked(false);
+    setPanel((current) => (current === next ? null : next));
+  };
 
   const button =
     "rounded-xl border-2 border-navy-300 bg-white px-4 py-2 text-sm font-bold text-navy-900 hover:border-flame-500";
@@ -104,6 +130,17 @@ export function AppointmentControls({
         For a tenant who cannot or will not book themselves. The same available
         times, 30-minute hold and daily limit apply as for a tenant.
       </p>
+
+      {booked && (
+        <p
+          role="status"
+          className="mt-3 rounded-xl border-2 border-trust-500 bg-trust-50 px-4 py-3 text-sm font-semibold text-navy-900"
+        >
+          Appointment confirmed and written to the calendar. If the tenant has no
+          email address, tell them the time yourself. No engineer is allocated
+          yet.
+        </p>
+      )}
 
       <div className="mt-3 flex flex-wrap gap-2">
         <button
@@ -140,8 +177,12 @@ export function AppointmentControls({
               deadline={deadline}
               deadlineOverdue={deadlineOverdue}
               confirmUrl={`/api/admin/jobs/${jobId}/appointment`}
-              doneHref={`/admin/jobs/${jobId}?scheduled=1`}
               office
+              onConfirmed={() => {
+                setPanel(null);
+                setBooked(true);
+                router.refresh();
+              }}
             />
           )}
         </div>
@@ -150,8 +191,17 @@ export function AppointmentControls({
       {panel === "cancel_appointment" && (
         <form action={cancelApptAction} className="mt-4 rounded-xl border-2 border-navy-100 p-4">
           <h3 className="text-sm font-extrabold text-navy-900">Cancel the appointment</h3>
-          <Effects option={options.cancel_appointment} />
-          {options.cancel_appointment.allowed && (
+          {/*
+            Once it has worked the job no longer has an appointment, so the
+            rules (rightly) refuse a second cancel. The outcome has to stay on
+            screen rather than being replaced by that refusal.
+          */}
+          {cancelAppt.message ? (
+            <Result state={cancelAppt} />
+          ) : (
+            <Effects option={options.cancel_appointment} />
+          )}
+          {!cancelAppt.message && options.cancel_appointment.allowed && (
             <>
               <input type="hidden" name="jobId" value={jobId} />
               <label className="mt-3 block text-sm font-bold text-navy-900">
@@ -162,6 +212,8 @@ export function AppointmentControls({
                   minLength={3}
                   maxLength={500}
                   rows={2}
+                  value={apptReason}
+                  onChange={(event) => setApptReason(event.target.value)}
                   className="mt-1 block w-full rounded-lg border-2 border-navy-300 px-3 py-2 text-sm font-normal"
                 />
               </label>
@@ -169,6 +221,8 @@ export function AppointmentControls({
                 <input
                   type="checkbox"
                   name="sendFreshLink"
+                  checked={freshLink && reinvite.ok}
+                  onChange={(event) => setFreshLink(event.target.checked)}
                   disabled={!reinvite.ok}
                   className="mt-0.5 h-5 w-5 flex-none"
                 />
@@ -202,8 +256,12 @@ export function AppointmentControls({
         {panel === "cancel_job" && (
           <form action={cancelWholeAction} className="mt-3 rounded-xl border-2 border-flame-500 p-4">
             <h3 className="text-sm font-extrabold text-navy-900">Cancel the whole job</h3>
-            <Effects option={options.cancel_job} />
-            {options.cancel_job.allowed && (
+            {cancelWhole.message ? (
+              <Result state={cancelWhole} />
+            ) : (
+              <Effects option={options.cancel_job} />
+            )}
+            {!cancelWhole.message && options.cancel_job.allowed && (
               <>
                 <input type="hidden" name="jobId" value={jobId} />
                 <label className="mt-3 block text-sm font-bold text-navy-900">
@@ -214,6 +272,8 @@ export function AppointmentControls({
                     minLength={3}
                     maxLength={500}
                     rows={2}
+                    value={jobReason}
+                    onChange={(event) => setJobReason(event.target.value)}
                     className="mt-1 block w-full rounded-lg border-2 border-navy-300 px-3 py-2 text-sm font-normal"
                   />
                 </label>
@@ -222,6 +282,8 @@ export function AppointmentControls({
                   <input
                     name="confirm"
                     autoComplete="off"
+                    value={jobConfirm}
+                    onChange={(event) => setJobConfirm(event.target.value)}
                     className="mt-1 block w-full rounded-lg border-2 border-navy-300 px-3 py-2 text-sm font-normal"
                   />
                 </label>

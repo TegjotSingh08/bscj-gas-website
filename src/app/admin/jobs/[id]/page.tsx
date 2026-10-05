@@ -340,7 +340,7 @@ export default async function AdminJobPage({
           </dl>
         </section>
 
-        {office && officeFacts && status !== "completed" && status !== "cancelled" && (
+        {office && officeFacts && (
           <AppointmentControls
             jobId={job.id}
             product={product}

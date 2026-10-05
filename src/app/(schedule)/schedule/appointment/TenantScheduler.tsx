@@ -71,6 +71,7 @@ export function TenantScheduler({
   confirmUrl = SCHEDULING_CONFIRM_PATH,
   doneHref = "/schedule/confirmed",
   office = false,
+  onConfirmed,
 }: {
   product: Product;
   /** Set when the tenant has already chosen, and is changing their mind. */
@@ -104,6 +105,13 @@ export function TenantScheduler({
   doneHref?: string;
   /** BSCJ is booking for somebody else: only the wording changes. */
   office?: boolean;
+  /**
+   * What to do once the appointment is confirmed, instead of navigating to
+   * `doneHref`. The office screen is the page the booking was made from, so
+   * it closes its panel and refreshes rather than leaving a reservation bar
+   * and a "Confirming…" button standing over a job that has just changed.
+   */
+  onConfirmed?: () => void;
 }) {
   const router = useRouter();
   const [days, setDays] = useState<DayAvailability[]>(initialDays ?? []);
@@ -271,7 +279,8 @@ export function TenantScheduler({
       };
 
       if (response.ok && data.ok) {
-        router.push(doneHref);
+        if (onConfirmed) onConfirmed();
+        else router.push(doneHref);
         return;
       }
 

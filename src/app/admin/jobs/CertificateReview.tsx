@@ -551,6 +551,8 @@ export function ReturnForCorrection({
     returnCertificateAction,
     {},
   );
+  /* Controlled: React resets an uncontrolled form after a refused action too. */
+  const [reason, setReason] = useState("");
 
   return (
     <details className="mt-3 rounded-xl border-2 border-navy-200 bg-white px-4 py-3">
@@ -573,6 +575,8 @@ export function ReturnForCorrection({
           rows={3}
           minLength={3}
           maxLength={MAX_RETURN_REASON}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
           className={field}
         />
         <p className="text-xs leading-relaxed text-navy-600">
