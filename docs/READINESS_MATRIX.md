@@ -41,7 +41,7 @@ Four columns, kept apart on purpose.
 | Renewals list | ✔ | ✔ | — | — |
 | Keyboard | — | ✔ sign-in, booking form (arrow keys, Enter), tenant lookup (error is `role=alert`), import page | — | Not every admin screen was keyboard-walked |
 | Public `/letting-agents` page | ✔ (flagged off) | — | — | Owner decision; **separate** from the portal, which works without it |
-| Migrations: 15 through `0014` | ✔ | ✔ chain applied on the disposable DB; **14 → 15 upgraded with the owner's `npm run db:migrate`** and reversed with the down file | 14 of 14 through `0013` owner-reported | **`0014` is not applied to the pilot** (owner, before deploying) |
+| Migrations: 15 through `0014` | ✔ | ✔ chain applied on the disposable DB; **14 → 15 upgraded with the owner's `npm run db:migrate`** and reversed with the down file | 14 applied through `0013` owner-reported (15 on disk here) | **`0014` is not applied to the pilot** (owner, before deploying) |
 
 ## VAT: historical confirmation, current configuration, what is still an owner decision
 

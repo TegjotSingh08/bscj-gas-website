@@ -45,9 +45,41 @@ holds**; in particular:
     release makes certificate version 1 from it; the renewal moves then and not
     before; the agency never saw the returned one.
 
+### B — acceptance result (6–7 October 2026)
+
+Evidence types: **Browser** = real screens on the disposable app, stub providers,
+desktop or Chromium *emulated* 375px; **IT** = integration test on a real
+database; **Layout** = no horizontal overflow at 375px (emulation, mouse and
+script clicks, synthetic pen events on the signature pad — **no real touch
+device or real finger was used anywhere**).
+
+| Item | Browser | IT | Notes |
+| --- | --- | --- | --- |
+| B1 Book, no tenant email | ✔ desktop | ✔ | Worker run: "Cannot be sent — no email address on file" |
+| B2 Move allocated job | ✔ 375px emulated | ✔ | Engineer off; old calendar id cleared in DB |
+| B3 Cancel appointment | ✔ desktop + 375px | ✔ | Fresh-link box disabled with reason when no email; enabled and queued when email |
+| B4 Cancel job | ✔ desktop (wrong word refused, reason kept; calendar removed) | ✔ | **Refusals for a live invoice and for `remedial_required` are integration-only.** An in-progress job shows no controls (browser) |
+| B5 Nothing sent about cancels | ✔ 7 Oct: confirmation sent, job cancelled, worker run → no new row | ✔ | |
+| B6 Phone usability | Layout only | — | No overflow; **not touch-tested** |
+| B7 Submitted stays submitted | ✔ (409 `submitted` at the current revision, both runs) | ✔ | |
+| B8 Return keeps original | ✔ original PDF still 200, 1,262,552 bytes, listed with reason/who/when; nothing waiting; 0 certificates | ✔ | |
+| B9 Correct | ✔ 375px emulated: reason box, readings kept, both signatures empty, submit refused unsigned (client message; the server-side refusal is IT) | ✔ | |
+| B10 Resubmit → review → release | ✔ new document (1,282,913 bytes, different hash) waiting; released as v1; renewal moved only then | ✔ | Agency, signed in: released document 200 and the only link on its job page; returned original and the two fixture PDFs 404; before release the original was 404 and the job page showed no certificate |
+
+Not demonstrated in a browser: return-versus-release race (IT, 6 rounds),
+release of a returned document by a crafted request (IT), and the
+phone-width *release* screen. The PDF "open before release" gate was satisfied by
+a scripted click, with both PDFs fetched and checked separately.
+
+**Result: accepted for function**, subject to the owner repeating §B in the
+disposable environment and the deployment steps below. No blocker was
+reproduced in this pass; no code changed.
+
 ## C. Pilot — read-only, after deployment (`docs/RELEASE_HANDOVER.md` §4)
 
-- `npm run db:status` shows **15 of 15** before and after the push.
+- `npm run db:status` before the migration: 15 on disk, **14 applied**, only
+  `0014` `NOT APPLIED`; after `db:migrate` and before the push: 15 applied, "Up to
+  date".
 - The deployment SHA equals the pushed head; the usual pages load.
 - The specimen's job still shows *1 waiting for review*. It now also shows
   **Something is wrong — send it back to the engineer**. **Look, do not press it.**

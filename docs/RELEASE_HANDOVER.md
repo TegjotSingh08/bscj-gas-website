@@ -45,8 +45,11 @@ that range may include migrations (`git diff --name-only <deployed-sha>..HEAD --
   runs the owner's `npm run db:migrate`, and checks one migration applied, no
   earlier row rewritten, a repeat run is a no-op, the check constraint refuses a
   return without its reason, and the down file removes only the three columns.
-- Migration state is owner-reported as 14 of 14 through `0013`; confirm with
-  `npm run db:status` before and after (read-only).
+- Migration state is owner-reported as 14 applied (through `0013`). Against this
+  branch that reads 15 on disk, 14 applied, only 0014 outstanding; confirm with
+  `npm run db:status` before and after (read-only). (`db:status` uses the Neon
+  driver, so its output was derived from the script, not run on the disposable
+  database.)
 - **Configuration: no new variables.** `BSCJ_STUB_PROVIDERS` is a disposable
   browser-session switch only; it must never be set on the pilot or any live
   environment (the harness refuses production, and the stub itself refuses to
@@ -59,13 +62,19 @@ that range may include migrations (`git diff --name-only <deployed-sha>..HEAD --
 1. Review the range above, including `drizzle/0014_document_returned_for_correction.sql`.
 2. `npm ci && npm test && npm run typecheck && npm run lint && npm run build &&
    npm run test:integration` locally (all green at the time of writing).
-3. `npm run db:status` against the **pilot** (read-only): expect 14 of 14. Confirm
-   the target really is the pilot.
+3. `npm run db:status` against the **pilot** (read-only). With 0014 on disk and
+   not applied it prints `Migrations on disk : 15` and `Migrations applied : 14`,
+   lists `0014_document_returned_for_correction  NOT APPLIED` (all earlier ones
+   `applied`) and ends `1 migration(s) outstanding. Next: npm run db:migrate`;
+   26 tables, 22 enums. **It is not "14 of 14"** — that was true before 0014 was
+   added to the repository. Confirm the target really is the pilot.
 4. Optional, recommended: branch the Neon database and run step 5 on the branch
    first (`drizzle/README.md`).
 5. `npm run db:migrate` against the pilot. It checks the journal first and prints
    a one-line "Journal : 15 migrations, ordered, newest 0014…". It is silent on
-   success otherwise, so run `npm run db:status` again: expect **15 of 15**.
+   success otherwise, so run `npm run db:status` again: expect `Migrations on disk : 15`,
+   `Migrations applied : 15`, every entry `applied`, 26 tables, 22 enums and
+   `Up to date. Nothing to apply.`
 6. Push (this deploys).
 7. Run the read-only smoke check below. **Do not run `docs/DEMO_SCRIPT.md` on
    the pilot**, and do not press Return or Release on the specimen.
