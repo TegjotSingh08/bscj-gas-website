@@ -333,3 +333,35 @@ errors (1 old warning); build OK.
 Owner: `docs/FUNCTIONAL_ACCEPTANCE.md` §B in the disposable environment, then the
 deployment order in `docs/RELEASE_HANDOVER.md` (**apply 0014 before the push**).
 Do not start the visual pass until function is accepted.
+
+
+---
+
+# Payment collection and automatic invoicing (12 October 2026) — IMPLEMENTED, TEST MODE, SIMULATED PROVIDER ONLY
+
+Start state verified: HEAD `8e2424b`, clean, 50 unpublished. Migration `0014` still
+unapplied on the pilot (owner-reported); this adds `0015`. **Do not push, migrate,
+send, charge or touch the TEST specimen or the first £90 booking.**
+
+What exists (details: `docs/PAYMENTS_AND_BILLING.md`; owner steps:
+`docs/PAYMENTS_SETUP.md`; checklist: `docs/FUNCTIONAL_ACCEPTANCE.md` bottom):
+Stripe-hosted Checkout against the existing invoice's outstanding amount; payment
+link `/pay/<id>.<MAC>` (no account, shows number + amount only); signature-verified
+`POST /api/webhooks/stripe` with durable dedupe; refunds/disputes synchronised
+without touching the issued invoice; recovery sweep (stored events, polling open
+sessions); automatic invoicing on completion (per category, off by default, only
+jobs completed after switch-on; older jobs by deliberate selection); holds; billing
+attention list; per-category terms; BSCJ-owned receipt; configurable reminders;
+Admin → Billing. Live keys refused in code.
+
+**Evidence honesty:** all provider behaviour is tested against an in-memory double.
+No real Stripe Checkout has been run. Browser evidence is the billing page only.
+
+Gates (once, sequential, services stopped): unit 2519/2519, integration 455/455,
+typecheck clean, lint 0 errors (1 old warning), build OK.
+
+Decisions to review: receipts owned by BSCJ (Stripe receipts must be off);
+`paid_via` column; reminders send only the latest missed offset; website jobs need
+allocation before completion and have no billing address (see the architecture doc's
+"gaps found"). Deployment: apply `0014` then `0015` before the push; `db:status`
+before = 16 on disk / 14 applied.

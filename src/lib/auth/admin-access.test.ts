@@ -67,6 +67,22 @@ const PRIVATE_ROOTS = [
     held to the *private* rules below rather than the public ones.
   */
   path.join(APP_ROOT, "api", "cron"),
+  /*
+    Paying one invoice. Reached **without a session** — the payer has no account
+    and needs none — by a link whose token is a keyed MAC over one invoice's id.
+    Not part of the public site: noindex, no navigation, `no-referrer`, and it
+    shows only an invoice number and an amount. It reads the database and the
+    invoice amount, so it is held to the *private* import rules, and what guards
+    it is the token (verified in the page and again in the action), not a
+    session.
+  */
+  path.join(APP_ROOT, "pay"),
+  /*
+    The payment provider's webhook. A provider's server is not a browser: no
+    cookie, no origin. Authenticated by the HMAC signature over the raw body
+    alone, verified before anything is parsed.
+  */
+  path.join(APP_ROOT, "api", "webhooks"),
 ];
 
 const isPrivate = (file: string) =>

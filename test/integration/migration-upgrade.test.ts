@@ -491,7 +491,7 @@ describe("the owner's command, run against the baseline", () => {
   test("the counts are the ones db:status will print", async () => {
     assert.deepEqual(
       await shape(),
-      { tables: 26, enums: 22 },
+      { tables: 31, enums: 22 },
       "26 tables, 22 enums once 0013 adds engineer_certificate_profile",
     );
   });
@@ -509,7 +509,7 @@ describe("the owner's command, run against the baseline", () => {
       before.map((r) => r.hash),
       "and none was rewritten",
     );
-    assert.deepEqual(await shape(), { tables: 26, enums: 22 });
+    assert.deepEqual(await shape(), { tables: 31, enums: 22 });
 
     /*
       The ledger has one row per migration and no duplicate of any of them,
@@ -817,7 +817,7 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
   test("the counts are the ones db:status will print after the upgrade", async () => {
     assert.deepEqual(
       await shape(),
-      { tables: 26, enums: 22 },
+      { tables: 31, enums: 22 },
       "26 tables, 22 enums",
     );
   });
@@ -839,7 +839,7 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
       after.map((r) => r.created_at),
       before.map((r) => r.created_at),
     );
-    assert.deepEqual(await shape(), { tables: 26, enums: 22 });
+    assert.deepEqual(await shape(), { tables: 31, enums: 22 });
     assert.equal(
       await count(
         `select count(*)::text as n from (
@@ -926,7 +926,7 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
       documents,
       "and every document is exactly as it was",
     );
-    assert.deepEqual(await shape(), { tables: 25, enums: 22 });
+    assert.deepEqual(await shape(), { tables: 30, enums: 22 });
   });
 });
 
@@ -940,7 +940,7 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
    "not returned" afterwards and that nothing is rewritten.
    ========================================================================== */
 
-describe("upgrading the deployed pilot from 14 to 15 (0014)", () => {
+describe("upgrading the deployed pilot from 14 applied (0013) to 16 (0014 and 0015)", () => {
   let seeded: { documentIds: string[]; jobId: string };
 
   test("the baseline is the owner's: 14 applied, newest is 0013's timestamp, no return columns", async () => {
@@ -983,7 +983,7 @@ describe("upgrading the deployed pilot from 14 to 15 (0014)", () => {
     assert.equal(entry.idx, 14);
   });
 
-  test("npm run db:migrate applies 0014 and nothing else, leaving every earlier row alone", async () => {
+  test("npm run db:migrate applies 0014 and 0015 and nothing else, leaving every earlier row alone", async () => {
     const before = await applied();
     const output = runOwnerMigrateCommand();
     assert.match(
@@ -993,17 +993,16 @@ describe("upgrading the deployed pilot from 14 to 15 (0014)", () => {
     );
 
     const after = await applied();
-    assert.equal(after.length, before.length + 1, "exactly one migration was applied");
+    assert.equal(after.length, before.length + 2, "exactly two migrations were applied");
     for (const [index, row] of before.entries()) {
       assert.equal(after[index].hash, row.hash, `row ${index} was not rewritten`);
       assert.equal(after[index].created_at, row.created_at);
     }
-    assert.equal(after[after.length - 1].hash, hashOf("0014_document_returned_for_correction"));
-    assert.equal(
-      Number(after[after.length - 1].created_at),
-      JOURNAL.entries[14].when,
-    );
-    assert.deepEqual(await shape(), { tables: 26, enums: 22 }, "no table or enum was added");
+    assert.equal(after[after.length - 2].hash, hashOf("0014_document_returned_for_correction"));
+    assert.equal(after[after.length - 1].hash, hashOf("0015_payments_and_billing_automation"));
+    assert.equal(Number(after[after.length - 2].created_at), JOURNAL.entries[14].when);
+    assert.equal(Number(after[after.length - 1].created_at), JOURNAL.entries[15].when);
+    assert.deepEqual(await shape(), { tables: 31, enums: 22 }, "five tables (0015) and no enum were added");
   });
 
   test("the columns are nullable, the old rows read as not returned, the draft is untouched", async () => {
@@ -1071,6 +1070,88 @@ describe("upgrading the deployed pilot from 14 to 15 (0014)", () => {
     assert.deepEqual(after, before);
   });
 
+  test("0015: the payment tables exist, the one-live-attempt and one-event-id guards hold, and old invoices read as unpaid-by-nobody", async () => {
+    const tables = await rows<{ table_name: string }>(
+      `select table_name from information_schema.tables where table_schema = 'public'
+         and table_name in ('payment_attempt','payment','provider_event','billing_hold','billing_attention') order by 1`,
+    );
+    assert.equal(tables.length, 5);
+
+    const [{ paid_via }] = await rows<{ paid_via: string | null }>(
+      `select (select column_default is null from information_schema.columns where table_name='invoice' and column_name='paid_via') as paid_via`,
+    );
+    assert.equal(paid_via, true, "a nullable column with no default: no existing row was rewritten");
+
+    // Guards, exercised with real rows on the upgraded schema.
+    const { seed: seedFixture } = await import("../support/fixtures");
+    await emptyThenReseed();
+    async function emptyThenReseed() {
+      await conn.client.query(`truncate table ${["billing_attention","billing_hold","provider_event","payment","payment_attempt"].join(", ")} cascade`);
+    }
+    void seedFixture;
+    await conn.client.query(
+      `insert into customer (type, name) values ('landlord', 'Guard Test')`,
+    );
+    const { rows: c } = await conn.client.query<{ id: string }>(`select id from customer order by created_at desc limit 1`);
+    const { rows: inv } = await conn.client.query<{ id: string }>(
+      `insert into invoice (billing_customer_id, status, number, total_pence) values ($1, 'issued', 'BSCJ-GUARD1', 4500) returning id`,
+      [c[0].id],
+    );
+    await conn.client.query(
+      `insert into payment_attempt (invoice_id, mode, status, amount_pence, currency) values ($1, 'test', 'open', 4500, 'gbp')`,
+      [inv[0].id],
+    );
+    await assert.rejects(
+      conn.client.query(
+        `insert into payment_attempt (invoice_id, mode, status, amount_pence, currency) values ($1, 'test', 'creating', 4500, 'gbp')`,
+        [inv[0].id],
+      ),
+      /payment_attempt_one_live_per_invoice/,
+    );
+    // A finished attempt does not block the next.
+    await conn.client.query(`update payment_attempt set status = 'expired'`);
+    await conn.client.query(
+      `insert into payment_attempt (invoice_id, mode, status, amount_pence, currency) values ($1, 'test', 'open', 4500, 'gbp')`,
+      [inv[0].id],
+    );
+
+    await conn.client.query(`insert into provider_event (provider, event_id, type, livemode, payload) values ('stripe','evt_1','x',false,'{}')`);
+    await assert.rejects(
+      conn.client.query(`insert into provider_event (provider, event_id, type, livemode, payload) values ('stripe','evt_1','x',false,'{}')`),
+      /provider_event_key/,
+    );
+    await conn.client.query(
+      `insert into payment (invoice_id, mode, payment_intent_id, amount_pence, currency, received_at) values ($1,'test','pi_1',4500,'gbp',now())`,
+      [inv[0].id],
+    );
+    await assert.rejects(
+      conn.client.query(
+        `insert into payment (invoice_id, mode, payment_intent_id, amount_pence, currency, received_at) values ($1,'test','pi_1',4500,'gbp',now())`,
+        [inv[0].id],
+      ),
+      /payment_intent_key/,
+    );
+  });
+
+  test("reversing 0015 drops only its tables and column, and leaves invoices alone", async () => {
+    const invoicesBefore = await count(`select count(*)::text as n from invoice`);
+    await conn.client.query(readFileSync("drizzle/down/0015_payments_and_billing_automation.down.sql", "utf8"));
+    assert.equal(
+      await count(
+        `select count(*)::text as n from information_schema.tables where table_schema='public'
+           and table_name in ('payment_attempt','payment','provider_event','billing_hold','billing_attention')`,
+      ),
+      0,
+    );
+    assert.equal(
+      await count(`select count(*)::text as n from information_schema.columns where table_name='invoice' and column_name='paid_via'`),
+      0,
+    );
+    assert.equal(await count(`select count(*)::text as n from invoice`), invoicesBefore);
+    assert.deepEqual(await shape(), { tables: 26, enums: 22 });
+    await conn.client.query(readFileSync("drizzle/down/0015_payments_and_billing_automation.down.sql", "utf8"));
+  });
+
   test("reversing 0014 removes only the three columns; documents, drafts and the ledger of earlier migrations survive", async () => {
     const documentsBefore = await count(`select count(*)::text as n from document`);
     await conn.client.query(
@@ -1085,7 +1166,7 @@ describe("upgrading the deployed pilot from 14 to 15 (0014)", () => {
     );
     assert.equal(await count(`select count(*)::text as n from document`), documentsBefore);
     assert.equal(await count(`select count(*)::text as n from certificate_draft`), 1);
-    assert.deepEqual(await shape(), { tables: 26, enums: 22 });
+    assert.deepEqual(await shape(), { tables: 26, enums: 22 }, "0015 was reversed first");
     // Running the reversal twice is harmless.
     await conn.client.query(
       readFileSync("drizzle/down/0014_document_returned_for_correction.down.sql", "utf8"),

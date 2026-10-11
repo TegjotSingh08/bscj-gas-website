@@ -125,6 +125,15 @@ export function isolatedEnvironment(): NodeJS.ProcessEnv {
     BOOKING_EMAIL_REPLY_TO: "",
     BOOKING_NOTIFICATION_EMAIL: "",
     CRON_SECRET: "",
+    /*
+      Online payment is off in the disposable session: no real Stripe key can
+      reach it from `.env.local`, and with the switch off the application
+      behaves exactly as before (no pay link, no webhook).
+    */
+    BSCJ_PAYMENTS_ENABLED: "",
+    STRIPE_SECRET_KEY: "",
+    STRIPE_WEBHOOK_SECRET: "",
+    BSCJ_PAYMENT_LINK_SECRET: "",
     BLOB_READ_WRITE_TOKEN: "",
 
     // A temporary directory, emptied on stop. Never a real store.

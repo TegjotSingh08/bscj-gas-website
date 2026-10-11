@@ -108,8 +108,8 @@ describe("the real migration chain is applied", () => {
     const { rows } = await a.client.query<{ n: string }>(
       "select count(*)::text as n from drizzle.__drizzle_migrations",
     );
-    // 0000 through 0014.
-    assert.equal(Number(rows[0].n), 15);
+    // 0000 through 0015.
+    assert.equal(Number(rows[0].n), 16);
   });
 
   test("the tables and enums a fully migrated deployment has are here", async () => {
@@ -133,7 +133,7 @@ describe("the real migration chain is applied", () => {
       empty database proves nothing about applying one migration to a
       database that already has thirteen.
     */
-    assert.equal(Number(tables.rows[0].n), 26);
+    assert.equal(Number(tables.rows[0].n), 31); // 26 + the five 0015 payment/billing tables
     assert.equal(Number(enums.rows[0].n), 22);
   });
 

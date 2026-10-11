@@ -105,3 +105,47 @@ only after C passes. None of this is needed to accept the code.
 - Whether the office should tell the tenant/agency automatically about a
   cancellation (today: nothing is sent; the page says so).
 - Owner configuration items already listed in `docs/READINESS_MATRIX.md`.
+
+---
+
+# Payment collection and automatic invoicing (12 October 2026)
+
+**Evidence classes.** *SIM* = automated tests against a **simulated** provider
+(in-memory Stripe double + webhooks signed with Stripe's documented algorithm). *IT*
+= integration test on a real database. *BROWSER* = real screens, disposable app,
+payments **not** connected. *STRIPE* = real Stripe test mode — **none exists yet**;
+that needs the owner's test account (`docs/PAYMENTS_SETUP.md`). **A passing SIM/IT
+suite does not demonstrate a real Stripe Checkout.**
+
+## A. Author-run (this pass)
+
+| Gate | Result |
+| --- | --- |
+| `npm test` | 2519 / 2519 |
+| `npm run test:integration` | 455 / 455 (incl. 49 payment, 25 automation, migration 0015 upgrade/rollback) |
+| typecheck / lint / build | clean / 0 errors (1 old warning) / OK |
+| BROWSER | `/admin/billing` renders at desktop and 375px (no overflow); settings save and stamp "on since"; `/pay/<bogus>` is 404 and the webhook is 503 while unconfigured |
+
+## B. Independent of Stripe (accepted on SIM/IT evidence; owner may re-walk in the disposable session)
+
+1. **B1** Marking a job complete with automation OFF invoices nothing; manual draft/issue/paid unchanged.
+2. **B2** ON for a category: the existing invoice is issued at the agreed price and its email (PDF attached, pay link if configured) is queued; one invoice and one email however many triggers.
+3. **B3** Jobs completed before switching on are never invoiced by the sweep or a new completion; they are listed, and only selected jobs are invoiced (max 20, typed `INVOICE`, idempotent, also when pressed twice at once).
+4. **B4** Missing payer/billing address/email/business details, a hold (job, agency or payer), a person-started draft, a price that differs from the agreement, or a failed issue each leave a visible attention row (Admin → Billing) and never a silent failure; fixing it lets the sweep finish on the same draft and number.
+5. **B5** Direct and agency jobs take their own payment terms (field-by-field fallback); the property address is a billing address only if explicitly configured for direct bookings, never for agency jobs.
+6. **B6** Reminders: none by default; configured offsets queue once per invoice, only the latest if several passed, only for invoices issued after setting them; payment, void, a hold or a dispute stop them at queueing and again at sending.
+
+## C. Needs real Stripe test mode (`STRIPE`) — **not yet done; blocks provider-connected acceptance only**
+
+1. **P1** With the pilot configured (`docs/PAYMENTS_SETUP.md` §1–5) and a **fictional** invoice emailed to yourself, the email's **Pay invoice** link opens a page showing only the invoice number and amount.
+2. **P2** **Pay by card** opens Stripe's hosted page for exactly the outstanding amount; the test card `4242…` succeeds; Apple/Google Pay appear on a supporting device.
+3. **P3** Within about a minute the invoice shows **Paid (card, provider-confirmed)** with the payment reference, one receipt arrives from BSCJ and **none from Stripe**.
+4. **P4** Landing on the return page *before* the webhook shows "confirming", not "paid".
+5. **P5** Decline card `4000 0000 0000 0002`: the page lets you retry; the invoice stays unpaid.
+6. **P6** Stripe dashboard → refund the payment: the invoice shows owing again and a refund flag appears in Billing; the invoice document is unchanged.
+7. **P7** Webhook delivery log shows `200` for each event; resending one in the dashboard changes nothing.
+8. **P8** A live key in the environment is refused (Billing shows "Live collection is disabled").
+
+## D. Not part of this acceptance
+
+Live Stripe, BSCJ Solutions' verification and bank, VAT for the new entity, agent pricing, and the first real £90 booking (handled separately; not touched).

@@ -26,6 +26,16 @@ that range may include migrations (`git diff --name-only <deployed-sha>..HEAD --
 
 ## 2. Migrations and configuration
 
+> **Updated 12 October 2026: there are now two unapplied migrations — `0014` and
+> `0015`.** Against the pilot at 14 applied, `npm run db:status` prints
+> `Migrations on disk : 16`, `Migrations applied : 14`, `0014…` and `0015…`
+> `NOT APPLIED`, and "2 migration(s) outstanding"; after `npm run db:migrate`,
+> 16 applied and "Up to date". `0015` (payments and billing automation) is
+> additive: five new tables and one nullable column, documented in
+> `docs/PAYMENTS_AND_BILLING.md`. New *optional* configuration for online payment
+> is in `.env.example` and `docs/PAYMENTS_SETUP.md`; without it nothing changes.
+> Table counts after both: 31 tables, 22 enums (26 before).
+
 - **One migration: `0014_document_returned_for_correction`.** Three **nullable**
   columns on `document` (`returned_at`, `returned_by`, `return_reason`), one
   foreign key and one check that keeps a return's time and reason together. No
