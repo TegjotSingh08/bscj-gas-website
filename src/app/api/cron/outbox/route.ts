@@ -4,6 +4,7 @@ import { requireAdminOrThrow } from "@/lib/auth/session";
 import { checkCronSecret } from "@/lib/ops/cron-auth";
 import { checkSameOrigin } from "@/lib/scheduling/origin";
 import { drainOutbox } from "@/lib/notifications/outbox";
+import { runBillingMaintenance } from "@/lib/billing/maintenance";
 
 export const dynamic = "force-dynamic";
 
@@ -48,8 +49,14 @@ export const dynamic = "force-dynamic";
 /** Never cached, and never presented as a page. */
 async function drain(trigger: "schedule" | "admin"): Promise<NextResponse> {
   try {
+    /*
+      Billing maintenance first, so a reminder or receipt it queues goes out in
+      this same run, and so money that has arrived is applied before anybody is
+      reminded about it. It never throws and is counts only.
+    */
+    const billing = await runBillingMaintenance();
     const report = await drainOutbox();
-    return NextResponse.json({ ok: true, trigger, report });
+    return NextResponse.json({ ok: true, trigger, report, billing });
   } catch {
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }

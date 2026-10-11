@@ -3,6 +3,9 @@ import "server-only";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
+import { getBillingAutomation } from "@/lib/settings/store";
+import { categoryOf, effectiveTerms, type BillingCategory } from "@/lib/billing/settings";
+import { cancelOpenAttempts } from "@/lib/payments/checkout";
 import { assertCan } from "@/lib/auth/roles";
 import type { AccessScope } from "@/lib/auth/scope";
 import type { Session } from "@/lib/auth/session";
@@ -94,6 +97,26 @@ export type InvoiceResult =
   | { ok: true; message: string; invoiceId?: string }
   | { ok: false; error: string; errors?: Record<string, string> };
 
+/**
+ * Who is doing this, for the record.
+ *
+ * A person (`userId` set) or the system acting on a rule an administrator
+ * configured (`userId` null). The capability check belongs to the *caller*:
+ * the exported functions that take a session check it and then act as that
+ * person; automatic invoicing acts as the system, and is itself gated by the
+ * configuration and the completion it is triggered by — never by a request.
+ */
+export type Actor = { userId: string | null; description: string };
+
+export const SYSTEM_ACTOR: Actor = { userId: null, description: "automatic invoicing" };
+
+const actorOf = (session: Session): Actor => ({
+  userId: session.user.id,
+  description: session.user.email,
+});
+const timelineActor = (actor: Actor) => (actor.userId ? `user:${actor.userId}` : "system");
+const SYSTEM_SCOPE: AccessScope = { kind: "all" };
+
 const NOT_FOUND = "That invoice could not be found.";
 const JOB_NOT_FOUND = "That job could not be found.";
 const NO_DATABASE = "The database is not available.";
@@ -132,12 +155,23 @@ export type InvoiceConfiguration = {
  * missing fields rather than a boolean, so an administrator is told what to
  * go and fill in instead of being told "no".
  */
-export async function invoiceConfiguration(): Promise<InvoiceConfiguration> {
-  const [identity, terms, vat] = await Promise.all([
+export async function invoiceConfiguration(
+  category?: BillingCategory,
+): Promise<InvoiceConfiguration> {
+  const [identity, globalTerms, vat, automation] = await Promise.all([
     getBusinessIdentity(),
     getInvoiceTerms(),
     getVatPosition(),
+    category ? getBillingAutomation() : Promise.resolve(null),
   ]);
+  /*
+    Payment terms differ between a customer who booked directly and a job
+    through an agency. The category's own terms win where set and fall back to
+    the business-wide ones field by field; with neither set the field is
+    missing and issuing is blocked, exactly as before.
+  */
+  const terms =
+    category && automation ? effectiveTerms(globalTerms, automation[category]) : globalTerms;
   const storage = storageStatus();
 
   return {
@@ -558,7 +592,13 @@ export async function createInvoiceDraft(input: {
   const { session, jobId } = input;
   assertCan(session.user.role, "invoice:write");
   if (session.scope.kind !== "all") return { ok: false, error: JOB_NOT_FOUND };
+  return createInvoiceDraftAs(actorOf(session), jobId);
+}
 
+export async function createInvoiceDraftAs(
+  actor: Actor,
+  jobId: string,
+): Promise<InvoiceResult> {
   const db = getDb();
   if (!db) return { ok: false, error: NO_DATABASE };
   if (!UUID.test(jobId)) return { ok: false, error: JOB_NOT_FOUND };
@@ -620,7 +660,7 @@ export async function createInvoiceDraft(input: {
         totalPence: totals.totalPence,
         vatRegistered: totals.vatRegistered,
         vatNumber: totals.vatNumber,
-        createdBy: session.user.id,
+        createdBy: actor.userId,
       }),
       db.insert(invoiceLines).values(
         lines.map((line) => ({
@@ -638,7 +678,7 @@ export async function createInvoiceDraft(input: {
         propertyId: job.propertyId,
         agentOrganisationId: job.agentOrganisationId,
         kind: "invoice.drafted",
-        actor: `user:${session.user.id}`,
+        actor: timelineActor(actor),
         detail: { totalPence: totals.totalPence, quotedPence: job.priceTotalPence },
       }),
     ] as unknown as Parameters<typeof db.batch>[0]);
@@ -657,8 +697,8 @@ export async function createInvoiceDraft(input: {
   }
 
   await recordAudit({
-    actorUserId: session.user.id,
-    actorDescription: session.user.email,
+    actorUserId: actor.userId,
+    actorDescription: actor.description,
     kind: "invoice.drafted",
     subjectType: "invoice",
     subjectId: invoiceId,
@@ -1017,7 +1057,7 @@ export async function previewInvoice(input: {
   const invoice = await loadInvoice(session.scope, invoiceId);
   if (!invoice) return null;
 
-  const config = await invoiceConfiguration();
+  const config = await invoiceConfiguration(categoryOf(invoice));
 
   const issuedOn =
     invoice.issuedAt?.toISOString().slice(0, 10) ??
@@ -1083,15 +1123,21 @@ export async function issueInvoice(input: {
   const { session, invoiceId } = input;
   assertCan(session.user.role, "invoice:write");
   if (session.scope.kind !== "all") return { ok: false, error: NOT_FOUND };
+  return issueInvoiceAs(actorOf(session), invoiceId);
+}
 
+export async function issueInvoiceAs(
+  actor: Actor,
+  invoiceId: string,
+): Promise<InvoiceResult> {
   const db = getDb();
   if (!db) return { ok: false, error: NO_DATABASE };
   if (!UUID.test(invoiceId)) return { ok: false, error: NOT_FOUND };
 
-  const invoice = await loadInvoice(session.scope, invoiceId);
+  const invoice = await loadInvoice(SYSTEM_SCOPE, invoiceId);
   if (!invoice) return { ok: false, error: NOT_FOUND };
 
-  const config = await invoiceConfiguration();
+  const config = await invoiceConfiguration(categoryOf(invoice));
 
   const blockers = issueBlockers({
     status: invoice.status,
@@ -1237,7 +1283,7 @@ export async function issueInvoice(input: {
         filename,
         contentType: "application/pdf",
         sizeBytes: bytes.byteLength,
-        uploadedBy: session.user.id,
+        uploadedBy: actor.userId,
       }),
       db
         .update(invoices)
@@ -1245,7 +1291,7 @@ export async function issueInvoice(input: {
           status: "issued",
           number,
           issuedAt,
-          issuedBy: session.user.id,
+          issuedBy: actor.userId,
           dueDate,
           identitySnapshot,
           billingSnapshot,
@@ -1262,12 +1308,12 @@ export async function issueInvoice(input: {
         jobId: invoice.primaryJobId,
         agentOrganisationId: invoice.agentOrganisationId,
         kind: "invoice.issued",
-        actor: `user:${session.user.id}`,
+        actor: timelineActor(actor),
         detail: { number, totalPence: invoice.totalPence },
       }),
     ] as unknown as Parameters<typeof db.batch>[0]);
   } catch {
-    await cleanUpStoredInvoice(stored.key, session, invoiceId);
+    await cleanUpStoredInvoice(stored.key, actor, invoiceId);
     return {
       ok: false,
       error:
@@ -1278,8 +1324,8 @@ export async function issueInvoice(input: {
   const comparison = compareWithQuote(invoice.quotedTotalPence, invoice.totalPence);
 
   await recordAudit({
-    actorUserId: session.user.id,
-    actorDescription: session.user.email,
+    actorUserId: actor.userId,
+    actorDescription: actor.description,
     kind: "invoice.issued",
     subjectType: "invoice",
     subjectId: invoiceId,
@@ -1306,7 +1352,7 @@ export async function issueInvoice(input: {
  */
 async function cleanUpStoredInvoice(
   blobKey: string,
-  session: Session,
+  actor: Actor,
   invoiceId: string,
 ): Promise<void> {
   const db = getDb();
@@ -1327,8 +1373,8 @@ async function cleanUpStoredInvoice(
     // The check itself failed. Keep the object: an orphan costs a fraction
     // of a penny and a wrong delete cannot be undone.
     await recordAudit({
-      actorUserId: session.user.id,
-      actorDescription: session.user.email,
+      actorUserId: actor.userId,
+      actorDescription: actor.description,
       kind: "invoice.issue_uncertain",
       subjectType: "invoice",
       subjectId: invoiceId,
@@ -1415,6 +1461,7 @@ export async function markInvoicePaid(input: {
       paidAt: new Date(),
       paidBy: session.user.id,
       paidNote: note === "" ? null : note,
+      paidVia: "manual",
       updatedAt: new Date(),
     })
     .where(and(eq(invoices.id, invoiceId), inArray(invoices.status, ["issued", "sent"])))
@@ -1447,6 +1494,13 @@ export async function markInvoicePaid(input: {
     subjectId: invoiceId,
     detail: { number: updated[0]!.number, paidOn, hasNote: note !== "" },
   });
+
+  /*
+    A hosted payment page may still be open for this invoice. Closing it is
+    best effort and cannot fail the payment just recorded; if it stays open and
+    somebody pays through it, that money is recorded and flagged for a person.
+  */
+  await cancelOpenAttempts(invoiceId);
 
   return { ok: true, message: "Payment recorded." };
 }
@@ -1527,6 +1581,8 @@ export async function voidInvoice(input: {
     subjectId: invoiceId,
     detail: { number: updated[0]!.number, reason },
   });
+
+  await cancelOpenAttempts(invoiceId);
 
   return { ok: true, message: "Invoice voided. The number stays with it." };
 }

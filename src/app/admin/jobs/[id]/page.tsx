@@ -44,6 +44,8 @@ import { storageStatus } from "@/lib/storage/documents";
 import { listJobInvoices } from "@/lib/invoices/invoices";
 import { formatPence } from "@/lib/invoices/model";
 import { RaiseInvoice } from "../RaiseInvoice";
+import { JobBillingHold } from "../JobBillingHold";
+import { activeHoldsFor } from "@/lib/billing/holds";
 import { InvoiceStatusPill } from "../../invoices/StatusPill";
 import { AdminNav } from "../../AdminNav";
 import { AppointmentControls } from "../AppointmentControls";
@@ -217,6 +219,9 @@ export default async function AdminJobPage({
     when booking or moving is actually allowed, so a finished job costs no
     calendar read.
   */
+  const jobHold = (await activeHoldsFor({ jobId: job.id })).find(
+    (hold) => hold.subjectType === "job" && hold.source === "admin",
+  );
   const officeFacts = await loadOfficeFacts(job.id);
   const office = officeFacts ? officeOptions(officeFacts) : null;
   const schedulable =
@@ -651,6 +656,8 @@ export default async function AdminJobPage({
               which keeps its number and the reason it was withdrawn.
             </p>
           )}
+
+          <JobBillingHold jobId={job.id} held={jobHold ? { reason: jobHold.reason } : null} />
         </section>
 
         <JobMessages notifications={notifications} jobReference={job.reference}>

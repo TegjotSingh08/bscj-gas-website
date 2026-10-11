@@ -1,3 +1,4 @@
+import { autoInvoiceAfterCompletion } from "@/lib/billing/automation";
 import "server-only";
 
 import { and, eq, isNull } from "drizzle-orm";
@@ -422,6 +423,14 @@ export async function completeWork(input: {
     subjectId: job.id,
     detail: { reference: job.reference },
   });
+
+  /*
+    The only automatic trigger for invoicing: a person marking the job done.
+    Never because an appointment's end time passed. It is a no-op unless an
+    administrator has switched automatic invoicing on for this kind of job, it
+    never throws, and nothing it does can undo the completion just recorded.
+  */
+  await autoInvoiceAfterCompletion(job.id);
 
   return { ok: true, message: "Recorded as done." };
 }

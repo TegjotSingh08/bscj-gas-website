@@ -12,6 +12,7 @@ import {
   customers,
   documents,
   invoices,
+  payments,
   jobs,
   outboundEmails,
   properties,
@@ -31,6 +32,14 @@ import {
 } from "@/lib/email/tenant-scheduling";
 import { renderCertificateReleaseEmail } from "@/lib/email/certificate-release";
 import { renderInvoiceEmail } from "@/lib/email/invoice-issue";
+import { renderReceiptEmail, renderReminderEmail } from "@/lib/email/invoice-payment";
+import { paymentLinkFor } from "@/lib/payments/link";
+import { loadPaymentsFor } from "@/lib/payments/checkout";
+import { outstandingPence } from "@/lib/payments/model";
+import { activeHoldsFor } from "@/lib/billing/holds";
+import { categoryOf } from "@/lib/billing/settings";
+import { getBillingAutomation } from "@/lib/settings/store";
+import { isoDateInZone } from "@/lib/booking/time";
 import { formatPence, isIssued, type InvoiceStatus } from "@/lib/invoices/model";
 import {
   internalNotificationRecipient,
@@ -57,6 +66,8 @@ import {
   confirmationKey,
   invoiceApprovalFromKey,
   invoiceFromKey,
+  invoiceReceiptFromKey,
+  invoiceReminderFromKey,
   lateBookingKey,
   LATE_BOOKING_RECIPIENTS,
   OUTBOX_KINDS,
@@ -119,6 +130,8 @@ const ALL_KINDS: string[] = [
   OUTBOX_KINDS.lateBooking,
   OUTBOX_KINDS.certificate,
   OUTBOX_KINDS.invoice,
+  OUTBOX_KINDS.invoiceReceipt,
+  OUTBOX_KINDS.invoiceReminder,
   OUTBOX_KINDS.accountInvitation,
   OUTBOX_KINDS.passwordReset,
 ];
@@ -458,6 +471,12 @@ async function deliverRow(row: ClaimedRow): Promise<RowOutcome> {
   */
   if (row.kind === OUTBOX_KINDS.invoice) {
     return deliverInvoice(db, row, loaded);
+  }
+  if (row.kind === OUTBOX_KINDS.invoiceReceipt) {
+    return deliverInvoiceReceipt(db, row, loaded);
+  }
+  if (row.kind === OUTBOX_KINDS.invoiceReminder) {
+    return deliverInvoiceReminder(db, row, loaded);
   }
 
   /*
@@ -1068,6 +1087,12 @@ async function deliverInvoice(
       reason this message carries one.
     */
     portalLink: agentPortalLink(recipient, `/portal/invoices/${invoice.id}`),
+    /*
+      The invoice's own payment link, when online payment is configured and the
+      invoice is still payable *now*. Derived from the invoice id, so a retry
+      carries the identical link and the provider key's content never changes.
+    */
+    payLink: paymentLinkFor({ id: invoice.id, status: invoice.status }),
     timeZone: bookingConfig.timeZone,
   });
 
@@ -1125,6 +1150,140 @@ async function deliverInvoice(
     }
   }
 
+  return finish(db, row, result);
+}
+
+/**
+ * The receipt for a card payment a verified event confirmed.
+ *
+ * Sent by BSCJ, once per payment (the key is the payment's id). Stood down if
+ * the invoice has since been voided — a receipt for a withdrawn invoice would
+ * only confuse — but not because of a refund: the payment did happen.
+ */
+async function deliverInvoiceReceipt(
+  db: NonNullable<ReturnType<typeof getDb>>,
+  row: ClaimedRow,
+  loaded: LoadedJob,
+): Promise<RowOutcome> {
+  const paymentId = invoiceReceiptFromKey(row.idempotencyKey);
+  if (!paymentId) return stand(db, row.id, "receipt_key_unreadable");
+
+  const [found] = await db
+    .select({
+      amount: payments.amountPence,
+      receivedAt: payments.receivedAt,
+      applies: payments.appliesToInvoice,
+      number: invoices.number,
+      status: invoices.status,
+      paidOn: invoices.paidOn,
+    })
+    .from(payments)
+    .innerJoin(invoices, eq(invoices.id, payments.invoiceId))
+    .where(eq(payments.id, paymentId))
+    .limit(1);
+  if (!found || !found.number) return stand(db, row.id, "payment_missing");
+  if (!found.applies) return stand(db, row.id, "payment_not_applied");
+  if (found.status === "void") return stand(db, row.id, "invoice_void");
+
+  const to = row.recipientAddress;
+  if (!to) return await missing(db, row, "customer_email_missing");
+
+  const email = renderReceiptEmail({
+    number: found.number,
+    totalFormatted: formatPence(found.amount),
+    paidOn: found.paidOn ?? found.receivedAt.toISOString().slice(0, 10),
+    reference: loaded.job.reference,
+    timeZone: bookingConfig.timeZone,
+  });
+
+  const result = await sendOutboxEmail({
+    kind: "invoice-receipt",
+    to,
+    email,
+    reference: loaded.job.reference,
+    idempotencySuffix: `rcpt-${paymentId}`,
+  });
+  return finish(db, row, result);
+}
+
+/**
+ * A configured reminder, **re-checked at the moment of sending**.
+ *
+ * Queued by the scheduler, but minutes or days may pass. It is sent only if the
+ * invoice is still issued and unpaid with something outstanding, nothing holds
+ * it (an administrator's hold, a dispute), and the reminder is still part of the
+ * configured schedule. Anything else stands it down with its reason — a
+ * reminder for a bill that has been paid or withdrawn is worse than none.
+ */
+async function deliverInvoiceReminder(
+  db: NonNullable<ReturnType<typeof getDb>>,
+  row: ClaimedRow,
+  loaded: LoadedJob,
+): Promise<RowOutcome> {
+  const invoiceId = invoiceReminderFromKey(row.idempotencyKey);
+  if (!invoiceId) return stand(db, row.id, "reminder_key_unreadable");
+
+  const [invoice] = await db
+    .select({
+      id: invoices.id,
+      number: invoices.number,
+      status: invoices.status,
+      dueDate: invoices.dueDate,
+      totalPence: invoices.totalPence,
+      agentOrganisationId: invoices.agentOrganisationId,
+      billingCustomerId: invoices.billingCustomerId,
+      primaryJobId: invoices.primaryJobId,
+    })
+    .from(invoices)
+    .where(eq(invoices.id, invoiceId))
+    .limit(1);
+  if (!invoice || !invoice.number || !invoice.dueDate) return stand(db, row.id, "invoice_missing");
+  if (invoice.status !== "issued" && invoice.status !== "sent") {
+    return stand(db, row.id, "invoice_settled");
+  }
+
+  const holds = await activeHoldsFor({
+    invoiceId: invoice.id,
+    jobId: invoice.primaryJobId,
+    organisationId: invoice.agentOrganisationId,
+    customerId: invoice.billingCustomerId,
+  });
+  if (holds.length > 0) return stand(db, row.id, "billing_hold");
+
+  const rows = await loadPaymentsFor(db, invoice.id);
+  const outstanding = outstandingPence(invoice.totalPence, rows);
+  if (outstanding <= 0 || rows.some((p) => p.disputeState === "open")) {
+    return stand(db, row.id, "invoice_settled");
+  }
+
+  const sequence = Number.parseInt(row.idempotencyKey.split(":")[3] ?? "", 10);
+  const automation = await getBillingAutomation();
+  const category = automation[categoryOf(invoice)];
+  if (!Number.isInteger(sequence) || sequence < 1 || sequence > category.reminderOffsetsDays.length) {
+    return stand(db, row.id, "reminder_not_configured");
+  }
+
+  const to = row.recipientAddress;
+  if (!to) return await missing(db, row, "customer_email_missing");
+
+  const today = isoDateInZone(new Date(), bookingConfig.timeZone);
+  const email = renderReminderEmail({
+    number: invoice.number,
+    outstandingFormatted: formatPence(outstanding),
+    dueDate: invoice.dueDate,
+    overdue: today > invoice.dueDate,
+    payLink: paymentLinkFor({ id: invoice.id, status: invoice.status }),
+    reference: loaded.job.reference,
+    timeZone: bookingConfig.timeZone,
+  });
+
+  const result = await sendOutboxEmail({
+    kind: "invoice-reminder",
+    to,
+    email,
+    reference: loaded.job.reference,
+    idempotencySuffix: `remind-${invoice.id}-${sequence}`,
+  });
   return finish(db, row, result);
 }
 

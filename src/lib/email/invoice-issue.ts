@@ -34,10 +34,16 @@ export type InvoiceFacts = {
   reference: string;
   /** Where an authenticated agency can read it. Null for a private customer. */
   portalLink: string | null;
+  /**
+   * The invoice's own payment link, when online payment is available and the
+   * invoice is still payable. Null otherwise — and then nothing in the message
+   * mentions paying online, because there is nothing to click.
+   */
+  payLink?: string | null;
   timeZone: string;
 };
 
-function shell(
+export function shell(
   preheader: string,
   paragraphs: string[],
   rows: [string, string][],
@@ -94,14 +100,22 @@ export function renderInvoiceEmail(facts: InvoiceFacts): RenderedEmail {
   rows.push(["Our reference", facts.reference]);
 
   const footer: string[] = [];
+  if (facts.payLink) {
+    paragraphs.push(
+      `<a href="${escapeHtml(facts.payLink)}" style="display:inline-block;background:#f08a0c;color:#0b1b30;font-weight:800;text-decoration:none;padding:12px 20px;border-radius:10px;">Pay invoice</a>`,
+    );
+    footer.push(
+      `Pay by card online: ${escapeHtml(facts.payLink)}. You can also pay as described on the invoice.`,
+    );
+  }
   if (facts.portalLink) {
     footer.push(
       `It is also in your account: <a href="${escapeHtml(facts.portalLink)}" style="color:#db7304;font-weight:700;">${escapeHtml(facts.portalLink)}</a>`,
     );
   }
-  footer.push(
-    "How to pay is printed on the invoice itself.",
-  );
+  if (!facts.payLink) {
+    footer.push("How to pay is printed on the invoice itself.");
+  }
   footer.push(
     `Questions about this invoice: ${escapeHtml(business.phone)} · ${escapeHtml(business.emailGeneral)}`,
   );

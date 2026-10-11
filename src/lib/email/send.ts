@@ -115,6 +115,8 @@ type EmailKind =
   | "late-booking-internal"
   | "certificate-release"
   | "invoice-issue"
+  | "invoice-receipt"
+  | "invoice-reminder"
   | "account-invitation"
   | "account-password-reset";
 
@@ -357,6 +359,8 @@ export async function sendOutboxEmail({
     | "late-booking-internal"
     | "certificate-release"
     | "invoice-issue"
+    | "invoice-receipt"
+    | "invoice-reminder"
     | "account-invitation"
     | "account-password-reset";
   to: string;

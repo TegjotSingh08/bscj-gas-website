@@ -37,6 +37,19 @@ export const OUTBOX_KINDS = {
   */
   invoice: "invoice-issue",
   /*
+    A receipt for a card payment a verified provider event confirmed. **BSCJ
+    sends it, and the payment provider's own receipt emails are switched off**
+    (docs/PAYMENTS_SETUP.md) — one owner, so a customer is never sent two.
+    Keyed on the payment, so a repeated event cannot send a second receipt.
+  */
+  invoiceReceipt: "invoice-receipt",
+  /*
+    A reminder that an issued invoice is unpaid. Keyed on the invoice and the
+    reminder's sequence number, so each configured reminder is sent at most
+    once however often the scheduler runs.
+  */
+  invoiceReminder: "invoice-reminder",
+  /*
     Account access: an invitation, and a password reset.
 
     Both are about an **account**, not a job, and are the first kinds in this
@@ -332,6 +345,51 @@ export function invoiceApprovalFromKey(key: string): number | null {
   if (parts.length !== 4 || parts[0] !== OUTBOX_KINDS.invoice) return null;
   const approval = Number.parseInt(parts[3], 10);
   return Number.isInteger(approval) && approval > 0 ? approval : null;
+}
+
+/** One receipt per payment. The key is also the provider's idempotency key. */
+export function invoiceReceiptRow(input: {
+  jobId: string;
+  paymentId: string;
+  address: string;
+}): OutboxRow {
+  return {
+    jobId: input.jobId,
+    kind: OUTBOX_KINDS.invoiceReceipt,
+    recipient: "customer",
+    recipientAddress: input.address,
+    idempotencyKey: `${OUTBOX_KINDS.invoiceReceipt}:${input.paymentId}:customer:1`,
+  };
+}
+
+/** One row per configured reminder, numbered from 1. */
+export function invoiceReminderRow(input: {
+  jobId: string;
+  invoiceId: string;
+  sequence: number;
+  address: string;
+}): OutboxRow {
+  return {
+    jobId: input.jobId,
+    kind: OUTBOX_KINDS.invoiceReminder,
+    recipient: "customer",
+    recipientAddress: input.address,
+    idempotencyKey: `${OUTBOX_KINDS.invoiceReminder}:${input.invoiceId}:customer:${input.sequence}`,
+  };
+}
+
+/** The invoice a reminder key was written for. */
+export function invoiceReminderFromKey(key: string): string | null {
+  const parts = key.split(":");
+  if (parts.length !== 4 || parts[0] !== OUTBOX_KINDS.invoiceReminder) return null;
+  return parts[1] || null;
+}
+
+/** The payment a receipt key was written for. */
+export function invoiceReceiptFromKey(key: string): string | null {
+  const parts = key.split(":");
+  if (parts.length !== 4 || parts[0] !== OUTBOX_KINDS.invoiceReceipt) return null;
+  return parts[1] || null;
 }
 
 // ---------------------------------------------------------------------------

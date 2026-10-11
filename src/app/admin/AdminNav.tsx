@@ -17,6 +17,7 @@ export type AdminSection =
   | "due"
   | "jobs"
   | "invoices"
+  | "billing"
   | "organisations"
   | "staff"
   | "reconcile"
@@ -35,6 +36,7 @@ export function AdminNav({
     { href: "/admin/due", label: "Renewals due", key: "due" },
     { href: "/admin/jobs", label: "Jobs", key: "jobs" },
     { href: "/admin/invoices", label: "Invoices", key: "invoices" },
+    { href: "/admin/billing", label: "Billing", key: "billing" },
     { href: "/admin/organisations", label: "Agencies", key: "organisations" },
     { href: "/admin/reconcile", label: "Reconciliation", key: "reconcile" },
     { href: "/admin/staff", label: "Engineers", key: "staff" },

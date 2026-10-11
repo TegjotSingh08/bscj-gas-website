@@ -3,6 +3,12 @@ import "server-only";
 import { eq } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
+import {
+  BILLING_AUTOMATION_KEY,
+  EMPTY_BILLING_AUTOMATION,
+  parseBillingAutomation,
+  type BillingAutomation,
+} from "@/lib/billing/settings";
 import { businessSettings } from "@/lib/db/schema";
 import {
   BUSINESS_IDENTITY_KEY,
@@ -66,6 +72,15 @@ export async function getInvoiceTerms(): Promise<InvoiceTerms> {
     return parseInvoiceTerms(await readSetting(INVOICE_TERMS_KEY));
   } catch {
     return EMPTY_INVOICE_TERMS;
+  }
+}
+
+export async function getBillingAutomation(): Promise<BillingAutomation> {
+  try {
+    return parseBillingAutomation(await readSetting(BILLING_AUTOMATION_KEY));
+  } catch {
+    // The safe direction: an unreadable row means automation is off.
+    return EMPTY_BILLING_AUTOMATION;
   }
 }
 

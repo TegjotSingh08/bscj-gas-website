@@ -28,6 +28,8 @@ import {
   VoidInvoice,
 } from "../InvoiceControls";
 import { InvoiceStatusPill } from "../StatusPill";
+import { invoicePayments } from "@/lib/payments/queries";
+import { paymentLinkFor } from "@/lib/payments/link";
 
 export const metadata: Metadata = {
   title: "Invoice",
@@ -35,6 +37,10 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = "force-dynamic";
+
+function issued_or_paid(status: string): boolean {
+  return status === "issued" || status === "sent" || status === "paid";
+}
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -83,6 +89,10 @@ export default async function AdminInvoicePage({
     listInvoiceEmails(id),
   ]);
 
+  const cardPayments = issued_or_paid(invoice.status)
+    ? await invoicePayments(invoice.id, invoice.totalPence)
+    : null;
+  const payLink = paymentLinkFor({ id: invoice.id, status: invoice.status });
   const editable = isEditable(invoice.status);
   const issued = isIssued(invoice.status);
   const comparison = compareWithQuote(invoice.quotedTotalPence, invoice.totalPence);
@@ -277,6 +287,58 @@ export default async function AdminInvoicePage({
                 />
               </dl>
             </section>
+
+            {cardPayments && (cardPayments.payments.length > 0 || cardPayments.attempts.length > 0 || payLink) && (
+              <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+                <h2 className="text-sm font-extrabold text-navy-900">Card payments</h2>
+                <p className="mt-1 text-xs text-navy-600">
+                  Test mode. Recorded only from the payment provider&rsquo;s verified events. These are customer
+                  payments, not bank payouts. Refunds are made in the provider&rsquo;s dashboard and appear here.
+                </p>
+                <dl className="mt-2">
+                  <Row label="Collected by card" value={formatPence(cardPayments.collectedPence)} />
+                  <Row label="Still outstanding" value={formatPence(cardPayments.outstandingPence)} />
+                  <Row label="Settled by" value={invoice.status === "paid" ? (invoice.paidNote?.startsWith("Card payment") ? "Card (provider-confirmed)" : "Recorded by hand") : "Not yet paid"} />
+                </dl>
+                {cardPayments.payments.length > 0 && (
+                  <ul className="mt-3 grid gap-2">
+                    {cardPayments.payments.map((p) => (
+                      <li key={p.id} className="rounded-xl bg-navy-50 px-3 py-2 text-sm">
+                        <strong>{formatPence(p.amountPence)}</strong> received {p.receivedAt.toLocaleString("en-GB")}
+                        {p.refundedPence > 0 && <> · refunded {formatPence(p.refundedPence)}</>}
+                        {p.disputeState && <> · dispute {p.disputeState}</>}
+                        {!p.appliesToInvoice && (
+                          <span className="block font-bold text-flame-600">
+                            Did not settle this invoice ({(p.duplicateReason ?? "see billing").replace(/_/g, " ")}). Nothing
+                            was refunded automatically.
+                          </span>
+                        )}
+                        <span className="block break-all text-xs text-navy-600">{p.paymentIntentId}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {cardPayments.attempts.length > 0 && (
+                  <>
+                    <p className="mt-3 text-xs font-bold uppercase tracking-wide text-navy-600">Payment attempts</p>
+                    <ul className="mt-1 grid gap-1 text-xs text-navy-700">
+                      {cardPayments.attempts.map((a) => (
+                        <li key={a.id}>
+                          {a.createdAt.toLocaleString("en-GB")} · {formatPence(a.amountPence)} · {a.status}
+                          {a.lastError && <> · {a.lastError}</>}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {payLink && (
+                  <p className="mt-3 text-xs text-navy-700">
+                    The customer&rsquo;s payment link (to send by hand, for example on WhatsApp):
+                    <span className="mt-1 block break-all rounded-lg bg-navy-50 px-2 py-1 font-mono">{payLink}</span>
+                  </p>
+                )}
+              </section>
+            )}
           </div>
 
           {/* -- Right: the document and the controls -------------------- */}

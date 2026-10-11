@@ -97,6 +97,12 @@ export const rateLimits = {
    * this endpoint performs on anything it is handed, not about guessability.
    */
   accountCredential: { limit: 20, windowSeconds: 600 },
+  /**
+   * Starting a payment from an invoice link. Each press can create a hosted
+   * payment page at the provider, so it is bounded; a person who changes their
+   * mind a few times is nowhere near it.
+   */
+  paymentStart: { limit: 15, windowSeconds: 600 },
   /** Asking for a reset email. Deliberately tight: it sends somebody mail. */
   passwordResetRequest: { limit: 5, windowSeconds: 600 },
 } as const;
