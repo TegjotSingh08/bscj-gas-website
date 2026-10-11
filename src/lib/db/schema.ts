@@ -1268,6 +1268,15 @@ export const invoices = pgTable(
     paidOn: date("paid_on"),
     /** How payment was recorded, when an admin marks it paid by hand. */
     paidNote: text("paid_note"),
+    /**
+     * Where the payment came from: `manual` (an administrator typed it) or
+     * `stripe` (a verified provider event). Null while unpaid.
+     *
+     * A column rather than something inferred from the note, because a refund
+     * must be able to reopen an invoice that was settled by the provider and
+     * must never reopen one an administrator recorded from a bank statement.
+     */
+    paidVia: text("paid_via"),
     paidBy: uuid("paid_by").references(() => appUsers.id, {
       onDelete: "set null",
     }),
@@ -1822,5 +1831,220 @@ export const certificateDrafts = pgTable(
     /* One draft per job, enforced by the database rather than by a query. */
     uniqueIndex("certificate_draft_job_key").on(table.jobId),
     index("certificate_draft_organisation_idx").on(table.agentOrganisationId),
+  ],
+);
+
+
+// ---------------------------------------------------------------------------
+// Payments (migration 0015)
+// ---------------------------------------------------------------------------
+
+/**
+ * One attempt to collect an invoice through a provider's hosted checkout.
+ *
+ * **The invoice stays authoritative.** An attempt records that we asked a
+ * provider to collect a stated amount against a stated invoice; it never
+ * decides that the invoice is paid. Only a verified provider event does, and
+ * that is written to `payment`.
+ *
+ * The partial unique index is the guard against two live attempts for one
+ * invoice: whoever inserts first wins and the second click finds the first.
+ */
+export const paymentAttempts = pgTable(
+  "payment_attempt",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "restrict" }),
+    provider: text("provider").notNull().default("stripe"),
+    /** `test` or `live`. Test and live identifiers never share a row's meaning. */
+    mode: text("mode").notNull(),
+    /** `creating`, `open`, `completed`, `expired`, `failed` or `cancelled`. */
+    status: text("status").notNull(),
+    /** What was asked for, in pence, from the invoice's outstanding amount. */
+    amountPence: integer("amount_pence").notNull(),
+    currency: text("currency").notNull(),
+    checkoutSessionId: text("checkout_session_id"),
+    paymentIntentId: text("payment_intent_id"),
+    /** The hosted page. A capability, so it is never logged or put in a timeline. */
+    checkoutUrl: text("checkout_url"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    /** A category, never the provider's message. */
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("payment_attempt_invoice_idx").on(table.invoiceId),
+    uniqueIndex("payment_attempt_session_key").on(table.checkoutSessionId),
+    uniqueIndex("payment_attempt_one_live_per_invoice")
+      .on(table.invoiceId)
+      .where(sql`${table.status} in ('creating', 'open')`),
+  ],
+);
+
+/**
+ * Money a customer paid, as the provider confirmed it.
+ *
+ * This is a **customer payment**, not a bank payout: the provider pays out to
+ * BSCJ's bank separately and that is not tracked here.
+ *
+ * Rows are written once and then only their refund and dispute columns move,
+ * from verified events. The invoice is never rewritten: whether it counts as
+ * collected is worked out from these rows.
+ */
+export const payments = pgTable(
+  "payment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "restrict" }),
+    attemptId: uuid("attempt_id").references(() => paymentAttempts.id, {
+      onDelete: "set null",
+    }),
+    provider: text("provider").notNull().default("stripe"),
+    mode: text("mode").notNull(),
+    paymentIntentId: text("payment_intent_id").notNull(),
+    chargeId: text("charge_id"),
+    amountPence: integer("amount_pence").notNull(),
+    currency: text("currency").notNull(),
+    /**
+     * False when this money did not settle the invoice — it arrived after the
+     * invoice was paid by hand, voided or already covered. Flagged for an
+     * administrator; never refunded automatically.
+     */
+    appliesToInvoice: boolean("applies_to_invoice").notNull().default(true),
+    duplicateReason: text("duplicate_reason"),
+    /** Cumulative, from the provider. Only ever rises. */
+    refundedPence: integer("refunded_pence").notNull().default(0),
+    /** `open`, `won` or `lost`. Null when never disputed. */
+    disputeState: text("dispute_state"),
+    disputedPence: integer("disputed_pence").notNull().default(0),
+    /** When the provider says the customer paid. */
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    sourceEventId: text("source_event_id"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("payment_intent_key").on(table.provider, table.paymentIntentId),
+    index("payment_invoice_idx").on(table.invoiceId),
+  ],
+);
+
+/**
+ * Every provider event received, stored **before** it is acted on.
+ *
+ * The unique key is the deduplication: a repeated delivery inserts nothing and
+ * is acknowledged. Storing first is also the recovery: if the provider
+ * succeeded and our write did not, the event is still here to be processed
+ * again.
+ */
+export const providerEvents = pgTable(
+  "provider_event",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    provider: text("provider").notNull(),
+    eventId: text("event_id").notNull(),
+    type: text("type").notNull(),
+    livemode: boolean("livemode").notNull(),
+    /** The provider object the event is about, for finding it again. */
+    objectId: text("object_id"),
+    payload: jsonb("payload").notNull(),
+    /** `received`, `processed`, `ignored`, `rejected` or `failed`. */
+    state: text("state").notNull().default("received"),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("provider_event_key").on(table.provider, table.eventId),
+    index("provider_event_state_idx").on(table.state),
+  ],
+);
+
+/**
+ * A reason not to invoice, collect or chase.
+ *
+ * Subjects are a job, an agency, a customer or an invoice. A hold is released,
+ * never deleted. `source` lets a dispute hold and an administrator's hold
+ * coexist without one releasing the other.
+ */
+export const billingHolds = pgTable(
+  "billing_hold",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    subjectType: text("subject_type").notNull(),
+    subjectId: uuid("subject_id").notNull(),
+    source: text("source").notNull(),
+    reason: text("reason").notNull(),
+    createdBy: uuid("created_by").references(() => appUsers.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    releasedBy: uuid("released_by").references(() => appUsers.id, {
+      onDelete: "set null",
+    }),
+  },
+  (table) => [
+    index("billing_hold_subject_idx").on(table.subjectType, table.subjectId),
+    uniqueIndex("billing_hold_one_active")
+      .on(table.subjectType, table.subjectId, table.source)
+      .where(sql`${table.releasedAt} is null`),
+  ],
+);
+
+/**
+ * Something about billing that needs a person.
+ *
+ * Missing information, a changed price, a failed automation step, a duplicate
+ * payment, a refund or a dispute. Opened by the code that noticed it, resolved
+ * by the code that fixed it or by an administrator, never silently dropped.
+ */
+export const billingAttention = pgTable(
+  "billing_attention",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    jobId: uuid("job_id").references(() => jobs.id, { onDelete: "cascade" }),
+    invoiceId: uuid("invoice_id").references(() => invoices.id, {
+      onDelete: "cascade",
+    }),
+    code: text("code").notNull(),
+    /** What a person needs to know. Never a card detail or a provider message. */
+    detail: text("detail").notNull(),
+    /** One open row per thing: `job:<id>:<code>` or `invoice:<id>:<code>[:<ref>]`. */
+    dedupeKey: text("dedupe_key").notNull(),
+    state: text("state").notNull().default("open"),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("billing_attention_state_idx").on(table.state),
+    uniqueIndex("billing_attention_one_open")
+      .on(table.dedupeKey)
+      .where(sql`${table.state} = 'open'`),
   ],
 );
