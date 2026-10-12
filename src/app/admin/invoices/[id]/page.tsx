@@ -29,7 +29,9 @@ import {
 } from "../InvoiceControls";
 import { InvoiceStatusPill } from "../StatusPill";
 import { invoicePayments } from "@/lib/payments/queries";
-import { paymentLinkFor } from "@/lib/payments/link";
+import { paymentLinkIfCollectable } from "@/lib/payments/link";
+import { isCollectionSuspended } from "@/lib/billing/holds";
+import { ResumeCollection } from "../ResumeCollection";
 
 export const metadata: Metadata = {
   title: "Invoice",
@@ -92,7 +94,8 @@ export default async function AdminInvoicePage({
   const cardPayments = issued_or_paid(invoice.status)
     ? await invoicePayments(invoice.id, invoice.totalPence)
     : null;
-  const payLink = paymentLinkFor({ id: invoice.id, status: invoice.status });
+  const suspended = await isCollectionSuspended(invoice.id);
+  const payLink = await paymentLinkIfCollectable({ id: invoice.id, status: invoice.status });
   const editable = isEditable(invoice.status);
   const issued = isIssued(invoice.status);
   const comparison = compareWithQuote(invoice.quotedTotalPence, invoice.totalPence);
@@ -295,11 +298,28 @@ export default async function AdminInvoicePage({
                   Test mode. Recorded only from the payment provider&rsquo;s verified events. These are customer
                   payments, not bank payouts. Refunds are made in the provider&rsquo;s dashboard and appear here.
                 </p>
+                {suspended && (
+                  <p role="alert" className="mt-2 rounded-xl border-2 border-flame-500 bg-flame-400/10 px-3 py-2 text-sm font-semibold text-navy-900">
+                    Collection is suspended for review (a refund or a lost dispute). No payment link is shown or
+                    sent, Checkout cannot start, and reminders are stopped. The balance below is arithmetic from
+                    the payment record — <strong>not a demand</strong>. Resume collection, or void the invoice.
+                  </p>
+                )}
                 <dl className="mt-2">
-                  <Row label="Collected by card" value={formatPence(cardPayments.collectedPence)} />
-                  <Row label="Still outstanding" value={formatPence(cardPayments.outstandingPence)} />
+                  <Row label="Paid by card (gross)" value={formatPence(cardPayments.grossPence)} />
+                  <Row label="Refunded or taken back" value={formatPence(cardPayments.returnedPence)} />
+                  <Row label="Net collected" value={formatPence(cardPayments.collectedPence)} />
+                  <Row
+                    label={suspended ? "Balance (not being demanded)" : "Still outstanding"}
+                    value={formatPence(cardPayments.outstandingPence)}
+                  />
+                  <Row
+                    label="Review"
+                    value={suspended ? "Suspended — needs your decision" : cardPayments.returnedPence > 0 ? "Resumed" : "None"}
+                  />
                   <Row label="Settled by" value={invoice.status === "paid" ? (invoice.paidNote?.startsWith("Card payment") ? "Card (provider-confirmed)" : "Recorded by hand") : "Not yet paid"} />
                 </dl>
+                {suspended && <ResumeCollection invoiceId={invoice.id} />}
                 {cardPayments.payments.length > 0 && (
                   <ul className="mt-3 grid gap-2">
                     {cardPayments.payments.map((p) => (

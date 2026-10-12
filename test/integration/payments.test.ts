@@ -161,7 +161,8 @@ const { paymentToken, readPaymentToken } = await import("../../src/lib/payments/
 const { drainOutbox } = await import("../../src/lib/notifications/outbox");
 const { scheduleInvoiceReminders } = await import("../../src/lib/billing/reminders");
 const { listOpenAttention } = await import("../../src/lib/billing/attention");
-const { placeHold } = await import("../../src/lib/billing/holds");
+const { placeHold, isCollectionSuspended } = await import("../../src/lib/billing/holds");
+const { paymentLinkIfCollectable } = await import("../../src/lib/payments/link");
 
 let conn: Connection;
 let fixture: Fixture;
@@ -798,6 +799,16 @@ describe("races with a manual payment, a void and an open page", () => {
 // Refunds and disputes
 // ---------------------------------------------------------------------------
 
+/** What the admin's "Resume collection" does, without the web layer. */
+async function resumeCollection(invoiceId: string) {
+  const { releaseHold: release } = await import("../../src/lib/billing/holds");
+  const { resolveAttention, invoiceAttentionKey } = await import("../../src/lib/billing/attention");
+  await release({ subjectType: "invoice", subjectId: invoiceId, source: "refund", by: fixture.adminUserId });
+  await release({ subjectType: "invoice", subjectId: invoiceId, source: "dispute", by: fixture.adminUserId });
+  await resolveAttention(invoiceAttentionKey(invoiceId, "refund"));
+  await resolveAttention(invoiceAttentionKey(invoiceId, "dispute"));
+}
+
 describe("refunds", () => {
   async function paidByCard() {
     const id = await issuedInvoice();
@@ -828,14 +839,18 @@ describe("refunds", () => {
     assert.equal((await listOpenAttention()).filter((a) => a.code === "refund").length, 1);
   });
 
-  test("a partial refund leaves the balance owing, and a new payment is for that balance only", async () => {
+  test("a partial refund leaves the balance un-demanded until a person resumes collection; then a payment is for that balance only", async () => {
     const { id, session } = await paidByCard();
     await deliver(refundEvent(session, 1500));
     assert.ok(["issued", "sent"].includes((await invoiceRow(id)).status));
 
+    // Suspended: nothing can be started, whatever the arithmetic says is left.
+    assert.deepEqual(await checkout.startCheckout(id), { status: "refused", reason: "under_review" });
+    assert.equal(stripe.createCalls, 1, "no new provider session was created");
+
+    await resumeCollection(id);
     const summary = await checkout.payableSummary(id);
     assert.ok(summary.found && summary.outstandingPence === 1500);
-
     const started = await checkout.startCheckout(id);
     assert.equal(started.status, "redirect");
     assert.equal((stripe.lastCreate as unknown as { amountPence: number }).amountPence, 1500);
@@ -921,7 +936,169 @@ describe("disputes", () => {
     const { id, session } = await paidByCard();
     await deliver(dispute(session, "charge.dispute.created", "under_review"));
     await deliver(evt("charge.refunded", { id: "ch_1", payment_intent: session.payment_intent, amount_refunded: 4500 }));
-    assert.deepEqual(await checkout.startCheckout(id), { status: "refused", reason: "disputed" });
+    assert.deepEqual(await checkout.startCheckout(id), { status: "refused", reason: "under_review" });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A refund is not a new demand
+// ---------------------------------------------------------------------------
+
+describe("a refund or a lost dispute never becomes a collection demand by itself", () => {
+  async function paidByCard() {
+    const id = await issuedInvoice();
+    const { session } = await startAndPay(id);
+    await deliver(completedEvent(session));
+    assert.equal((await invoiceRow(id)).status, "paid");
+    return { id, session };
+  }
+  const refund = (session: DoubleSession, amount: number) =>
+    evt("charge.refunded", { id: "ch_1", payment_intent: session.payment_intent, amount: 4500, amount_refunded: amount });
+  const dispute = (session: DoubleSession, type: string, status: string) =>
+    evt(type, { id: "dp_1", payment_intent: session.payment_intent, amount: 4500, status });
+  const refundHolds = (id: string) =>
+    count("billing_hold", "where subject_type = 'invoice' and subject_id = $1 and source = 'refund' and released_at is null", [id]);
+
+  test("a full refund suspends collection on every path at once, and says so", async () => {
+    const { id, session } = await paidByCard();
+    // A hosted page is open for it (e.g. from a link opened earlier).
+    await conn.client.query(
+      `insert into payment_attempt (invoice_id, mode, status, amount_pence, currency, checkout_session_id, checkout_url, expires_at)
+       values ($1, 'test', 'open', 4500, 'gbp', 'cs_test_open', 'https://checkout.stripe.invalid/x', now() + interval '1 hour')`,
+      [id],
+    );
+    stripe.sessions.set("cs_test_open", { id: "cs_test_open", status: "open" } as never);
+
+    await deliver(refund(session, 4500));
+
+    assert.equal(await refundHolds(id), 1, "an explicit hold, not just a flag");
+    assert.deepEqual(await checkout.startCheckout(id), { status: "refused", reason: "under_review" });
+    const summary = await checkout.payableSummary(id);
+    assert.ok(summary.found && summary.refusal === "under_review");
+    assert.equal(await paymentLinkIfCollectable({ id, status: "sent" }), null, "no link may be rendered");
+    assert.ok(stripe.expireCalls.includes("cs_test_open"), "the open hosted page was closed");
+    assert.equal((await attempts(id)).find((a) => a.checkout_session_id === "cs_test_open")?.status, "cancelled");
+
+    const queued = await scheduleInvoiceReminders();
+    assert.equal(queued.queued, 0);
+
+    // The invoice itself is untouched, and the payment history is intact.
+    const { rows } = await conn.client.query(`select total_pence, number from invoice where id = $1`, [id]);
+    assert.equal(rows[0].total_pence, 4500);
+    const pay = await conn.client.query(`select amount_pence, refunded_pence from payment`);
+    assert.deepEqual(pay.rows[0], { amount_pence: 4500, refunded_pence: 4500 });
+    assert.equal(await count("invoice", "where status = 'void'"), 0);
+    assert.equal(await count("invoice"), 1, "no second invoice or credit note was issued");
+  });
+
+  test("a reminder queued BEFORE the refund is stood down at sending, and an invoice email resent after it carries no link", async () => {
+    const id = await issuedInvoice();
+    await conn.client.query(
+      `insert into business_setting (key, value) values ('billing_automation', $1::jsonb)
+       on conflict (key) do update set value = excluded.value`,
+      [JSON.stringify({ agency: { reminderOffsetsDays: [7], remindersSince: "2020-01-01T00:00:00Z", terms: {} }, direct: {} })],
+    );
+    await conn.client.query(`update invoice set due_date = (current_date - 10) where id = $1`, [id]);
+    assert.equal((await scheduleInvoiceReminders()).queued, 1, "queued while unpaid");
+
+    // Then the customer pays, and BSCJ refunds before the worker runs.
+    const { session } = await startAndPay(id);
+    await deliver(completedEvent(session));
+    await deliver(refund(session, 4500));
+    sent = [];
+    await anyIdle();
+    assert.equal(sent.filter((m) => m.kind === "invoice-reminder").length, 0, "the customer was not chased for refunded money");
+
+    // A person re-sends the invoice email: it must not carry a working pay link.
+    await conn.client.query(
+      `insert into outbound_email (job_id, kind, recipient, recipient_address, idempotency_key)
+       values ($1, 'invoice-issue', 'customer', 'ada@fixture.example.invalid', $2)`,
+      [fixture.jobId, `invoice-issue:${id}:customer:9`],
+    );
+    await anyIdle();
+    const mail = sent.find((m) => m.kind === "invoice-issue");
+    assert.ok(mail);
+    assert.doesNotMatch(mail.html, /\/pay\//);
+  });
+
+  test("after resuming, the balance is chaseable again — and only because somebody said so", async () => {
+    const { id, session } = await paidByCard();
+    await deliver(refund(session, 1500));
+    await conn.client.query(
+      `insert into business_setting (key, value) values ('billing_automation', $1::jsonb)
+       on conflict (key) do update set value = excluded.value`,
+      [JSON.stringify({ agency: { reminderOffsetsDays: [7], remindersSince: "2020-01-01T00:00:00Z", terms: {} }, direct: {} })],
+    );
+    await conn.client.query(`update invoice set due_date = (current_date - 10) where id = $1`, [id]);
+    assert.equal((await scheduleInvoiceReminders()).queued, 0, "suspended");
+    await resumeCollection(id);
+    assert.equal((await scheduleInvoiceReminders()).queued, 1, "resumed by a person");
+    assert.ok(await paymentLinkIfCollectable({ id, status: "sent" }));
+  });
+
+  test("a lost dispute suspends collection even when the 'opened' event never arrived", async () => {
+    const { id, session } = await paidByCard();
+    await deliver(dispute(session, "charge.dispute.closed", "lost"));
+    assert.equal(await count("billing_hold", "where subject_id = $1 and source = 'dispute' and released_at is null", [id]), 1);
+    assert.deepEqual(await checkout.startCheckout(id), { status: "refused", reason: "under_review" });
+    assert.ok(["issued", "sent"].includes((await invoiceRow(id)).status), "no longer shown as paid");
+    // A late "created" cannot change that.
+    await deliver(dispute(session, "charge.dispute.created", "needs_response"));
+    assert.equal(await count("billing_hold", "where subject_id = $1 and source = 'dispute' and released_at is null", [id]), 1);
+  });
+
+  test("duplicate and older refund events never reopen a review an administrator resolved", async () => {
+    const { id, session } = await paidByCard();
+    const full = refund(session, 4500);
+    await deliver(full);
+    assert.equal(await refundHolds(id), 1);
+    await resumeCollection(id);
+    assert.equal(await refundHolds(id), 0);
+
+    await deliver(full); // the same event again
+    await deliver(refund(session, 1500)); // an older, smaller one arriving late
+    await deliver(refund(session, 4500)); // a repeat with a new event id
+    assert.equal(await refundHolds(id), 0, "nothing new was refunded, so nothing is suspended again");
+    assert.equal((await listOpenAttention()).filter((a) => a.code === "refund").length, 0);
+
+    // A *larger* cumulative refund is new information and does suspend again.
+    await conn.client.query(`update payment set refunded_pence = 1000`);
+    await deliver(refund(session, 4500));
+    assert.equal(await refundHolds(id), 1);
+  });
+
+  test("a payment recorded by hand while collection is suspended is accepted, and nothing is sent or linked", async () => {
+    const { id, session } = await paidByCard();
+    await deliver(refund(session, 4500));
+    const manual = await invoicesLib.markInvoicePaid({ session: admin(), invoiceId: id, paidOn: new Date().toISOString().slice(0, 10), note: "customer paid the agreed amount by bank transfer" });
+    assert.ok(manual.ok);
+    const inv = await invoiceRow(id);
+    assert.equal(inv.status, "paid");
+    assert.equal(inv.paid_via, "manual");
+    assert.deepEqual(await checkout.startCheckout(id), { status: "refused", reason: "paid" });
+    assert.equal(await paymentLinkIfCollectable({ id, status: "paid" }), null);
+  });
+
+  test("returning surplus money that never applied to the invoice suspends nothing", async () => {
+    const id = await issuedInvoice();
+    const { session } = await startAndPay(id);
+    await invoicesLib.markInvoicePaid({ session: admin(), invoiceId: id, paidOn: new Date().toISOString().slice(0, 10), note: "bank" });
+    await deliver(completedEvent(session)); // flagged duplicate
+    await deliver(refund(session, 4500)); // the owner refunds the surplus in the dashboard
+    assert.equal(await refundHolds(id), 0);
+    assert.equal((await invoiceRow(id)).paid_via, "manual");
+  });
+
+  test("the admin's figures: gross paid, refunded and net are separate, and the balance is labelled as arithmetic", async () => {
+    const { id, session } = await paidByCard();
+    await deliver(refund(session, 1500));
+    const { invoicePayments } = await import("../../src/lib/payments/queries");
+    const figures = await invoicePayments(id, 4500);
+    assert.equal(figures.grossPence, 4500);
+    assert.equal(figures.returnedPence, 1500);
+    assert.equal(figures.collectedPence, 3000);
+    assert.equal(figures.outstandingPence, 1500);
+    assert.ok(await isCollectionSuspended(id), "the page says 'not being demanded' because this is true");
   });
 });
 

@@ -16,6 +16,16 @@ contract), not against real Stripe. Owner setup: `docs/PAYMENTS_SETUP.md`.
 - An issued invoice is never edited. A payment, refund or dispute changes the
   invoice's *settlement* (status `paid` ↔ `sent`/`issued`), computed from payment
   rows; the document and its snapshots are untouched.
+- **Money collected ≠ money still payable.** After a refund or a lost dispute the
+  invoice is no longer *shown* as paid (the arithmetic is honest), but collection is
+  **suspended** by an explicit `refund`/`dispute` billing hold on the invoice: no pay
+  link in any message or on the admin page, `/pay` and Checkout refuse
+  (`under_review`), queued and future reminders are stopped, open hosted pages are
+  closed. An administrator then **resumes collection** (the balance is payable) or
+  **voids** the invoice. Refund events that add nothing new (duplicates, older
+  cumulative totals) cannot re-suspend a resolved review. Returning surplus money that
+  never applied to the invoice suspends nothing. No credit note, no total edit, no
+  automatic refund or charge.
 - Manual bank-transfer recording (`markInvoicePaid`) is preserved and records
   `paid_via = manual`.
 - Certificates are independent of payment. Nothing here reads or writes a

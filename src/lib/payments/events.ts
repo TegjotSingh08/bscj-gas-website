@@ -11,6 +11,7 @@ import {
   resolveAttention,
 } from "@/lib/billing/attention";
 import { placeHold, releaseHold } from "@/lib/billing/holds";
+import { cancelOpenAttempts } from "./checkout";
 import { bookingConfig } from "@/lib/booking/config";
 import { isoDateInZone } from "@/lib/booking/time";
 import { getDb } from "@/lib/db/client";
@@ -674,23 +675,61 @@ export async function resettleInvoice(db: Db, invoiceId: string): Promise<void> 
   ] as unknown as Parameters<typeof db.batch>[0]);
 }
 
+/**
+ * Suspends collection of an invoice pending a person's decision.
+ *
+ * **Money collected and money still owed are different facts.** A refund may be
+ * an agreed reduction or a cancellation; a lost dispute may be a customer who
+ * will not be pursued. Neither is, by itself, a decision that the refunded
+ * amount is *payable again*. So the invoice's settlement is recomputed honestly
+ * (it is no longer shown as paid) but collection stops: no pay link in any
+ * message, no new Checkout, no reminder (queued or future), and any open hosted
+ * page is closed. An administrator then resumes collection, or voids and
+ * re-raises the invoice — the existing, immutable-document way to change what is
+ * owed. Nothing here issues a credit note, edits a total, or refunds anyone.
+ */
+async function suspendCollection(
+  db: Db,
+  input: { invoiceId: string; jobId: string | null; number: string | null; source: "refund" | "dispute"; reason: string },
+): Promise<void> {
+  await placeHold({
+    subjectType: "invoice",
+    subjectId: input.invoiceId,
+    source: input.source,
+    reason: input.reason,
+    by: null,
+  });
+  await cancelOpenAttempts(input.invoiceId);
+  void db;
+  void input.jobId;
+}
+
 async function applyRefund(db: Db, charge: Record<string, unknown>): Promise<boolean> {
   const payment = await paymentForCharge(db, charge);
   if (!payment) return false;
 
   const refunded = typeof charge.amount_refunded === "number" ? charge.amount_refunded : 0;
   const chargeId = typeof charge.id === "string" ? charge.id : null;
+  const incoming = Math.min(Math.max(0, refunded), payment.amountPence);
 
   // Cumulative from the provider, and monotonic: an older event delivered late
   // can never lower what a newer one raised.
-  await db
+  const updated = await db
     .update(payments)
     .set({
-      refundedPence: sql`greatest(${payments.refundedPence}, ${Math.min(Math.max(0, refunded), payment.amountPence)})`,
+      refundedPence: sql`greatest(${payments.refundedPence}, ${incoming})`,
       chargeId: payment.chargeId ?? chargeId,
       updatedAt: new Date(),
     })
-    .where(eq(payments.id, payment.id));
+    .where(eq(payments.id, payment.id))
+    .returning({ refundedPence: payments.refundedPence });
+  const after = updated[0]?.refundedPence ?? payment.refundedPence;
+  /*
+    Only a refund that *increased* what was refunded opens a review. A repeated
+    or out-of-order event changes nothing — in particular it cannot reopen a
+    review an administrator has already resolved.
+  */
+  const increased = after > payment.refundedPence;
 
   await resettleInvoice(db, payment.invoiceId);
 
@@ -699,23 +738,38 @@ async function applyRefund(db: Db, charge: Record<string, unknown>): Promise<boo
     .from(invoices)
     .where(eq(invoices.id, payment.invoiceId))
     .limit(1);
-  await openAttention({
-    jobId: invoice?.jobId ?? null,
-    invoiceId: payment.invoiceId,
-    code: ATTENTION_CODES.refund,
-    detail: `£${(Math.min(refunded, payment.amountPence) / 100).toFixed(2)} of the card payment for invoice ${invoice?.number ?? ""} has been refunded in the provider's dashboard. The invoice is unchanged; it now shows as ${invoice?.status === "paid" ? "still paid" : "owing again"}.`,
-    dedupeKey: invoiceAttentionKey(payment.invoiceId, ATTENTION_CODES.refund),
-  });
-  if (invoice?.jobId) {
-    await db
-      .insert(activities)
-      .values({
-        jobId: invoice.jobId,
-        kind: "invoice.refund_recorded",
-        actor: "system",
-        detail: { number: invoice.number, refundedPence: Math.min(refunded, payment.amountPence) },
-      })
-      .catch(() => undefined);
+
+  /*
+    A payment that never applied to the invoice (a duplicate, surplus money) is
+    being returned, which is the right outcome and owes nothing: it neither
+    suspends collection nor raises a review.
+  */
+  if (increased && payment.appliesToInvoice) {
+    await suspendCollection(db, {
+      invoiceId: payment.invoiceId,
+      jobId: invoice?.jobId ?? null,
+      number: invoice?.number ?? null,
+      source: "refund",
+      reason: "A card payment for this invoice was refunded. Collection is suspended until you decide what, if anything, is still owed.",
+    });
+    await openAttention({
+      jobId: invoice?.jobId ?? null,
+      invoiceId: payment.invoiceId,
+      code: ATTENTION_CODES.refund,
+      detail: `£${(after / 100).toFixed(2)} of the card payment for invoice ${invoice?.number ?? ""} has been refunded in the provider's dashboard. Collection is suspended — no pay link, no reminders — until you resume it or void and re-raise the invoice. The issued invoice is unchanged and nothing has been demanded.`,
+      dedupeKey: invoiceAttentionKey(payment.invoiceId, ATTENTION_CODES.refund),
+    });
+    if (invoice?.jobId) {
+      await db
+        .insert(activities)
+        .values({
+          jobId: invoice.jobId,
+          kind: "invoice.refund_recorded",
+          actor: "system",
+          detail: { number: invoice.number, refundedPence: after },
+        })
+        .catch(() => undefined);
+    }
   }
   return true;
 }
@@ -727,7 +781,8 @@ async function applyDispute(db: Db, dispute: Record<string, unknown>): Promise<b
   const payment = await paymentForCharge(db, dispute);
   if (!payment) return false;
 
-  const next = mergeDisputeState(payment.disputeState, incoming);
+  const previous = payment.disputeState;
+  const next = mergeDisputeState(previous, incoming);
   const amount = typeof dispute.amount === "number" ? dispute.amount : payment.amountPence;
 
   await db
@@ -747,21 +802,25 @@ async function applyDispute(db: Db, dispute: Record<string, unknown>): Promise<b
     .where(eq(invoices.id, payment.invoiceId))
     .limit(1);
 
+  // Surplus money that never applied to the invoice cannot make it uncollectable.
+  if (!payment.appliesToInvoice) return true;
+
   const key = invoiceAttentionKey(payment.invoiceId, ATTENTION_CODES.dispute);
   if (next === "open") {
-    // While a customer is disputing the charge nobody should be chased for it.
-    await placeHold({
-      subjectType: "invoice",
-      subjectId: payment.invoiceId,
-      source: "dispute",
-      reason: "A card payment for this invoice is being disputed.",
-      by: null,
-    });
+    if (previous !== "open") {
+      await suspendCollection(db, {
+        invoiceId: payment.invoiceId,
+        jobId: invoice?.jobId ?? null,
+        number: invoice?.number ?? null,
+        source: "dispute",
+        reason: "A card payment for this invoice is being disputed.",
+      });
+    }
     await openAttention({
       jobId: invoice?.jobId ?? null,
       invoiceId: payment.invoiceId,
       code: ATTENTION_CODES.dispute,
-      detail: `The customer has disputed the card payment for invoice ${invoice?.number ?? ""}. Reminders are stopped. Respond in the provider's dashboard.`,
+      detail: `The customer has disputed the card payment for invoice ${invoice?.number ?? ""}. Collection and reminders are suspended. Respond in the provider's dashboard.`,
       dedupeKey: key,
     });
   } else if (next === "won") {
@@ -772,14 +831,25 @@ async function applyDispute(db: Db, dispute: Record<string, unknown>): Promise<b
       by: null,
     });
     await resolveAttention(key);
-  } else {
-    // Lost: the money has been taken back and the invoice is owed again. The
-    // hold stays until a person decides how to proceed with this customer.
+  } else if (previous !== "lost") {
+    /*
+      Lost: the money has been taken back. Whether the customer is pursued is a
+      decision for a person, so collection stays suspended — **even if the "open"
+      event never arrived** (events can come in any order), which is why the hold
+      is placed on the transition to lost rather than assumed from an earlier one.
+    */
+    await suspendCollection(db, {
+      invoiceId: payment.invoiceId,
+      jobId: invoice?.jobId ?? null,
+      number: invoice?.number ?? null,
+      source: "dispute",
+      reason: "A dispute over a card payment for this invoice was lost; the payment has been taken back.",
+    });
     await openAttention({
       jobId: invoice?.jobId ?? null,
       invoiceId: payment.invoiceId,
       code: ATTENTION_CODES.dispute,
-      detail: `The dispute over invoice ${invoice?.number ?? ""} was lost; the payment has been taken back and the invoice is owed again. Reminders stay stopped until you release the hold.`,
+      detail: `The dispute over invoice ${invoice?.number ?? ""} was lost and the payment has been taken back. Collection stays suspended — no pay link, no reminders — until you decide: resume collection, or void and re-raise the invoice.`,
       dedupeKey: key,
     });
   }

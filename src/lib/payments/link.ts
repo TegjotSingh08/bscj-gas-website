@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isCollectionSuspended } from "@/lib/billing/holds";
 import { resolveAppOrigin } from "@/lib/config/origin";
 import { paymentsConfig, paymentUrl } from "./config";
 
@@ -18,4 +19,18 @@ export function paymentLinkFor(invoice: { id: string; status: string }): string 
   const origin = resolveAppOrigin();
   if (!origin.ok) return null;
   return paymentUrl(origin.origin, invoice.id, config.linkSecret);
+}
+
+/**
+ * The link to put in a message **now**: null if the invoice is not payable or if
+ * collection is suspended for review. A refund must never leave an invoice email
+ * or reminder carrying a working "pay" button for the amount just refunded.
+ */
+export async function paymentLinkIfCollectable(invoice: {
+  id: string;
+  status: string;
+}): Promise<string | null> {
+  const link = paymentLinkFor(invoice);
+  if (!link) return null;
+  return (await isCollectionSuspended(invoice.id)) ? null : link;
 }

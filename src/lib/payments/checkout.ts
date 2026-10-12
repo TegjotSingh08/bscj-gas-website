@@ -5,6 +5,7 @@ import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { invoices, paymentAttempts, payments } from "@/lib/db/schema";
 import { resolveAppOrigin } from "@/lib/config/origin";
+import { isCollectionSuspended } from "@/lib/billing/holds";
 import {
   checkoutRefusal,
   outstandingPence,
@@ -93,7 +94,12 @@ export async function payableSummary(invoiceId: string): Promise<PayableSummary>
     number: invoice.number,
     totalPence: invoice.totalPence,
     outstandingPence: outstandingPence(invoice.totalPence, rows),
-    refusal: checkoutRefusal({ status: invoice.status, totalPence: invoice.totalPence, payments: rows }),
+    refusal: checkoutRefusal({
+      status: invoice.status,
+      totalPence: invoice.totalPence,
+      payments: rows,
+      underReview: await isCollectionSuspended(invoiceId),
+    }),
   };
 }
 
@@ -128,6 +134,7 @@ export async function startCheckout(invoiceId: string): Promise<StartResult> {
     status: invoice.status,
     totalPence: invoice.totalPence,
     payments: rows,
+    underReview: await isCollectionSuspended(invoice.id),
   });
   if (refusal) return { status: "refused", reason: refusal };
 

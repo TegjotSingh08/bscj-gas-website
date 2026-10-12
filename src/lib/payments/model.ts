@@ -61,7 +61,15 @@ export type CheckoutRefusal =
   | "void"
   | "not_issued"
   | "nothing_outstanding"
-  | "disputed";
+  | "disputed"
+  /**
+   * A refund or a lost dispute suspended collection pending an administrator's
+   * decision. Money *collected* and money the business has *decided* remains
+   * payable are different things: a refund may be an agreed reduction or a
+   * cancellation, so it never becomes a demand for the refunded amount by
+   * itself.
+   */
+  | "under_review";
 
 /**
  * Whether a payment may be started, and if not, why.
@@ -74,10 +82,13 @@ export function checkoutRefusal(input: {
   status: string;
   totalPence: number;
   payments: readonly PaymentRowFacts[];
+  /** An active refund/dispute review hold on the invoice (see `holds.ts`). */
+  underReview?: boolean;
 }): CheckoutRefusal | null {
   if (input.status === "paid") return "paid";
   if (input.status === "void") return "void";
   if (input.status !== "issued" && input.status !== "sent") return "not_issued";
+  if (input.underReview) return "under_review";
   if (input.payments.some((p) => p.disputeState === "open")) return "disputed";
   if (outstandingPence(input.totalPence, input.payments) <= 0) {
     return "nothing_outstanding";

@@ -365,3 +365,32 @@ Decisions to review: receipts owned by BSCJ (Stripe receipts must be off);
 allocation before completion and have no billing address (see the architecture doc's
 "gaps found"). Deployment: apply `0014` then `0015` before the push; `db:status`
 before = 16 on disk / 14 applied.
+
+
+---
+
+# Payment review corrections (12 October 2026, after `5668e1c`)
+
+1. **Refund / lost dispute no longer become a demand.** `suspendCollection` places an
+   invoice-level `refund`/`dispute` hold (only when a refund *increased* what was
+   refunded, or on transition to a lost dispute; never for surplus money that did not
+   apply) and closes open Checkout sessions. `isCollectionSuspended` gates: Checkout
+   (`under_review`), `/pay`, `paymentLinkIfCollectable` (invoice email, reminder, admin
+   page), reminder scheduling and queued-reminder delivery. Admin invoice page shows
+   gross paid / refunded / net / review status and **Resume collection** (confirmed);
+   void remains the way to say nothing more is owed. Tests: 8 new in
+   `test/integration/payments.test.ts` (full/partial refund, lost dispute without an
+   "opened" event, duplicate/out-of-order, reminder queued before refund, manual payment
+   under review, surplus refund, admin figures) + model unit test.
+2. **Stripe acceptance isolation.** `docs/PAYMENTS_SETUP.md` rewritten: Stripe test mode
+   does not sandbox email, calendar or the database; do not point test keys at the pilot.
+   Plan A = `BSCJ_STRIPE_TEST_ACCEPTANCE=1 npm run browser:session` (throwaway DB, no
+   calendar/Redis/email, Stripe test API only; refuses stubs, live keys, production;
+   guarded by a test in `access-boundaries.test.ts`). Plan B = dedicated deployment with
+   an empty database and controlled recipients.
+
+**Remaining Stripe acceptance (all PENDING, needs owner credentials):** owner creates a
+Stripe test account; supplies `sk_test_…` and the `stripe listen` `whsec_…` in their own
+terminal (never chat); installs the Stripe CLI; then walks `FUNCTIONAL_ACCEPTANCE.md`
+§C S1–S10. Email-arrival evidence additionally needs Plan B. Nothing Stripe-connected
+has been run. Pilot untouched; nothing pushed/migrated/sent.

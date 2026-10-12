@@ -25,6 +25,10 @@ export type InvoicePayments = {
     lastError: string | null;
     createdAt: Date;
   }[];
+  /** What customers paid, before any refund or dispute. */
+  grossPence: number;
+  /** Refunded, plus any amount taken back by a lost dispute. */
+  returnedPence: number;
   collectedPence: number;
   outstandingPence: number;
 };
@@ -35,7 +39,7 @@ export async function invoicePayments(
   totalPence: number,
 ): Promise<InvoicePayments> {
   const db = getDb();
-  if (!db) return { payments: [], attempts: [], collectedPence: 0, outstandingPence: totalPence };
+  if (!db) return { payments: [], attempts: [], grossPence: 0, returnedPence: 0, collectedPence: 0, outstandingPence: totalPence };
 
   const [paymentRows, attemptRows] = await Promise.all([
     db
@@ -71,6 +75,10 @@ export async function invoicePayments(
   return {
     payments: paymentRows,
     attempts: attemptRows,
+    grossPence: paymentRows.filter((p) => p.appliesToInvoice).reduce((n, p) => n + p.amountPence, 0),
+    returnedPence: paymentRows
+      .filter((p) => p.appliesToInvoice)
+      .reduce((n, p) => n + p.refundedPence + (p.disputeState === "lost" ? p.disputedPence : 0), 0),
     collectedPence: collectedPence(paymentRows),
     outstandingPence: outstandingPence(totalPence, paymentRows),
   };

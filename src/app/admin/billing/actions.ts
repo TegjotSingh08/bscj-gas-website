@@ -10,7 +10,12 @@ import {
   invoiceOlderJobs,
   OLDER_JOBS_PER_PRESS,
 } from "@/lib/billing/automation";
-import { resolveAttentionById } from "@/lib/billing/attention";
+import {
+  ATTENTION_CODES,
+  invoiceAttentionKey,
+  resolveAttention,
+  resolveAttentionById,
+} from "@/lib/billing/attention";
 import { placeHold, releaseHold } from "@/lib/billing/holds";
 import {
   BILLING_AUTOMATION_KEY,
@@ -221,7 +226,8 @@ export async function releaseHoldAction(
 
   const subjectType = String(form.get("subjectType") ?? "");
   const subjectId = String(form.get("subjectId") ?? "");
-  const source = String(form.get("source") ?? "") === "dispute" ? "dispute" : "admin";
+  const rawSource = String(form.get("source") ?? "");
+  const source = rawSource === "dispute" ? "dispute" : rawSource === "refund" ? "refund" : "admin";
   const released = await releaseHold({ subjectType, subjectId, source, by: session.user.id });
   await recordAudit({
     actorUserId: session.user.id,
@@ -234,4 +240,46 @@ export async function releaseHoldAction(
   revalidatePath("/admin/billing");
   revalidatePath(`/admin/jobs/${subjectId}`);
   return released ? { message: "Released." } : { error: "That was not held." };
+}
+
+/**
+ * Resuming collection after a refund or a lost dispute.
+ *
+ * A deliberate decision that **something is still payable**: it lifts the
+ * review holds on this one invoice, closes their flags, and lets the payment
+ * link, Checkout and reminders work again for whatever is outstanding by the
+ * payment record. It changes no invoice and no payment. If the right answer is
+ * "nothing more is owed", the way to say so is the existing void (and, if
+ * something smaller is owed, a new invoice) — not this button.
+ */
+export async function resumeCollectionAction(
+  _previous: BillingState,
+  form: FormData,
+): Promise<BillingState> {
+  const session = await requireAdmin();
+  assertCan(session.user.role, "invoice:write");
+  const invoiceId = String(form.get("invoiceId") ?? "");
+  if (!invoiceId) return { error: "No invoice was named." };
+  if (String(form.get("confirm") ?? "") !== "yes") {
+    return { error: "Tick the box to confirm that the remaining balance is payable." };
+  }
+
+  const refund = await releaseHold({ subjectType: "invoice", subjectId: invoiceId, source: "refund", by: session.user.id });
+  const dispute = await releaseHold({ subjectType: "invoice", subjectId: invoiceId, source: "dispute", by: session.user.id });
+  await resolveAttention(invoiceAttentionKey(invoiceId, ATTENTION_CODES.refund));
+  await resolveAttention(invoiceAttentionKey(invoiceId, ATTENTION_CODES.dispute));
+
+  await recordAudit({
+    actorUserId: session.user.id,
+    actorDescription: session.user.email,
+    kind: "billing.collection_resumed",
+    subjectType: "invoice",
+    subjectId: invoiceId,
+    detail: { releasedRefundHold: refund, releasedDisputeHold: dispute },
+  });
+  revalidatePath(`/admin/invoices/${invoiceId}`);
+  revalidatePath("/admin/billing");
+  return refund || dispute
+    ? { message: "Collection resumed. The pay link, Checkout and reminders work again for what is outstanding." }
+    : { error: "Collection was not suspended." };
 }

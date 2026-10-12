@@ -743,6 +743,50 @@ describe("the browser harness keeps its promises", () => {
     assert.match(String(fixed.DATABASE_URL), /127\.0\.0\.1:55433/);
   });
 
+  test("real Stripe test-mode acceptance connects Stripe's test API and nothing else, and refuses unsafe input", () => {
+    const keys = ["BSCJ_STRIPE_TEST_ACCEPTANCE", "BSCJ_STUB_PROVIDERS", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "BSCJ_PAYMENT_LINK_SECRET", "NODE_ENV"] as const;
+    const keep = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+    const set = (k: string, v: string | undefined) => (v === undefined ? delete process.env[k] : ((process.env as Record<string, string>)[k] = v));
+    try {
+      for (const k of keys) if (k !== "NODE_ENV") set(k, undefined);
+
+      // Off by default: payment is not connected in an ordinary session.
+      assert.equal(isolatedEnvironment().BSCJ_PAYMENTS_ENABLED, "");
+      assert.equal(isolatedEnvironment().STRIPE_SECRET_KEY, "");
+
+      set("BSCJ_STRIPE_TEST_ACCEPTANCE", "1");
+      assert.throws(() => isolatedEnvironment(), /TEST key/, "no key");
+      set("STRIPE_SECRET_KEY", "sk_live_nope");
+      set("STRIPE_WEBHOOK_SECRET", "whsec_abc");
+      assert.throws(() => isolatedEnvironment(), /TEST key/, "a live key is refused");
+      set("STRIPE_SECRET_KEY", "sk_test_fixture");
+      set("STRIPE_WEBHOOK_SECRET", "nope");
+      assert.throws(() => isolatedEnvironment(), /STRIPE_WEBHOOK_SECRET/);
+      set("STRIPE_WEBHOOK_SECRET", "whsec_abc");
+
+      const env = isolatedEnvironment();
+      assert.equal(env.BSCJ_PAYMENTS_ENABLED, "1");
+      assert.equal(env.STRIPE_SECRET_KEY, "sk_test_fixture");
+      assert.ok(String(env.BSCJ_PAYMENT_LINK_SECRET).length >= 32, "a link secret is generated, never defaulted");
+      assert.match(String(env.DATABASE_URL), /127\.0\.0\.1:55433/);
+      // Everything else stays absent: no calendar, no cache, no email, no real store.
+      for (const absent of ["GOOGLE_SERVICE_ACCOUNT_EMAIL", "GOOGLE_PRIVATE_KEY", "UPSTASH_REDIS_REST_URL", "RESEND_API_KEY", "BOOKING_EMAIL_FROM", "BLOB_READ_WRITE_TOKEN"]) {
+        assert.equal(env[absent], "", `${absent} must stay absent`);
+      }
+      assert.equal(env.BSCJ_TEST_FIXTURES, undefined, "no provider stub is loaded");
+
+      // Not combinable with the all-provider stubs.
+      set("BSCJ_STUB_PROVIDERS", "1");
+      assert.throws(() => isolatedEnvironment(), /cannot be combined/);
+      set("BSCJ_STUB_PROVIDERS", undefined);
+
+      (process.env as Record<string, string>).NODE_ENV = "production";
+      assert.throws(() => isolatedEnvironment(), /never be used with NODE_ENV=production/);
+    } finally {
+      for (const k of keys) set(k, keep[k]);
+    }
+  });
+
   test("the provider stubs are opt-in, disposable-only, and refuse production", () => {
     const keep = { stub: process.env.BSCJ_STUB_PROVIDERS, env: process.env.NODE_ENV };
     try {

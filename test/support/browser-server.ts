@@ -39,7 +39,7 @@
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { generateKeyPairSync } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -213,6 +213,52 @@ export function isolatedEnvironment(): NodeJS.ProcessEnv {
       BSCJ_TEST_FIXTURES: "1",
       BSCJ_FIXTURE_STATE: path.join(tmpdir(), "bscj-disposable-fixture-state.json"),
       NODE_OPTIONS: `--import ${path.join(SERVER_CWD, "scripts/browser-fixtures.mjs")} ${process.env.NODE_OPTIONS ?? ""}`,
+    });
+  }
+
+  /*
+    **Opt-in real Stripe *test-mode* acceptance (`BSCJ_STRIPE_TEST_ACCEPTANCE=1`).**
+
+    Stripe's test mode sandboxes Stripe and nothing else: it does not sandbox
+    BSCJ's email, Google Calendar or the application's database. So this mode
+    connects the disposable session to **Stripe's test API only** and leaves
+    everything else exactly as the default session has it — the throwaway
+    database, no calendar, no Redis, no email provider (queued messages stay
+    queued; nothing can reach a customer or an inbox), a temporary document
+    store. The invoice's payment link is read from the admin invoice page.
+
+    It is deliberately **not** combinable with `BSCJ_STUB_PROVIDERS`: the stubs
+    stand in for providers, and a session that mixed them would not be evidence
+    of anything real. Keys are read from the *parent shell* (typed by the owner
+    in their own terminal), never from a file this repository holds, and a live
+    key, a non-test key or a missing signing secret stops the start.
+  */
+  if (process.env.BSCJ_STRIPE_TEST_ACCEPTANCE === "1") {
+    if (process.env.BSCJ_STUB_PROVIDERS === "1") {
+      throw new Error("BSCJ_STRIPE_TEST_ACCEPTANCE cannot be combined with BSCJ_STUB_PROVIDERS: stubbed providers are not evidence of a real Stripe test.");
+    }
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("BSCJ_STRIPE_TEST_ACCEPTANCE must never be used with NODE_ENV=production.");
+    }
+    if (environment.DATABASE_URL !== DISPOSABLE_URL) {
+      throw new Error("BSCJ_STRIPE_TEST_ACCEPTANCE is only for the disposable database.");
+    }
+    const key = (process.env.STRIPE_SECRET_KEY ?? "").trim();
+    const webhook = (process.env.STRIPE_WEBHOOK_SECRET ?? "").trim();
+    if (!/^(sk|rk)_test_/.test(key)) {
+      throw new Error("BSCJ_STRIPE_TEST_ACCEPTANCE needs STRIPE_SECRET_KEY set to a Stripe TEST key (sk_test_… or rk_test_…) in this shell.");
+    }
+    if (!/^whsec_/.test(webhook)) {
+      throw new Error("BSCJ_STRIPE_TEST_ACCEPTANCE needs STRIPE_WEBHOOK_SECRET (whsec_…, from `stripe listen`) in this shell.");
+    }
+    const given = (process.env.BSCJ_PAYMENT_LINK_SECRET ?? "").trim();
+    Object.assign(environment, {
+      BSCJ_PAYMENTS_ENABLED: "1",
+      STRIPE_SECRET_KEY: key,
+      STRIPE_WEBHOOK_SECRET: webhook,
+      BSCJ_PAYMENT_LINK_SECRET: given.length >= 32 ? given : randomBytes(32).toString("hex"),
+      // So the scheduled work (recovery sweep, reminders) can be triggered by hand.
+      CRON_SECRET: "fixture-cron-secret-not-real",
     });
   }
 

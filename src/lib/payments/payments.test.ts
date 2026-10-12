@@ -185,6 +185,13 @@ describe("what a payment counts for", () => {
       "disputed",
     );
     assert.equal(checkoutRefusal({ status: "sent", totalPence: 0, payments: [] }), "nothing_outstanding");
+    // A refund is money back, not a decision that it is owed again.
+    assert.equal(
+      checkoutRefusal({ status: "sent", totalPence: 4500, payments: [row({ refundedPence: 4500 })], underReview: true }),
+      "under_review",
+    );
+    assert.equal(checkoutRefusal({ status: "sent", totalPence: 4500, payments: [row({ refundedPence: 4500 })] }), null, "released by a person");
+    assert.equal(checkoutRefusal({ status: "paid", totalPence: 4500, payments: [row()], underReview: true }), "paid");
   });
 });
 

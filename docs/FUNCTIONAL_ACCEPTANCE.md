@@ -113,7 +113,7 @@ only after C passes. None of this is needed to accept the code.
 **Evidence classes.** *SIM* = automated tests against a **simulated** provider
 (in-memory Stripe double + webhooks signed with Stripe's documented algorithm). *IT*
 = integration test on a real database. *BROWSER* = real screens, disposable app,
-payments **not** connected. *STRIPE* = real Stripe test mode — **none exists yet**;
+payments **not** connected. *STRIPE-ISOLATED* = real Stripe test mode in an isolated environment (section C) — **none exists yet**;
 that needs the owner's test account (`docs/PAYMENTS_SETUP.md`). **A passing SIM/IT
 suite does not demonstrate a real Stripe Checkout.**
 
@@ -135,16 +135,36 @@ suite does not demonstrate a real Stripe Checkout.**
 5. **B5** Direct and agency jobs take their own payment terms (field-by-field fallback); the property address is a billing address only if explicitly configured for direct bookings, never for agency jobs.
 6. **B6** Reminders: none by default; configured offsets queue once per invoice, only the latest if several passed, only for invoices issued after setting them; payment, void, a hold or a dispute stop them at queueing and again at sending.
 
-## C. Needs real Stripe test mode (`STRIPE`) — **not yet done; blocks provider-connected acceptance only**
+## C. Real Stripe test-mode acceptance (`STRIPE-ISOLATED`) — **PENDING: no Stripe credentials exist yet**
 
-1. **P1** With the pilot configured (`docs/PAYMENTS_SETUP.md` §1–5) and a **fictional** invoice emailed to yourself, the email's **Pay invoice** link opens a page showing only the invoice number and amount.
-2. **P2** **Pay by card** opens Stripe's hosted page for exactly the outstanding amount; the test card `4242…` succeeds; Apple/Google Pay appear on a supporting device.
-3. **P3** Within about a minute the invoice shows **Paid (card, provider-confirmed)** with the payment reference, one receipt arrives from BSCJ and **none from Stripe**.
-4. **P4** Landing on the return page *before* the webhook shows "confirming", not "paid".
-5. **P5** Decline card `4000 0000 0000 0002`: the page lets you retry; the invoice stays unpaid.
-6. **P6** Stripe dashboard → refund the payment: the invoice shows owing again and a refund flag appears in Billing; the invoice document is unchanged.
-7. **P7** Webhook delivery log shows `200` for each event; resending one in the dashboard changes nothing.
-8. **P8** A live key in the environment is refused (Billing shows "Live collection is disabled").
+**Isolation first.** Stripe test mode sandboxes Stripe only. It does *not* sandbox BSCJ
+email, Google Calendar or the database. Run this **only** in the disposable session
+connected to Stripe's test API (`BSCJ_STRIPE_TEST_ACCEPTANCE=1 npm run browser:session`:
+throwaway database, fictional records, **no calendar, no Redis, no email provider**) or in
+a dedicated test deployment with an empty database and controlled recipients
+(`docs/PAYMENTS_SETUP.md` §3–§4). **Never the pilot. Never `BSCJ_STUB_PROVIDERS`** — the
+all-provider double proves nothing about real Stripe and the harness refuses the
+combination.
+
+**Owner supplies (in their own terminal/dashboard, never in chat):** a Stripe test
+account; the `sk_test_…` key; the `whsec_…` secret from `stripe listen`; the Stripe CLI.
+
+| # | Do (in the isolated session; fictional job, completed through the engineer screen, invoice issued) | Expect | Status |
+| --- | --- | --- | --- |
+| S1 | On the admin invoice page copy **the customer's payment link** and open it in a browser | A page showing only the invoice number and amount; **Pay by card** | pending |
+| S2 | Press **Pay by card** | Stripe's hosted page for exactly the outstanding amount; Apple/Google Pay on a supporting device | pending |
+| S3 | Pay with `4242 4242 4242 4242` | Returns to "confirming…", then the invoice shows **Paid (card, provider-confirmed)** with the `pi_…` reference within about a minute; `stripe listen` shows `200` | pending |
+| S4 | Look at the outbox | **One** receipt row queued by BSCJ (not sent: no provider here); Stripe sent none (receipts off) | pending |
+| S5 | New fictional invoice, pay with `4000 0000 0000 0002` | Decline; the page lets you retry; invoice stays unpaid | pending |
+| S6 | Resend one event from the Stripe dashboard / CLI | `200`, nothing changes (one payment) | pending |
+| S7 | Refund the S3 payment in the Stripe dashboard | The invoice shows **gross paid / refunded / net**, **collection suspended for review**, no pay link on the admin page, `/pay/…` says it is being reviewed, Checkout will not start, a refund flag in Billing; the invoice document and total are unchanged | pending |
+| S8 | **Resume collection** (tick, confirm) on that invoice | The pay link returns for the balance by the payment record; or **void** instead — nothing more is owed | pending |
+| S9 | Start a payment, close the tab, wait past expiry | The sweep (`curl -H "Authorization: Bearer fixture-cron-secret-not-real" http://127.0.0.1:3210/api/cron/outbox`) closes the attempt; no payment recorded | pending |
+| S10 | Put a **live** key in the shell and start the session | The harness refuses to start; and a live key in a deployment shows "Live collection is disabled" | pending |
+
+Email evidence (invoice with pay link, receipt, reminder actually arriving) needs Plan B
+and an address you control; mark it separately when done. Until credentials exist every
+`pending` above stays pending, and that blocks only *provider-connected* acceptance.
 
 ## D. Not part of this acceptance
 

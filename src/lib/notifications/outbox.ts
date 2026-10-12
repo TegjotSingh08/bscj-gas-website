@@ -33,7 +33,7 @@ import {
 import { renderCertificateReleaseEmail } from "@/lib/email/certificate-release";
 import { renderInvoiceEmail } from "@/lib/email/invoice-issue";
 import { renderReceiptEmail, renderReminderEmail } from "@/lib/email/invoice-payment";
-import { paymentLinkFor } from "@/lib/payments/link";
+import { paymentLinkIfCollectable } from "@/lib/payments/link";
 import { loadPaymentsFor } from "@/lib/payments/checkout";
 import { outstandingPence } from "@/lib/payments/model";
 import { activeHoldsFor } from "@/lib/billing/holds";
@@ -1092,7 +1092,7 @@ async function deliverInvoice(
       invoice is still payable *now*. Derived from the invoice id, so a retry
       carries the identical link and the provider key's content never changes.
     */
-    payLink: paymentLinkFor({ id: invoice.id, status: invoice.status }),
+    payLink: await paymentLinkIfCollectable({ id: invoice.id, status: invoice.status }),
     timeZone: bookingConfig.timeZone,
   });
 
@@ -1272,7 +1272,7 @@ async function deliverInvoiceReminder(
     outstandingFormatted: formatPence(outstanding),
     dueDate: invoice.dueDate,
     overdue: today > invoice.dueDate,
-    payLink: paymentLinkFor({ id: invoice.id, status: invoice.status }),
+    payLink: await paymentLinkIfCollectable({ id: invoice.id, status: invoice.status }),
     reference: loaded.job.reference,
     timeZone: bookingConfig.timeZone,
   });

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import { billingHolds } from "@/lib/db/schema";
@@ -54,7 +54,7 @@ export async function activeHoldsFor(subject: HoldSubject): Promise<ActiveHold[]
 export async function placeHold(input: {
   subjectType: "job" | "organisation" | "customer" | "invoice";
   subjectId: string;
-  source: "admin" | "dispute";
+  source: "admin" | "dispute" | "refund";
   reason: string;
   by: string | null;
 }): Promise<boolean> {
@@ -77,7 +77,7 @@ export async function placeHold(input: {
 export async function releaseHold(input: {
   subjectType: string;
   subjectId: string;
-  source: "admin" | "dispute";
+  source: "admin" | "dispute" | "refund";
   by: string | null;
 }): Promise<boolean> {
   const db = getDb();
@@ -135,4 +135,31 @@ export async function listActiveHolds(limit = 100): Promise<HoldRow[]> {
     .from(billingHolds)
     .where(isNull(billingHolds.releasedAt))
     .limit(limit);
+}
+
+/**
+ * Whether collection of this invoice is suspended pending a person's decision.
+ *
+ * True while a **refund** or a **dispute** hold is active on the invoice. An
+ * administrator's hold on a job or an agency (which stops *automation*) does
+ * not stop a customer paying an invoice they hold a link to; these two do,
+ * because the money has moved the other way and nobody has yet decided what,
+ * if anything, is still owed.
+ */
+export async function isCollectionSuspended(invoiceId: string): Promise<boolean> {
+  const db = getDb();
+  if (!db) return false;
+  const rows = await db
+    .select({ id: billingHolds.id })
+    .from(billingHolds)
+    .where(
+      and(
+        eq(billingHolds.subjectType, "invoice"),
+        eq(billingHolds.subjectId, invoiceId),
+        inArray(billingHolds.source, ["refund", "dispute"]),
+        isNull(billingHolds.releasedAt),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
