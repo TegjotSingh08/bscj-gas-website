@@ -139,3 +139,38 @@ hosted page is closed — until an administrator either **resumes collection** (
 is still payable) or **voids** the invoice (nothing more is owed; raise a new one if a
 smaller amount is). No credit note is issued, no total is edited, and nothing is refunded
 or charged automatically. The issued invoice and the payment history are never changed.
+
+## Decision pending: which payment methods at launch (recommendation, not implemented)
+
+**What the sandbox showed (22 Oct 2026).** The application does not set `payment_method_types`
+(`src/lib/payments/stripe-client.ts`), so Checkout offers whatever the Stripe Dashboard's payment
+method configuration has on. In the BSCJ sandbox that was Card, Apple Pay, Klarna and Revolut Pay.
+Only card was exercised. Klarna and Revolut Pay were **not** paid, refunded or disputed here.
+
+**What is and is not evidenced.** The code ignores a Checkout that completes without
+`payment_status = "paid"` and applies delayed-method money only from
+`checkout.session.async_payment_succeeded` or the recovery sweep. That is **code and test
+evidence only**; no delayed method ran against real Stripe. Refund, dispute and expiry handling
+is method-agnostic in code but was only observed for cards.
+
+**Recommendation: launch card-only.** One method that has been run end to end against real Stripe,
+nothing to reconcile that has not been seen, and no buy-now-pay-later product attached to a £45
+compliance invoice without an owner decision.
+- *Card wallets stay.* Apple Pay and Google Pay are card payments presented by the wallet; they
+  appear on the hosted page when `card` is allowed and the device supports them (Apple Pay was
+  observed in the sandbox). They produce a normal card charge and need no extra handling.
+- *Stripe Link* ("Save my information for faster checkout") is a separate Stripe feature that
+  appeared beside card. Decide whether to keep it; confirm what the page shows after restricting.
+
+**Where to enforce.**
+- *Per Checkout session* (`payment_method_types: ["card"]` in `createCheckoutSession`): recommended.
+  It is in the repository, reviewed, covered by a test, and cannot drift when someone changes the
+  Dashboard. Cost: a small code change that reverses the current "Dashboard decides" comment, and
+  adding a method later needs a deploy.
+- *Account configuration* (turn Klarna and Revolut Pay off in the Dashboard's payment-method
+  settings): quick and reversible, but invisible to the repository and tests, shared by anything
+  else on the account, and changed by a click.
+- Best: both — pin in code, and switch the unused methods off in the Dashboard so the two agree.
+
+**Not done, awaiting the owner's decision:** no account setting was changed and the restriction is
+not implemented. Re-run S2/S3 on the live-mode equivalent of whichever choice is made.

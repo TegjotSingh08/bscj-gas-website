@@ -426,3 +426,55 @@ session exactly once (`poll:cs_test_…`), settled A as `paid_via=stripe`, one r
 Still to do once the listener runs: S3 positive (verified webhook on B), S4/S6 duplicate
 events, S5 via webhook (`payment_intent.payment_failed`), S7/S8 refund then resume, S9
 expiry (explicit and natural).
+
+---
+
+# Real Stripe sandbox acceptance — continuation (22 October 2026)
+
+**CLI auth:** the old reauth request (`oases_…`) was the wrong flow for an expired session.
+`stripe login --new-session --non-interactive` issued a device pairing, `stripe login
+--complete-device` polled while the owner approved. Account verified as *BSCJ Solutions Ltd
+sandbox* `acct_1UQVRzHs00eddlWa`. `stripe listen` **requires an explicit `--events` list**
+(this app handles: `checkout.session.{completed,expired,async_payment_succeeded,async_payment_failed}`,
+`payment_intent.payment_failed`, `charge.refunded`, `charge.dispute.{created,updated,closed}`).
+Listener secret matches the app's configured secret (compared privately); a forwarded
+`checkout.session.expired` got `200` from the app, and real payments were forwarded `200`.
+
+**Results (disposable DB, real Stripe sandbox):** S1, S2, S3 (webhook-applied, BSCJ-001001), S5,
+S6, S7, S8, S10 passed; S4 queued-not-delivered; S9 explicit expiry passed. Details per row in
+`docs/FUNCTIONAL_ACCEPTANCE.md` §C. Key facts:
+- Late `payment_intent.payment_failed` after a success: invoice stays paid, attempt stays
+  `completed`, only `last_error` is annotated (BSCJ-001002, events delivered out of order with the
+  listener stopped).
+- Replays are real event payloads fetched from Stripe and signed locally with the listener secret;
+  `stripe events resend` only targets Dashboard endpoints.
+- BSCJ-001002 was refunded (hold), explicitly resumed, then paid again (2 payments, net £45, 4
+  receipts queued across 4 payments, none delivered).
+- Stripe's own receipt setting is not readable by API; charges show `receipt_email` null. Owner
+  to confirm in the Dashboard. Test mode does not prove live behaviour.
+- **Natural expiry — OBSERVED (closed 01:28Z):** BSCJ-001003 Checkout `cs_test_a16CqV8Kmj2d…`,
+  created 00:26:42Z with a 1 hour life, was left untouched. At 01:26:42Z Stripe reported it
+  `expired`/`unpaid`; `stripe listen` forwarded the genuine `checkout.session.expired`
+  (`evt_1UTAmEHs00eddlWaAjR9Lyjg`) and the app returned `200`; `provider_event` holds it
+  `processed` against that session; the attempt is `expired`; the invoice is still `issued`
+  with 0 payments; total payments (4) and receipt rows (4) are unchanged. A fresh Checkout then
+  opened (`cs_test_a1VY9CUz…`, left open to expire on its own). One first click gave a dev-server
+  `500 Invalid Server Actions request`; it did not reproduce on reload and the cause is not
+  established (dev server, a recompile had happened since the page loaded is the likely
+  candidate, unproven).
+
+**Evidence labels.** Each S-row in `FUNCTIONAL_ACCEPTANCE.md` §C now says whether it rests on a
+genuine Stripe-delivered webhook, a real Stripe payload replayed with a locally generated
+signature, existing integration tests, a browser/DB observation, or an owner check still pending.
+S4 proves receipt *queuing*, not delivery or Stripe's live receipt setting. The held Checkout
+endpoint was not called directly in the sandbox (integration tests cover it). Unticked Resume:
+the checkbox has no `required`, the database showed the hold unchanged, and server enforcement
+(`confirm === "yes"`) had no test, so `src/app/admin/billing/actions.test.ts` (3 unit tests) was
+added. No application code changed.
+
+**Card-only recommendation** is in `docs/PAYMENTS_SETUP.md` ("Decision pending"); not implemented.
+
+**Payment methods:** the app does not set `payment_method_types`; the Dashboard decides. The
+sandbox configuration has Card, Apple Pay, Klarna and Revolut Pay on. Delayed methods are
+handled safely in code (`payment_status !== "paid"` is not money; only `async_payment_succeeded`
+or the sweep applies it). No account setting or product was changed.
