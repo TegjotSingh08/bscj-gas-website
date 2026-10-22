@@ -186,6 +186,15 @@ sure the configuration is **Active**. Copy its id (`pmc_…`, not a secret) from
 me or put it in `STRIPE_PAYMENT_METHOD_CONFIGURATION`. A *live* configuration is a separate object with
 its own id, created at Stage C. The Default configuration is not touched.
 
+**Verified in the sandbox (22 Oct 2026, owner-created configuration `pmc_1UTBjk…`, name `BSCJ cards only`).**
+The app's own check (`cardOnlyProblems`) accepted it (only `card` on, Link off, active, test mode, not default). A real
+payment through the app: the session Stripe created reports `payment_method_configuration_details.id` = that
+configuration and `payment_method_types: ["card"]`; the hosted page showed only "Pay with card" (no Klarna, Revolut Pay,
+Link box, or Apple Pay — wallets were not turned on in this configuration); a `4242` card paid £45.00; **one genuine
+Stripe-delivered `checkout.session.completed` webhook returned 200 and applied exactly one payment** (`paid_via=stripe`),
+one BSCJ receipt queued (not delivered). Evidence: `docs/acceptance/stripe-sandbox-2026-10-22-card-only-final.md`.
+Apple Pay / Google Pay would need switching on in that configuration; they are card payments and the check allows them.
+
 **Limits.** Delayed-method handling is now dormant code and was never exercised against a real delayed
 method. Wallets follow the Dashboard/device; Apple Pay was observed in the sandbox. If Link is wanted
 later it is an explicit owner decision with its funding sources reviewed.

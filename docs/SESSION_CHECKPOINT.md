@@ -524,3 +524,17 @@ or the sweep applies it). No account setting or product was changed.
   load against an outdated provider double (fixed).
 - **Not done:** step 3 (one real sandbox card payment through the app with the final Checkout change) needs the
   card-only configuration id and a restart of the acceptance app with the owner's key.
+
+
+---
+
+# Final card-only sandbox payment (22 October 2026, after `20ca303`)
+
+Owner created configuration `pmc_1UTBjkHs00eddlWaZfp7Oj09` (`BSCJ cards only`); the app's check accepted it. Fresh
+disposable environment (owner-started, new database): agency invoicing/business details/billing address filled with
+fictional values through the admin UI, BSCJ-001000 (£45) issued, one payment made through the app. Stripe's session:
+`payment_method_configuration_details.id` = the configuration, `payment_method_types: ["card"]`; hosted page showed only
+card. One **genuine Stripe-delivered** `checkout.session.completed` (`evt_1UTBsEHs…`) → 200 → one payment, invoice paid,
+one receipt queued. No replays or further cases were run. Snapshot:
+`docs/acceptance/stripe-sandbox-2026-10-22-card-only-final.md`. The Stripe CLI listener was stopped; the owner-started app
+and its database were left running for the owner to stop (Ctrl-C in the terminal that runs the start script).
