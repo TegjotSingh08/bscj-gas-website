@@ -21,6 +21,7 @@ import { seed, type Fixture } from "../support/fixtures";
 
 process.env.BSCJ_PAYMENTS_ENABLED = "1";
 process.env.STRIPE_SECRET_KEY = "sk_test_fixturefixturefixture";
+process.env.STRIPE_PAYMENT_METHOD_CONFIGURATION = "pmc_fixturefixture";
 process.env.STRIPE_WEBHOOK_SECRET = "whsec_fixturefixturefixture";
 process.env.BSCJ_PAYMENT_LINK_SECRET = "L".repeat(48);
 process.env.BSCJ_DOCUMENT_STORE = "local";

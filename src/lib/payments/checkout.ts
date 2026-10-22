@@ -17,6 +17,7 @@ import { paymentsConfig, paymentToken, type PaymentsConfig } from "./config";
 import {
   createCheckoutSession,
   expireCheckoutSession,
+  MethodConfigurationError,
   StripeApiError,
 } from "./stripe-client";
 
@@ -237,6 +238,7 @@ async function finishAttempt(
       successUrl: `${origin.replace(/\/$/, "")}/pay/${token}/return`,
       cancelUrl: `${origin.replace(/\/$/, "")}/pay/${token}`,
       expiresAt: expiresAtSeconds,
+      paymentMethodConfiguration: config.paymentMethodConfiguration,
     });
 
     if (!session.url || session.livemode) {
@@ -263,8 +265,13 @@ async function finishAttempt(
 
     return { status: "redirect", url: session.url };
   } catch (error) {
-    const ambiguous = error instanceof StripeApiError ? error.ambiguous : true;
-    const category = error instanceof StripeApiError ? error.message : "provider_error";
+    const misconfigured = error instanceof MethodConfigurationError;
+    const ambiguous = misconfigured ? false : error instanceof StripeApiError ? error.ambiguous : true;
+    const category = misconfigured
+      ? "method_configuration_not_card_only"
+      : error instanceof StripeApiError
+        ? error.message
+        : "provider_error";
     if (ambiguous) {
       // Left as `creating`: the next click resumes it with the same key.
       await db

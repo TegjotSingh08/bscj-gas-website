@@ -133,6 +133,7 @@ export function isolatedEnvironment(): NodeJS.ProcessEnv {
     BSCJ_PAYMENTS_ENABLED: "",
     STRIPE_SECRET_KEY: "",
     STRIPE_WEBHOOK_SECRET: "",
+    STRIPE_PAYMENT_METHOD_CONFIGURATION: "",
     BSCJ_PAYMENT_LINK_SECRET: "",
     BLOB_READ_WRITE_TOKEN: "",
 
@@ -251,11 +252,16 @@ export function isolatedEnvironment(): NodeJS.ProcessEnv {
     if (!/^whsec_/.test(webhook)) {
       throw new Error("BSCJ_STRIPE_TEST_ACCEPTANCE needs STRIPE_WEBHOOK_SECRET (whsec_…, from `stripe listen`) in this shell.");
     }
+    const methodConfiguration = (process.env.STRIPE_PAYMENT_METHOD_CONFIGURATION ?? "").trim();
+    if (!/^pmc_[A-Za-z0-9]+$/.test(methodConfiguration)) {
+      throw new Error("BSCJ_STRIPE_TEST_ACCEPTANCE needs STRIPE_PAYMENT_METHOD_CONFIGURATION (pmc_…, a card-only configuration in the sandbox) in this shell.");
+    }
     const given = (process.env.BSCJ_PAYMENT_LINK_SECRET ?? "").trim();
     Object.assign(environment, {
       BSCJ_PAYMENTS_ENABLED: "1",
       STRIPE_SECRET_KEY: key,
       STRIPE_WEBHOOK_SECRET: webhook,
+      STRIPE_PAYMENT_METHOD_CONFIGURATION: methodConfiguration,
       BSCJ_PAYMENT_LINK_SECRET: given.length >= 32 ? given : randomBytes(32).toString("hex"),
       // So the scheduled work (recovery sweep, reminders) can be triggered by hand.
       CRON_SECRET: "fixture-cron-secret-not-real",

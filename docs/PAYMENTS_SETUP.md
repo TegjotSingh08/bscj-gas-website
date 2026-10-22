@@ -90,7 +90,7 @@ the pilot's, with:
   mail sink). Use only fictional customers; never import a real one;
 - the variables: `BSCJ_PAYMENTS_ENABLED=1`, `STRIPE_SECRET_KEY` (test),
   `STRIPE_WEBHOOK_SECRET` (from a webhook destination you create **for that
-  deployment's URL**), `BSCJ_PAYMENT_LINK_SECRET` (32+ random characters),
+  deployment's URL**), `BSCJ_PAYMENT_LINK_SECRET` (32+ random characters), `STRIPE_PAYMENT_METHOD_CONFIGURATION` (the card-only `pmc_…` id below),
   `BSCJ_APP_ORIGIN`, `CRON_SECRET`, and the document store.
 
 Webhook destination (Dashboard → Developers → Webhooks, *Your account*, *Snapshot*):
@@ -142,31 +142,50 @@ is still payable) or **voids** the invoice (nothing more is owed; raise a new on
 smaller amount is). No credit note is issued, no total is edited, and nothing is refunded
 or charged automatically. The issued invoice and the payment history are never changed.
 
-## Payment methods: card only (implemented 22 October 2026, local, not deployed)
+## Payment methods: cards and card wallets only, through a payment-method configuration
 
-**What Stripe's API actually allows.** The obvious `payment_method_types: ["card"]` is *refused* by
-the current API when creating a Checkout Session ("no longer supported … managed from your Dashboard
-settings"; checked against the BSCJ sandbox on 22 Oct). The per-session controls that remain are
-`excluded_payment_method_types` (a blocklist) and `payment_method_configuration` (a configuration
-created in the Dashboard).
+*(Replaces the earlier blocklist approach, 22 October 2026. Local, not deployed.)*
 
-**What the code now does.** `createCheckoutSession` always sends `excluded_payment_method_types`
-listing every non-card type Stripe published that day (`EXCLUDED_PAYMENT_METHOD_TYPES` in
-`src/lib/payments/stripe-client.ts`), covered by unit tests (never excludes `card`, no duplicates,
-encoded body, `payment_method_types` never sent). The application's own real call was checked in the
-sandbox: before, a session offered `card, klarna, link, revolut_pay, amazon_pay`; after,
-`card, link`, and the hosted page showed Card plus the Apple Pay button.
+**What was established.**
+- The application sends **no `Stripe-Version` header**, so its calls use the Stripe account's default
+  API version. The only evidence of that version available from here is that every webhook event for
+  this sandbox carries `api_version: 2026-09-30.endive`, the same version the Stripe CLI pins. The
+  application's own request headers were not directly observed (Stripe's request-log tail returned
+  nothing). The CLI is a separate client from the application and is not proof of the application's
+  behaviour.
+- At `2026-09-30.endive`, `POST /v1/checkout/sessions` with `payment_method_types[0]=card` is
+  **rejected** by Stripe: "The `payment_method_types` parameter is no longer supported when creating a
+  Checkout Session. Payment methods are now managed from your Dashboard settings." Observed through
+  the CLI (which sends that version). With an older version header (`2024-06-20`) the same request is
+  accepted — so this depends on the version, and the application must not rely on it.
+- Stripe's documentation (payment method configurations) names two per-session controls:
+  `payment_method_configuration` (an allowlist the owner defines) and `excluded_payment_method_types`
+  (a blocklist). It also says apple_pay/google_pay cannot be excluded per transaction, and that a **new
+  configuration starts with every method disabled**. The sandbox's *default* configuration has 16 of 41
+  methods on (including Klarna, Revolut Pay, Amazon Pay, Link, Bancontact, BLIK, Pix and Satispay),
+  which is why a hand-kept blocklist is the wrong tool: it silently admits whatever is added next.
+- **Stripe Link is not card-only.** Stripe's Link documentation says it supports credit and debit
+  cards *and qualified US bank accounts*. Card plus Link is therefore not strictly "card". The code
+  refuses a configuration with Link on.
 
-**Limits, stated plainly.**
-- A *blocklist*: a method Stripe adds later is not excluded until the list is reviewed. The Dashboard
-  settings (turn Klarna, Revolut Pay, Amazon Pay etc. off) remain the second layer and are the owner's
-  to change; **nothing account-wide was changed**.
-- **Stripe Link stays.** `link` is not in the excludable enumeration, so it cannot be removed per
-  session. It appears as "Save my information for faster checkout" beside card. Removing it needs the
-  Dashboard (payment-method settings → Link) or a card-only payment method *configuration* passed as
-  `payment_method_configuration`; that is an owner decision and a new variable, not done here.
-- Apple Pay and Google Pay are card payments: unaffected where the Dashboard enables them and the
-  device supports them (Apple Pay observed).
-- Delayed-method handling is now dormant code; it was never exercised against a real delayed method.
-- Not exercised: a card payment *after* this change was not completed (the BSCJ-001003 session was
-  left open). Repeat S3 once in whichever environment this is next run.
+**What the code does.** Payment is ready only if `STRIPE_PAYMENT_METHOD_CONFIGURATION` is set to a
+`pmc_…` id. Before every Checkout Session is created the application reads that configuration from
+Stripe and checks it (`cardOnlyProblems`, `src/lib/payments/method-config.ts`): active, test mode, card
+on, **Link described and off**, and **every other method off** — except Apple Pay and Google Pay, which
+are card payments and may be on. If anything else is on, or the configuration cannot be read, **no session
+is created** (the attempt is recorded `failed: method_configuration_not_card_only`; the payer sees
+"not available"). The verdict is cached for 60 seconds. The session is created with
+`payment_method_configuration=<that id>`. Covered by unit tests (including the real default
+configuration being refused) and integration tests. Nothing is assumed from the ID alone.
+
+**Owner action — one concrete step (sandbox, test mode; nothing existing is changed).** In the Stripe
+Dashboard, switch to the *BSCJ Solutions Ltd sandbox*, open *Settings → Payment methods*; in
+*Payment configurations* choose ⋯ → **Create a configuration**, name it `BSCJ cards only`, **Save**.
+Turn **Card** on (and Apple Pay / Google Pay if wanted); leave Link and every other method **off**; make
+sure the configuration is **Active**. Copy its id (`pmc_…`, not a secret) from that page and give it to
+me or put it in `STRIPE_PAYMENT_METHOD_CONFIGURATION`. A *live* configuration is a separate object with
+its own id, created at Stage C. The Default configuration is not touched.
+
+**Limits.** Delayed-method handling is now dormant code and was never exercised against a real delayed
+method. Wallets follow the Dashboard/device; Apple Pay was observed in the sandbox. If Link is wanted
+later it is an explicit owner decision with its funding sources reviewed.

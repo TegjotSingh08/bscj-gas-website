@@ -1,6 +1,6 @@
 # Stripe sandbox acceptance — database snapshot, 22 October 2026
 
-Disposable database, fictional data, Stripe **test mode** (BSCJ Solutions Ltd sandbox). Taken at 2026-10-22T02:03:21.853Z. Test-mode identifiers only; no keys or secrets.
+Disposable database, fictional data, Stripe **test mode** (BSCJ Solutions Ltd sandbox). Taken at 2026-10-22T02:12:55.981Z. Test-mode identifiers only; no keys or secrets.
 
 ### Invoices
 

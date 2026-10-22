@@ -26,44 +26,105 @@ describe("Stripe form encoding", () => {
   });
 });
 
-import { checkoutSessionParams, EXCLUDED_PAYMENT_METHOD_TYPES } from "./stripe-client";
+import {
+  checkoutSessionParams,
+  createCheckoutSession,
+  MethodConfigurationError,
+  resetMethodConfigurationCache,
+} from "./stripe-client";
 
-describe("Checkout is card-only", () => {
-  const input = {
-    secretKey: "unused",
-    idempotencyKey: "k",
-    invoiceId: "inv-1",
-    invoiceNumber: "BSCJ-000001",
-    attemptId: "att-1",
-    amountPence: 4500,
-    currency: "gbp",
-    successUrl: "https://example.test/ok",
-    cancelUrl: "https://example.test/no",
-    expiresAt: 1_800_000_000,
-  };
+const CARD_ONLY = {
+  object: "payment_method_configuration",
+  livemode: false,
+  active: true,
+  card: { available: true, display_preference: { value: "on" } },
+  link: { available: true, display_preference: { value: "off" } },
+  klarna: { available: true, display_preference: { value: "off" } },
+};
 
-  test("the removed `payment_method_types` parameter is never sent", () => {
-    assert.equal("payment_method_types" in checkoutSessionParams(input), false);
+const input = {
+  secretKey: "sk_test_unused",
+  idempotencyKey: "k",
+  invoiceId: "inv-1",
+  invoiceNumber: "BSCJ-000001",
+  attemptId: "att-1",
+  amountPence: 4500,
+  currency: "gbp",
+  successUrl: "https://example.test/ok",
+  cancelUrl: "https://example.test/no",
+  expiresAt: 1_800_000_000,
+  paymentMethodConfiguration: "pmc_cardonly",
+};
+
+describe("Checkout is limited to a card-only configuration", () => {
+  test("the request names the configuration and never the removed or blocklist parameters", () => {
+    const body = decodeURIComponent(encodeForm(checkoutSessionParams(input)));
+    assert.match(body, /payment_method_configuration=pmc_cardonly/);
+    assert.doesNotMatch(body, /payment_method_types|excluded_payment_method_types/);
+    assert.match(body, /mode=payment/);
+    assert.match(body, /line_items\[0\]\[price_data\]\[unit_amount\]=4500/);
+    assert.match(body, /expires_at=1800000000/);
+    assert.doesNotMatch(body, /customer_email|receipt_email/);
   });
 
-  test("card is never excluded, nothing is listed twice, and the known non-card methods are", () => {
-    assert.ok(!EXCLUDED_PAYMENT_METHOD_TYPES.includes("card"));
-    assert.equal(new Set(EXCLUDED_PAYMENT_METHOD_TYPES).size, EXCLUDED_PAYMENT_METHOD_TYPES.length);
-    for (const type of ["klarna", "revolut_pay", "paypal", "afterpay_clearpay", "sepa_debit", "bacs_debit"]) {
-      assert.ok(EXCLUDED_PAYMENT_METHOD_TYPES.includes(type), type);
+  function stubFetch(handler: (url: string, init?: RequestInit) => { status: number; body: unknown }) {
+    const calls: { url: string; method: string; body: string | null }[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method ?? "GET", body: (init?.body as string) ?? null });
+      const out = handler(url, init);
+      return new Response(JSON.stringify(out.body), { status: out.status });
+    }) as typeof fetch;
+    return { calls, restore: () => (globalThis.fetch = original) };
+  }
+
+  test("a card-only configuration lets the session be created, after one read of the configuration", async () => {
+    resetMethodConfigurationCache();
+    const stub = stubFetch((url) =>
+      url.includes("/payment_method_configurations/")
+        ? { status: 200, body: CARD_ONLY }
+        : { status: 200, body: { id: "cs_test_1", url: "https://checkout.example/x", livemode: false } },
+    );
+    try {
+      const session = await createCheckoutSession(input);
+      assert.equal(session.id, "cs_test_1");
+      assert.deepEqual(stub.calls.map((c) => `${c.method} ${new URL(c.url).pathname}`), [
+        "GET /v1/payment_method_configurations/pmc_cardonly",
+        "POST /v1/checkout/sessions",
+      ]);
+      await createCheckoutSession(input);
+      assert.equal(stub.calls.filter((c) => c.method === "GET").length, 1, "the verdict is cached");
+    } finally {
+      stub.restore();
     }
   });
 
-  test("the encoded body carries every exclusion, indexed, and nothing else changes", () => {
-    const body = decodeURIComponent(encodeForm(checkoutSessionParams(input)));
-    const encoded = body.split("&").filter((p) => p.startsWith("excluded_payment_method_types["));
-    assert.equal(encoded.length, EXCLUDED_PAYMENT_METHOD_TYPES.length);
-    assert.ok(encoded.includes("excluded_payment_method_types[0]=acss_debit"));
-    assert.ok(body.includes("excluded_payment_method_types[17]=klarna"));
-    assert.match(body, /mode=payment/);
-    assert.match(body, /line_items\[0\]\[price_data\]\[unit_amount\]=4500/);
-    assert.match(body, /line_items\[0\]\[price_data\]\[currency\]=gbp/);
-    assert.match(body, /expires_at=1800000000/);
-    assert.doesNotMatch(body, /customer_email|receipt_email/);
+  test("a configuration that offers anything else stops the session before it is created", async () => {
+    resetMethodConfigurationCache();
+    const stub = stubFetch(() => ({
+      status: 200,
+      body: { ...CARD_ONLY, klarna: { available: true, display_preference: { value: "on" } } },
+    }));
+    try {
+      await assert.rejects(createCheckoutSession(input), (e: unknown) => {
+        assert.ok(e instanceof MethodConfigurationError);
+        assert.deepEqual((e as MethodConfigurationError).problems, ["klarna is not off"]);
+        return true;
+      });
+      assert.equal(stub.calls.some((c) => c.method === "POST"), false, "no session was requested");
+    } finally {
+      stub.restore();
+    }
+  });
+
+  test("an unknown configuration id (Stripe error) stops the session too", async () => {
+    resetMethodConfigurationCache();
+    const stub = stubFetch(() => ({ status: 404, body: { error: { code: "resource_missing" } } }));
+    try {
+      await assert.rejects(createCheckoutSession(input));
+      assert.equal(stub.calls.some((c) => c.method === "POST"), false);
+    } finally {
+      stub.restore();
+    }
   });
 });

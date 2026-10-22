@@ -15,6 +15,8 @@ import "server-only";
  * *code*, never its message or the request, either of which can echo input.
  */
 
+import { cardOnlyProblems } from "./method-config";
+
 const API = "https://api.stripe.com/v1";
 const TIMEOUT_MS = 15_000;
 
@@ -117,33 +119,9 @@ export type CreateCheckoutInput = {
   cancelUrl: string;
   /** Unix seconds; Stripe allows 30 minutes to 24 hours from creation. */
   expiresAt: number;
+  /** The card-only configuration (`pmc_…`) this session is limited to. */
+  paymentMethodConfiguration: string;
 };
-
-/**
- * Every payment-method type Stripe's API accepted in `excluded_payment_method_types`
- * on 22 October 2026, **except `card`**. Checkout is therefore card-only.
- *
- * Why an exclusion list: the obvious `payment_method_types: ["card"]` is *refused*
- * by the current API ("no longer supported when creating a Checkout Session"), and
- * `excluded_payment_method_types` is the per-session control that remains. It is a
- * blocklist, so a method Stripe adds later is not covered until it is added here —
- * the Dashboard's payment-method settings stay the second layer
- * (`docs/PAYMENTS_SETUP.md`). Apple Pay and Google Pay are card payments and are not
- * affected. Stripe Link is *not* a member of this enumeration and cannot be excluded
- * per session; it is controlled only in the Dashboard.
- *
- * Adding a method later is a reviewed change to this list.
- */
-export const EXCLUDED_PAYMENT_METHOD_TYPES: readonly string[] = [
-  "acss_debit", "affirm", "afterpay_clearpay", "alipay", "au_becs_debit", "bacs_debit",
-  "bancontact", "blik", "boleto", "cashapp", "crypto", "customer_balance", "eps", "fpx",
-  "giropay", "grabpay", "ideal", "klarna", "konbini", "mb_way", "multibanco", "oxxo", "p24",
-  "pay_by_bank", "paynow", "paypal", "payto", "pix", "promptpay", "sepa_debit", "sofort",
-  "swish", "upi", "us_bank_account", "wechat_pay", "wero", "revolut_pay", "mobilepay", "zip",
-  "amazon_pay", "alma", "twint", "kr_card", "naver_pay", "kakao_pay", "payco",
-  "nz_bank_account", "samsung_pay", "billie", "bizum", "paypay", "satispay", "scalapay",
-  "sequra", "sunbit",
-];
 
 /** The request body for one invoice's Checkout Session. Exported so it can be tested. */
 export function checkoutSessionParams(input: CreateCheckoutInput): Record<string, unknown> {
@@ -165,7 +143,7 @@ export function checkoutSessionParams(input: CreateCheckoutInput): Record<string
         },
       },
     ],
-    excluded_payment_method_types: [...EXCLUDED_PAYMENT_METHOD_TYPES],
+    payment_method_configuration: input.paymentMethodConfiguration,
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
     expires_at: input.expiresAt,
@@ -175,7 +153,13 @@ export function checkoutSessionParams(input: CreateCheckoutInput): Record<string
 }
 
 /**
- * A hosted Checkout Session for one invoice's outstanding amount, card only.
+ * A hosted Checkout Session for one invoice's outstanding amount, limited to a
+ * card-only payment-method configuration.
+ *
+ * **Fails closed.** Before the session is created the configuration is read from
+ * Stripe and checked (`cardOnlyProblems`); if it offers anything but cards and card
+ * wallets, or cannot be read, no session is created. The verdict is cached for a
+ * minute per configuration so a payer's click is not two round trips every time.
  *
  * Wallets (Apple Pay, Google Pay) need nothing here: they are card payments and
  * Stripe offers them on the hosted page when the Dashboard enables them and the
@@ -189,6 +173,7 @@ export function checkoutSessionParams(input: CreateCheckoutInput): Record<string
 export async function createCheckoutSession(
   input: CreateCheckoutInput,
 ): Promise<CheckoutSessionObject> {
+  await assertCardOnly(input.secretKey, input.paymentMethodConfiguration);
   return call<CheckoutSessionObject>(
     input.secretKey,
     "POST",
@@ -196,6 +181,40 @@ export async function createCheckoutSession(
     checkoutSessionParams(input),
     input.idempotencyKey,
   );
+}
+
+export class MethodConfigurationError extends Error {
+  readonly problems: string[];
+  constructor(problems: string[]) {
+    super(`payment_method_configuration_not_card_only`);
+    this.name = "MethodConfigurationError";
+    this.problems = problems;
+  }
+}
+
+const VERDICT_TTL_MS = 60_000;
+const verdicts = new Map<string, { at: number; problems: string[] }>();
+
+/** Test hook: forget cached verdicts. */
+export function resetMethodConfigurationCache(): void {
+  verdicts.clear();
+}
+
+async function assertCardOnly(secretKey: string, configurationId: string): Promise<void> {
+  const cached = verdicts.get(configurationId);
+  let problems: string[];
+  if (cached && Date.now() - cached.at < VERDICT_TTL_MS) {
+    problems = cached.problems;
+  } else {
+    const config = await call<unknown>(
+      secretKey,
+      "GET",
+      `/payment_method_configurations/${encodeURIComponent(configurationId)}`,
+    );
+    problems = cardOnlyProblems(config);
+    verdicts.set(configurationId, { at: Date.now(), problems });
+  }
+  if (problems.length > 0) throw new MethodConfigurationError(problems);
 }
 
 export function retrieveCheckoutSession(

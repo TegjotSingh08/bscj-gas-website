@@ -28,6 +28,7 @@ import { seed, type Fixture } from "../support/fixtures";
 
 process.env.BSCJ_PAYMENTS_ENABLED = "1";
 process.env.STRIPE_SECRET_KEY = "sk_test_fixturefixturefixture";
+process.env.STRIPE_PAYMENT_METHOD_CONFIGURATION = "pmc_fixturefixture";
 process.env.STRIPE_WEBHOOK_SECRET = "whsec_fixturefixturefixture";
 process.env.BSCJ_PAYMENT_LINK_SECRET = "L".repeat(48);
 process.env.BSCJ_DOCUMENT_STORE = "local";
@@ -36,6 +37,14 @@ process.env.BSCJ_DOCUMENT_DIR = process.env.BSCJ_DOCUMENT_DIR ?? "/tmp";
 // ---------------------------------------------------------------------------
 // The provider double
 // ---------------------------------------------------------------------------
+
+class MethodConfigurationError extends Error {
+  problems: string[];
+  constructor(problems: string[]) {
+    super("payment_method_configuration_not_card_only");
+    this.problems = problems;
+  }
+}
 
 class StripeApiError extends Error {
   status: number | null;
@@ -69,7 +78,7 @@ const stripe = {
   createCalls: 0,
   expireCalls: [] as string[],
   /** Next create fails: `ambiguous` created the session but "timed out". */
-  failNext: null as null | "hard" | "ambiguous",
+  failNext: null as null | "hard" | "ambiguous" | "not_card_only",
   counter: 0,
   lastCreate: null as null | Record<string, unknown>,
 };
@@ -77,6 +86,7 @@ const stripe = {
 mock.module("@/lib/payments/stripe-client", {
   namedExports: {
     StripeApiError,
+    MethodConfigurationError,
     encodeForm: () => "",
     createCheckoutSession: async (input: {
       idempotencyKey: string;
@@ -91,6 +101,10 @@ mock.module("@/lib/payments/stripe-client", {
       stripe.lastCreate = input as unknown as Record<string, unknown>;
       const existing = stripe.byKey.get(input.idempotencyKey);
       if (existing) return existing;
+      if (stripe.failNext === "not_card_only") {
+        stripe.failNext = null;
+        throw new MethodConfigurationError(["klarna is not off"]);
+      }
       if (stripe.failNext === "hard") {
         stripe.failNext = null;
         throw new StripeApiError(400, "invalid_request", false);
@@ -220,6 +234,7 @@ beforeEach(async () => {
   sent = [];
   process.env.BSCJ_PAYMENTS_ENABLED = "1";
   process.env.STRIPE_SECRET_KEY = "sk_test_fixturefixturefixture";
+  process.env.STRIPE_PAYMENT_METHOD_CONFIGURATION = "pmc_fixturefixture";
 });
 
 // ---------------------------------------------------------------------------
@@ -439,6 +454,23 @@ describe("starting a payment", () => {
     assert.equal(retry.status, "redirect");
     assert.equal(stripe.counter, 1, "the provider handed back the session the first call had created");
     assert.equal((await attempts(id)).length, 1);
+  });
+
+  test("a configuration that is not card-only fails closed; the card-only configuration id is what Checkout is given", async () => {
+    const id = await issuedInvoice();
+    stripe.failNext = "not_card_only";
+    assert.equal((await checkout.startCheckout(id)).status, "unavailable", "no Checkout is offered");
+    const [attempt] = await attempts(id);
+    assert.equal(attempt.status, "failed", "not left half-open for a retry that would repeat the failure");
+    assert.equal(attempt.last_error, "method_configuration_not_card_only");
+
+    // Once the configuration is right again the next click works, and the session
+    // is limited to the configured card-only configuration.
+    assert.equal((await checkout.startCheckout(id)).status, "redirect");
+    assert.equal(
+      (stripe.lastCreate as { paymentMethodConfiguration?: string }).paymentMethodConfiguration,
+      "pmc_fixturefixture",
+    );
   });
 
   test("a hard failure frees the next click to try again", async () => {

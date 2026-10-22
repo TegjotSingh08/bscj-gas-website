@@ -1,0 +1,333 @@
+{
+ "object": "payment_method_configuration",
+ "livemode": false,
+ "active": true,
+ "affirm": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "afterpay_clearpay": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "alipay": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "amazon_pay": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "apple_pay": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "bacs_debit": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "bancontact": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "billie": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "bizum": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "blik": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "card": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "cartes_bancaires": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "crypto": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "customer_balance": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "eps": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "giropay": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "google_pay": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "ideal": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "kakao_pay": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "klarna": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "kr_card": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "link": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "mb_way": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "multibanco": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "naver_pay": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "oxxo": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "p24": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "pay_by_bank": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "payco": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "paypal": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "pix": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "revolut_pay": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "samsung_pay": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "satispay": {
+  "available": true,
+  "display_preference": {
+   "preference": "on",
+   "value": "on",
+   "overridable": null
+  }
+ },
+ "scalapay": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "sepa_debit": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "sofort": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "twint": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "upi": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "us_bank_account": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ },
+ "wechat_pay": {
+  "available": false,
+  "display_preference": {
+   "preference": "off",
+   "value": "off",
+   "overridable": null
+  }
+ }
+}

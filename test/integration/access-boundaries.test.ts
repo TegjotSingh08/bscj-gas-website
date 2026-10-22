@@ -744,7 +744,7 @@ describe("the browser harness keeps its promises", () => {
   });
 
   test("real Stripe test-mode acceptance connects Stripe's test API and nothing else, and refuses unsafe input", () => {
-    const keys = ["BSCJ_STRIPE_TEST_ACCEPTANCE", "BSCJ_STUB_PROVIDERS", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "BSCJ_PAYMENT_LINK_SECRET", "NODE_ENV"] as const;
+    const keys = ["BSCJ_STRIPE_TEST_ACCEPTANCE", "BSCJ_STUB_PROVIDERS", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PAYMENT_METHOD_CONFIGURATION", "BSCJ_PAYMENT_LINK_SECRET", "NODE_ENV"] as const;
     const keep = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
     const set = (k: string, v: string | undefined) => (v === undefined ? delete process.env[k] : ((process.env as Record<string, string>)[k] = v));
     try {
@@ -763,6 +763,8 @@ describe("the browser harness keeps its promises", () => {
       set("STRIPE_WEBHOOK_SECRET", "nope");
       assert.throws(() => isolatedEnvironment(), /STRIPE_WEBHOOK_SECRET/);
       set("STRIPE_WEBHOOK_SECRET", "whsec_abc");
+      assert.throws(() => isolatedEnvironment(), /STRIPE_PAYMENT_METHOD_CONFIGURATION/, "no card-only configuration");
+      set("STRIPE_PAYMENT_METHOD_CONFIGURATION", "pmc_fixture");
 
       const env = isolatedEnvironment();
       assert.equal(env.BSCJ_PAYMENTS_ENABLED, "1");

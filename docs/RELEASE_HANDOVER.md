@@ -33,19 +33,34 @@ The release is three separate stages. Do not merge them.
   in Admin → Billing; no reminder is scheduled; nothing is pre-filled. Do not switch automation on
   during this stage.
 - **Variables for this stage:** none new. Leave `BSCJ_PAYMENTS_ENABLED`, `STRIPE_SECRET_KEY`,
-  `STRIPE_WEBHOOK_SECRET`, `BSCJ_PAYMENT_LINK_SECRET` unset. `BSCJ_STUB_PROVIDERS` and
+  `STRIPE_WEBHOOK_SECRET`, `STRIPE_PAYMENT_METHOD_CONFIGURATION`, `BSCJ_PAYMENT_LINK_SECRET` unset. `BSCJ_STUB_PROVIDERS` and
   `BSCJ_STRIPE_TEST_ACCEPTANCE` are disposable-session switches and must never be set on the pilot.
 - **Extra smoke checks (read-only, in addition to §4):** `/admin/billing` renders and shows online
   payment as not configured; a made-up `/pay/x` shows the generic unavailable message and no form;
   `/api/webhooks/stripe` answers `503` to a bare POST; the invoice list and an existing invoice PDF
   are unchanged. Do not issue, email or mark anything.
-- **Rollback limits.** Application first (redeploy the previous build; it ignores the new tables and
-  columns). `drizzle/down/0015_…down.sql` drops all five tables and `paid_via` and **discards every
-  payment attempt, recorded payment, stored provider event and hold** — harmless while payments have
-  never been on, destructive afterwards (a card payment is recorded *only* there; the money itself
-  stays in Stripe). `drizzle/down/0014_…down.sql` discards which documents were returned and why.
-  Reverse in the order 0015 then 0014, application first. Prefer a Neon branch/point-in-time restore
-  to hand-run down files once real data exists.
+- **Rollback: prefer forward recovery.** The previous build ignores the new tables and columns, so
+  the safe first move is always to **redeploy the previous application and leave the schema as it is**,
+  then fix forward. Do not hand-run a down file as a routine step.
+- **Do not assume the new tables are empty just because collection is disabled.** Migration `0015`
+  creates, and its down file drops, **five tables and one column**, and only some of that is payment
+  history:
+  - `payment`, `payment_attempt`, `provider_event` — card payments, Checkout attempts and stored Stripe
+    events (empty until collection is ever enabled);
+  - `billing_hold` — **also per-job holds that an administrator can place on automatic invoicing, and
+    invoice-level holds**; usable with payments off;
+  - `billing_attention` — **the attention list for invoicing problems** (jobs that could not be
+    invoiced, etc.), written by automatic invoicing and by recovery, including when no card was ever
+    taken;
+  - `invoice.paid_via` — records which invoices were settled by card rather than by hand.
+  Dropping them also discards the audit trail those rows give; invoices, PDFs, certificates and jobs
+  are untouched, and the money itself stays in Stripe. `drizzle/down/0015_…down.sql` therefore needs
+  its pre-checks (row counts for all five tables and `paid_via`) and an export first; if any holds or
+  attention items exist, recreate or resolve them deliberately afterwards.
+  `drizzle/down/0014_…down.sql` discards which documents were returned for correction and why.
+  Order if both are ever needed: application first, then 0015, then 0014. **A Neon branch or
+  point-in-time restore taken before migrating is the better recovery than a down file** once any real
+  data exists, and it should be taken before `db:migrate`.
 
 ### Stage B — isolated real-email acceptance (controlled recipients; still no live money)
 
@@ -53,22 +68,22 @@ A **separate** deployment with its own **empty** database (not a branch of the p
 Calendar credentials, Resend on a test/sandbox sender, and every customer record an address the owner
 controls (`docs/PAYMENTS_SETUP.md` Plan B). It may use a **test** Stripe key and a webhook destination
 created for *that* deployment's URL, with `BSCJ_PAYMENTS_ENABLED=1`, `STRIPE_SECRET_KEY` (test),
-`STRIPE_WEBHOOK_SECRET`, `BSCJ_PAYMENT_LINK_SECRET`, `BSCJ_APP_ORIGIN`, `CRON_SECRET` and the document
-store. It proves: invoice email with pay link arriving, BSCJ receipt arriving, reminders, and the
+`STRIPE_WEBHOOK_SECRET`, `STRIPE_PAYMENT_METHOD_CONFIGURATION` (card-only, `docs/PAYMENTS_SETUP.md`),
+`BSCJ_PAYMENT_LINK_SECRET`, `BSCJ_APP_ORIGIN`, `CRON_SECRET` and the document store. It proves: invoice email with pay link arriving, BSCJ receipt arriving, reminders, and the
 absence of a Stripe receipt (Stripe Dashboard → customer email settings; owner check). It does not
 make the pilot payable and says nothing about live Stripe.
 
-**Unresolved observation — "Invalid Server Actions request" on the pay button.** Seen once in the
-sandbox pass as a full-page `500` (raw `_error` JSON, blank title) after pressing *Pay by card*.
-Bounded reproduction on 22 Oct (Next dev server, `127.0.0.1:3210`): a *fresh* page then a normal
-click works (repeated); a page loaded before a dev recompile also works; but a **native (non-JavaScript)
-form POST** to the page — which is what a tap before hydration, or a browser without JavaScript,
-produces — reproduces the identical page and message every time. Giving `useActionState` a `permalink`
-did not change it (reverted). So the original was most likely a click before the page's JavaScript was
-ready. **Not established:** whether the *production* build behaves the same, and no fix is made.
-Post-deployment check (Stage B, isolated deployment only — never the pilot): on a fictional invoice's
-pay page, submit the form without JavaScript (or throttle the network and tap immediately) and record
-what a payer sees; if it is a raw error page, raise it as a defect before any live activation.
+**Payment-button 500 — resolved (22 October 2026).** *Cause (reproduced on a local production build):*
+the pay pages sent `Referrer-Policy: no-referrer`; under that policy a browser sends `Origin: null` on a
+native form POST (a tap before the page's JavaScript is ready, or JavaScript off), and Next's
+server-action origin check refused it (`x-forwarded-host … does not match origin header … null`) with a
+blank "Internal Server Error". Hydrated clicks use `fetch` and were unaffected, which is why the earlier
+walk never failed. *Fix:* the pay layout now uses `same-origin` — still no referrer to Stripe or any other
+site (verified: `document.referrer` was empty on Stripe's page) — and the native POST carries its real
+origin. *Verified on a rebuilt production build:* native form POST → redirected to Stripe; normal JS click →
+redirected to Stripe; before the fix the same native POST gave the 500. Regression guard:
+`src/app/pay/layout.test.ts`. The earlier dev-server reproduction was the same cause. Post-deployment
+(Stage B): repeat both submissions once on the isolated deployment.
 
 ### Stage C — live Stripe activation: separate, explicit, later
 

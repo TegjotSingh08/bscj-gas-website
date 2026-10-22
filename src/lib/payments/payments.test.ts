@@ -24,6 +24,7 @@ const GOOD = {
   BSCJ_PAYMENTS_ENABLED: "1",
   STRIPE_SECRET_KEY: "sk_test_fixturefixture",
   STRIPE_WEBHOOK_SECRET: "whsec_fixturefixture",
+  STRIPE_PAYMENT_METHOD_CONFIGURATION: "pmc_fixturefixture",
   BSCJ_PAYMENT_LINK_SECRET: "L".repeat(40),
 };
 
@@ -55,6 +56,14 @@ describe("payment configuration", () => {
       assert.match(!config.ready ? config.reason : "", /Live collection is disabled/);
     }
     assert.equal(paymentsConfig({ ...GOOD, STRIPE_SECRET_KEY: "not-a-key" }).ready, false);
+  });
+
+  test("is not ready without a card-only configuration id, or with something that is not one", () => {
+    const missing = paymentsConfig({ ...GOOD, STRIPE_PAYMENT_METHOD_CONFIGURATION: undefined });
+    assert.ok(!missing.ready && missing.missing.includes("STRIPE_PAYMENT_METHOD_CONFIGURATION"));
+    assert.equal(paymentsConfig({ ...GOOD, STRIPE_PAYMENT_METHOD_CONFIGURATION: "pm_123" }).ready, false);
+    const ok = paymentsConfig(GOOD);
+    assert.ok(ok.ready && ok.paymentMethodConfiguration === "pmc_fixturefixture");
   });
 
   test("refuses a short link secret and a non-webhook secret", () => {

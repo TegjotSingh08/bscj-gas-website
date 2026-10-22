@@ -498,3 +498,29 @@ or the sweep applies it). No account setting or product was changed.
   not with fresh or recompile-stale pages; `permalink` did not fix it (reverted). Production behaviour
   unknown; post-deployment check recorded in the handover.
 - Evidence left: BSCJ-001003 has an open Checkout session from the card-only check (will lapse).
+
+
+---
+
+# Release checks (22 October 2026, after `a785046`)
+
+- **Durable method restriction replaced the blocklist.** Payment is ready only with
+  `STRIPE_PAYMENT_METHOD_CONFIGURATION` (`pmc_…`); every Checkout session reads that configuration and
+  is created only if it is cards/card wallets only with **Link off** (`method-config.ts`,
+  fail-closed, 60 s cache). `payment_method_types` is rejected at API `2026-09-30.endive` (observed via
+  CLI; the application sends no version header; webhook events show the same version). Link is not card-
+  only (cards *and* qualifying US bank accounts). **Blocked on the owner creating the card-only
+  configuration** (instruction in `docs/PAYMENTS_SETUP.md`); the sandbox Default configuration has 16
+  methods on and is correctly refused.
+- **Payment-button 500 fixed.** Local production build reproduced it from a native form POST: `no-referrer`
+  made the browser send `Origin: null`, which Next's action origin check rejects. `same-origin` fixes it
+  (native POST and JS click both reach Stripe; no referrer reaches Stripe). `src/app/pay/layout.test.ts`.
+- **Disposable acceptance services stopped** after the evidence snapshot was refreshed
+  (`docs/acceptance/stripe-sandbox-2026-10-22-snapshot.md`). The sandbox objects in Stripe remain.
+- **Gates (once, after the final code change):** unit 2536/2536 (0 skipped); typecheck clean; lint 0 errors
+  (1 old warning); build OK; integration **465/465**, 0 skipped. The earlier counts reconcile: 455 was the
+  12 Oct figure before the refund/dispute tests; 464 was the count at `a785046` (those tests included);
+  +1 new fail-closed test = 465; one intermediate run showed 408 because `payments.test.ts` failed to
+  load against an outdated provider double (fixed).
+- **Not done:** step 3 (one real sandbox card payment through the app with the final Checkout change) needs the
+  card-only configuration id and a restart of the acceptance app with the owner's key.

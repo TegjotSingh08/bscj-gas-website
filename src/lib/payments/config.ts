@@ -22,6 +22,8 @@ export type PaymentsConfig =
       secretKey: string;
       webhookSecret: string;
       linkSecret: string;
+      /** The card-only payment-method configuration (`pmc_…`) Checkout is limited to. */
+      paymentMethodConfiguration: string;
     }
   | { ready: false; reason: string; missing: string[] };
 
@@ -44,10 +46,12 @@ export function paymentsConfig(env: Env = process.env): PaymentsConfig {
   const secretKey = (env.STRIPE_SECRET_KEY ?? "").trim();
   const webhookSecret = (env.STRIPE_WEBHOOK_SECRET ?? "").trim();
   const linkSecret = (env.BSCJ_PAYMENT_LINK_SECRET ?? "").trim();
+  const methodConfiguration = (env.STRIPE_PAYMENT_METHOD_CONFIGURATION ?? "").trim();
 
   if (!secretKey) missing.push("STRIPE_SECRET_KEY");
   if (!webhookSecret) missing.push("STRIPE_WEBHOOK_SECRET");
   if (linkSecret.length < MIN_LINK_SECRET) missing.push("BSCJ_PAYMENT_LINK_SECRET");
+  if (!methodConfiguration) missing.push("STRIPE_PAYMENT_METHOD_CONFIGURATION");
 
   if (missing.length > 0) {
     return {
@@ -80,7 +84,22 @@ export function paymentsConfig(env: Env = process.env): PaymentsConfig {
     };
   }
 
-  return { ready: true, mode: "test", secretKey, webhookSecret, linkSecret };
+  if (!/^pmc_[A-Za-z0-9]+$/.test(methodConfiguration)) {
+    return {
+      ready: false,
+      reason: "STRIPE_PAYMENT_METHOD_CONFIGURATION is not a payment method configuration id (pmc_…).",
+      missing: [],
+    };
+  }
+
+  return {
+    ready: true,
+    mode: "test",
+    secretKey,
+    webhookSecret,
+    linkSecret,
+    paymentMethodConfiguration: methodConfiguration,
+  };
 }
 
 // ---------------------------------------------------------------------------
