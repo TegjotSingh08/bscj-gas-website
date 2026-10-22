@@ -538,3 +538,31 @@ card. One **genuine Stripe-delivered** `checkout.session.completed` (`evt_1UTBsE
 one receipt queued. No replays or further cases were run. Snapshot:
 `docs/acceptance/stripe-sandbox-2026-10-22-card-only-final.md`. The Stripe CLI listener was stopped; the owner-started app
 and its database were left running for the owner to stop (Ctrl-C in the terminal that runs the start script).
+
+---
+
+# Stage A executed (22 October 2026) — payments, automatic invoicing and reminders disabled
+
+Owner-approved release of `f3d7c74`. Owner prerequisites (reported, not verifiable from here): Neon restore branch
+`pre-stage-a-2026-10-22` created from `production` ~04:10 BST; Vercel Production was Ready at `f2a1eb3` beforehand and
+**Ready at `f3d7c74` after the push**; none of the seven payment/test-mode variables present in Vercel.
+
+- **Migration (verified):** immediately before, state matched the approved scope (HEAD `f3d7c74`, 62 ahead/0 behind,
+  clean, pilot endpoint matched, 14 applied, 26 tables). `BSCJ_PILOT=1 db:migrate` applied `0014` and `0015`; `db:status` →
+  **16/16 applied, 31 tables, 22 enums, "Up to date"**. Read-only check: five new tables empty; `document.returned_*` and
+  `invoice.paid_via` present and unset; existing invoice (1, draft), job (1), document (1) unchanged.
+- **Push (verified):** the first attempt from this environment failed on GitHub authentication (nothing sent). The owner pushed
+  through GitHub Desktop; `origin/v2-compliance-platform` = `f3d7c74` (fast-forward, 0 ahead/0 behind).
+- **Deployment:** Ready at `f3d7c74` per the owner. Independently consistent: bare `POST /api/webhooks/stripe` → **503** (the
+  previous build answered 404).
+- **Smoke, unauthenticated (all as expected):** `/`, `/admin/login`, `/portal/login`, `/schedule`, `/book`, `/sitemap.xml`,
+  `/robots.txt` → 200; `/pay/x` → 404 (payments off); `/admin`, `/admin/billing` → 307 to login; webhook GET → 405; sitemap lists no
+  admin/pay/portal URL; login pages and `/schedule` carry `noindex, nofollow`.
+- **Smoke, database (read-only, ~after deploy):** no payment/attempt/provider-event/hold/attention rows, **no `business_setting`
+  rows** (automation untouched), no invoice-related emails, no audit events or outbound email in the preceding 90 minutes.
+- **Not done by me (needs an administrator session):** `/admin/billing` showing payment not configured with automatic invoicing off;
+  `/admin/jobs` and the specimen job still "1 waiting for review" (look, do not click Release); agency portal property page
+  (`Correct this tenant's details`); `/admin/reconcile`, `/admin/due`. The cron (15 min) ran billing maintenance harmlessly (no rows).
+- **Still disabled / untouched:** payments, automatic invoicing, reminders; no Stripe or Vercel setting changed; real £90 booking
+  and the unreleased TEST certificate not touched; no email or calendar message sent.
+- The Neon branch is a restore point: keep it until the release is accepted, then delete it (it may count against plan limits).
