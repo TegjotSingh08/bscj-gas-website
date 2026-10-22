@@ -566,3 +566,26 @@ Owner-approved release of `f3d7c74`. Owner prerequisites (reported, not verifiab
 - **Still disabled / untouched:** payments, automatic invoicing, reminders; no Stripe or Vercel setting changed; real £90 booking
   and the unreleased TEST certificate not touched; no email or calendar message sent.
 - The Neon branch is a restore point: keep it until the release is accepted, then delete it (it may count against plan limits).
+
+
+---
+
+# Stage A status and Stage B preparation (23 October 2026, after `3c845a8`)
+
+**Stage A:** executed and verified except the signed-in checks. Migrations `0014`/`0015` applied (16/16, 31 tables); `f3d7c74` on origin
+and Ready in Vercel (owner-reported; webhook `POST` → 503 corroborates); public and database smoke clean; payments, automatic invoicing
+and reminders disabled. **Still blocked — needs an administrator/agency session the owner signs in to (never in chat):** `/admin/billing`
+(payment not configured; automation and reminders off, **do not save**), the specimen job still "1 waiting for review" (**look only**),
+`/admin/reconcile` and `/admin/due`, and the agency tenant-correction control (**do not submit**). No Chrome extension was connected;
+the built-in browser pane is not signed in to the pilot. The Neon restore branch `pre-stage-a-2026-10-22` is **kept**; delete it only
+after the owner confirms release acceptance.
+
+**Stage B prepared locally (nothing created, deployed or sent):** `docs/STAGE_B_PLAN.md`. New code: a recipient allowlist
+(`BSCJ_EMAIL_ALLOWED_RECIPIENTS`, `src/lib/email/recipient-guard.ts`, enforced in the single send function; the outbox treats
+`recipient_not_allowed` as terminal), and a guarded `BSCJ_FIXTURE_RECIPIENT` override in `scripts/seed-invoicing-fixture.mjs` (refuses
+without a one-entry allowlist, a named target host, and a non-pilot endpoint; all five refusals demonstrated). The pilot is unchanged
+(variable unset = no restriction). Gates after these changes: unit 2543/2543; integration **466/466**, 0 skipped; typecheck clean; lint
+0 errors (1 old warning); build OK. Not pushed: pushing `v2-compliance-platform` would redeploy the pilot, so Stage B uses a separate
+branch `stage-b-acceptance`.
+
+**Concrete next action:** the owner supplies the approved recipient address and approves the Stage B resources (plan §"What I need").

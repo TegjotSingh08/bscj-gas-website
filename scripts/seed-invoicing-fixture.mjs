@@ -61,6 +61,51 @@ const sql = neon(url);
 
 const MARK = "INVFIX";
 const DOMAIN = "@example.invalid";
+
+/*
+  **Stage B only: deliverable customer and agency addresses.**
+
+  By default every address here is `@example.invalid`, which can never be
+  delivered. An isolated email-acceptance deployment needs the *customer* and
+  *agency contact* addresses (the ones invoices, receipts and reminders go to)
+  to reach an inbox the owner controls. `BSCJ_FIXTURE_RECIPIENT` supplies that
+  one address, and the script refuses unless all of these hold:
+
+   - `BSCJ_EMAIL_ALLOWED_RECIPIENTS` lists exactly that address, so the
+     application itself will refuse to send to anyone else;
+   - `BSCJ_STAGE_B_DATABASE_HOST` names the host being written to, so the
+     target was chosen on purpose, and it is **not** the pilot's endpoint
+     (read from `.env.pilot` when that file exists).
+
+  Staff and agency *log-in* addresses stay `@example.invalid`. Nothing else
+  changes, and `--clean` still removes exactly what was created.
+*/
+const RECIPIENT = (process.env.BSCJ_FIXTURE_RECIPIENT ?? "").trim().toLowerCase();
+if (RECIPIENT) {
+  const allowed = (process.env.BSCJ_EMAIL_ALLOWED_RECIPIENTS ?? "")
+    .split(/[\s,;]+/)
+    .map((a) => a.trim().toLowerCase())
+    .filter(Boolean);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(RECIPIENT) || allowed.length !== 1 || allowed[0] !== RECIPIENT) {
+    console.error("BSCJ_FIXTURE_RECIPIENT must be one address and be the only entry in BSCJ_EMAIL_ALLOWED_RECIPIENTS.");
+    exit(1);
+  }
+  const host = new URL(url).hostname.replace("-pooler", "");
+  if ((process.env.BSCJ_STAGE_B_DATABASE_HOST ?? "").replace("-pooler", "") !== host) {
+    console.error("BSCJ_STAGE_B_DATABASE_HOST must name the database host being written to.");
+    exit(1);
+  }
+  try {
+    const pilot = /^BSCJ_PILOT_ENDPOINT=(.*)$/m.exec((await import("node:fs")).readFileSync(".env.pilot", "utf8"))?.[1] ?? "";
+    if (pilot && pilot.replace(/["']/g, "").includes(host)) {
+      console.error("That is the pilot database. Refusing.");
+      exit(1);
+    }
+  } catch {
+    // No .env.pilot on this machine: nothing to compare against.
+  }
+}
+const contact = (fallback) => (RECIPIENT || fallback);
 const PASSWORD = "fixture-invoicing-2026";
 
 const REFERENCES = ["BSCJ-IN0001", "BSCJ-IN0002", "BSCJ-IN0003", "BSCJ-IN0004"];
@@ -118,8 +163,8 @@ const orgBId = randomUUID();
 await sql`
   INSERT INTO "agent_organisation" (id, name, email, phone, plan, is_active)
   VALUES
-    (${orgAId}, ${MARK + " Lettings A"}, ${"invfix.agency.a" + DOMAIN}, '01902 000001', 'agent_standard', true),
-    (${orgBId}, ${MARK + " Lettings B"}, ${"invfix.agency.b" + DOMAIN}, '01902 000002', 'agent_standard', true)
+    (${orgAId}, ${MARK + " Lettings A"}, ${contact("invfix.agency.a" + DOMAIN)}, '01902 000001', 'agent_standard', true),
+    (${orgBId}, ${MARK + " Lettings B"}, ${contact("invfix.agency.b" + DOMAIN)}, '01902 000002', 'agent_standard', true)
 `;
 
 await sql`
@@ -143,9 +188,9 @@ const homeownerId = randomUUID();
 await sql`
   INSERT INTO "customer" (id, agent_organisation_id, type, name, company, email, phone)
   VALUES
-    (${landlordAId}, ${orgAId}, 'landlord', ${MARK + " Landlord A"}, ${MARK + " Property Holdings"}, ${"invfix.landlord.a" + DOMAIN}, '07700 900101'),
-    (${landlordBId}, ${orgBId}, 'landlord', ${MARK + " Landlord B"}, NULL, ${"invfix.landlord.b" + DOMAIN}, '07700 900102'),
-    (${homeownerId}, NULL, 'homeowner', ${MARK + " Homeowner"}, NULL, ${"invfix.homeowner" + DOMAIN}, '07700 900103')
+    (${landlordAId}, ${orgAId}, 'landlord', ${MARK + " Landlord A"}, ${MARK + " Property Holdings"}, ${contact("invfix.landlord.a" + DOMAIN)}, '07700 900101'),
+    (${landlordBId}, ${orgBId}, 'landlord', ${MARK + " Landlord B"}, NULL, ${contact("invfix.landlord.b" + DOMAIN)}, '07700 900102'),
+    (${homeownerId}, NULL, 'homeowner', ${MARK + " Homeowner"}, NULL, ${contact("invfix.homeowner" + DOMAIN)}, '07700 900103')
 `;
 
 // ---------------------------------------------------------------------------

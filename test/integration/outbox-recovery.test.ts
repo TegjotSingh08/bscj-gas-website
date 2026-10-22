@@ -35,7 +35,7 @@ let sent: Sent[] = [];
 /** Keys the fake provider currently remembers, with the payload they carried. */
 let remembered = new Map<string, { body: string; at: number }>();
 /** Forced outcomes, by the number of the call. */
-let outcomes: ("ok" | "timeout" | "rejected")[] = [];
+let outcomes: ("ok" | "timeout" | "rejected" | "recipient_not_allowed")[] = [];
 let call = 0;
 let clock = Date.now();
 
@@ -85,6 +85,9 @@ mock.module("@/lib/email/send", {
       }
       if (forced === "rejected") {
         return { status: "failed", reason: "rejected" };
+      }
+      if (forced === "recipient_not_allowed") {
+        return { status: "failed", reason: "recipient_not_allowed" };
       }
 
       remembered.set(key, { body, at: clock });
@@ -193,6 +196,26 @@ describe("a failed attempt, then a successful one", () => {
     assert.ok(afterSecond.sent_at);
     assert.equal(afterSecond.last_error, null);
     assert.equal(sent.length, 1);
+  });
+
+  test("a recipient the deployment will never send to is terminal at once, not retried", async () => {
+    const id = await queueInvitation();
+    outcomes = ["recipient_not_allowed"];
+
+    const first = await drainOutbox();
+    assert.equal(first.claimed, 1);
+    assert.equal(first.stillQueued, 0);
+
+    const after = await row(id);
+    assert.equal(after.state, "failed", "no further attempts will be made");
+    assert.equal(after.attempts, 1);
+    assert.equal(after.last_error, "recipient_not_allowed");
+    assert.equal(sent.length, 0);
+
+    await expireLease(id);
+    const second = await drainOutbox();
+    assert.equal(second.claimed, 0, "a failed row is not picked up again");
+    assert.equal(call, 1, "the transport was called exactly once");
   });
 
   test("a message that has given up can be retried and then succeeds", async () => {

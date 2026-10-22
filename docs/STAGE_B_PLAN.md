@@ -1,0 +1,100 @@
+# Stage B plan — isolated real-email acceptance (Stripe sandbox, controlled recipients)
+
+Prepared 23 October 2026. **Nothing here has been created, deployed or sent.** Stage B proves *delivery* (queuing is
+already proven). It never touches the pilot, live Stripe, the real calendar or real customers. Live payment activation
+is Stage C and is separate.
+
+## What Stage B must prove (acceptance)
+
+| # | Claim | Evidence |
+| --- | --- | --- |
+| B1 | An invoice email reaches the controlled inbox | Message in the inbox + Resend delivered event + `outbound_email.state = sent` |
+| B2 | Its pay link opens the intended sandbox Checkout, card-only | Checkout session bound to `pmc_1UTBjk…`, `payment_method_types: ["card"]`, correct invoice number and £ |
+| B3 | A verified payment produces **one delivered** BSCJ receipt | One Stripe-delivered `checkout.session.completed` → one `payment` row → one `invoice-receipt` row `sent` → one email in the inbox |
+| B4 | An unpaid fictional invoice receives its configured reminder | `invoice-reminder` row `sent`, one email |
+| B5 | Payment or a hold suppresses reminders | Same sweep: paid invoice A and held invoice C get **no** reminder row; unpaid B does |
+| B6 | Pay button works on the deployed build with and without JavaScript | Native form POST and normal click both reach Stripe (the `no-referrer` defect was fixed in `f3d7c74`) |
+| B7 | The recipient guard holds | A message to a non-listed address is refused with `recipient_not_allowed`, no provider request, not retried |
+
+## Targets (all new; nothing shared with the pilot)
+
+| Piece | Stage B resource | Notes |
+| --- | --- | --- |
+| Code | Branch **`stage-b-acceptance`**, created from the commit that contains the recipient guard; the owner pushes it (GitHub Desktop) | The pilot's production branch (`v2-compliance-platform`) is **not** moved, so the pilot is not redeployed. |
+| Hosting | New Vercel project `bscj-stage-b`, same repo, **Production branch = `stage-b-acceptance`** | Cron runs only on a project's *production* deployment, so it must be its own project (`vercel.json` already has `*/15 * * * *`; needs Pro, which the account has). Use its production alias `bscj-stage-b.vercel.app` (public), because Stripe and cron cannot pass Vercel's deployment protection. |
+| Database | New **empty** Neon project `bscj-stage-b` — **not** a branch of the pilot (a branch would copy pilot customers) | Migrated with the sealed loader: `BSCJ_PILOT=1 BSCJ_PILOT_ENV_FILE=.env.stageb`. |
+| Documents | New Vercel Blob store attached to the Stage B project | Issued-invoice PDFs need a store; the local store refuses in production. |
+| Email | Existing Resend account and verified `bscj-solutions.com`; a **new sending-only API key** `stage-b-acceptance`; sender `BSCJ Stage B <stage-b@bscj-solutions.com>` | Subject lines identical to production; the sender name makes the origin obvious. |
+| Stripe | Existing **sandbox** only; a new webhook destination for the Stage B URL; existing card-only configuration `pmc_1UTBjkHs00eddlWaZfp7Oj09` | Test key only; the live-key refusal is untouched. |
+| Recipient | **One** approved inbox, supplied by the owner | Single address keeps the guard exact. |
+
+**Expected cost: no new fixed fee**, to be confirmed on each billing page before creating anything. Vercel: a second project on the
+existing Pro team (usage, not a seat; 15-minute cron and a few requests are negligible). Neon: a second project is free on the Free
+plan if the account's project limit allows, otherwise metered at trivial volume. Blob: within the plan's included quota. Resend: the
+free tier covers far more than the ~10 messages Stage B sends. Stripe sandbox: free. Delete the Neon project, Blob store and Vercel
+project when Stage B is accepted.
+
+## How recipients are restricted — three independent layers
+
+1. **Technical guard (new, `src/lib/email/recipient-guard.ts`):** when `BSCJ_EMAIL_ALLOWED_RECIPIENTS` is set, the single transport
+   function every message passes through refuses any recipient not on the list *before any request to Resend*, and the outbox marks it
+   `failed: recipient_not_allowed` at once (no retries). It covers invitations, invoices, receipts, reminders, password resets and
+   internal alerts, first send or queued retry. Exact addresses only (no wildcard, no domain); set-but-empty blocks everyone; unset (the
+   pilot) is unchanged. Tests: unit, `deliver` wiring, and an outbox integration test.
+2. **Data:** the Stage B database is empty and filled only by the fixture below, with `BSCJ_FIXTURE_RECIPIENT` as the only deliverable
+   customer/agency address; the seed refuses unless that address is the *only* allowlist entry, the target host is named explicitly, and
+   it is not the pilot endpoint (read from `.env.pilot`). Staff and agency log-in addresses stay `@example.invalid`.
+3. **Provider:** the Resend key is a separate, sending-only key for this project; revoke it when finished.
+
+B7 is proved on the deployment by queuing a message to a non-listed fictional address (the admin "Email the invoice" form on an invoice
+whose payer address is `@example.invalid`) and observing `recipient_not_allowed` with **no** Resend request in Resend's log.
+
+## Unrelated providers stay off
+
+Variables **not set** in the Stage B project: `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_CALENDAR_ID` (no calendar
+reads or writes), `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (rate limiting falls back to in-memory), `BSCJ_STUB_PROVIDERS`,
+`BSCJ_STRIPE_TEST_ACCEPTANCE`, `BSCJ_PILOT*`, `BOOKING_NOTIFICATION_EMAIL` (or, if wanted, the approved address). No booking, tenant
+scheduling or calendar flow is exercised; jobs come from the fixture.
+
+## Exact commit and environment variable names (Stage B project, Production; values entered privately in Vercel)
+
+Commit: the head of `stage-b-acceptance` — **the commit that adds the recipient guard and this plan** (stated exactly in the setup
+message; Stage B is not deployed from `f3d7c74`, which lacks the guard).
+
+Set: `DATABASE_URL`, `DATABASE_URL_UNPOOLED` (Stage B Neon), `AUTH_SECRET`, `SCHEDULING_TOKEN_SECRET`, `CRON_SECRET`, `BSCJ_APP_ORIGIN`
+(`https://bscj-stage-b.vercel.app`), `RESEND_API_KEY`, `BOOKING_EMAIL_FROM`, `BOOKING_EMAIL_REPLY_TO`, `BSCJ_EMAIL_ALLOWED_RECIPIENTS`
+(exactly the approved address), `BLOB_READ_WRITE_TOKEN` (injected when the Blob store is attached), `BSCJ_PAYMENTS_ENABLED=1`,
+`STRIPE_SECRET_KEY` (**test** key), `STRIPE_WEBHOOK_SECRET` (from the Stage B destination), `STRIPE_PAYMENT_METHOD_CONFIGURATION`
+(`pmc_1UTBjkHs00eddlWaZfp7Oj09`, not a secret), `BSCJ_PAYMENT_LINK_SECRET` (32+ random characters). `.env.stageb` (git-ignored, for
+the sealed migrate/seed/admin commands) holds `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `BSCJ_PILOT_ENDPOINT`.
+
+## Webhooks and scheduled work, without touching the pilot
+
+- **Webhook:** Stripe Dashboard (sandbox) → Developers → Webhooks → add destination `https://bscj-stage-b.vercel.app/api/webhooks/stripe`,
+  the nine events listed in `docs/PAYMENTS_SETUP.md` §4. Real Stripe deliveries, not replays.
+- **Scheduled processing:** the 15-minute Vercel cron on the Stage B production deployment (billing maintenance, then outbox drain);
+  acceptance steps allow up to 15 minutes per sweep. If the owner prefers speed, `GET /api/cron/outbox` with `Authorization: Bearer
+  $CRON_SECRET` drains immediately; the secret stays private to the owner.
+- The pilot has no webhook destination and no payment variables, so nothing here can reach it.
+
+## Sequence
+
+1. **Owner (approvals + private setup):** approve the resources and recipient; create Neon project, Vercel project (+ Blob), Resend key,
+   Stripe destination; set the variables above; push `stage-b-acceptance`. Before pushing, confirm the **pilot** Vercel project's
+   *Preview* environment has no `DATABASE_URL`/`RESEND_API_KEY` (a new branch can create a Preview deployment on the pilot project).
+2. **Me:** with `.env.stageb`, `BSCJ_PILOT=1 BSCJ_PILOT_ENV_FILE=.env.stageb npm run db:status`, then `db:migrate` (16 migrations), then
+   the fixture (`BSCJ_ALLOW_FIXTURE_SEED=1 BSCJ_FIXTURE_RECIPIENT=… BSCJ_EMAIL_ALLOWED_RECIPIENTS=… BSCJ_STAGE_B_DATABASE_HOST=…`),
+   after the owner creates the admin (`admin:create`, password entered privately).
+3. **Owner signs in as admin** in the browser pane (I never ask for passwords): Business details (fictional), Billing → reminders only
+   (offsets `0`, due days `0`; automatic invoicing stays **off**); raise and issue three invoices from the three completed fixture jobs
+   (A, B, C); place a hold on C's job. Queue the invoice email for A and B to the payer.
+4. **Acceptance:** B1–B7 as in the table; one sweep must produce a reminder for B only.
+5. **Teardown:** delete the Stage B Vercel project, Neon project and Blob store; revoke the Resend key; remove the Stripe destination.
+
+## What I need from you to proceed
+
+1. The **one approved recipient address** (not a secret; it appears in the allowlist and the fixture).
+2. Approval to create the five resources above (expected no new fixed fee; confirm on their billing pages).
+3. Approval to create branch `stage-b-acceptance` locally for you to push, and your answer on the pilot Preview-environment check.
+4. Private setup only: connection strings, `RESEND_API_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CRON_SECRET`, `AUTH_SECRET`,
+   `SCHEDULING_TOKEN_SECRET`, `BSCJ_PAYMENT_LINK_SECRET` go into Vercel/`.env.stageb` yourself, never into chat.

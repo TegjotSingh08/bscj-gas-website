@@ -135,6 +135,13 @@ export function isolatedEnvironment(): NodeJS.ProcessEnv {
     STRIPE_WEBHOOK_SECRET: "",
     STRIPE_PAYMENT_METHOD_CONFIGURATION: "",
     BSCJ_PAYMENT_LINK_SECRET: "",
+    /*
+      Deliberately **undefined**, not "": an empty allowlist means "send to nobody",
+      and an inherited one would restrict a session that is meant to run unrestricted.
+      An undefined value overrides whatever the calling shell holds and is not
+      passed to the server at all.
+    */
+    BSCJ_EMAIL_ALLOWED_RECIPIENTS: undefined,
     BLOB_READ_WRITE_TOKEN: "",
 
     // A temporary directory, emptied on stop. Never a real store.

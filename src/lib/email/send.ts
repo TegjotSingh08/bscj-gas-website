@@ -16,6 +16,8 @@ import type { RenderedEmail } from "./booking-confirmation";
  * as a value for the caller to record and move on.
  */
 
+import { isRecipientAllowed } from "./recipient-guard";
+
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
 /** Long enough for a normal send, short enough not to stall the booking response. */
@@ -46,6 +48,11 @@ export type EmailFailureReason =
    * identical attempts.
    */
   | "idempotency_conflict"
+  /**
+   * The deployment restricts recipients (`BSCJ_EMAIL_ALLOWED_RECIPIENTS`) and this
+   * address is not on the list. Refused before any request to the provider; terminal.
+   */
+  | "recipient_not_allowed"
   /**
    * Another request with this key is still in flight at the provider.
    *
@@ -159,6 +166,12 @@ async function deliver({
   replyToAddress: string;
   attachments?: EmailAttachment[];
 }): Promise<EmailResult> {
+  // First, before anything else: a restricted deployment sends to its own list only.
+  if (!isRecipientAllowed(to)) {
+    reportFailure(kind, "recipient_not_allowed", reference);
+    return { status: "failed", reason: "recipient_not_allowed" };
+  }
+
   const credentials = readCredentials();
   if (!credentials) return { status: "not_configured" };
 

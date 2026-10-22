@@ -1576,7 +1576,11 @@ async function finish(
     so this stops now and asks for a person. It is the one failure that says
     something is wrong with *us* rather than with the provider or the address.
   */
-  const terminal = reason === "idempotency_conflict" || row.attempts >= MAX_ATTEMPTS;
+  const terminal =
+    reason === "idempotency_conflict" ||
+    // A restricted deployment will never send to this address; retrying changes nothing.
+    reason === "recipient_not_allowed" ||
+    row.attempts >= MAX_ATTEMPTS;
 
   await db
     .update(outboundEmails)

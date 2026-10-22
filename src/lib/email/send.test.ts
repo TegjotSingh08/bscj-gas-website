@@ -6,6 +6,7 @@ import {
   isEmailConfigured,
   sendBookingConfirmation,
   sendBookingNotification,
+  sendOutboxEmail,
 } from "./send";
 import { renderBookingConfirmationEmail } from "./booking-confirmation";
 
@@ -342,5 +343,60 @@ describe("secrets never escape", () => {
       !String(lastRequest?.init.body).includes("re_test_secret_key_value"),
     );
     assert.ok(!String(lastRequest?.url).includes("re_test_secret_key_value"));
+  });
+});
+
+
+describe("a deployment that restricts recipients", () => {
+  const ALLOWED = "owner@example.com";
+
+  test("an address that is not listed is refused before any request is made", async () => {
+    process.env.BSCJ_EMAIL_ALLOWED_RECIPIENTS = ALLOWED;
+    let called = false;
+    stubFetch(() => {
+      called = true;
+      return json({ id: "x" });
+    });
+    const result = await sendOutboxEmail({
+      kind: "invoice-reminder",
+      to: "stranger@example.com",
+      email: EMAIL,
+      reference: "r1",
+      idempotencySuffix: "s",
+    });
+    assert.deepEqual(result, { status: "failed", reason: "recipient_not_allowed" });
+    assert.equal(called, false, "nothing reached the provider");
+    assert.equal(lastRequest, null);
+  });
+
+  test("a listed address is sent as normal, whatever its case", async () => {
+    process.env.BSCJ_EMAIL_ALLOWED_RECIPIENTS = ALLOWED;
+    stubFetch(() => json({ id: "msg_1" }));
+    const result = await sendOutboxEmail({
+      kind: "invoice-receipt",
+      to: "Owner@Example.com",
+      email: EMAIL,
+      reference: "r2",
+      idempotencySuffix: "s",
+    });
+    assert.equal(result.status, "sent");
+    assert.ok(lastRequest);
+  });
+
+  test("the booking confirmation and the internal alert are held to the same list", async () => {
+    process.env.BSCJ_EMAIL_ALLOWED_RECIPIENTS = ALLOWED;
+    process.env.BOOKING_NOTIFICATION_EMAIL = "someone-else@example.com";
+    let called = false;
+    stubFetch(() => {
+      called = true;
+      return json({ id: "x" });
+    });
+    const confirmation = await sendBookingConfirmation({
+      to: "stranger@example.com",
+      reference: "BSCJ-A1B2C3",
+      email: EMAIL,
+    } as Parameters<typeof sendBookingConfirmation>[0]);
+    assert.equal(confirmation.status === "failed" && confirmation.reason, "recipient_not_allowed");
+    assert.equal(called, false);
   });
 });
