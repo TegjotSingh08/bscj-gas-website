@@ -4,6 +4,81 @@ Written 5 October 2026 against the branch head recorded in
 `docs/SESSION_CHECKPOINT.md`. **Nothing here has been pushed, deployed or
 applied to any live database by the author.** Every step below is for the owner.
 
+## 0. Controlled release plan (22 October 2026) — supersedes §2 and §3 where they differ
+
+**Correction.** An earlier summary said to "set the live Stripe keys". **That is wrong for this
+build.** `paymentsConfig` (`src/lib/payments/config.ts`) returns *not ready* for any `sk_live_…` /
+`rk_live_…` key whatever else is set, and refuses anything that is not `sk_test_`/`rk_test_`
+(and a webhook secret that is not `whsec_…`). Live collection needs a **reviewed code change** that
+removes that refusal and its tests; no variable can turn it on. Nothing below does that.
+
+The release is three separate stages. Do not merge them.
+
+### Stage A — deploy with payment collection disabled
+
+- **Migrations outstanding on the pilot: two**, `0014_document_returned_for_correction` and
+  `0015_payments_and_billing_automation` (journal: 16 migrations, newest `0015`, `when`
+  1791100000000). `npm run db:status` before: 16 on disk, 14 applied, `0014…` and `0015…` NOT
+  APPLIED, "2 migration(s) outstanding"; after `npm run db:migrate`: 16 applied, "Up to date".
+  (§2's "one migration" and §3's "15 on disk / 1 outstanding" are out of date.)
+- **Order:** review range → run the gates → `db:status` (read-only) → optional Neon branch rehearsal
+  → `npm run db:migrate` → `db:status` → push → smoke check. Migrate **before** the push: the new
+  build names the new tables and columns; the old build ignores them.
+- **Payments stay off by simply not setting anything.** `BSCJ_PAYMENTS_ENABLED` unset (or not `1`)
+  means: no pay link anywhere, `/pay/<anything>` says online payment is not available, Checkout
+  cannot start, invoice emails and PDFs are unchanged (paid "by the printed details"), and
+  `/api/webhooks/stripe` answers `503`. **Do not create a Stripe webhook destination for the pilot.**
+- **Defaults after migration:** `0015` adds five tables and one nullable column (`invoice.paid_via`)
+  and rewrites nothing. Automatic invoicing is **off** for every category and has no terms until set
+  in Admin → Billing; no reminder is scheduled; nothing is pre-filled. Do not switch automation on
+  during this stage.
+- **Variables for this stage:** none new. Leave `BSCJ_PAYMENTS_ENABLED`, `STRIPE_SECRET_KEY`,
+  `STRIPE_WEBHOOK_SECRET`, `BSCJ_PAYMENT_LINK_SECRET` unset. `BSCJ_STUB_PROVIDERS` and
+  `BSCJ_STRIPE_TEST_ACCEPTANCE` are disposable-session switches and must never be set on the pilot.
+- **Extra smoke checks (read-only, in addition to §4):** `/admin/billing` renders and shows online
+  payment as not configured; a made-up `/pay/x` shows the generic unavailable message and no form;
+  `/api/webhooks/stripe` answers `503` to a bare POST; the invoice list and an existing invoice PDF
+  are unchanged. Do not issue, email or mark anything.
+- **Rollback limits.** Application first (redeploy the previous build; it ignores the new tables and
+  columns). `drizzle/down/0015_…down.sql` drops all five tables and `paid_via` and **discards every
+  payment attempt, recorded payment, stored provider event and hold** — harmless while payments have
+  never been on, destructive afterwards (a card payment is recorded *only* there; the money itself
+  stays in Stripe). `drizzle/down/0014_…down.sql` discards which documents were returned and why.
+  Reverse in the order 0015 then 0014, application first. Prefer a Neon branch/point-in-time restore
+  to hand-run down files once real data exists.
+
+### Stage B — isolated real-email acceptance (controlled recipients; still no live money)
+
+A **separate** deployment with its own **empty** database (not a branch of the pilot), no Google
+Calendar credentials, Resend on a test/sandbox sender, and every customer record an address the owner
+controls (`docs/PAYMENTS_SETUP.md` Plan B). It may use a **test** Stripe key and a webhook destination
+created for *that* deployment's URL, with `BSCJ_PAYMENTS_ENABLED=1`, `STRIPE_SECRET_KEY` (test),
+`STRIPE_WEBHOOK_SECRET`, `BSCJ_PAYMENT_LINK_SECRET`, `BSCJ_APP_ORIGIN`, `CRON_SECRET` and the document
+store. It proves: invoice email with pay link arriving, BSCJ receipt arriving, reminders, and the
+absence of a Stripe receipt (Stripe Dashboard → customer email settings; owner check). It does not
+make the pilot payable and says nothing about live Stripe.
+
+**Unresolved observation — "Invalid Server Actions request" on the pay button.** Seen once in the
+sandbox pass as a full-page `500` (raw `_error` JSON, blank title) after pressing *Pay by card*.
+Bounded reproduction on 22 Oct (Next dev server, `127.0.0.1:3210`): a *fresh* page then a normal
+click works (repeated); a page loaded before a dev recompile also works; but a **native (non-JavaScript)
+form POST** to the page — which is what a tap before hydration, or a browser without JavaScript,
+produces — reproduces the identical page and message every time. Giving `useActionState` a `permalink`
+did not change it (reverted). So the original was most likely a click before the page's JavaScript was
+ready. **Not established:** whether the *production* build behaves the same, and no fix is made.
+Post-deployment check (Stage B, isolated deployment only — never the pilot): on a fictional invoice's
+pay page, submit the form without JavaScript (or throttle the network and tap immediately) and record
+what a payer sees; if it is a raw error page, raise it as a defect before any live activation.
+
+### Stage C — live Stripe activation: separate, explicit, later
+
+Only on the owner's written go-ahead, after `docs/PAYMENTS_SETUP.md` §7: incorporated company details
+on *Business details*; VAT status, bank details/payment terms and invoice wording supplied by BSCJ
+(none is assumed here); Stripe business verification completed by the company; separate live key,
+live webhook destination and live signing secret; a **reviewed commit** removing the live-key refusal;
+then one small real payment, refunded and reconciled by hand. **None of that is started or implied by
+this release.**
+
 ## 1. What to review, and against what
 
 The branch tracks `origin/v2-compliance-platform`. **Derive the range from the

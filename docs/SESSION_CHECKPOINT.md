@@ -478,3 +478,23 @@ added. No application code changed.
 sandbox configuration has Card, Apple Pay, Klarna and Revolut Pay on. Delayed methods are
 handled safely in code (`payment_status !== "paid"` is not money; only `async_payment_succeeded`
 or the sweep applies it). No account setting or product was changed.
+
+
+---
+
+# Controlled-release preparation (22 October 2026, after `d44aa09`)
+
+- **Handover corrected** (`docs/RELEASE_HANDOVER.md` §0): live keys are refused in code and no
+  variable enables them; two migrations (0014, 0015) are outstanding; Stage A deploys with payments
+  disabled (nothing set), Stage B is isolated real-email acceptance, Stage C is later, explicit live
+  activation with a reviewed code change. Incorporation, Stripe verification, VAT status, bank details
+  and invoice wording are *not* assumed confirmed.
+- **Card-only implemented locally** (`src/lib/payments/stripe-client.ts`): Stripe's current API
+  *refuses* `payment_method_types` on Checkout Session creation, so the session sends
+  `excluded_payment_method_types` (every non-card type). Verified through the app's own real call in
+  the sandbox: before `card, klarna, link, revolut_pay, amazon_pay`; after `card, link`; hosted page
+  Card + Apple Pay. Link remains (not excludable per session). Unit tests added. No Dashboard change.
+- **"Invalid Server Actions request"**: reproduced with a native non-JavaScript form POST (dev server);
+  not with fresh or recompile-stale pages; `permalink` did not fix it (reverted). Production behaviour
+  unknown; post-deployment check recorded in the handover.
+- Evidence left: BSCJ-001003 has an open Checkout session from the card-only check (will lapse).

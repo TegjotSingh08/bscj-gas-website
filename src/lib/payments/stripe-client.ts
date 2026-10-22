@@ -120,12 +120,66 @@ export type CreateCheckoutInput = {
 };
 
 /**
- * A hosted Checkout Session for one invoice's outstanding amount.
+ * Every payment-method type Stripe's API accepted in `excluded_payment_method_types`
+ * on 22 October 2026, **except `card`**. Checkout is therefore card-only.
  *
- * Wallets (Apple Pay, Google Pay) need nothing here: on a hosted Checkout page
- * Stripe offers them automatically when they are enabled in the Dashboard's
- * payment-method settings and the device supports them. `payment_method_types`
- * is deliberately **not** set, so that Dashboard setting decides.
+ * Why an exclusion list: the obvious `payment_method_types: ["card"]` is *refused*
+ * by the current API ("no longer supported when creating a Checkout Session"), and
+ * `excluded_payment_method_types` is the per-session control that remains. It is a
+ * blocklist, so a method Stripe adds later is not covered until it is added here —
+ * the Dashboard's payment-method settings stay the second layer
+ * (`docs/PAYMENTS_SETUP.md`). Apple Pay and Google Pay are card payments and are not
+ * affected. Stripe Link is *not* a member of this enumeration and cannot be excluded
+ * per session; it is controlled only in the Dashboard.
+ *
+ * Adding a method later is a reviewed change to this list.
+ */
+export const EXCLUDED_PAYMENT_METHOD_TYPES: readonly string[] = [
+  "acss_debit", "affirm", "afterpay_clearpay", "alipay", "au_becs_debit", "bacs_debit",
+  "bancontact", "blik", "boleto", "cashapp", "crypto", "customer_balance", "eps", "fpx",
+  "giropay", "grabpay", "ideal", "klarna", "konbini", "mb_way", "multibanco", "oxxo", "p24",
+  "pay_by_bank", "paynow", "paypal", "payto", "pix", "promptpay", "sepa_debit", "sofort",
+  "swish", "upi", "us_bank_account", "wechat_pay", "wero", "revolut_pay", "mobilepay", "zip",
+  "amazon_pay", "alma", "twint", "kr_card", "naver_pay", "kakao_pay", "payco",
+  "nz_bank_account", "samsung_pay", "billie", "bizum", "paypay", "satispay", "scalapay",
+  "sequra", "sunbit",
+];
+
+/** The request body for one invoice's Checkout Session. Exported so it can be tested. */
+export function checkoutSessionParams(input: CreateCheckoutInput): Record<string, unknown> {
+  const metadata = {
+    invoice_id: input.invoiceId,
+    invoice_number: input.invoiceNumber,
+    attempt_id: input.attemptId,
+  };
+  return {
+    mode: "payment",
+    client_reference_id: input.invoiceId,
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: input.currency,
+          unit_amount: input.amountPence,
+          product_data: { name: `Invoice ${input.invoiceNumber}` },
+        },
+      },
+    ],
+    excluded_payment_method_types: [...EXCLUDED_PAYMENT_METHOD_TYPES],
+    success_url: input.successUrl,
+    cancel_url: input.cancelUrl,
+    expires_at: input.expiresAt,
+    metadata,
+    payment_intent_data: { metadata },
+  };
+}
+
+/**
+ * A hosted Checkout Session for one invoice's outstanding amount, card only.
+ *
+ * Wallets (Apple Pay, Google Pay) need nothing here: they are card payments and
+ * Stripe offers them on the hosted page when the Dashboard enables them and the
+ * device supports them.
  *
  * No `customer_email` and no `receipt_email`: BSCJ sends the receipt (one owner
  * for it), and nothing about the payer is sent to Stripe that Stripe does not
@@ -135,34 +189,11 @@ export type CreateCheckoutInput = {
 export async function createCheckoutSession(
   input: CreateCheckoutInput,
 ): Promise<CheckoutSessionObject> {
-  const metadata = {
-    invoice_id: input.invoiceId,
-    invoice_number: input.invoiceNumber,
-    attempt_id: input.attemptId,
-  };
   return call<CheckoutSessionObject>(
     input.secretKey,
     "POST",
     "/checkout/sessions",
-    {
-      mode: "payment",
-      client_reference_id: input.invoiceId,
-      line_items: [
-        {
-          quantity: 1,
-          price_data: {
-            currency: input.currency,
-            unit_amount: input.amountPence,
-            product_data: { name: `Invoice ${input.invoiceNumber}` },
-          },
-        },
-      ],
-      success_url: input.successUrl,
-      cancel_url: input.cancelUrl,
-      expires_at: input.expiresAt,
-      metadata,
-      payment_intent_data: { metadata },
-    },
+    checkoutSessionParams(input),
     input.idempotencyKey,
   );
 }
