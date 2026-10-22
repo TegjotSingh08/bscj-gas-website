@@ -394,3 +394,35 @@ Stripe test account; supplies `sk_test_…` and the `stripe listen` `whsec_…` 
 terminal (never chat); installs the Stripe CLI; then walks `FUNCTIONAL_ACCEPTANCE.md`
 §C S1–S10. Email-arrival evidence additionally needs Plan B. Nothing Stripe-connected
 has been run. Pilot untouched; nothing pushed/migrated/sent.
+
+
+---
+
+# Real Stripe sandbox acceptance — progress log (22 October 2026)
+
+Environment: owner-started isolated app on `127.0.0.1:3210` (`BSCJ_STRIPE_TEST_ACCEPTANCE=1`,
+disposable Postgres, no email/calendar), Stripe account *BSCJ Solutions Ltd sandbox*
+(`acct_1UQVRzHs00eddlWa`). **The Stripe CLI's OAuth session had expired (401), so the
+`stripe listen` forwarder was down for this session; webhook-dependent cases are
+BLOCKED until the owner re-approves the CLI login.** The app itself talks to Stripe with
+its own test key, so Checkout and recovery polling ran for real.
+
+Fictional invoices (all £45.00, payer Ada Fixture): A `BSCJ-001000` (59c81343…), B
+`BSCJ-001001` (bca0fa10-9fb6-4fbf-8088-92bf66833150), C `BSCJ-001002`
+(7ad278c4-8c2b-4ee1-ac2f-5d4810f26536), D `BSCJ-001003`
+(47d94886-1d54-436f-af45-4084340a6f54). B–D were created by **automatic invoicing**
+(agency category switched on at 01:11 BST) when the fixture engineer marked jobs
+`BSCJ-ACC0B/C/D` done through the UI.
+
+Done against the REAL sandbox: **S1** (pay link shows only number and amount), **S2**
+(real hosted page, "Sandbox", `Invoice BSCJ-001000`, £45.00, Apple Pay button present in
+this browser), **S5 partial** (decline card shows "declined", same session retried),
+**S3 negative half** (after a real successful `4242…` payment the return page said
+"confirming… this page does not confirm it" and the database still had 0 payments), and
+**recovery**: with no webhook delivered, the sweep polled Stripe, applied the paid
+session exactly once (`poll:cs_test_…`), settled A as `paid_via=stripe`, one receipt queued.
+**S10** passes with a synthetic live-shaped value (app refuses; harness refuses).
+
+Still to do once the listener runs: S3 positive (verified webhook on B), S4/S6 duplicate
+events, S5 via webhook (`payment_intent.payment_failed`), S7/S8 refund then resume, S9
+expiry (explicit and natural).
