@@ -35,10 +35,12 @@ The release is three separate stages. Do not merge them.
 - **Variables for this stage:** none new. Leave `BSCJ_PAYMENTS_ENABLED`, `STRIPE_SECRET_KEY`,
   `STRIPE_WEBHOOK_SECRET`, `STRIPE_PAYMENT_METHOD_CONFIGURATION`, `BSCJ_PAYMENT_LINK_SECRET` unset. `BSCJ_STUB_PROVIDERS` and
   `BSCJ_STRIPE_TEST_ACCEPTANCE` are disposable-session switches and must never be set on the pilot.
-- **Extra smoke checks (read-only, in addition to §4):** `/admin/billing` renders and shows online
-  payment as not configured; a made-up `/pay/x` shows the generic unavailable message and no form;
-  `/api/webhooks/stripe` answers `503` to a bare POST; the invoice list and an existing invoice PDF
-  are unchanged. Do not issue, email or mark anything.
+- **Extra smoke checks (read-only, in addition to §4):** a bare `POST` to `/api/webhooks/stripe` answers
+  **`503`** with the new build and payments off (the *old* build answers `404` — this is what proves the
+  new build is live); `/pay/<anything>` answers `404` both before and after (payments off, no token can
+  verify), so it proves nothing about the build; signed in as an administrator, `/admin/billing` renders
+  and says online payment is not configured, with automatic invoicing off for both categories. The invoice
+  list and the one existing draft are unchanged. Do not issue, email or mark anything.
 - **Rollback: prefer forward recovery.** The previous build ignores the new tables and columns, so
   the safe first move is always to **redeploy the previous application and leave the schema as it is**,
   then fix forward. Do not hand-run a down file as a routine step.
