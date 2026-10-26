@@ -2070,6 +2070,8 @@ let currentSubmissionKey = null;
  * work safely on the server rather than only on the screen.
  */
 async function connectedSubmit(){
+  /* The embedded renderer draws; it never files. Only the phone editor's own flow submits. */
+  if(EMBED) return;
   if(CONNECTED.submitting) return;
 
   const submitBtn = qs('btnSubmit');
@@ -2497,6 +2499,7 @@ async function openSignaturePad(role){
 
 /** Sends a mark, or a `null` to take one away. Returns true if it landed. */
 async function putSignature(role, image){
+  if(EMBED) return false;
   try{
     const response = await fetch(jobUrl('/signature'), {
       method:'PUT',

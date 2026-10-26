@@ -322,7 +322,12 @@ export function CertificateEditor({
       return;
     }
     try {
+      const revisionBefore = draft.currentRevision();
       const drawn = await drawCertificate(jobId);
+      if (drawn.revision !== revisionBefore || !draft.isClean()) {
+        setPreview({ image: null, loading: false, error: "The record changed while the preview was being drawn, so it may not match. Close this and open the preview again." });
+        return;
+      }
       setPreview({ image: drawn.preview, loading: false, error: drawn.preview ? null : "The preview could not be drawn." });
     } catch (error) {
       setPreview({ image: null, loading: false, error: error instanceof Error ? error.message : "The preview could not be drawn." });

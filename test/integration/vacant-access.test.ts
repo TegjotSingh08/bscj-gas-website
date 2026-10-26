@@ -18,7 +18,7 @@ import { seed, type Fixture } from "../support/fixtures";
 
 const { setDbForTesting } = await import("../../src/lib/db/client");
 const { createAgentJob } = await import("../../src/lib/jobs/create-agent-job");
-const { declareOccupancy, getJobAccess, updateJobAccess, confirmCollection, recordKeys } = await import(
+const { declareOccupancy, getJobAccess, updateJobAccess, updateJobAccessForAgency, confirmCollection, recordKeys } = await import(
   "../../src/lib/access/service"
 );
 
@@ -394,5 +394,156 @@ describe("occupancy declarations never rewrite history", () => {
   test("an agency cannot book access against another agency's property", async () => {
     const property = await newProperty();
     assert.equal((await book(property, SAFE, fx.otherOrganisationId)).status, "not_found");
+  });
+});
+
+describe("the agency corrects its own access details", () => {
+  const agencyEdit = (jobId: string, access: Record<string, unknown>, organisationId = fx.organisationId) =>
+    updateJobAccessForAgency({
+      organisationId,
+      actorUserId: fx.agentUserId,
+      actorEmail: "agent@fixture.example.invalid",
+      jobId,
+      access: access as never,
+    });
+
+  async function safeJob() {
+    const property = await newProperty();
+    const result = await book(property, SAFE);
+    assert.equal(result.status, "created");
+    if (result.status !== "created") throw new Error("not created");
+    await q(`update job set assigned_engineer_id = $1 where id = $2`, [fx.engineerUserId, result.jobId]);
+    return result.jobId;
+  }
+
+  test("a key safe is corrected without retyping the code: blank keeps the stored location and code", async () => {
+    const jobId = await safeJob();
+    const result = await agencyEdit(jobId, { occupancy: "vacant", method: "key_safe", safeInstructions: "Alarm panel inside the door", accessHours: "Weekdays 9-4" });
+    assert.equal(result.status, "ok");
+
+    const office = await getJobAccess(jobId, { kind: "office" });
+    assert.equal(office?.secret?.code, "48213");
+    assert.equal(office?.secret?.location, "Grey box by the meter");
+    assert.equal(office?.secret?.instructions, "Alarm panel inside the door");
+    assert.equal(office?.accessHours, "Weekdays 9-4");
+    const agency = await getJobAccess(jobId, { kind: "agency", organisationId: fx.organisationId });
+    assert.equal(agency?.secret, null, "the agency is still never shown the code");
+    assert.equal((await getJobAccess(jobId, { kind: "engineer", userId: fx.engineerUserId }))?.secret?.code, "48213");
+  });
+
+  test("retyping both replaces them; typing only one is refused and changes nothing", async () => {
+    const jobId = await safeJob();
+    assert.equal((await agencyEdit(jobId, { occupancy: "vacant", method: "key_safe", safeLocation: "Side gate", safeCode: "9999" })).status, "ok");
+    assert.equal((await getJobAccess(jobId, { kind: "office" }))?.secret?.code, "9999");
+
+    const half = await agencyEdit(jobId, { occupancy: "vacant", method: "key_safe", safeLocation: "Front wall" });
+    assert.equal(half.status, "invalid");
+    assert.equal((await getJobAccess(jobId, { kind: "office" }))?.secret?.location, "Side gate");
+  });
+
+  test("another agency's job is not found; the job is untouched", async () => {
+    const jobId = await safeJob();
+    const result = await agencyEdit(jobId, { occupancy: "vacant", method: "arrange_with_person", contactName: "X", contactPhone: "07700900000" }, fx.otherOrganisationId);
+    assert.equal(result.status, "not_found");
+    assert.equal((await getJobAccess(jobId, { kind: "office" }))?.method, "key_safe");
+  });
+
+  test("once the visit has started the agency cannot change access", async () => {
+    const jobId = await safeJob();
+    await q(`update job set lifecycle_status = 'in_progress' where id = $1`, [jobId]);
+    const result = await agencyEdit(jobId, { occupancy: "vacant", method: "key_safe", accessHours: "Anytime" });
+    assert.equal(result.status, "refused");
+  });
+
+  test("an unreadable stored secret cannot be carried forward: the agency is asked to enter it again", async () => {
+    const jobId = await safeJob();
+    const original = process.env.AUTH_SECRET;
+    process.env.AUTH_SECRET = "a-completely-different-long-secret-value-0000";
+    try {
+      const result = await agencyEdit(jobId, { occupancy: "vacant", method: "key_safe" });
+      assert.equal(result.status, "invalid");
+    } finally {
+      process.env.AUTH_SECRET = original;
+    }
+    assert.equal((await getJobAccess(jobId, { kind: "office" }))?.secret?.code, "48213", "nothing was overwritten");
+  });
+
+  test("changing where or when keys are collected drops a confirmation; changing only the return note keeps it", async () => {
+    const from = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const to = new Date(Date.now() + 3 * 86_400_000 + 3 * 3_600_000).toISOString();
+    const base = {
+      occupancy: "vacant",
+      method: "collect_keys",
+      collectionAddress: "Northgate Lettings, 1 High Street",
+      contactPhone: "01902 000000",
+      returnInstructions: "Back to the front desk",
+      collectionWindowStart: from,
+      collectionWindowEnd: to,
+    };
+    const property = await newProperty();
+    const created = await book(property, base);
+    assert.equal(created.status, "created");
+    if (created.status !== "created") return;
+    assert.equal((await confirmCollection({ session: admin(), jobId: created.jobId, note: "Agreed" })).status, "ok");
+    assert.equal((await getJobAccess(created.jobId, { kind: "office" }))?.collectionState, "confirmed");
+
+    assert.equal((await agencyEdit(created.jobId, { ...base, returnInstructions: "Post through the letterbox" })).status, "ok");
+    assert.equal((await getJobAccess(created.jobId, { kind: "office" }))?.collectionState, "confirmed", "a return note is not the collection");
+
+    assert.equal((await agencyEdit(created.jobId, { ...base, collectionAddress: "A different office, 9 Low Road" })).status, "ok");
+    const after = await getJobAccess(created.jobId, { kind: "office" });
+    assert.equal(after?.collectionState, "requested");
+    assert.equal(after?.collectionConfirmedAt, null);
+  });
+});
+
+describe("with no usable secret configured, nothing is stored in clear and nothing is lost", () => {
+  test("a key-safe booking is refused outright and writes no job", async () => {
+    const auth = process.env.AUTH_SECRET;
+    const key = process.env.ACCESS_SECRET_KEY;
+    delete process.env.AUTH_SECRET;
+    delete process.env.ACCESS_SECRET_KEY;
+    try {
+      const property = await newProperty();
+      const before = await q<{ n: string }>(`select count(*)::text as n from job`);
+      const result = await book(property, SAFE);
+      assert.equal(result.status, "secrets_unavailable");
+      assert.deepEqual(await q<{ n: string }>(`select count(*)::text as n from job`), before);
+      assert.deepEqual(await q(`select 1 from job_access`), []);
+    } finally {
+      process.env.AUTH_SECRET = auth;
+      if (key !== undefined) process.env.ACCESS_SECRET_KEY = key;
+    }
+  });
+
+  test("other methods still work without it, and a short secret counts as missing", async () => {
+    const auth = process.env.AUTH_SECRET;
+    process.env.AUTH_SECRET = "short";
+    try {
+      const property = await newProperty();
+      assert.equal((await book(property, SAFE)).status, "secrets_unavailable");
+      const person = await book(await newProperty(), { occupancy: "vacant", method: "arrange_with_person", contactName: "Sam", contactPhone: "07700900123" });
+      assert.equal(person.status, "created");
+    } finally {
+      process.env.AUTH_SECRET = auth;
+    }
+  });
+
+  test("an update that cannot be sealed is refused and the stored arrangement is unchanged", async () => {
+    const property = await newProperty();
+    const created = await book(property, SAFE);
+    assert.equal(created.status, "created");
+    if (created.status !== "created") return;
+    const before = (await q<{ secret_ciphertext: string }>(`select secret_ciphertext from job_access where job_id = $1`, [created.jobId]))[0].secret_ciphertext;
+    const auth = process.env.AUTH_SECRET;
+    delete process.env.AUTH_SECRET;
+    try {
+      const result = await updateJobAccess({ session: admin(), jobId: created.jobId, access: { ...SAFE, safeCode: "11111" } as never });
+      assert.notEqual(result.status, "ok");
+    } finally {
+      process.env.AUTH_SECRET = auth;
+    }
+    const after = (await q<{ secret_ciphertext: string }>(`select secret_ciphertext from job_access where job_id = $1`, [created.jobId]))[0].secret_ciphertext;
+    assert.equal(after, before);
   });
 });

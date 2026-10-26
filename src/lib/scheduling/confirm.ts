@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
-import { activities, jobs, outboundEmails, properties } from "@/lib/db/schema";
+import { activities, jobAccess, jobs, outboundEmails, properties } from "@/lib/db/schema";
+import { calendarAccessLine } from "@/lib/access/calendar-line";
 import { canTransition, type JobLifecycleStatus } from "@/lib/jobs/lifecycle";
 import { bookingConfigFor } from "@/lib/booking/config";
 import { productFor, isProductId } from "@/lib/booking/products";
@@ -728,6 +729,12 @@ export async function syncJobToCalendar(jobId: string): Promise<SyncOutcome> {
     return "synced";
   }
 
+  const [arrangement] = await db
+    .select({ id: jobAccess.id })
+    .from(jobAccess)
+    .where(eq(jobAccess.jobId, job.id))
+    .limit(1);
+
   const product = productFor(job.productId);
   const address = [property.houseOrName, property.street, property.town]
     .filter(Boolean)
@@ -750,7 +757,7 @@ export async function syncJobToCalendar(jobId: string): Promise<SyncOutcome> {
       `Service: ${product.name}`,
       `Reference: ${job.reference}`,
       `Property: ${address}, ${property.postcode}`,
-      `Access notes: ${property.accessNotes ?? "none given"}`,
+      calendarAccessLine(property.accessNotes, Boolean(arrangement)),
       "",
       "Booked by the tenant through the BSCJ portal.",
     ].join("\n"),

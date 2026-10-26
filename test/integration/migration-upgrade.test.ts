@@ -1235,3 +1235,45 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 17 (0014, 0015 
     );
   });
 });
+
+describe("upgrading the pilot as it now stands: 16 applied (through 0015) to 17", () => {
+  test("only 0016 is applied; existing rows are untouched and read as 'unconfirmed'; an old-style insert still works", async () => {
+    await emptyTheDatabase();
+    await migrate(conn.db as never, { migrationsFolder: stageFolder({ upTo: 16 }) });
+    assert.equal((await applied()).length, 16);
+    assert.deepEqual(await shape(), { tables: 31, enums: 22 + 0 + 0 }, "baseline shape before 0016 (24 enums less its two)");
+
+    const { seed } = await import("../support/fixtures");
+    const fixture = await seed(conn);
+    const jobsBefore = JSON.stringify(await conn.client.query(`select id, lifecycle_status, scheduling_method from job order by id`).then((r) => r.rows));
+
+    const before = await applied();
+    const output = runOwnerMigrateCommand();
+    assert.match(output, new RegExp(`Journal\\s+: ${ALL_COUNT} migrations, ordered, newest ${NEWEST.tag}`));
+    const after = await applied();
+    assert.equal(after.length, 17, "exactly one migration was applied");
+    for (const [index, row] of before.entries()) assert.equal(after[index].hash, row.hash);
+    assert.equal(after[16].hash, hashOf("0016_vacant_property_access"));
+
+    const jobsAfter = JSON.stringify(await conn.client.query(`select id, lifecycle_status, scheduling_method from job order by id`).then((r) => r.rows));
+    assert.equal(jobsAfter, jobsBefore, "no job row changed");
+    const props = await conn.client.query(`select distinct occupancy_status::text as s from property`);
+    assert.deepEqual(props.rows, [{ s: "unconfirmed" }]);
+    assert.equal((await conn.client.query(`select count(*)::int as n from job_access`)).rows[0].n, 0);
+
+    // The previous build never names the new column or table: its insert is unchanged and still valid.
+    await conn.client.query(
+      `insert into property (agent_organisation_id, customer_id, house_or_name, street, postcode)
+       values ($1, $2, '99', 'Old Build Street', 'WV1 1AA')`,
+      [fixture.organisationId, fixture.landlordId],
+    );
+    // And a job in every pre-existing status still reads back.
+    const statuses = await conn.client.query(
+      `select unnest(enum_range(null::job_lifecycle_status))::text as s`,
+    );
+    assert.ok(statuses.rows.some((r) => r.s === "awaiting_scheduling"));
+    for (const old of ["draft", "scheduled", "in_progress", "completed", "cancelled"]) {
+      assert.ok(statuses.rows.some((r) => r.s === old), `${old} still exists`);
+    }
+  });
+});

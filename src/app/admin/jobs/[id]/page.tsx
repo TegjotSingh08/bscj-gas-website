@@ -50,7 +50,7 @@ import { InvoiceStatusPill } from "../../invoices/StatusPill";
 import { AdminNav } from "../../AdminNav";
 import { AppointmentControls } from "../AppointmentControls";
 import { AccessCard } from "@/components/access/AccessCard";
-import { toLondonLocalInput } from "@/lib/access/form";
+import { accessInitialFromView, toLondonLocalInput } from "@/lib/access/form";
 import { getJobAccess } from "@/lib/access/service";
 import { ConfirmCollection, KeysButtons, SetAccess } from "../AccessControls";
 import { loadOfficeFacts } from "@/lib/scheduling/office";
@@ -396,6 +396,7 @@ export default async function AdminJobPage({
                   waitingOnTenant={job.lifecycleStatus === "tenant_outreach" || job.lifecycleStatus === "awaiting_tenant"}
                   hasAccess={Boolean(access)}
                   occupancy={access?.occupancy ?? "unconfirmed"}
+                  existing={accessInitialFromView(access)}
                 />
               )}
             </section>

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 
 import { AccessSection, type AccessChoice } from "@/components/access/AccessSection";
+import type { AccessInitial } from "@/lib/access/form";
 import type { Occupancy } from "@/lib/access/model";
 import {
   confirmCollectionAction,
@@ -101,14 +102,16 @@ export function SetAccess({
   waitingOnTenant,
   hasAccess,
   occupancy,
+  existing,
 }: {
   jobId: string;
   waitingOnTenant: boolean;
   hasAccess: boolean;
   occupancy: Occupancy;
+  existing?: { choice: AccessChoice; initial: AccessInitial } | null;
 }) {
   const [open, setOpen] = useState(false);
-  const [choice, setChoice] = useState<AccessChoice>("");
+  const [choice, setChoice] = useState<AccessChoice>(existing?.choice ?? "");
   const [state, action, pending] = useActionState<AccessState, FormData>(updateJobAccessAction, {});
 
   if (!open) {
@@ -121,7 +124,7 @@ export function SetAccess({
   return (
     <form action={action} className="mt-3">
       <input type="hidden" name="jobId" value={jobId} />
-      <AccessSection choice={choice} onChoice={setChoice} tenant={null} declaredOccupancy={occupancy} errors={state.errors} />
+      <AccessSection choice={choice} onChoice={setChoice} tenant={null} declaredOccupancy={occupancy} errors={state.errors} initial={existing?.initial} />
       {(waitingOnTenant || state.needsConfirmation) && (
         <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3 rounded-xl bg-flame-400/10 p-4 text-sm text-navy-900">
           <input type="checkbox" name="confirmSkipTenant" value="yes" className="mt-1" />

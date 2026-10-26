@@ -9,6 +9,8 @@ import { productFor } from "@/lib/booking/products";
 import { fetchRecordedException } from "@/lib/notifications/outbox";
 import { LateBookingNotice } from "@/components/jobs/LateBookingNotice";
 import { AccessCard } from "@/components/access/AccessCard";
+import { accessInitialFromView } from "@/lib/access/form";
+import { ChangeAccess } from "./ChangeAccess";
 import { getJobAccess } from "@/lib/access/service";
 import { PortalNav } from "../../PortalNav";
 import { ReassignTenant } from "./ReassignTenant";
@@ -185,6 +187,16 @@ export default async function AgencyJobPage({
         )}
 
         {access && <AccessCard access={access} viewer="agency" />}
+        {access &&
+          !["in_progress", "remedial_required", "completed", "cancelled"].includes(job.lifecycleStatus) &&
+          accessInitialFromView(access) && (
+            <ChangeAccess
+              jobId={job.id}
+              occupancy={access.occupancy}
+              existing={accessInitialFromView(access)!}
+              waitingOnTenant={job.lifecycleStatus === "tenant_outreach" || job.lifecycleStatus === "awaiting_tenant"}
+            />
+          )}
 
         <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Work requested</h2>

@@ -1,5 +1,6 @@
 import { getPartsInZone, zonedTimeToUtc } from "@/lib/booking/time";
-import type { AccessInput } from "./model";
+import type { AccessInput, AccessMethod, Occupancy } from "./model";
+import type { JobAccessView } from "./service";
 
 /**
  * Reads the access section of a form into the shape `validateAccess` checks.
@@ -64,4 +65,46 @@ export function toLondonLocalInput(instant: Date | null): string | null {
   const p = getPartsInZone(instant, TZ);
   const two = (n: number) => String(n).padStart(2, "0");
   return `${p.year}-${two(p.month)}-${two(p.day)}T${two(p.hour)}:${two(p.minute)}`;
+}
+
+export type AccessInitial = {
+  occupancy: Occupancy;
+  occupierEntryConfirmed: boolean;
+  /** Field values keyed by the form's input names. Never the key-safe location or code. */
+  values: Record<string, string>;
+  /** A key safe is stored: leaving its location and code blank keeps them. */
+  hasStoredSecret: boolean;
+};
+
+/**
+ * What an existing arrangement pre-fills when it is corrected, so a change to one
+ * detail is not a re-entry of all of them. The key-safe location, code and
+ * instructions are deliberately absent: an agency is never sent them back, and
+ * blank means "keep what is stored" (the service enforces that, not this form).
+ */
+export function accessInitialFromView(view: JobAccessView | null): { choice: AccessMethod; initial: AccessInitial } | null {
+  if (!view) return null;
+  const values: Record<string, string> = {};
+  const put = (name: string, value: string | null | undefined) => {
+    if (value) values[name] = value;
+  };
+  put("contactName", view.contactName);
+  put("contactPhone", view.contactPhone);
+  put("collectionAddress", view.collectionAddress);
+  put("keyReference", view.keyReference);
+  put("collectionHours", view.collectionHours);
+  put("collectionFrom", toLondonLocalInput(view.collectionWindowStart));
+  put("collectionTo", toLondonLocalInput(view.collectionWindowEnd));
+  put("returnInstructions", view.returnInstructions);
+  put("accessHours", view.accessHours);
+  put("accessNotes", view.notes);
+  return {
+    choice: view.method,
+    initial: {
+      occupancy: view.occupancy,
+      occupierEntryConfirmed: view.occupierEntryConfirmed,
+      values,
+      hasStoredSecret: view.hasSecret,
+    },
+  };
 }

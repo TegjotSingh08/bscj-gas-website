@@ -6,6 +6,42 @@ Branch `v2-compliance-platform`. Nothing pushed or deployed. Read
 `docs/READINESS_MATRIX.md` for the implemented / demonstrated / live / owner
 split, and `docs/DEMO_SCRIPT.md` for the steps.
 
+## 26 October 2026 — pre-release review of vacant access and the phone editor
+
+State: branch `v2-compliance-platform`, nothing pushed or deployed; deployed pilot `f3d7c74`, migration `0016` unapplied. Release proposal: `docs/RELEASE_HANDOVER.md` §0a.
+
+**Certificate completeness (unchanged by the editor).** The server refuses a submission only when it lacks: certificate number,
+engineer name, property address, inspection date, issued-by print name, at least one appliance row, any of the six safety outcomes, or
+the issued-by signature (`describeIncompleteDraft`, present since `50c1dd1`, long before the editor; the editor's only change to that
+file is exporting a label table, and a 192-case test shows the editor's blocking list equals the server's). In the demonstration the first
+submission left blank, and the server permits: boiler **Appliance Inspected** and **Flue Performance test**, both appliances' low-combustion
+readings and the hob's combustion readings, boiler warning-notice and next-inspection date, landlord address/postcode and received-by name
+and signature, plus business details not yet configured. Nothing was converted to N/A or Yes; the PDF printed them blank (the generator's old
+per-row "Yes" defaults are not used by the editor or the renderer). The hob's flue answers are N/A only because the engineer tapped "No flue".
+**Decisions for the engineer/owner, not for code:** whether Inspected, Flue performance, Safety device, Ventilation, Serviced and Safe-to-use
+must be answered (or explicitly N/A) before an appliance row can be *submitted*; and whether the office needs a "left blank on the record" notice
+for unanswered appliance checks as it has for the landlord address. Submission to the office is not release: the office reads the PDF and
+releases, or returns it; the checks above are the office's reading list, not a gate.
+
+**Access secrets.** Key-safe details are sealed with AES-256-GCM using a key derived from `ACCESS_SECRET_KEY`, else `AUTH_SECRET` (needs 16+
+characters). Missing/short: key-safe refused, nothing stored, other methods unaffected (tests). Changed: stored details report unreadable and
+are asked for again; never guessed; an agency edit with blank code cannot carry forward an unreadable one. Only `service.ts`, `secret.ts`,
+the schema and agent-job creation may name the sealed column or the sealer (a unit test enforces it), and no email, notification or calendar
+module reads `job_access`. **Fixed:** the calendar event for a job with an access arrangement no longer copies the property's free-text
+"access notes" (a code typed there would have synced to phones); the engineer reads them in the job. The public booking form's free-text note
+is a different, customer-written field and is unchanged.
+
+**Fixed: agencies could not correct their own access details.** Only the office could. New agency-scoped change (own jobs only, 404 otherwise,
+refused once the visit has started or while keys are out), pre-filled from what was submitted; blank key-safe location and code keep the stored
+ones (the agency is still never sent them back); changing collection address, hours or window withdraws an office confirmation so it is
+confirmed again, while a return-note change does not. The office's form gets the same pre-fill. Reassigned or unassigned engineers lose
+visibility at once (existing test).
+
+**Embedded renderer.** `X-Frame-Options: SAMEORIGIN` applies only to `/engineer/certificate/:path*`; everything else stays `DENY`
+(built routes manifest and a test). The renderer route still requires the engineer session and the draft/session API still authorises the job
+on every call. The three server writes in the generator (draft, signature, submission) now each refuse in embed mode (previously only autosave
+did), enforced by a test. The editor verifies the saved revision equals the drawn revision before filing, and now before showing the preview.
+
 ## Owner-reported facts (not checked from here)
 - Jagjeet's account exists (`singh.jagjeet1143@hotmail.com`), profile saved.
 - Connected certificate submission and admin retrieval succeeded on the pilot;

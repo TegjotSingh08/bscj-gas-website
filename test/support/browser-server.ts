@@ -105,6 +105,8 @@ export function isolatedEnvironment(): NodeJS.ProcessEnv {
     */
     AUTH_SECRET: "browser-acceptance-fixture-secret-not-a-real-one",
     SCHEDULING_TOKEN_SECRET: "browser-acceptance-scheduling-secret-not-real",
+    // Fictional, and distinct from AUTH_SECRET so key-safe sealing is exercised on its own key.
+    ACCESS_SECRET_KEY: "browser-acceptance-access-secret-not-a-real-one",
 
     // This server, so any link it builds points at itself.
     BSCJ_APP_ORIGIN: BASE_URL,

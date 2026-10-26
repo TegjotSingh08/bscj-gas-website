@@ -4,6 +4,78 @@ Written 5 October 2026 against the branch head recorded in
 `docs/SESSION_CHECKPOINT.md`. **Nothing here has been pushed, deployed or
 applied to any live database by the author.** Every step below is for the owner.
 
+## 0a. Release of vacant-property access and the phone certificate editor (26 October 2026) — PROPOSAL, nothing executed
+
+Scope: migration `0016_vacant_property_access` and the application range `f3d7c74..HEAD`. Payments,
+automatic invoicing and reminders stay **off** (Stage A state unchanged; set nothing). Stage B
+(real-email acceptance) and Stage C remain separate and pending.
+
+**Range.** Deployed pilot is `f3d7c74` (= `origin/v2-compliance-platform`). Local branch is ahead by
+the commits listed by `git log --oneline f3d7c74..HEAD`: records of Stage A (`3c845a8`, `cb41feb`,
+`8ecbd21`), Stage B preparation (`dc2fa94`: recipient allowlist, inert while the variable is unset),
+the agency renewals view (`8b7fd5e`), vacant access (`8f2259c`), the phone editor (`1d4fa83`) and the
+follow-up fixes in the final commit. **Exactly one migration is in the range: `0016`.** Re-derive
+before pushing: `git diff --name-only f3d7c74..HEAD -- drizzle`.
+
+**Migration 0016 against the deployed schema (16 applied).** Additive only: two new enums, one new
+table (`job_access`), three nullable-or-defaulted columns on `property`
+(`occupancy_status NOT NULL DEFAULT 'unconfirmed'`, two nullable), and one new value on
+`job_lifecycle_status` (`awaiting_scheduling`, placed before `scheduled`). No row is read or
+rewritten; every existing property reads `unconfirmed`. Rehearsed in the integration suite on a database
+staged to exactly 16 applied with real rows (only `0016` applies, no job row changes, the previous
+build's insert still works) and 14→17 from the older baseline. No code orders or compares
+`lifecycle_status`, so the enum position matters to nothing.
+
+- **Old build on the migrated schema: safe.** It names none of the new objects. The new lifecycle
+  value only ever appears on a row created by the *new* build.
+- **New build on the unmigrated schema: not safe** (it selects `property.occupancy_status`). Migrate first.
+- **`ALTER TYPE … ADD VALUE` runs inside the migration transaction.** Allowed on Postgres 12+, provided
+  nothing in the same transaction uses the value (nothing does). Confirm the Neon project's Postgres
+  version is 12 or later in the console before starting.
+- **When new access jobs may begin:** only after the new build is live *and* the post-deploy checks pass.
+  Until then nobody can create one (the old UI has no access section). **Do not create the first access
+  job until you are content not to roll the application back**, see Rollback.
+
+**Configuration (names only).** No new variable is *required*. `ACCESS_SECRET_KEY` is optional; unset,
+the key-safe seal uses `AUTH_SECRET`. Decide now and do not change it later: changing it, or rotating
+`AUTH_SECRET` while it is unset, makes stored key-safes unreadable (they are reported unreadable and
+asked for again, never guessed). Recommendation: set `ACCESS_SECRET_KEY` (32+ random bytes) in the
+Vercel Production environment **before** the first key-safe is saved, so a later `AUTH_SECRET` rotation
+cannot wipe them. If neither is usable a key-safe is refused and nothing is stored. Unchanged and still
+unset: `BSCJ_PAYMENTS_ENABLED`, every `STRIPE_*`, `BSCJ_PAYMENT_LINK_SECRET`, `BSCJ_STUB_PROVIDERS`,
+`BSCJ_STRIPE_TEST_ACCEPTANCE`, `BSCJ_EMAIL_ALLOWED_RECIPIENTS` (until Stage B).
+
+**Backup.** The Neon branch `pre-stage-a-2026-10-22` predates `0014`/`0015` and everything recorded on
+the pilot since: **it is not a current restore point.** Before migrating, in the Neon console create a
+new branch from the primary now (for example `pre-0016-2026-10-26`) or confirm the
+point-in-time-restore window covers the release. Keep the old branch if the plan allows; delete neither
+until the release is accepted.
+
+**Sequence (after approval; owner or on request, one step at a time).**
+1. Neon: new branch as above; confirm Postgres version; Vercel: set `ACCESS_SECRET_KEY` (Production) or
+   consciously decide to leave it unset; confirm the payment/Stripe variables above are still absent.
+2. `git fetch origin && git status -sb`: ahead only, clean; derive the range and the migration list again.
+3. `BSCJ_PILOT=1 npm run db:status`: expect 16 applied, `0016` NOT APPLIED, endpoint matches. Stop on any difference.
+4. `BSCJ_PILOT=1 npm run db:migrate`, then `db:status`: expect 17 applied, 32 tables, "Up to date".
+5. `git push origin v2-compliance-platform` (no force); wait for the Vercel build to be Ready.
+6. Smoke (read-only; see below). Only then may an agency be told the feature exists.
+
+**Post-deploy checks (nothing written).** `/`, `/admin/login`, `/schedule` → 200; webhook `POST` → 503;
+admin Jobs → view *Access arranged* loads and is empty; admin `/admin/billing` still "payments not
+configured", automation off (do not save); the specimen job still "1 waiting for review" (look, do not
+Release); a property page in the agency portal shows "Is anyone living here?" (do not save). **Do not open
+the phone editor on the real booking:** opening it on a job with no draft saves an empty draft
+revision. Use a disposable job. From a signed-in browser, response headers: `X-Frame-Options: DENY` on
+ordinary pages and `SAMEORIGIN` only on `/engineer/certificate…`.
+
+**Rollback limits.** Before any access job exists: Instant Rollback to the previous Vercel deployment is
+safe (old build + migrated schema). The enum value cannot be dropped (the down file says so) and the
+down file removes `job_access`; a restore from the Neon branch is the better recovery. **After the first
+access job exists, prefer fixing forward:** a job in `awaiting_scheduling` is unknown to the previous
+build (its status label and queues have no such value; untested), and rolling back also loses the key-safe
+details if the down file is run. If a rollback is unavoidable, first book those jobs through the office
+so they leave `awaiting_scheduling`.
+
 ## 0. Controlled release plan (22 October 2026) — supersedes §2 and §3 where they differ
 
 **Correction.** An earlier summary said to "set the live Stripe keys". **That is wrong for this

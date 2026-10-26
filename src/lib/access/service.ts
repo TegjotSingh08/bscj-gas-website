@@ -309,11 +309,50 @@ export async function updateJobAccess(input: {
   confirmSkipTenant?: boolean;
 }): Promise<UpdateAccessResult> {
   assertCan(input.session.user.role, "job:schedule");
+  return applyAccess({
+    actor: { id: input.session.user.id, email: input.session.user.email },
+    jobId: input.jobId,
+    access: input.access,
+    confirmSkipTenant: input.confirmSkipTenant,
+    scopeOrganisationId: null,
+  });
+}
+
+/**
+ * The agency correcting what it submitted, for its own jobs only. The same rules
+ * as the office apply (nothing once the visit has started, nothing that changes
+ * the method while keys are out, an explicit confirmation to withdraw a tenant's
+ * invitation); the scope is the difference. A job that is another agency's, or
+ * does not exist, is "not found".
+ */
+export async function updateJobAccessForAgency(input: {
+  organisationId: string;
+  actorUserId: string;
+  actorEmail: string;
+  jobId: string;
+  access: AccessInput;
+  confirmSkipTenant?: boolean;
+}): Promise<UpdateAccessResult> {
+  return applyAccess({
+    actor: { id: input.actorUserId, email: input.actorEmail },
+    jobId: input.jobId,
+    access: input.access,
+    confirmSkipTenant: input.confirmSkipTenant,
+    scopeOrganisationId: input.organisationId,
+  });
+}
+
+const blank = (value: unknown) => typeof value !== "string" || value.trim() === "";
+
+async function applyAccess(input: {
+  actor: { id: string; email: string };
+  jobId: string;
+  access: AccessInput;
+  confirmSkipTenant?: boolean;
+  scopeOrganisationId: string | null;
+}): Promise<UpdateAccessResult> {
   const db = getDb();
   if (!db) return { status: "failed" };
-
-  const validated = validateAccess(input.access);
-  if (!validated.ok) return { status: "invalid", errors: validated.errors };
 
   try {
     const [job] = await db
@@ -324,15 +363,49 @@ export async function updateJobAccess(input: {
         propertyId: jobs.propertyId,
       })
       .from(jobs)
-      .where(eq(jobs.id, input.jobId))
+      .where(
+        input.scopeOrganisationId
+          ? and(eq(jobs.id, input.jobId), eq(jobs.agentOrganisationId, input.scopeOrganisationId))
+          : eq(jobs.id, input.jobId),
+      )
       .limit(1);
     if (!job) return { status: "not_found" };
+
+    const [existing] = await db.select().from(jobAccess).where(eq(jobAccess.jobId, job.id)).limit(1);
+
+    /*
+      Correcting a key safe without retyping it. The code is never sent back to an
+      agency, so a blank location *and* code on a key-safe job that already has
+      one means "keep what is stored"; the server then carries the stored
+      location and code forward itself (and applies any new instructions). If the
+      stored details cannot be read, nothing is carried and the normal rules ask
+      for them again. Blank on only one of the two is an ordinary validation error.
+    */
+    let accessInput = input.access;
+    if (
+      accessInput.method === "key_safe" &&
+      existing?.method === "key_safe" &&
+      blank(accessInput.safeLocation) &&
+      blank(accessInput.safeCode)
+    ) {
+      const stored = openSecret(existing.secretCiphertext);
+      if (stored) {
+        accessInput = {
+          ...accessInput,
+          safeLocation: stored.location,
+          safeCode: stored.code,
+          safeInstructions: blank(accessInput.safeInstructions) ? stored.instructions : accessInput.safeInstructions,
+        };
+      }
+    }
+
+    const validated = validateAccess(accessInput);
+    if (!validated.ok) return { status: "invalid", errors: validated.errors };
 
     if (["in_progress", "remedial_required", "completed", "cancelled"].includes(job.status)) {
       return { status: "refused", reason: "The visit has started or the job is finished, so its access is not changed from here." };
     }
 
-    const [existing] = await db.select().from(jobAccess).where(eq(jobAccess.jobId, job.id)).limit(1);
     if (existing && existing.keysCollectedAt && !existing.keysReturnedAt && existing.method !== validated.value.method) {
       return { status: "refused", reason: "The keys are out. Record them as returned before changing how we get in." };
     }
@@ -351,7 +424,7 @@ export async function updateJobAccess(input: {
       jobId: job.id,
       organisationId: job.organisationId,
       access: validated.value,
-      actorUserId: input.session.user.id,
+      actorUserId: input.actor.id,
     });
     if (!row) {
       return { status: "refused", reason: "Key-safe details cannot be stored securely in this deployment, so they were not saved." };
@@ -362,6 +435,14 @@ export async function updateJobAccess(input: {
     void _createdBy;
     void _jobId;
     const sameMethod = existing?.method === validated.value.method;
+    const same = (a: Date | null | undefined, b: Date | null) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
+    const keepsConfirmation =
+      sameMethod &&
+      (validated.value.method !== "collect_keys" ||
+        ((existing?.collectionAddress ?? null) === validated.value.collectionAddress &&
+          (existing?.collectionHours ?? null) === validated.value.collectionHours &&
+          same(existing?.collectionWindowStart, validated.value.collectionWindowStart) &&
+          same(existing?.collectionWindowEnd, validated.value.collectionWindowEnd)));
 
     const writes: unknown[] = [
       db
@@ -373,7 +454,12 @@ export async function updateJobAccess(input: {
             ...updatable,
             // The same arrangement keeps its collection state and key tracking;
             // a different one starts again (keys were not out, checked above).
-            collectionState: sameMethod ? existing?.collectionState ?? updatable.collectionState : updatable.collectionState,
+            collectionState: keepsConfirmation ? existing?.collectionState ?? updatable.collectionState : updatable.collectionState,
+            // A confirmation was given for the collection as it stood. Change where,
+            // when or the hours and it is a new request: the office confirms again.
+            ...(keepsConfirmation
+              ? {}
+              : { collectionConfirmedAt: null, collectionConfirmedBy: null, collectionNote: null }),
             keysCollectedAt: sameMethod ? existing?.keysCollectedAt ?? null : null,
             keysCollectedBy: sameMethod ? existing?.keysCollectedBy ?? null : null,
             keysReturnedAt: sameMethod ? existing?.keysReturnedAt ?? null : null,
@@ -412,7 +498,7 @@ export async function updateJobAccess(input: {
         propertyId: job.propertyId,
         agentOrganisationId: job.organisationId,
         kind: "access.updated",
-        actor: `user:${input.session.user.id}`,
+        actor: `user:${input.actor.id}`,
         // Method and consequences only. Never a code, a location or an address.
         detail: {
           method: validated.value.method,
@@ -425,8 +511,8 @@ export async function updateJobAccess(input: {
     await db.batch(writes as unknown as Parameters<typeof db.batch>[0]);
 
     await recordAudit({
-      actorUserId: input.session.user.id,
-      actorDescription: input.session.user.email,
+      actorUserId: input.actor.id,
+      actorDescription: input.actor.email,
       kind: "job.access_updated",
       subjectType: "job",
       subjectId: job.id,

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import type { AccessInitial } from "@/lib/access/form";
 import type { AccessMethod, Occupancy } from "@/lib/access/model";
 
 /**
@@ -100,20 +101,25 @@ export function AccessSection({
   tenant,
   declaredOccupancy,
   errors,
+  initial,
 }: {
   choice: AccessChoice;
   onChoice: (choice: AccessChoice) => void;
   tenant: { name: string | null; phone: string | null; email: string | null } | null;
   declaredOccupancy: Occupancy;
   errors?: Record<string, string>;
+  /** An existing arrangement being corrected: its non-secret answers come back pre-filled. */
+  initial?: AccessInitial;
 }) {
   const hasTenant = Boolean(tenant?.phone || tenant?.email);
-  const [occupancy, setOccupancy] = useState<Occupancy | "">(declaredOccupancy === "unconfirmed" ? "" : declaredOccupancy);
-  const [confirmed, setConfirmed] = useState(false);
+  const [occupancy, setOccupancy] = useState<Occupancy | "">(initial?.occupancy ?? (declaredOccupancy === "unconfirmed" ? "" : declaredOccupancy));
+  const [confirmed, setConfirmed] = useState(initial?.occupierEntryConfirmed ?? false);
   const [values, setValues] = useState<Record<string, string>>({
     contactName: tenant?.name ?? "",
     contactPhone: tenant?.phone ?? "",
+    ...(initial?.values ?? {}),
   });
+  const keepHint = initial?.hasStoredSecret ? " Leave blank to keep what is saved." : "";
   const v = (name: string) => values[name] ?? "";
   const change = (name: string, value: string) => setValues((current) => ({ ...current, [name]: value }));
   const nonTenant = choice !== "tenant" && choice !== "";
@@ -222,8 +228,8 @@ export function AccessSection({
 
           {choice === "key_safe" && (
             <>
-              <Text value={v("safeLocation")} onChange={change} name="safeLocation" label="Where is the key safe?" hint="For example “grey box on the wall by the meter”." error={errors?.safeLocation} />
-              <Text value={v("safeCode")} onChange={change} name="safeCode" label="Key safe code" autoComplete="off" error={errors?.safeCode} hint="Stored encrypted. It is never put in an email, the calendar or a certificate." />
+              <Text value={v("safeLocation")} onChange={change} name="safeLocation" label="Where is the key safe?" hint={`For example “grey box on the wall by the meter”.${keepHint}`} error={errors?.safeLocation} />
+              <Text value={v("safeCode")} onChange={change} name="safeCode" label="Key safe code" autoComplete="off" error={errors?.safeCode} hint={`Stored encrypted. It is never put in an email, the calendar or a certificate.${keepHint}`} />
               <Text value={v("safeInstructions")} onChange={change} name="safeInstructions" label="Anything about getting in?" area hint="Optional. For example an alarm, a second door or a dog." error={errors?.safeInstructions} />
             </>
           )}
