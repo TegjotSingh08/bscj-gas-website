@@ -487,3 +487,59 @@ describe("what appears and what does not", () => {
     assert.equal(row.landlordName, "Private Customer");
   });
 });
+
+describe("an agency sees its own renewals and nobody else's", () => {
+  async function twoAgencies() {
+    const a = await agency("Agency A");
+    const b = await agency("Agency B");
+    const la = await landlord(a, "Landlord A");
+    const lb = await landlord(b, "Landlord B");
+    // A: one overdue, one in range, one with no date. B: two overdue, one in range.
+    const a1 = await property({ organisationId: a, customerId: la, houseOrName: "A1" });
+    const a2 = await property({ organisationId: a, customerId: la, houseOrName: "A2" });
+    await property({ organisationId: a, customerId: la, houseOrName: "A3" });
+    await cycle({ propertyId: a1, organisationId: a, productId: "cp12", dueDate: "2026-08-01" });
+    await cycle({ propertyId: a2, organisationId: a, productId: "cp12", dueDate: "2026-10-15" });
+    for (const [i, due] of ["2026-07-01", "2026-06-01", "2026-10-30"].entries()) {
+      const p = await property({ organisationId: b, customerId: lb, houseOrName: `B${i}` });
+      await cycle({ propertyId: p, organisationId: b, productId: "cp12", dueDate: due });
+    }
+    return { a, b, a1 };
+  }
+
+  test("rows and every total are limited to the agency asked for", async () => {
+    const { a, b } = await twoAgencies();
+
+    const forA = await listing({ organisationId: a });
+    assert.deepEqual(
+      forA!.rows.map((r) => r.houseOrName).sort(),
+      ["A1", "A2", "A3"],
+    );
+    assert.deepEqual(
+      { overdue: forA!.summary.overdue, inRange: forA!.summary.inRange, unknown: forA!.summary.unknown, matching: forA!.summary.matching },
+      { overdue: 1, inRange: 1, unknown: 1, matching: 3 },
+    );
+    assert.ok(forA!.rows.every((r) => r.organisationId === a));
+
+    const forB = await listing({ organisationId: b });
+    assert.equal(forB!.summary.overdue, 2);
+    assert.equal(forB!.summary.matching, 3);
+    assert.ok(forB!.rows.every((r) => r.organisationId === b));
+  });
+
+  test("with no agency named, the office still sees both (admin behaviour unchanged)", async () => {
+    await twoAgencies();
+    const everyone = await listing();
+    assert.equal(everyone!.summary.matching, 6);
+  });
+
+  test("an open job for one agency is never shown against another's property", async () => {
+    const { a, b, a1 } = await twoAgencies();
+    const lb = await landlord(b, "Landlord B2");
+    await job({ propertyId: a1, organisationId: a, customerId: lb, productId: "cp12" });
+    const forB = await listing({ organisationId: b });
+    assert.ok(forB!.rows.every((r) => r.jobs.length === 0));
+    const forA = await listing({ organisationId: a });
+    assert.equal(forA!.rows.find((r) => r.houseOrName === "A1")!.jobs.length, 1);
+  });
+});

@@ -51,13 +51,25 @@ The agency cannot change these; they see them on every preview.
 - [ ] **Documents:** a certificate is visible to the agency only after BSCJ
       reviews and releases it. Queries on a document go through the portal.
 - [ ] **Billing:** who is invoiced (agency or landlord), when, how it is paid.
-      Today an invoice is addressed to the landlord but listed in the agency's
-      portal as something BSCJ "has invoiced" the agency for — decide which is true.
+      Today an invoice is addressed to the landlord (the booking form and the
+      agency's invoice list both say so, with a "Billed to" column). Confirm that
+      is the arrangement, or agree otherwise *before* the first invoice is issued.
 
 ## 6. Commercial details the owner must agree before real use
 None of these exist in the code; the product refuses to invent them.
 - [ ] Agency pricing (the £45 CP12 is the public price; agent pricing is not agreed).
-- [ ] VAT status and number (invoices currently state "Not registered"; that is fixed in code and must be confirmed before a real invoice is issued) · bank details · payment terms · invoice wording.
+- [ ] VAT status (confirmed not registered on 16 Sept 2026 for the entity then trading; it is a stored setting, and the entity that issues invoices must confirm its own status before the first one) · bank details · payment terms · invoice wording.
 - [ ] CP12 renewal interval used for reminders.
 - [ ] Whether the public `/letting-agents` page is switched on (separate from
       whether an existing agency can use the portal).
+
+## 7. First-agency onboarding sequence (BSCJ's steps, after the meeting)
+1. **Contacts.** Create the agency (Admin → Agencies) and invite the named user(s); they set their own password. One owner per agency to start.
+2. **Portfolio mapping.** Ask for the real export; open it; set the agency's import profile (column mapping, address mode, date order, occupier meaning, missing-landlord rule). Do a preview with the agency on screen — it writes nothing — and fix what it flags.
+3. **Import once**, confirm, then check the **Renewals** page together: overdue, due, and "no date on file" should match what they expect.
+4. **Services and prices.** Confirm the agreed account prices before they request anything (the booking form shows the price the server will charge).
+5. **Payer.** Confirm who is invoiced (default: the landlord). Make sure each landlord has a billing address, or decide who supplies it.
+6. **Terms and invoicing.** Business details, payment terms and "how to pay" entered (Admin → Business details); automatic invoicing stays off until the owner turns it on for this agency.
+7. **Tenant contact path.** Tenants without an email: agree phone-and-reference, or the agency adds addresses. Office booking is available when nobody can self-schedule.
+8. **Access test.** The agency signs in on a phone, opens Portfolio, Renewals, requests one real job, and sees it in Jobs. A second agency must not see it.
+9. **First certificate.** BSCJ reviews and releases it (never a test document); confirm the agency can open it.

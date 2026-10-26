@@ -39,6 +39,7 @@ Four columns, kept apart on purpose.
 | Agency invoice wording: who is billed vs who is viewing | ✔ new | ✔ "Billed to" column and note | — | Who should be billed (agency or landlord) |
 | Invoice and certificate PDFs | ✔ | ✔ inspected: £60 and £45 invoices; TEST certificates | — | — |
 | Renewals list | ✔ | ✔ | — | — |
+| **Agency renewals view** (own properties only: overdue / due in a chosen range / no date; work in hand; request work; dashboard banner) | ✔ new (26 Oct) | ✔ desktop and 375px; scoping covered by integration tests (rows, counts, open jobs) | — | CP12 renewal policy is still the owner's; the view shows only dates on file |
 | Keyboard | — | ✔ sign-in, booking form (arrow keys, Enter), tenant lookup (error is `role=alert`), import page | — | Not every admin screen was keyboard-walked |
 | Public `/letting-agents` page | ✔ (flagged off) | — | — | Owner decision; **separate** from the portal, which works without it |
 | Migrations: 15 through `0014` | ✔ | ✔ chain applied on the disposable DB; **14 → 15 upgraded with the owner's `npm run db:migrate`** and reversed with the down file | 14 applied through `0013` owner-reported (15 on disk here) | **`0014` is not applied to the pilot** (owner, before deploying) |

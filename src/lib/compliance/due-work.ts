@@ -205,10 +205,16 @@ function coveringPairs(): { cycleProductId: string; jobProductId: string }[] {
 /**
  * Everything BSCJ tracks, filtered and counted by the database.
  *
- * Admin-only by construction: no organisation filter, and the page calling it
- * has already required an administrator.
+ * Two audiences, one query. With no `organisationId` it is the whole business
+ * and the page calling it has already required an administrator. With one it
+ * is **that agency's properties only** — the filter is part of every query
+ * below (rows, page count and totals), so no count can leak another agency's
+ * numbers. The id must come from the signed-in agency's session, never from a
+ * request parameter.
  */
 export async function listDueWork(input: {
+  /** Restrict to one agency's properties. Undefined means everyone (admin). */
+  organisationId?: string;
   range: DueWorkRange;
   today: string;
   /** Whether rows due beyond the range are included. */
@@ -261,7 +267,10 @@ export async function listDueWork(input: {
     ? or(overdue, unknown, inRange, later)
     : or(overdue, unknown, inRange);
 
-  const where = and(eq(properties.isActive, true), visible);
+  const scope = input.organisationId
+    ? eq(properties.agentOrganisationId, input.organisationId)
+    : undefined;
+  const where = and(eq(properties.isActive, true), scope, visible);
 
   try {
     /*
@@ -279,7 +288,7 @@ export async function listDueWork(input: {
       })
       .from(properties)
       .leftJoin(complianceCycles, activeCycle)
-      .where(and(eq(properties.isActive, true)));
+      .where(and(eq(properties.isActive, true), scope));
 
     const [matching] = await db
       .select({ n: sql<number>`count(*)::int` })

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { business } from "@/lib/business";
+
 import { requireAgent, requireCapability } from "@/lib/auth/session";
 import { COLUMNS, TEMPLATE_FILENAME } from "@/lib/portfolio/import/columns";
 import { ACCEPTED_DATE_FORMATS } from "@/lib/portfolio/import/dates";
@@ -124,6 +126,12 @@ export default async function ImportPage() {
               CSV template
             </a>
             .
+          </li>
+          <li>
+            <strong>Not supported:</strong> PDFs, photos, scans and older{" "}
+            <code>.xls</code> files cannot be read here, and we never guess an
+            address from a picture. Call or WhatsApp {business.phoneDisplay} and
+            BSCJ will arrange how to get that portfolio in.
           </li>
           <li>
             <strong>Importing books no work, contacts no tenant and charges

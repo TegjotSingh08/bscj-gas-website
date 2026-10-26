@@ -137,6 +137,7 @@ export default async function BookWorkPage({
 
         <BookWorkForm
           propertyId={property.id}
+          landlordName={landlord.name}
           quotes={quotes}
           tenant={
             current

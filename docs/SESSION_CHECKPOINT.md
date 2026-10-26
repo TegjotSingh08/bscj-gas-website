@@ -589,3 +589,31 @@ without a one-entry allowlist, a named target host, and a non-pilot endpoint; al
 branch `stage-b-acceptance`.
 
 **Concrete next action:** the owner supplies the approved recipient address and approves the Stage B resources (plan §"What I need").
+
+
+---
+
+# B2B completion pass (26 October 2026, after `dc2fa94`)
+
+Scope: finish the agency journey for first-agency onboarding; no new infrastructure. State verified: HEAD `dc2fa94`, pilot `f3d7c74`
+(webhook POST 503), nothing pushed, pilot untouched. One checklist: `docs/B2B_COMPLETION.md`.
+
+**Found and fixed (the smallest real blockers):**
+- Agencies had **no renewals view**: the dashboard's "Compliance" tile said *Coming soon* and the portfolio is an address-ordered list.
+  Added `/portal/compliance` ("Renewals"): scoped to the signed-in agency (`listDueWork` gained an optional `organisationId` applied to rows,
+  page count and totals), overdue / due in an editable range / no date on file, "already in hand" with job links, "Request work", paging;
+  dashboard banner and nav entry; "Support — coming soon" replaced by a phone/WhatsApp contact card. Dates are only those on file; nothing is guessed.
+- The booking form did not say **who is invoiced**; it now states the landlord (current default) unless BSCJ agrees otherwise. Owner decision stays open.
+- The import page now says up front what is **not** supported (PDF, photos, scans, old `.xls`) and the assisted route.
+- Stale lines in `AGENCY_MEETING_CHECKLIST.md` (billing wording, VAT) corrected; first-agency onboarding sequence added (§7); renewals step added to `DEMO_SCRIPT.md`.
+
+**Demonstrated this pass (harness, stubbed providers, fictional data):** agency dashboard, renewals (including a job in hand), booking form,
+import page, jobs/invoices/landlords; **no horizontal overflow at 375px on any agency screen** (dashboard, portfolio, property, book, import, new,
+renewals, jobs, job, invoices, landlords). Earlier-demonstrated flows (import, tenant/office scheduling, return/resubmission, release, invoicing)
+were not re-run; evidence is in `READINESS_MATRIX.md`.
+
+**Gates (once, after the final code change; harness stopped first):** unit 2543/2543; integration **469/469** (3 new scoping tests), 0 skipped;
+typecheck clean; lint 0 errors (1 old warning); build OK.
+
+**Still pending:** Stage A signed-in checks (owner must sign in to the pilot in the browser pane; read-only; do not save/Release); Stage B
+(needs the approved inbox, resource and cost approval — see `STAGE_B_PLAN.md`). Neon restore branch kept.

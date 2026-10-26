@@ -15,11 +15,12 @@ export function PortalNav({
 }: {
   organisationName: string;
   userName: string;
-  current: "dashboard" | "portfolio" | "jobs" | "invoices" | "landlords";
+  current: "dashboard" | "portfolio" | "renewals" | "jobs" | "invoices" | "landlords";
 }) {
   const links = [
     { href: "/portal", label: "Dashboard", key: "dashboard" },
     { href: "/portal/portfolio", label: "Portfolio", key: "portfolio" },
+    { href: "/portal/compliance", label: "Renewals", key: "renewals" },
     { href: "/portal/jobs", label: "Jobs", key: "jobs" },
     { href: "/portal/invoices", label: "Invoices", key: "invoices" },
     { href: "/portal/landlords", label: "Landlords", key: "landlords" },

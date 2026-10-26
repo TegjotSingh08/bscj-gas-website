@@ -38,11 +38,14 @@ const money = (pence: number) => `£${(pence / 100).toFixed(2)}`;
 
 export function BookWorkForm({
   propertyId,
+  landlordName,
   quotes,
   tenant,
   maxAppliances,
 }: {
   propertyId: string;
+  /** Who the invoice will be addressed to: the landlord on the property. */
+  landlordName: string;
   quotes: Quote[];
   tenant: { name: string | null; phone: string | null; email: string | null } | null;
   maxAppliances: number;
@@ -219,6 +222,10 @@ export function BookWorkForm({
         </div>
         <p className="mt-1 text-xs text-white/70">
           Your account price, calculated by us. Payment is after completion.
+        </p>
+        <p className="mt-1 text-xs text-white/70">
+          The invoice is addressed to the landlord, {landlordName}, not to your
+          agency, unless BSCJ has agreed otherwise with you before it is issued.
         </p>
       </div>
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { requireAgent } from "@/lib/auth/session";
 import { business } from "@/lib/business";
+import { listDueWork, resolveRange } from "@/lib/compliance/due-work";
 import { portfolioSummary } from "@/lib/portfolio/queries";
 import { PortalNav } from "./PortalNav";
 
@@ -55,20 +56,28 @@ const SECTIONS = [
     href: "/portal/landlords",
   },
   {
-    title: "Compliance",
-    description: "Certificates, due dates and renewals.",
-    href: null,
-  },
-  {
-    title: "Support",
-    description: "Message BSCJ about a job or a property.",
-    href: null,
+    title: "Renewals",
+    description: "What is overdue, due soon, or has no date on file.",
+    href: "/portal/compliance",
   },
 ] as const;
 
+/** Today in the booking timezone, as `YYYY-MM-DD`. */
+function todayIso(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
 export default async function PortalDashboardPage() {
   const { user, organisationId, organisationName } = await requireAgent();
-  const summary = await portfolioSummary(organisationId);
+  const [summary, due] = await Promise.all([
+    portfolioSummary(organisationId),
+    listDueWork({
+      organisationId,
+      range: resolveRange(undefined, undefined, todayIso()),
+      today: todayIso(),
+      pageSize: 1,
+    }),
+  ]);
 
   return (
     <>
@@ -96,6 +105,21 @@ export default async function PortalDashboardPage() {
         ))}
       </div>
 
+      {due && (due.summary.overdue > 0 || due.summary.unknown > 0) && (
+        <Link
+          href="/portal/compliance"
+          className="mt-6 block rounded-2xl border-2 border-flame-500 bg-flame-400/10 p-5 hover:bg-flame-400/20"
+        >
+          <p className="text-sm font-extrabold text-navy-900">
+            {due.summary.overdue > 0 &&
+              `${due.summary.overdue} ${due.summary.overdue === 1 ? "property is" : "properties are"} overdue`}
+            {due.summary.overdue > 0 && due.summary.unknown > 0 && " · "}
+            {due.summary.unknown > 0 && `${due.summary.unknown} with no date on file`}
+          </p>
+          <p className="mt-1 text-sm text-navy-700">See what needs renewing, and what is already booked.</p>
+        </Link>
+      )}
+
       <div className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-6">
         <h2 className="text-lg font-extrabold text-navy-900">Your portfolio</h2>
         <p className="mt-2 text-sm leading-relaxed text-navy-700">
@@ -112,38 +136,29 @@ export default async function PortalDashboardPage() {
         </Link>
       </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {SECTIONS.map((section) =>
-          section.href ? (
-            <Link
-              key={section.title}
-              href={section.href}
-              className="rounded-2xl border-2 border-navy-200 bg-white p-5 hover:border-navy-600"
-            >
-              <h3 className="text-sm font-extrabold text-navy-900">
-                {section.title}
-              </h3>
-              <p className="mt-1 text-sm text-navy-600">{section.description}</p>
-              <p className="mt-3 inline-block text-xs font-bold text-flame-600 underline">
-                Open
-              </p>
-            </Link>
-          ) : (
-            <div
-              key={section.title}
-              className="rounded-2xl border-2 border-navy-200 bg-white p-5"
-              aria-disabled="true"
-            >
-              <h3 className="text-sm font-extrabold text-navy-900">
-                {section.title}
-              </h3>
-              <p className="mt-1 text-sm text-navy-600">{section.description}</p>
-              <p className="mt-3 inline-block rounded-lg bg-navy-50 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-navy-600">
-                Coming soon
-              </p>
-            </div>
-          ),
-        )}
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {SECTIONS.map((section) => (
+          <Link
+            key={section.title}
+            href={section.href}
+            className="rounded-2xl border-2 border-navy-200 bg-white p-5 hover:border-navy-600"
+          >
+            <h3 className="text-sm font-extrabold text-navy-900">{section.title}</h3>
+            <p className="mt-1 text-sm text-navy-600">{section.description}</p>
+            <p className="mt-3 inline-block text-xs font-bold text-flame-600 underline">Open</p>
+          </Link>
+        ))}
+        <div className="rounded-2xl border-2 border-navy-200 bg-white p-5">
+          <h3 className="text-sm font-extrabold text-navy-900">Contact BSCJ</h3>
+          <p className="mt-1 text-sm text-navy-600">
+            About a job, a property or an invoice. Quote the job reference if you have one.
+          </p>
+          <p className="mt-3 text-sm font-bold text-navy-900">
+            <a href={`tel:${business.phone}`} className="underline">{business.phoneDisplay}</a>
+            {" · "}
+            <a href={business.whatsappHref} className="underline">WhatsApp</a>
+          </p>
+        </div>
       </div>
     </main>
     </>

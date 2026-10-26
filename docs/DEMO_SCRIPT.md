@@ -71,6 +71,13 @@ Sign out between roles (button top right). The demo workbook is
 | 23 | Admin · invoice | **Void this invoice** (a reason is required), then **Raise an invoice** again on the job and issue it. | Old number stays, marked Void with its reason; the new one gets the next number; the agency lists only the live one. While one is live the job offers no second. |
 | 24 | Admin · job | Under "Send this certificate" tick one recipient, **Queue the email**, run the outbox worker. | One message with the PDF to that recipient only; their checkbox is then disabled; wording says "accepted… not proof of delivery". |
 
+### The agency's renewals view (agency 1)
+Sign in as `agent@fixture.example.invalid`. The dashboard shows an **overdue / no date on file** banner and a **Renewals** tab.
+Open **Renewals**: counts at the top, then Overdue, Due in the range, No date on file — each line a property and a service, with
+"Request work" or, where a job exists, "Already in hand" with its reference and status. Change the dates and press **Show**; the
+default (today to sixty days) is a starting view, not a policy. The rival agency's sign-in shows only its own properties. It
+contacts nobody and books nothing.
+
 ### A tenant's details corrected vs a different tenant
 
 | # | Role · screen | Do | Expect |
