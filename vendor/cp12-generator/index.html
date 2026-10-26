@@ -435,6 +435,14 @@
     select{background-image:none !important;}
     @page{ size: A4 landscape; margin:8mm; }
   }
+
+  /* Embed mode: a drawing surface only. No toolbar, no controls, no chrome. */
+  body[data-embed] .toolbar,
+  body[data-embed] .no-print,
+  body[data-embed] .conn-only,
+  body[data-embed] #importReport,
+  body[data-embed] #returnedNotice{display:none !important;}
+  body[data-embed]{margin:0;background:#fff;}
 </style>
 </head>
 <body>
@@ -739,6 +747,37 @@ const CONNECTED = (function(){
     lastSave: null,
   };
 })();
+
+/*
+  Embed mode: `?job=<uuid>&embed=1`.
+
+  Used by the phone certificate editor, which edits the record itself and uses
+  this page only to DRAW it — the preview and the PDF come from exactly the code
+  that has always produced them. In embed mode this page shows no toolbar, is
+  read-only, never saves, never autosaves and never submits; it boots from the
+  server's draft, then exposes `window.bscjEmbed` so the editor can ask for the
+  drawing. Without `embed=1` nothing here runs and the page behaves as before.
+*/
+const EMBED = (function(){
+  try{ return CONNECTED.on && new URLSearchParams(location.search).get('embed') === '1'; }
+  catch{ return false; }
+})();
+let embedSettle = null;
+window.bscjEmbed = EMBED ? {
+  ready: new Promise(resolve => { embedSettle = resolve; }),
+  /** The certificate as a PDF, drawn by the generator's own routine, with the revision it was drawn from. */
+  async renderPdf(){
+    const revision = CONNECTED.revision;
+    const pdf = await renderCertificatePdf();
+    return {
+      blob: pdf.output('blob'),
+      preview: pdf.bscjPageImage || null,
+      revision,
+      filename: buildFilename(),
+      signed: {issued: !!signatures.issued, received: !!signatures.received},
+    };
+  },
+} : null;
 
 function defaultEngineer(){
   /*
@@ -1419,7 +1458,10 @@ async function renderCertificatePdf(){
     let w = maxW, h = w / ratio;
     if(h > maxH){ h = maxH; w = h * ratio; }
     const x = (pageW - w) / 2, y = (pageH - h) / 2;
-    pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', x, y, w, h);
+    const pageImage = canvas.toDataURL('image/jpeg', 0.95);
+    pdf.addImage(pageImage, 'JPEG', x, y, w, h);
+    /* The very image placed in the PDF, kept so a preview shows exactly what will be filed. */
+    pdf.bscjPageImage = pageImage;
     return pdf;
   }finally{
     host.remove();
@@ -1840,6 +1882,7 @@ function setSaveState(key, extra){
 /** The field watcher's hook. Marks unsaved and schedules a server save. */
 let connectedSaveTimer = null;
 function connectedTouch(){
+  if(EMBED) return;
   if(CONNECTED.submitting) return;
   CONNECTED.dirty = true;
   if(!CONNECTED.saving) setSaveState('dirty');
@@ -1895,6 +1938,7 @@ async function connectedSave(explicit){
 }
 
 async function connectedSaveNow(explicit){
+  if(EMBED) return false;
   clearTimeout(connectedSaveTimer);
   CONNECTED.saving = true;
   setSaveState('saving');
@@ -2528,8 +2572,23 @@ async function clearSignature(role){
 /** Opens the generator on a job: fetch, prefill, then lay the draft over it. */
 async function connectedBoot(){
   if(!CONNECTED.on) return;
+  try{ await connectedBootInner(); }
+  finally{
+    if(EMBED && embedSettle){
+      /* Whatever happened, the editor is told: it never waits on a page that failed. */
+      document.querySelectorAll('#sheet input, #sheet select, #sheet textarea').forEach(el => {
+        el.setAttribute('readonly',''); if(el.tagName === 'SELECT') el.setAttribute('disabled','');
+      });
+      embedSettle({ok: !!(CONNECTED.revision >= 0 && !CONNECTED.bootFailed), revision: CONNECTED.revision, submitted: CONNECTED.submitted});
+    }
+  }
+}
+
+async function connectedBootInner(){
+  if(!CONNECTED.on) return;
 
   document.body.setAttribute('data-connected','1');
+  if(EMBED) document.body.setAttribute('data-embed','1');
   document.querySelectorAll('.conn-only').forEach(el => { el.hidden = false; });
   /*
     The standalone controls are hidden rather than removed: every one of them
@@ -2551,6 +2610,7 @@ async function connectedBoot(){
     if(!response.ok) throw new Error('status ' + response.status);
     data = await response.json();
   }catch(err){
+    CONNECTED.bootFailed = true;
     setSaveState('failed');
     showImportReport('bad','This job could not be opened',
       '<p>Either it is not assigned to you, or the connection failed. ' +

@@ -101,7 +101,7 @@ export function CertificateHandoff({
           )}
 
           <a
-            href={`/engineer/certificate?job=${encodeURIComponent(jobId)}`}
+            href={`/engineer/jobs/${encodeURIComponent(jobId)}/record`}
             className="mt-3 block rounded-xl bg-flame-500 px-5 py-4 text-center text-base font-extrabold text-navy-900 hover:bg-flame-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-900"
           >
             {submitted
@@ -111,6 +111,12 @@ export function CertificateHandoff({
                 : resuming
                 ? "Continue draft"
                 : "Create gas safety record"}
+          </a>
+          <a
+            href={`/engineer/certificate?job=${encodeURIComponent(jobId)}`}
+            className="mt-2 block text-center text-sm font-bold text-flame-600 underline"
+          >
+            Use the full A4 sheet instead
           </a>
 
           <p className="mt-2 text-xs leading-relaxed text-navy-600">

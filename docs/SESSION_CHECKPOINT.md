@@ -1,5 +1,7 @@
 # Session checkpoint — product-readiness pass (5 October 2026)
 
+> **Update 26 October 2026.** Added vacant-property access (commit `8f2259c`, migration `0016`, unapplied on the pilot) and the phone certificate editor (no migration). See `docs/B2B_COMPLETION.md`. Stage B real-email acceptance is still pending the owner's approvals. Nothing pushed or deployed; deployed pilot remains `f3d7c74`.
+
 Branch `v2-compliance-platform`. Nothing pushed or deployed. Read
 `docs/READINESS_MATRIX.md` for the implemented / demonstrated / live / owner
 split, and `docs/DEMO_SCRIPT.md` for the steps.

@@ -133,6 +133,18 @@ did, or book one from the agency side (step 9) and do not let the tenant book it
 | R4 | Engineer | Correct, **Sign**, **Submit for review**. | A new document is waiting for review; the original stays returned. |
 | R5 | Admin | Open the new PDF; release it. | Certificate version 1 issued from the corrected document; renewal moves **now**, not before. |
 
+### Vacant property and the phone editor (26 Oct, disposable only)
+
+| # | Role · screen | Do | Expect |
+| --- | --- | --- | --- |
+| V1 | Agency · property → book work | Declare *vacant*, choose **Collect keys**, enter address, phone, return instructions and opening hours (or a window). | One job in *Access arranged — awaiting scheduling*; no tenant invitation; keys show *requested*. |
+| V2 | Admin · job | **Confirm collection**; then book a slot. | Collection confirmed separately from the inspection; the job moves through the normal scheduler. |
+| V3 | Agency · key safe | Choose **Key safe**, enter location and code. | Agency sees "saved", never the code. Engineer assigned to the job sees it; an unassigned engineer gets 404. |
+| E1 | Engineer · job → **Create gas safety record** (375px) | Walk Details → Appliances → Checks → Findings → Sign → Review. | Nothing pre-answered; bad reading flagged; Review lists what blocks and taps through to the field. |
+| E2 | Engineer · Sign | Draw a tiny mark, then a real signature; change a reading afterwards. | Tiny mark refused; changing a signed field clears the signature with a notice. |
+| E3 | Engineer · Review | Preview, Submit (confirm the blank landlord address). | Filed for review; not issued, nobody emailed. Reload resumes the draft. |
+| E4 | Admin, then engineer | Return for correction; correct, re-sign, submit. | New PDF with the correction; the original is kept. |
+
 ### Landlord address left blank
 
 On **Submit for review**, if the landlord address or postcode is blank the

@@ -47,7 +47,19 @@ const nextConfig: NextConfig = {
   },
 
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      /*
+        The one place that may be framed, and only by this origin: the phone
+        certificate editor draws the certificate (preview and PDF) with the
+        generator running in a same-origin frame. Later rules win for the same
+        key, so this narrows `DENY` for this route alone.
+      */
+      {
+        source: "/engineer/certificate/:path*",
+        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
+      },
+    ];
   },
 };
 

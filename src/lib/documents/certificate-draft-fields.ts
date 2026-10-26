@@ -203,7 +203,7 @@ export function describeIncompleteDraft(
 }
 
 /** What each outcome is called on the sheet, for a message a person reads. */
-const OUTCOME_LABELS: Record<string, string> = {
+export const OUTCOME_LABELS: Record<string, string> = {
   coFitted: "CO alarm(s) fitted",
   coTested: "CO alarm(s) tested and satisfactory",
   chkEmergency: "Emergency control accessible",
