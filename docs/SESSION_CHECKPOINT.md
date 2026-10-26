@@ -631,3 +631,14 @@ Owner signed in to the deployed pilot (`bscj-v2-pilot.vercel.app`) in the browse
 - **/admin/reconcile:** loads, "Nothing outstanding." (not run). **/admin/due:** loads; 1 overdue (the pilot's own test property), 0 elsewhere.
 - **Still pending:** the agency session check (tenant-correction control on an authorised property; do not submit) — needs the owner to sign in as the
   pilot agency user.
+
+
+---
+
+# Stage A — agency half observed; Stage A checks closed (26 October 2026)
+
+Owner signed in to the pilot as the pilot agency user (read-only; nothing submitted). The agency portfolio lists its one property; the property
+page shows **"Correct this tenant's details"** and **"Change tenant (someone new has moved in)"** under Tenant, plus Book work, the compliance
+block and the job (BSCJ-AWZQC6, Completed). Together with the admin half (`cb41feb`), **every Stage A check is now observed**; Stage A is closed.
+The deployed pilot is still `f3d7c74` (no Renewals tab yet — that ships with the next release). Neon restore branch `pre-stage-a-2026-10-22` is
+kept until the owner confirms release acceptance. **Next:** Stage B inbox and approvals from the owner.
