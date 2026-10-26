@@ -8,6 +8,8 @@ import { listAgencyJobCertificates } from "@/lib/documents/certificates";
 import { productFor } from "@/lib/booking/products";
 import { fetchRecordedException } from "@/lib/notifications/outbox";
 import { LateBookingNotice } from "@/components/jobs/LateBookingNotice";
+import { AccessCard } from "@/components/access/AccessCard";
+import { getJobAccess } from "@/lib/access/service";
 import { PortalNav } from "../../PortalNav";
 import { ReassignTenant } from "./ReassignTenant";
 import { describeCustomerStatus } from "@/lib/jobs/customer-status";
@@ -61,6 +63,8 @@ export default async function AgencyJobPage({
     offered for download.
   */
   const certificates = await listAgencyJobCertificates(organisationId, id);
+  // Scoped to this agency inside the query; the key-safe code is never returned to it.
+  const access = await getJobAccess(id, { kind: "agency", organisationId });
 
   const {
     job,
@@ -179,6 +183,8 @@ export default async function AgencyJobPage({
             audience="agent"
           />
         )}
+
+        {access && <AccessCard access={access} viewer="agency" />}
 
         <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Work requested</h2>

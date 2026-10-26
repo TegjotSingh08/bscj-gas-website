@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireAgent, requireCapability } from "@/lib/auth/session";
+import { accessInputFromForm } from "@/lib/access/form";
 import { createAgentJob } from "@/lib/jobs/create-agent-job";
 import { isProductId } from "@/lib/booking/products";
 import { MAX_APPLIANCES } from "@/lib/booking/pricing";
@@ -81,9 +82,32 @@ export async function bookWorkAction(
       completeByDate: requestedAsap ? null : completeByDate,
       notes: notes || null,
       submissionKey,
+      access: accessInputFromForm(form) ?? undefined,
     },
     session.user.id,
   );
+
+  // The access answers are the agency's to fix; each message names the field.
+  if (result.status === "invalid") return { errors: result.errors };
+  if (result.status === "access_required") {
+    return {
+      errors: {
+        accessChoice:
+          "There is no tenant to invite for this property. Tell us how we get in: arrange with a person, collect keys, a key safe, or keys BSCJ holds.",
+      },
+    };
+  }
+  if (result.status === "tenant_on_file") {
+    return {
+      errors: {
+        occupancy:
+          "A tenant is on file for this property, so it cannot be declared vacant here. If they have moved out, set the property to Vacant on its page and confirm the tenant has moved out.",
+      },
+    };
+  }
+  if (result.status === "secrets_unavailable") {
+    return { message: "Key-safe details cannot be stored securely just now. Please call BSCJ." };
+  }
 
   // "Not yours" and "no such property" are the same answer, deliberately.
   if (result.status === "not_found") return { message: "Not found." };

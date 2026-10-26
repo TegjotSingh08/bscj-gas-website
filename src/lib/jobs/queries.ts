@@ -218,6 +218,9 @@ function filterConditions(
         and(gte(jobs.appointmentStart, now), openCondition()),
       );
       break;
+    case "needs_scheduling":
+      conditions.push(eq(jobs.lifecycleStatus, "awaiting_scheduling"));
+      break;
     case "unassigned":
       conditions.push(
         and(

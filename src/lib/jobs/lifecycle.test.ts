@@ -25,12 +25,14 @@ import {
 describe("job lifecycle transitions", () => {
   /** The permitted moves, written out independently of the implementation. */
   const PERMITTED: Record<JobLifecycleStatus, JobLifecycleStatus[]> = {
-    draft: ["tenant_outreach", "awaiting_tenant", "scheduled", "cancelled"],
-    tenant_outreach: ["awaiting_tenant", "scheduled", "cancelled"],
-    awaiting_tenant: ["tenant_outreach", "scheduled", "cancelled"],
+    draft: ["tenant_outreach", "awaiting_tenant", "awaiting_scheduling", "scheduled", "cancelled"],
+    tenant_outreach: ["awaiting_tenant", "awaiting_scheduling", "scheduled", "cancelled"],
+    awaiting_tenant: ["tenant_outreach", "awaiting_scheduling", "scheduled", "cancelled"],
+    awaiting_scheduling: ["tenant_outreach", "awaiting_tenant", "scheduled", "cancelled"],
     scheduled: [
       "engineer_assigned",
       "awaiting_tenant",
+      "awaiting_scheduling",
       "in_progress",
       "cancelled",
     ],
@@ -38,6 +40,7 @@ describe("job lifecycle transitions", () => {
       "in_progress",
       "scheduled",
       "awaiting_tenant",
+      "awaiting_scheduling",
       "cancelled",
     ],
     in_progress: ["remedial_required", "completed", "cancelled"],

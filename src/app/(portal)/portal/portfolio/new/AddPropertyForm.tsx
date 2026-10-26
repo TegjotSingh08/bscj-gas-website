@@ -239,9 +239,13 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
             id="accessNotes"
             name="accessNotes"
             rows={2}
-            placeholder="Key safe, parking, side gate…"
+            placeholder="Parking, side gate, a dog…"
             className={fieldClass}
           />
+          <p className="mt-1 text-xs text-navy-600">
+          <strong>Do not put a key-safe code or where keys are kept here.</strong> These notes appear in calendar entries and
+          emails. When you book work, choose &ldquo;Key safe&rdquo; instead: it is stored encrypted and never emailed.
+        </p>
         </div>
       </section>
 

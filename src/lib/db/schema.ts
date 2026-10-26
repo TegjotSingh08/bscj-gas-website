@@ -97,6 +97,30 @@ export const schedulingMethodEnum = pgEnum("scheduling_method", [
 ]);
 
 /**
+ * Whether somebody lives in a property. **Declared by the agency, never
+ * inferred**: a missing tenant record does not mean vacant, and neither value
+ * is permission to enter. How BSCJ gets in is the job's access method, which is
+ * a separate question.
+ */
+export const occupancyStatusEnum = pgEnum("occupancy_status", [
+  "occupied",
+  "vacant",
+  "unconfirmed",
+]);
+
+/** How BSCJ gets into the property for a visit. Independent of occupancy. */
+export const accessMethodEnum = pgEnum("access_method", [
+  /** A named person (tenant, occupier or contact) is arranged with directly. */
+  "arrange_with_person",
+  /** Keys are collected from a holder, and returned afterwards. */
+  "collect_keys",
+  /** A key safe at the property. The code is stored encrypted. */
+  "key_safe",
+  /** BSCJ already holds keys for this property. */
+  "keys_held_by_bscj",
+]);
+
+/**
  * Where the *work* is. Deliberately not mixed with money or documents — see
  * `lib/jobs/lifecycle.ts` for the permitted transitions.
  *
@@ -109,6 +133,12 @@ export const jobLifecycleStatusEnum = pgEnum("job_lifecycle_status", [
   "draft",
   "tenant_outreach",
   "awaiting_tenant",
+  /**
+   * Access has been arranged without a tenant choosing a time (a vacant
+   * property, keys held, a key safe, or a person to arrange with), and BSCJ has
+   * yet to fix the appointment. Not confirmed work: no slot, no engineer.
+   */
+  "awaiting_scheduling",
   "scheduled",
   "engineer_assigned",
   "in_progress",
@@ -667,6 +697,21 @@ export const properties = pgTable(
     /** Canonical uppercase, as validated against Postcodes.io. */
     postcode: text("postcode").notNull(),
     accessNotes: text("access_notes"),
+    /**
+     * What the agency has told us about occupancy. `unconfirmed` is the
+     * default for every existing and new property: nothing is assumed from a
+     * missing tenancy.
+     */
+    occupancyStatus: occupancyStatusEnum("occupancy_status")
+      .notNull()
+      .default("unconfirmed"),
+    occupancyConfirmedAt: timestamp("occupancy_confirmed_at", {
+      withTimezone: true,
+    }),
+    occupancyConfirmedBy: uuid("occupancy_confirmed_by").references(
+      () => appUsers.id,
+      { onDelete: "set null" },
+    ),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -1043,6 +1088,111 @@ export const schedulingTokens = pgTable(
   (table) => [
     uniqueIndex("scheduling_token_hash_key").on(table.tokenHash),
     index("scheduling_token_job_idx").on(table.jobId),
+  ],
+);
+
+/**
+ * How BSCJ gets in for one job, and where the keys are.
+ *
+ * One row per job, so a job's access arrangement is part of the job and not a
+ * second booking system: the appointment is still `job.appointment_*`, made
+ * through the same availability, hold and capacity rules.
+ *
+ * **Nothing sensitive is written anywhere else.** A key-safe location and code
+ * live only in `secret_ciphertext`, encrypted by the application (see
+ * `lib/access/secret.ts`); the plain text is never stored, logged, put in an
+ * audit entry, an email, a calendar description or a certificate, and is read
+ * back only for office staff and the engineer assigned to the job.
+ *
+ * `collection_state` records what is *known*, not promised: a requested window
+ * stays `requested` until the office confirms it.
+ */
+export const jobAccess = pgTable(
+  "job_access",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "restrict" }),
+    agentOrganisationId: uuid("agent_organisation_id").references(
+      () => agentOrganisations.id,
+      { onDelete: "restrict" },
+    ),
+    /** Occupancy as declared when this arrangement was made. */
+    occupancy: occupancyStatusEnum("occupancy").notNull(),
+    method: accessMethodEnum("method").notNull(),
+    /**
+     * For an occupied or unconfirmed property: the agency has confirmed that the
+     * occupier has agreed to, or been given notice of, entry without them. Never
+     * assumed, and never implied by a missing tenant record.
+     */
+    occupierEntryConfirmed: boolean("occupier_entry_confirmed")
+      .notNull()
+      .default(false),
+    /** The person to arrange with, or the key holder. */
+    contactName: text("contact_name"),
+    contactPhone: text("contact_phone"),
+    collectionAddress: text("collection_address"),
+    keyReference: text("key_reference"),
+    collectionHours: text("collection_hours"),
+    collectionWindowStart: timestamp("collection_window_start", {
+      withTimezone: true,
+    }),
+    collectionWindowEnd: timestamp("collection_window_end", {
+      withTimezone: true,
+    }),
+    /** `requested` until the office confirms; null when no collection applies. */
+    collectionState: text("collection_state"),
+    collectionConfirmedAt: timestamp("collection_confirmed_at", {
+      withTimezone: true,
+    }),
+    collectionConfirmedBy: uuid("collection_confirmed_by").references(
+      () => appUsers.id,
+      { onDelete: "set null" },
+    ),
+    collectionNote: text("collection_note"),
+    returnInstructions: text("return_instructions"),
+    /** When BSCJ may attend, for access that needs no appointment with a person. */
+    accessHours: text("access_hours"),
+    /** Encrypted key-safe location, code and entry instructions. */
+    secretCiphertext: text("secret_ciphertext"),
+    keysCollectedAt: timestamp("keys_collected_at", { withTimezone: true }),
+    keysCollectedBy: uuid("keys_collected_by").references(() => appUsers.id, {
+      onDelete: "set null",
+    }),
+    keysReturnedAt: timestamp("keys_returned_at", { withTimezone: true }),
+    keysReturnedBy: uuid("keys_returned_by").references(() => appUsers.id, {
+      onDelete: "set null",
+    }),
+    notes: text("notes"),
+    createdBy: uuid("created_by").references(() => appUsers.id, {
+      onDelete: "set null",
+    }),
+    updatedBy: uuid("updated_by").references(() => appUsers.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("job_access_job_key").on(table.jobId),
+    index("job_access_organisation_idx").on(table.agentOrganisationId),
+    check(
+      "job_access_collection_state_valid",
+      sql`${table.collectionState} is null or ${table.collectionState} in ('requested', 'confirmed')`,
+    ),
+    check(
+      "job_access_key_safe_has_secret",
+      sql`${table.method} <> 'key_safe' or ${table.secretCiphertext} is not null`,
+    ),
+    check(
+      "job_access_window_ordered",
+      sql`${table.collectionWindowStart} is null or ${table.collectionWindowEnd} is null or ${table.collectionWindowEnd} > ${table.collectionWindowStart}`,
+    ),
   ],
 );
 

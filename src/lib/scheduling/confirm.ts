@@ -160,6 +160,8 @@ export function calendarEventIdForJob(jobId: string, slotStartIso: string): stri
 const SCHEDULABLE_INITIAL: JobLifecycleStatus[] = [
   "tenant_outreach",
   "awaiting_tenant",
+  // Reached only through the office controls: a tenant cannot act on this status.
+  "awaiting_scheduling",
 ];
 
 /**

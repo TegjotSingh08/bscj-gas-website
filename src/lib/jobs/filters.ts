@@ -47,6 +47,8 @@ export const JOB_VIEWS = [
   "today",
   /** An appointment at some point after now. */
   "upcoming",
+  /** Access arranged without a tenant, and no appointment fixed yet: BSCJ's to schedule. */
+  "needs_scheduling",
   /** Scheduled, with nobody allocated to it yet. */
   "unassigned",
   /** Something is wrong or waiting on a person. See `attention.ts`. */

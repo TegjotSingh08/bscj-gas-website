@@ -9,6 +9,7 @@ import { getDb } from "@/lib/db/client";
 import {
   activities,
   invoices,
+  jobAccess,
   jobs,
   outboundEmails,
   schedulingTokens,
@@ -107,11 +108,18 @@ export async function loadOfficeFacts(jobId: string): Promise<OfficeFacts | null
     )
     .limit(1);
 
+  const [arranged] = await db
+    .select({ id: jobAccess.id })
+    .from(jobAccess)
+    .where(eq(jobAccess.jobId, jobId))
+    .limit(1);
+
   return {
     reference: job.reference,
     propertyId: job.propertyId,
     agentOrganisationId: job.agentOrganisationId,
     tenancyId: job.tenancyId,
+    accessArranged: Boolean(arranged),
     lifecycleStatus: job.lifecycleStatus as JobLifecycleStatus,
     hasAppointment: job.appointmentStart !== null,
     engineerAssigned: job.assignedEngineerId !== null,
@@ -325,12 +333,23 @@ export async function cancelAppointment(input: {
   */
   const toRemove = await planCalendarRelease({ id: jobId, ...job });
 
+  /*
+    A job whose access was arranged without the tenant goes back to "access
+    arranged, awaiting scheduling", not to "with the tenant": there is no tenant
+    to wait for, and no invitation to send.
+  */
+  const [arranged] = await db
+    .select({ id: jobAccess.id })
+    .from(jobAccess)
+    .where(eq(jobAccess.jobId, jobId))
+    .limit(1);
+
   const updated = await db
     .update(jobs)
     .set({
       appointmentStart: null,
       appointmentEnd: null,
-      lifecycleStatus: "awaiting_tenant",
+      lifecycleStatus: arranged ? "awaiting_scheduling" : "awaiting_tenant",
       assignedEngineerId: null,
       calendarEventId: null,
       calendarPreviousEventId: toRemove,
@@ -351,7 +370,7 @@ export async function cancelAppointment(input: {
   const engineerRemoved = job.assignedEngineerId !== null;
 
   let invitationQueued = false;
-  if (input.sendFreshLink) {
+  if (input.sendFreshLink && !arranged) {
     const allowed = decideInvitationResend({
       reference: facts.reference,
       tenancyId: facts.tenancyId,

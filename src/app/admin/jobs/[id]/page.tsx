@@ -49,6 +49,10 @@ import { activeHoldsFor } from "@/lib/billing/holds";
 import { InvoiceStatusPill } from "../../invoices/StatusPill";
 import { AdminNav } from "../../AdminNav";
 import { AppointmentControls } from "../AppointmentControls";
+import { AccessCard } from "@/components/access/AccessCard";
+import { toLondonLocalInput } from "@/lib/access/form";
+import { getJobAccess } from "@/lib/access/service";
+import { ConfirmCollection, KeysButtons, SetAccess } from "../AccessControls";
 import { loadOfficeFacts } from "@/lib/scheduling/office";
 import { canReinvite, officeOptions } from "@/lib/scheduling/office-effects";
 import { loadAvailability } from "@/lib/booking/availability";
@@ -235,6 +239,12 @@ export default async function AdminJobPage({
     ? await fetchJobDeadline(job.id, bookingConfig.timeZone)
     : null;
 
+  // Office view: everything, including key-safe details.
+  const access = await getJobAccess(job.id, { kind: "office" });
+  const accessEditable = ["draft", "tenant_outreach", "awaiting_tenant", "awaiting_scheduling", "scheduled", "engineer_assigned"].includes(
+    job.lifecycleStatus,
+  );
+
   return (
     <>
       <AdminNav userName={user.name} current="jobs" />
@@ -358,6 +368,38 @@ export default async function AdminJobPage({
             }
             reinvite={canReinvite(officeFacts)}
           />
+        )}
+
+        {(access || accessEditable) && (
+          <>
+            {access && <AccessCard access={access} viewer="office" />}
+            <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+              <h2 className="text-sm font-extrabold text-navy-900">Access controls</h2>
+              {job.lifecycleStatus === "awaiting_scheduling" && (
+                <p className="mt-1 text-sm text-navy-700">
+                  Access is arranged and no appointment is fixed yet. Use the appointment controls above to book a time; nobody has been invited.
+                </p>
+              )}
+              {access?.method === "collect_keys" && access.collectionState === "requested" && (
+                <ConfirmCollection
+                  jobId={job.id}
+                  requestedStart={toLondonLocalInput(access.collectionWindowStart)}
+                  requestedEnd={toLondonLocalInput(access.collectionWindowEnd)}
+                />
+              )}
+              {access?.method === "collect_keys" && (
+                <KeysButtons jobId={job.id} collected={Boolean(access.keysCollectedAt)} returned={Boolean(access.keysReturnedAt)} />
+              )}
+              {accessEditable && (
+                <SetAccess
+                  jobId={job.id}
+                  waitingOnTenant={job.lifecycleStatus === "tenant_outreach" || job.lifecycleStatus === "awaiting_tenant"}
+                  hasAccess={Boolean(access)}
+                  occupancy={access?.occupancy ?? "unconfirmed"}
+                />
+              )}
+            </section>
+          </>
         )}
 
         {(includesGasSafetyRecord(job.productId) ||
@@ -661,7 +703,8 @@ export default async function AdminJobPage({
         </section>
 
         <JobMessages notifications={notifications} jobReference={job.reference}>
-          <ResendInvitation jobId={job.id} />
+          {/* No tenant is invited for a job whose access was arranged without one. */}
+          {!access && <ResendInvitation jobId={job.id} />}
         </JobMessages>
 
         <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">

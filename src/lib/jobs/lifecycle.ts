@@ -19,6 +19,13 @@ export const JOB_LIFECYCLE_STATUSES = [
   "tenant_outreach",
   /** The tenant has the link and it is with them. Holds no slot. */
   "awaiting_tenant",
+  /**
+   * Access is arranged without a tenant choosing a time (vacant property, keys,
+   * key safe, or a person to arrange with) and BSCJ has yet to fix the
+   * appointment. **Not confirmed work**: no slot is held and no engineer is
+   * allocated. No tenant invitation exists for a job in this status.
+   */
+  "awaiting_scheduling",
   /** An appointment exists, in the diary and in the calendar. */
   "scheduled",
   /** An engineer has been allocated to it. */
@@ -57,11 +64,12 @@ export type JobLifecycleStatus = (typeof JOB_LIFECYCLE_STATUSES)[number];
 const TRANSITIONS: Readonly<
   Record<JobLifecycleStatus, readonly JobLifecycleStatus[]>
 > = {
-  draft: ["tenant_outreach", "awaiting_tenant", "scheduled", "cancelled"],
-  tenant_outreach: ["awaiting_tenant", "scheduled", "cancelled"],
-  awaiting_tenant: ["tenant_outreach", "scheduled", "cancelled"],
-  scheduled: ["engineer_assigned", "awaiting_tenant", "in_progress", "cancelled"],
-  engineer_assigned: ["in_progress", "scheduled", "awaiting_tenant", "cancelled"],
+  draft: ["tenant_outreach", "awaiting_tenant", "awaiting_scheduling", "scheduled", "cancelled"],
+  tenant_outreach: ["awaiting_tenant", "awaiting_scheduling", "scheduled", "cancelled"],
+  awaiting_tenant: ["tenant_outreach", "awaiting_scheduling", "scheduled", "cancelled"],
+  awaiting_scheduling: ["tenant_outreach", "awaiting_tenant", "scheduled", "cancelled"],
+  scheduled: ["engineer_assigned", "awaiting_tenant", "awaiting_scheduling", "in_progress", "cancelled"],
+  engineer_assigned: ["in_progress", "scheduled", "awaiting_tenant", "awaiting_scheduling", "cancelled"],
   in_progress: ["remedial_required", "completed", "cancelled"],
   remedial_required: ["completed", "scheduled", "cancelled"],
   completed: [],
@@ -84,6 +92,7 @@ export const UNSCHEDULED_STATUSES: readonly JobLifecycleStatus[] = [
   "draft",
   "tenant_outreach",
   "awaiting_tenant",
+  "awaiting_scheduling",
 ];
 
 export function isJobLifecycleStatus(
@@ -163,7 +172,13 @@ export function assertTransition(
 export function initialStatus(input: {
   tenantWillSchedule: boolean;
   isDraft?: boolean;
+  /**
+   * Access was arranged without a tenant choosing a time. The job waits for BSCJ
+   * to fix an appointment and no tenant is invited.
+   */
+  accessArranged?: boolean;
 }): JobLifecycleStatus {
   if (input.isDraft) return "draft";
+  if (input.accessArranged) return "awaiting_scheduling";
   return input.tenantWillSchedule ? "tenant_outreach" : "scheduled";
 }

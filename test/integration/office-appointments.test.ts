@@ -401,6 +401,47 @@ describe("booking for a tenant", () => {
   });
 });
 
+describe("a job whose access was arranged without a tenant", () => {
+  async function arranged() {
+    await setJob(`tenancy_id = null, lifecycle_status = 'awaiting_scheduling', scheduling_method = 'admin_selected'`);
+    await conn.client.query(
+      `insert into job_access (job_id, agent_organisation_id, occupancy, method)
+       values ($1, $2, 'vacant', 'keys_held_by_bscj')`,
+      [fixture.jobId, fixture.organisationId],
+    );
+  }
+
+  test("the office books it through the normal rules; nobody is emailed and the access arrangement stays", async () => {
+    await arranged();
+    const result = await book(slot(12));
+    assert.equal(result.status, "confirmed");
+    const job = await row();
+    assert.equal(job.lifecycle_status, "scheduled");
+    assert.ok(job.appointment_start);
+    assert.deepEqual(sentMessages(), []);
+    assert.equal((await outbox()).filter((m) => m.kind === "tenant-scheduling-invitation").length, 0, "no tenant invitation exists");
+    const { rows } = await conn.client.query(`select method from job_access where job_id = $1`, [fixture.jobId]);
+    assert.equal(rows[0].method, "keys_held_by_bscj");
+  });
+
+  test("cancelling its appointment returns it to 'access arranged' and never offers a tenant link", async () => {
+    await arranged();
+    assert.equal((await book(slot(12))).status, "confirmed");
+    const result = await office.cancelAppointment({
+      session: adminSession(),
+      jobId: fixture.jobId,
+      reason: "Key holder unavailable",
+      sendFreshLink: true,
+    });
+    assert.equal(result.status, "ok");
+    if (result.status === "ok") assert.equal(result.invitationQueued, false, "there is no tenant to invite");
+    const job = await row();
+    assert.equal(job.lifecycle_status, "awaiting_scheduling");
+    assert.equal(job.appointment_start, null);
+    assert.equal((await outbox()).filter((m) => m.kind === "tenant-scheduling-invitation").length, 0);
+  });
+});
+
 describe("moving", () => {
   test("an allocated job moved by the office loses its engineer and its old calendar entry", async () => {
     await tenancy();

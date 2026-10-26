@@ -3,6 +3,8 @@
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 
+import { AccessSection, type AccessChoice } from "@/components/access/AccessSection";
+import type { Occupancy } from "@/lib/access/model";
 import { bookWorkAction, type ActionState } from "../../../jobs/actions";
 import { Field, Notice, fieldClass, primaryClass } from "../../form-parts";
 
@@ -41,6 +43,7 @@ export function BookWorkForm({
   landlordName,
   quotes,
   tenant,
+  occupancy,
   maxAppliances,
 }: {
   propertyId: string;
@@ -48,6 +51,8 @@ export function BookWorkForm({
   landlordName: string;
   quotes: Quote[];
   tenant: { name: string | null; phone: string | null; email: string | null } | null;
+  /** The agency's own declaration for this property; `unconfirmed` until it makes one. */
+  occupancy: Occupancy;
   maxAppliances: number;
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(
@@ -62,6 +67,10 @@ export function BookWorkForm({
   const [productId, setProductId] = useState(quotes[0]?.productId ?? "cp12");
   const [applianceCount, setApplianceCount] = useState(1);
   const [timing, setTiming] = useState<"asap" | "deadline">("asap");
+  const hasTenant = Boolean(tenant?.phone || tenant?.email);
+  // With a tenant on file the usual route is pre-selected; with none, nothing is
+  // chosen for the agency: how we get in has to be said, not assumed.
+  const [accessChoice, setAccessChoice] = useState<AccessChoice>(hasTenant ? "tenant" : "");
 
   const selected = quotes.find((quote) => quote.productId === productId);
   const price = selected?.byAppliances[applianceCount];
@@ -193,12 +202,22 @@ export function BookWorkForm({
             agent is requesting work; the appointment is chosen later.
           */}
           We will arrange the appointment after this is submitted —{" "}
-          {tenant?.phone || tenant?.email
+          {accessChoice === "tenant"
             ? "your tenant will be invited to pick a time that suits them."
-            : "we will contact you to arrange access, as there is no tenant on file."}{" "}
+            : accessChoice === ""
+              ? "tell us above how we get in."
+              : "no tenant is invited: BSCJ plans the visit using the access you describe and will confirm the appointment."}{" "}
           Asking for a date is a request, not a confirmed appointment.
         </p>
       </section>
+
+      <AccessSection
+        choice={accessChoice}
+        onChoice={setAccessChoice}
+        tenant={tenant}
+        declaredOccupancy={occupancy}
+        errors={state.errors}
+      />
 
       <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
         <h2 className="text-sm font-extrabold text-navy-900">

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 
 import {
+  declareOccupancyAction,
   replaceTenancyAction,
   setComplianceAction,
   updatePropertyAction,
@@ -91,6 +92,10 @@ export function EditPropertyForm({
           defaultValue={property.accessNotes ?? ""}
           className={fieldClass}
         />
+        <p className="mt-1 text-xs text-navy-600">
+          <strong>Do not put a key-safe code or where keys are kept here.</strong> These notes appear in calendar entries and
+          emails. When you book work, choose &ldquo;Key safe&rdquo; instead: it is stored encrypted and never emailed.
+        </p>
       </div>
 
       <div className="mt-4 flex gap-3">
@@ -329,6 +334,64 @@ export function ComplianceForm({
           Cancel
         </button>
       </div>
+    </form>
+  );
+}
+
+export function OccupancyForm({
+  propertyId,
+  occupancy,
+  hasTenant,
+}: {
+  propertyId: string;
+  occupancy: "occupied" | "vacant" | "unconfirmed";
+  hasTenant: boolean;
+}) {
+  const [state, action, pending] = useActionState<ActionState, FormData>(declareOccupancyAction, {});
+  const [choice, setChoice] = useState(occupancy);
+  const [movedOut, setMovedOut] = useState(false);
+
+  return (
+    <form action={action} className="mt-3">
+      <input type="hidden" name="propertyId" value={propertyId} />
+      {/* Submitted from state: a refused submit resets a form's own inputs. */}
+      <input type="hidden" name="occupancy" value={choice} />
+      <input type="hidden" name="tenantMovedOut" value={choice === "vacant" && movedOut ? "yes" : ""} />
+      {state.message && <Notice>{state.message}</Notice>}
+      <fieldset>
+        <legend className="sr-only">Occupancy</legend>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          {(
+            [
+              ["occupied", "Occupied"],
+              ["vacant", "Vacant"],
+              ["unconfirmed", "Not confirmed"],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-navy-900">
+              <input type="radio" form="occupancy-ui-only" name="occupancy-ui" value={value} checked={choice === value} onChange={() => setChoice(value)} />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {choice === "vacant" && hasTenant && (
+        <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3 rounded-xl bg-navy-50 p-4 text-sm text-navy-900">
+          <input type="checkbox" form="occupancy-ui-only" checked={movedOut} onChange={(e) => setMovedOut(e.target.checked)} className="mt-1" />
+          <span>
+            <strong>The tenant on file has moved out.</strong> Their tenancy is ended (kept in the history). Work already
+            booked stays with them and is flagged; no appointment is changed.
+          </span>
+        </label>
+      )}
+      {state.errors?.occupancy && (
+        <p role="alert" className="mt-2 text-xs font-semibold text-flame-600">
+          {state.errors.occupancy}
+        </p>
+      )}
+      <button type="submit" disabled={pending || choice === occupancy && !(choice === "vacant" && hasTenant)} className={`${secondaryClass} mt-3`}>
+        {pending ? "Saving…" : "Save occupancy"}
+      </button>
     </form>
   );
 }

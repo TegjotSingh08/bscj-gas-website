@@ -491,8 +491,8 @@ describe("the owner's command, run against the baseline", () => {
   test("the counts are the ones db:status will print", async () => {
     assert.deepEqual(
       await shape(),
-      { tables: 31, enums: 22 },
-      "26 tables, 22 enums once 0013 adds engineer_certificate_profile",
+      { tables: 32, enums: 24 },
+      "32 tables and 24 enums: the whole chain, through 0016",
     );
   });
 
@@ -509,7 +509,7 @@ describe("the owner's command, run against the baseline", () => {
       before.map((r) => r.hash),
       "and none was rewritten",
     );
-    assert.deepEqual(await shape(), { tables: 31, enums: 22 });
+    assert.deepEqual(await shape(), { tables: 32, enums: 24 });
 
     /*
       The ledger has one row per migration and no duplicate of any of them,
@@ -817,8 +817,8 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
   test("the counts are the ones db:status will print after the upgrade", async () => {
     assert.deepEqual(
       await shape(),
-      { tables: 31, enums: 22 },
-      "26 tables, 22 enums",
+      { tables: 32, enums: 24 },
+      "32 tables, 24 enums: the whole chain",
     );
   });
 
@@ -839,7 +839,7 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
       after.map((r) => r.created_at),
       before.map((r) => r.created_at),
     );
-    assert.deepEqual(await shape(), { tables: 31, enums: 22 });
+    assert.deepEqual(await shape(), { tables: 32, enums: 24 });
     assert.equal(
       await count(
         `select count(*)::text as n from (
@@ -926,7 +926,7 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
       documents,
       "and every document is exactly as it was",
     );
-    assert.deepEqual(await shape(), { tables: 30, enums: 22 });
+    assert.deepEqual(await shape(), { tables: 31, enums: 24 });
   });
 });
 
@@ -940,7 +940,7 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
    "not returned" afterwards and that nothing is rewritten.
    ========================================================================== */
 
-describe("upgrading the deployed pilot from 14 applied (0013) to 16 (0014 and 0015)", () => {
+describe("upgrading the deployed pilot from 14 applied (0013) to 17 (0014, 0015 and 0016)", () => {
   let seeded: { documentIds: string[]; jobId: string };
 
   test("the baseline is the owner's: 14 applied, newest is 0013's timestamp, no return columns", async () => {
@@ -983,7 +983,7 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 16 (0014 and 00
     assert.equal(entry.idx, 14);
   });
 
-  test("npm run db:migrate applies 0014 and 0015 and nothing else, leaving every earlier row alone", async () => {
+  test("npm run db:migrate applies 0014, 0015 and 0016 and nothing else, leaving every earlier row alone", async () => {
     const before = await applied();
     const output = runOwnerMigrateCommand();
     assert.match(
@@ -993,16 +993,18 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 16 (0014 and 00
     );
 
     const after = await applied();
-    assert.equal(after.length, before.length + 2, "exactly two migrations were applied");
+    assert.equal(after.length, before.length + 3, "exactly three migrations were applied");
     for (const [index, row] of before.entries()) {
       assert.equal(after[index].hash, row.hash, `row ${index} was not rewritten`);
       assert.equal(after[index].created_at, row.created_at);
     }
-    assert.equal(after[after.length - 2].hash, hashOf("0014_document_returned_for_correction"));
-    assert.equal(after[after.length - 1].hash, hashOf("0015_payments_and_billing_automation"));
-    assert.equal(Number(after[after.length - 2].created_at), JOURNAL.entries[14].when);
-    assert.equal(Number(after[after.length - 1].created_at), JOURNAL.entries[15].when);
-    assert.deepEqual(await shape(), { tables: 31, enums: 22 }, "five tables (0015) and no enum were added");
+    assert.equal(after[after.length - 3].hash, hashOf("0014_document_returned_for_correction"));
+    assert.equal(after[after.length - 2].hash, hashOf("0015_payments_and_billing_automation"));
+    assert.equal(after[after.length - 1].hash, hashOf("0016_vacant_property_access"));
+    assert.equal(Number(after[after.length - 3].created_at), JOURNAL.entries[14].when);
+    assert.equal(Number(after[after.length - 2].created_at), JOURNAL.entries[15].when);
+    assert.equal(Number(after[after.length - 1].created_at), JOURNAL.entries[16].when);
+    assert.deepEqual(await shape(), { tables: 32, enums: 24 }, "five tables (0015), one table (0016) and two enums (0016) were added");
   });
 
   test("the columns are nullable, the old rows read as not returned, the draft is untouched", async () => {
@@ -1131,6 +1133,66 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 16 (0014 and 00
       ),
       /payment_intent_key/,
     );
+  });
+
+  test("0016: new properties and old rows read as 'unconfirmed', the new lifecycle value exists, and the guards hold", async () => {
+    const [{ n: unconfirmed }] = await rows<{ n: string }>(
+      `select count(*)::text as n from property where occupancy_status = 'unconfirmed'`,
+    );
+    const [{ n: total }] = await rows<{ n: string }>(`select count(*)::text as n from property`);
+    assert.equal(unconfirmed, total, "every existing property is unconfirmed: nothing is inferred");
+    const values = await rows<{ v: string }>(
+      `select unnest(enum_range(null::job_lifecycle_status))::text as v`,
+    );
+    assert.ok(values.some((r) => r.v === "awaiting_scheduling"));
+    const fx = await rows<{ id: string; organisation: string }>(
+      `select id, agent_organisation_id as organisation from job limit 1`,
+    );
+    // A key safe without sealed details is refused by the database itself.
+    await assert.rejects(
+      conn.client.query(
+        `insert into job_access (job_id, agent_organisation_id, occupancy, method) values ($1, $2, 'vacant', 'key_safe')`,
+        [fx[0].id, fx[0].organisation],
+      ),
+      /job_access_key_safe_has_secret/,
+    );
+    await conn.client.query(
+      `insert into job_access (job_id, agent_organisation_id, occupancy, method) values ($1, $2, 'vacant', 'keys_held_by_bscj')`,
+      [fx[0].id, fx[0].organisation],
+    );
+    // One arrangement per job.
+    await assert.rejects(
+      conn.client.query(
+        `insert into job_access (job_id, agent_organisation_id, occupancy, method) values ($1, $2, 'vacant', 'keys_held_by_bscj')`,
+        [fx[0].id, fx[0].organisation],
+      ),
+      /job_access_job_key/,
+    );
+    await conn.client.query(`delete from job_access`);
+  });
+
+  test("reversing 0016 drops only its objects and leaves the job and property alone", async () => {
+    const jobsBefore = await count(`select count(*)::text as n from job`);
+    const propertiesBefore = await count(`select count(*)::text as n from property`);
+    await conn.client.query(readFileSync("drizzle/down/0016_vacant_property_access.down.sql", "utf8"));
+    assert.equal(
+      await count(`select count(*)::text as n from information_schema.tables where table_name = 'job_access'`),
+      0,
+    );
+    assert.equal(
+      await count(`select count(*)::text as n from information_schema.columns where table_name = 'property' and column_name like 'occupancy%'`),
+      0,
+    );
+    assert.equal(await count(`select count(*)::text as n from job`), jobsBefore);
+    assert.equal(await count(`select count(*)::text as n from property`), propertiesBefore);
+    assert.deepEqual(await shape(), { tables: 31, enums: 22 });
+    // The enum value cannot be dropped, as the down file says; it is harmless while unused.
+    assert.equal(
+      await count(`select count(*)::text as n from job where lifecycle_status = 'awaiting_scheduling'`),
+      0,
+    );
+    // Running the reversal twice is harmless.
+    await conn.client.query(readFileSync("drizzle/down/0016_vacant_property_access.down.sql", "utf8"));
   });
 
   test("reversing 0015 drops only its tables and column, and leaves invoices alone", async () => {

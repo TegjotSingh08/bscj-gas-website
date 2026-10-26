@@ -9,6 +9,7 @@ import { productFor } from "@/lib/booking/products";
 import { PortalNav } from "../../PortalNav";
 import {
   ComplianceForm,
+  OccupancyForm,
   EditPropertyForm,
   TenancyForm,
   TenantContactForm,
@@ -154,6 +155,24 @@ export default async function PropertyPage({
             <Row label="Email" value={landlord.email} />
             <Row label="Phone" value={landlord.phone} />
           </dl>
+        </section>
+
+        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+          <h2 className="text-sm font-extrabold text-navy-900">Occupancy</h2>
+          <p className="mt-2 text-sm text-navy-700">
+            {property.occupancyStatus === "occupied" && "You have told us the property is occupied."}
+            {property.occupancyStatus === "vacant" && "You have told us the property is vacant."}
+            {property.occupancyStatus === "unconfirmed" &&
+              (current
+                ? "Not confirmed. A tenant is on file, but we only treat a property as occupied or vacant when you say so."
+                : "Not confirmed. Having no tenant on file does not mean the property is vacant, and it is never treated as permission to enter.")}{" "}
+            This is separate from <em>how</em> we get in, which you choose when you book work.
+          </p>
+          <OccupancyForm
+            propertyId={property.id}
+            occupancy={property.occupancyStatus}
+            hasTenant={Boolean(current)}
+          />
         </section>
 
         <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">

@@ -28,6 +28,34 @@ describe("the capability", () => {
   });
 });
 
+describe("a job whose access was arranged without a tenant", () => {
+  const arranged = (over: Partial<OfficeJobFacts> = {}) =>
+    facts({ lifecycleStatus: "awaiting_scheduling", hasTenant: false, tenantHasEmail: false, accessArranged: true, ...over });
+
+  test("can be booked by the office, like any unscheduled job", () => {
+    const o = officeOptions(arranged());
+    assert.equal(o.book.allowed, true);
+    assert.equal(o.move.allowed, false);
+    assert.equal(o.cancel_job.allowed, true);
+  });
+
+  test("says nobody is emailed, and never mentions a tenant link", () => {
+    const o = officeOption("book", arranged());
+    assert.ok(o.allowed);
+    if (o.allowed) {
+      const text = o.effects.join(" ");
+      assert.match(text, /without a tenant, so nobody is emailed/);
+      assert.doesNotMatch(text, /tenant on file|fresh link|queued for the tenant/);
+    }
+  });
+
+  test("cancelling its appointment returns it to 'Access arranged', not 'Awaiting tenant'", () => {
+    const o = officeOption("cancel_appointment", arranged({ lifecycleStatus: "scheduled", hasAppointment: true }));
+    assert.ok(o.allowed);
+    if (o.allowed) assert.match(o.effects.join(" "), /Access arranged/);
+  });
+});
+
 describe("what is offered", () => {
   test("an unscheduled job can be booked, not moved or have an appointment cancelled", () => {
     const o = officeOptions(facts());

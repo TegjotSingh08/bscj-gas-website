@@ -113,6 +113,13 @@
       "when": 1791100000000,
       "tag": "0015_payments_and_billing_automation",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1792983198424,
+      "tag": "0016_vacant_property_access",
+      "breakpoints": true
     }
   ]
 }

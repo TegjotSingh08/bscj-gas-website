@@ -15,6 +15,9 @@ import {
 import type { JobLifecycleStatus } from "@/lib/jobs/lifecycle";
 import { EngineerHeader } from "../../EngineerHeader";
 import { CompleteWork, StartWork } from "../../WorkControls";
+import { EngineerKeys } from "../../EngineerKeys";
+import { AccessCard } from "@/components/access/AccessCard";
+import { getJobAccess } from "@/lib/access/service";
 import { CertificateHandoff } from "../../CertificateHandoff";
 import {
   listJobCertificates,
@@ -84,6 +87,10 @@ export default async function EngineerJobPage({
           timeStyle: "short",
         })
       : "—";
+
+  // The assigned engineer's view of access, decided in the query: only for a job
+  // currently assigned to them, and the key-safe details only while it is open.
+  const access = await getJobAccess(job.id, user.role === "admin" ? { kind: "office" } : { kind: "engineer", userId: user.id });
 
   const startable = canStart(facts, user.id);
   const completable = canComplete(facts, user.id);
@@ -174,6 +181,15 @@ export default async function EngineerJobPage({
             )}
           </div>
         </section>
+
+        {access && (
+          <>
+            <AccessCard access={access} viewer="engineer" />
+            {access.method === "collect_keys" && (
+              <EngineerKeys jobId={job.id} collected={Boolean(access.keysCollectedAt)} returned={Boolean(access.keysReturnedAt)} />
+            )}
+          </>
+        )}
 
         <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
           <p className="text-xs font-bold uppercase tracking-wide text-navy-600">

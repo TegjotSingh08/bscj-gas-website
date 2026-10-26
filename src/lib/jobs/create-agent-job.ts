@@ -7,12 +7,15 @@ import { getDb } from "@/lib/db/client";
 import {
   activities,
   customers,
+  jobAccess,
   jobs,
   outboundEmails,
   properties,
   schedulingTokens,
   tenancies,
 } from "@/lib/db/schema";
+import { validateAccess, type AccessInput, type ValidAccess } from "@/lib/access/model";
+import { accessRow } from "@/lib/access/service";
 import { invitationRow } from "@/lib/notifications/kinds";
 import { generateJobReference } from "./reference";
 import { initialStatus } from "./lifecycle";
@@ -58,10 +61,27 @@ export type CreateAgentJobInput = {
    * never collide with — or probe for — another's.
    */
   submissionKey: string;
+  /**
+   * How BSCJ gets in **without the tenant choosing a time**: a vacant property,
+   * keys, a key safe, keys BSCJ already holds, or a named person to arrange
+   * with. Absent means "the tenant on file will be invited", which is only
+   * possible when there is one.
+   */
+  access?: AccessInput;
 };
 
 export type CreateAgentJobResult =
   | { status: "created"; jobId: string; reference: string }
+  /** The access answers were incomplete. `errors` are keyed by field. */
+  | { status: "invalid"; errors: Record<string, string> }
+  /**
+   * Nobody can be invited and no access arrangement was given. A missing tenant
+   * never means "vacant" or "come in"; the agency has to say how we get in.
+   */
+  | { status: "access_required" }
+  /** A vacant declaration while a tenant is on file: the tenant move-out is a separate, explicit act. */
+  | { status: "tenant_on_file" }
+  | { status: "secrets_unavailable" }
   /** A retry of a submission that already succeeded. Nothing was written. */
   | { status: "exists"; jobId: string; reference: string }
   | { status: "not_found" }
@@ -153,6 +173,28 @@ export async function createAgentJob(
       )
       .limit(1);
 
+    // -- How we get in -----------------------------------------------------
+    const tenantContact = Boolean(tenancy && (tenancy.phone || tenancy.email));
+    let access: ValidAccess | null = null;
+    if (input.access && (input.access.method || input.access.occupancy)) {
+      const checked = validateAccess(input.access);
+      if (!checked.ok) return { status: "invalid", errors: checked.errors };
+      access = checked.value;
+      // Declaring a property vacant does not end a tenancy. That is its own act.
+      if (access.occupancy === "vacant" && tenancy) return { status: "tenant_on_file" };
+    } else if (!tenantContact) {
+      return { status: "access_required" };
+    }
+    const accessValues = access
+      ? accessRow({
+          jobId: "00000000-0000-0000-0000-000000000000",
+          organisationId,
+          access,
+          actorUserId,
+        })
+      : null;
+    if (access && !accessValues) return { status: "secrets_unavailable" };
+
     // -- Price, entirely server-side ---------------------------------------
     const product = productFor(input.productId);
     const today = todayIso();
@@ -189,7 +231,7 @@ export async function createAgentJob(
       file the agency is providing access itself, so BSCJ arranges it directly
       — a different scheduling method, recorded rather than assumed.
     */
-    const tenantWillSchedule = Boolean(tenancy && (tenancy.phone || tenancy.email));
+    const tenantWillSchedule = access ? false : tenantContact;
 
     const writes = [
       db.insert(jobs).values({
@@ -220,6 +262,8 @@ export async function createAgentJob(
           town: row.property.town,
           postcode: row.property.postcode,
           accessNotes: row.property.accessNotes,
+          // What was declared when the work was asked for (never a secret).
+          occupancy: access?.occupancy ?? row.property.occupancyStatus,
           // The tenant as they were when the work was asked for. The live
           // tenancy row may be closed and replaced before the engineer attends.
           tenant: tenancy
@@ -232,7 +276,10 @@ export async function createAgentJob(
         durationMinutes: product.durationMinutes,
         schedulingMethod: tenantWillSchedule ? "tenant_selected" : "admin_selected",
         // No appointment yet, so nothing to write to the calendar.
-        lifecycleStatus: initialStatus({ tenantWillSchedule: true }),
+        lifecycleStatus: initialStatus({
+          tenantWillSchedule: true,
+          accessArranged: Boolean(access),
+        }),
         calendarSyncState: "not_required",
         source: "portal",
         idempotencyKey,
@@ -244,11 +291,15 @@ export async function createAgentJob(
         stored; the plain value is not returned to this caller either, because
         nothing in V2.2 sends anything — V2.3 will mint the invitation.
       */
-      db.insert(schedulingTokens).values({
-        jobId,
-        tokenHash: token.tokenHash,
-        expiresAt: token.expiresAt,
-      }),
+      ...(access
+        ? []
+        : [
+            db.insert(schedulingTokens).values({
+              jobId,
+              tokenHash: token.tokenHash,
+              expiresAt: token.expiresAt,
+            }),
+          ]),
       /*
         The invitation, recorded as an intent in the same transaction.
 
@@ -261,9 +312,26 @@ export async function createAgentJob(
         of the one above is stored, so its plain value cannot be recovered, and
         that is the property that makes a leaked row useless.
       */
-      db.insert(outboundEmails).values(
-        invitationRow({ jobId, issuedAt: invitedAt }),
-      ),
+      // A job whose access is arranged without the tenant invites nobody.
+      ...(access
+        ? [
+            db.insert(jobAccess).values({ ...accessValues!, jobId }),
+            // The agency's own declaration becomes the property's, explicitly.
+            ...(access.occupancy !== row.property.occupancyStatus
+              ? [
+                  db
+                    .update(properties)
+                    .set({
+                      occupancyStatus: access.occupancy,
+                      occupancyConfirmedAt: new Date(),
+                      occupancyConfirmedBy: actorUserId,
+                      updatedAt: new Date(),
+                    })
+                    .where(eq(properties.id, row.property.id)),
+                ]
+              : []),
+          ]
+        : [db.insert(outboundEmails).values(invitationRow({ jobId, issuedAt: invitedAt }))]),
       db.insert(activities).values({
         jobId,
         propertyId: row.property.id,
@@ -275,11 +343,12 @@ export async function createAgentJob(
           reference,
           productId: product.id,
           requestedAsap: input.requestedAsap,
+          accessMethod: access?.method ?? null,
           // Business context, never the token and never a price the client sent.
           priceSource: priceSnapshot.source,
         },
       }),
-    ] as const;
+    ];
 
     // One transaction. A job without its token, or a token without its job,
     // is a state nothing downstream could make sense of — and so is a job

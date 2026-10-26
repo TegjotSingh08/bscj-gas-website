@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireEngineer } from "@/lib/auth/session";
+import { recordKeys } from "@/lib/access/service";
 import { completeWork, startWork } from "@/lib/jobs/work-actions";
 import { uploadCertificate } from "@/lib/documents/certificates";
 
@@ -117,4 +118,27 @@ export async function uploadCertificateAction(
   revalidatePath(`/engineer/jobs/${jobId}`);
   revalidatePath(`/admin/jobs/${jobId}`);
   return { message: result.message };
+}
+
+/**
+ * "Keys collected" / "Keys returned" by the engineer assigned to the job. The
+ * service checks the job is theirs and enforces the order; the phone sends only
+ * a job id and which event, never a time or a person.
+ */
+export async function recordKeysEngineerAction(
+  _previous: WorkState,
+  form: FormData,
+): Promise<WorkState> {
+  const session = await requireEngineer();
+  const jobId = String(form.get("jobId") ?? "");
+  const event = String(form.get("event") ?? "");
+  if (!jobId || (event !== "collected" && event !== "returned")) return { error: "Nothing to record." };
+
+  const result = await recordKeys({ session, jobId, event });
+  if (result.status === "refused") return { error: result.reason };
+  if (result.status !== "ok") return { error: "That could not be recorded. Check your connection and try again." };
+
+  revalidatePath(`/engineer/jobs/${jobId}`);
+  revalidatePath(`/admin/jobs/${jobId}`);
+  return { message: event === "collected" ? "Keys recorded as collected." : "Keys recorded as returned." };
 }

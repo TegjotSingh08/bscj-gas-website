@@ -144,6 +144,7 @@ export default async function BookWorkPage({
               ? { name: current.name, phone: current.phone, email: current.email }
               : null
           }
+          occupancy={property.occupancyStatus}
           maxAppliances={MAX_APPLIANCES}
         />
       </main>

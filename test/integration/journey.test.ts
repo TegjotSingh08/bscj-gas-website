@@ -208,6 +208,15 @@ async function freshProperty(): Promise<string> {
      values ($1, $2, '22', 'Journey Street', 'WV2 2BB') returning id`,
     [fixture.organisationId, fixture.landlordId],
   );
+  /*
+    A tenant with a mobile: the ordinary occupied property, whose tenant is
+    invited. A property with *no* tenant is now refused until the agency says how
+    BSCJ gets in (see `vacant-access.test.ts`), so the ordinary journey needs one.
+  */
+  await conn.client.query(
+    `insert into tenancy (property_id, name, phone) values ($1, 'Journey Tenant', '07700 900123')`,
+    [rows[0].id],
+  );
   return rows[0].id;
 }
 
@@ -351,9 +360,9 @@ describe("the agency requests work", () => {
 
   test("and the worker then delivers it", async () => {
     const propertyId = await freshProperty();
+    // The tenant `freshProperty` gave the property now has an email too.
     await conn.client.query(
-      `insert into tenancy (property_id, name, email)
-       values ($1, 'Tom Tenant', 'tom@fixture.example.invalid')`,
+      `update tenancy set name = 'Tom Tenant', email = 'tom@fixture.example.invalid' where property_id = $1`,
       [propertyId],
     );
     const created = await createAgentJob(

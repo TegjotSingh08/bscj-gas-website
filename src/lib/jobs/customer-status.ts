@@ -22,6 +22,12 @@ export function describeCustomerStatus(
           ? "We will contact the tenant to choose a time that suits them, and the appointment will appear here once it is set."
           : "We will be in touch to arrange access.",
       };
+    case "awaiting_scheduling":
+      return {
+        title: "Access arranged — we will fix the appointment",
+        detail:
+          "No tenant is being invited for this job. BSCJ will choose a time using the access you gave and confirm it here. Until then there is no appointment.",
+      };
     case "scheduled":
       return { title: "Appointment booked", detail: "A time has been agreed and is shown below." };
     case "engineer_assigned":

@@ -33,13 +33,15 @@ export type OfficeJobFacts = {
   liveInvoice: boolean;
   /** A tenant invitation is already waiting to be sent. */
   invitationPending: boolean;
+  /** Access was arranged without a tenant (vacant, keys, key safe): no tenant is involved. */
+  accessArranged?: boolean;
 };
 
 export type OfficeOption =
   | { allowed: true; effects: string[] }
   | { allowed: false; reason: string };
 
-const UNSCHEDULED: JobLifecycleStatus[] = ["tenant_outreach", "awaiting_tenant"];
+const UNSCHEDULED: JobLifecycleStatus[] = ["tenant_outreach", "awaiting_tenant", "awaiting_scheduling"];
 const SCHEDULED: JobLifecycleStatus[] = ["scheduled", "engineer_assigned"];
 
 function inProgress(status: JobLifecycleStatus): string | null {
@@ -56,6 +58,9 @@ function inProgress(status: JobLifecycleStatus): string | null {
 }
 
 function messagingEffect(facts: OfficeJobFacts): string {
+  if (facts.accessArranged) {
+    return "Access is arranged without a tenant, so nobody is emailed about the time. The agency sees the confirmed appointment on the job page; tell the key holder or contact yourself if they need to know.";
+  }
   if (!facts.hasTenant) {
     return "There is no tenant on file, so no confirmation can be sent. Tell whoever is giving access.";
   }
@@ -116,7 +121,9 @@ export function officeOption(action: OfficeAction, facts: OfficeJobFacts): Offic
     return {
       allowed: true,
       effects: [
-        "The job stays open and goes back to waiting for a time (Awaiting tenant). It is not cancelled.",
+        facts.accessArranged
+          ? "The job stays open and goes back to Access arranged, waiting for a time. It is not cancelled."
+          : "The job stays open and goes back to waiting for a time (Awaiting tenant). It is not cancelled.",
         facts.engineerAssigned
           ? "The engineer is taken off the job."
           : "No engineer is allocated, so nobody's diary changes.",

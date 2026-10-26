@@ -138,6 +138,7 @@ const VIEW_LABELS: Readonly<Record<JobView, string>> = {
   open: "Open",
   today: "Today",
   upcoming: "Upcoming",
+  needs_scheduling: "Access arranged",
   unassigned: "Nobody allocated",
   attention: "Needs attention",
   certificate_review: "Certificate to review",

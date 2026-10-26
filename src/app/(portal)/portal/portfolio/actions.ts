@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { declareOccupancy } from "@/lib/access/service";
 import { requireAgent, requireCapability } from "@/lib/auth/session";
 import {
   createLandlord,
@@ -332,4 +333,54 @@ export async function updateLandlordAction(
 
   revalidatePath(`/portal/landlords/${landlordId}`);
   return { message: "Saved." };
+}
+
+/**
+ * The agency's statement about occupancy.
+ *
+ * Declaring a property vacant while a tenant is on file does nothing unless the
+ * agency also says the tenant has moved out; that ends the tenancy (dated today,
+ * history kept) and leaves every open job and appointment exactly as it was.
+ */
+export async function declareOccupancyAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const session = await requireAgent();
+  requireCapability(session, "portfolio:write");
+
+  const propertyId = String(form.get("propertyId") ?? "");
+  const status = String(form.get("occupancy") ?? "");
+  if (!["occupied", "vacant", "unconfirmed"].includes(status)) {
+    return { errors: { occupancy: "Choose occupied, vacant or not confirmed." } };
+  }
+
+  const result = await declareOccupancy({
+    organisationId: session.organisationId,
+    propertyId,
+    status: status as "occupied" | "vacant" | "unconfirmed",
+    actorUserId: session.user.id,
+    endCurrentTenancy: form.get("tenantMovedOut") === "yes",
+  });
+
+  if (result.status === "not_found") return { message: "Not found." };
+  if (result.status === "tenant_on_file") {
+    return {
+      errors: {
+        occupancy:
+          "A tenant is on file. To declare the property vacant, tick the box to confirm they have moved out — their tenancy is then ended and kept in the history.",
+      },
+    };
+  }
+  if (result.status !== "ok") return { message: "That could not be saved. Please try again." };
+
+  revalidatePath(`/portal/portfolio/${propertyId}`);
+  revalidatePath("/portal/portfolio");
+  return {
+    message: result.endedTenancy
+      ? result.openJobsWithTenant > 0
+        ? `Saved. The tenancy has ended. ${result.openJobsWithTenant} open job${result.openJobsWithTenant === 1 ? " is" : "s are"} still with that tenant and ${result.openJobsWithTenant === 1 ? "is" : "are"} flagged on the job page; any appointment is unchanged.`
+        : "Saved. The tenancy has ended and is kept in the history."
+      : "Saved.",
+  };
 }

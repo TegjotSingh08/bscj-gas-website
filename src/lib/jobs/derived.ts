@@ -25,6 +25,7 @@ export const JOB_STAGES = [
   "draft",
   "tenant_outreach",
   "awaiting_tenant",
+  "awaiting_scheduling",
   "scheduled",
   "engineer_assigned",
   "in_progress",
