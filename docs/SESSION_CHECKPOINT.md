@@ -6,6 +6,15 @@ Branch `v2-compliance-platform`. Nothing pushed or deployed. Read
 `docs/READINESS_MATRIX.md` for the implemented / demonstrated / live / owner
 split, and `docs/DEMO_SCRIPT.md` for the steps.
 
+## Owner directions recorded 26 October 2026 (end of session; supersede the "decisions" wording below)
+
+- **Access secret:** use a dedicated `ACCESS_SECRET_KEY`, configured privately (Vercel Production) before the first key-safe record. Never print it; do not rotate it casually (rotation makes stored key-safes unreadable).
+- **Appliance checks:** drafts may stay incomplete, but before *submission* the applicable appliance checks must have explicit answers. Jagjeet must confirm which checks apply and which N/A choices are permitted. Do not infer passing results or invent inspection requirements. Not yet implemented; the server rule is still the one described below.
+- **Release is NOT approved.** Migration `0016`, push and deployment are pending, and a fresh pre-release Neon restore branch is required first (`pre-stage-a-2026-10-22` is stale).
+- **Stage B** real-email acceptance remains pending the owner's approvals.
+
+**Next session order:** (1) get Jagjeet's answers on applicable checks and N/A; implement submission-time validation in the server rule and the editor together, with tests; (2) owner creates the Neon branch and sets `ACCESS_SECRET_KEY` privately; (3) re-run gates only if code changed; (4) `docs/RELEASE_HANDOVER.md` §0a sequence: `db:status`, `db:migrate`, push, read-only smoke; (5) Stage B when approved.
+
 ## 26 October 2026 — pre-release review of vacant access and the phone editor
 
 State: branch `v2-compliance-platform`, nothing pushed or deployed; deployed pilot `f3d7c74`, migration `0016` unapplied. Release proposal: `docs/RELEASE_HANDOVER.md` §0a.
