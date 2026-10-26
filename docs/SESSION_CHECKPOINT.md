@@ -617,3 +617,17 @@ typecheck clean; lint 0 errors (1 old warning); build OK.
 
 **Still pending:** Stage A signed-in checks (owner must sign in to the pilot in the browser pane; read-only; do not save/Release); Stage B
 (needs the approved inbox, resource and cost approval — see `STAGE_B_PLAN.md`). Neon restore branch kept.
+
+
+---
+
+# Stage A signed-in checks — admin half observed (26 October 2026)
+
+Owner signed in to the deployed pilot (`bscj-v2-pilot.vercel.app`) in the browser pane; **read-only, nothing saved, no button clicked**.
+- **/admin/billing:** "Not connected. Online payment is switched off (BSCJ_PAYMENTS_ENABLED is not 1)"; automatic invoicing **off** for direct and
+  agency; reminders empty for both; payment terms empty; "Needs attention (0)", "Holds (0)", no earlier jobs waiting.
+- **Specimen job (BSCJ-AWZQC6):** "1 waiting for review — uploaded and not released. The agency cannot see these, and nobody has been emailed."
+  The new *Return for correction* control is present (0014 live); the document was not opened, released or returned.
+- **/admin/reconcile:** loads, "Nothing outstanding." (not run). **/admin/due:** loads; 1 overdue (the pilot's own test property), 0 elsewhere.
+- **Still pending:** the agency session check (tenant-correction control on an authorised property; do not submit) — needs the owner to sign in as the
+  pilot agency user.
