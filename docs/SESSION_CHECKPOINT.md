@@ -59,6 +59,12 @@ authorisation to create the Stage B resources (Neon project, Vercel project + Bl
 branch `stage-b-acceptance`); (d) approval of the concrete 0016 release (fresh Neon restore branch, then migrate, push, smoke) and the private
 `ACCESS_SECRET_KEY` setup above; (e) the commercial decisions listed in `B2B_COMPLETION.md` before a real agency is onboarded.
 
+### 4 November 2026 (final) — preparation complete
+
+Office summary: already implemented and committed (`db57175`). Release preparation finished in `RELEASE_HANDOVER.md` §0a (private `ACCESS_SECRET_KEY`
+steps, fresh restore branch). Stage B minimum proposal and cost uncertainties: `STAGE_B_PLAN.md` (top). Open decisions, split by what they block:
+`B2B_COMPLETION.md`. Nothing was run against the pilot; no code changed in this step.
+
 ## Owner directions recorded 26 October 2026 (end of session; supersede the "decisions" wording below)
 
 - **Access secret:** use a dedicated `ACCESS_SECRET_KEY`, configured privately (Vercel Production) before the first key-safe record. Never print it; do not rotate it casually (rotation makes stored key-safes unreadable).

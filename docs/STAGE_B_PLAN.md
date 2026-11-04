@@ -4,6 +4,22 @@ Prepared 23 October 2026. **Nothing here has been created, deployed or sent.** S
 already proven). It never touches the pilot, live Stripe, the real calendar or real customers. Live payment activation
 is Stage C and is separate.
 
+## Update 4 November 2026 — minimum proposal (still nothing created)
+
+- **Branch from current HEAD** (it contains the recipient guard); the Stage B database therefore takes **17** migrations (through `0016`), not 16.
+  The fixture seed creates only fictional data and needs no access rows.
+- **Minimum set, five resources:** Neon project `bscj-stage-b` (empty); Vercel project `bscj-stage-b` (Production branch `stage-b-acceptance`) with a Blob
+  store; a sending-only Resend key `stage-b-acceptance`; a Stripe **sandbox** webhook destination; branch `stage-b-acceptance` pushed by the owner.
+  Nothing from the pilot is reused or copied; no Google, Redis or live-Stripe variable is set.
+- **Costs: not verified from here.** Prices on the vendors' pages change and were not fetched. To confirm before creating anything: the Vercel team's
+  billing page (a second project on the existing Pro team and usage of a 15-minute cron), Neon's plan limits (project count; a second project may be free
+  or metered), the Blob quota on the plan, Resend's current free-tier limits (about ten messages are sent), and Stripe sandbox (no charge). Expectation: no
+  new fixed fee; delete the Neon project, Vercel project and Blob store, revoke the Resend key and remove the webhook destination at teardown.
+- **Recipient restriction:** one approved inbox only; `BSCJ_EMAIL_ALLOWED_RECIPIENTS` set to exactly that address (exact match, unset blocks nothing, set-but-empty
+  blocks everyone); the fixture seed refuses unless it is the only allowlist entry. B7 proves a non-listed address is refused with no provider request.
+- **Configuration names (values private):** as listed below under "Exact commit and environment variable names".
+- **Still needed from the owner, together:** the recipient inbox and explicit authorisation to create the five resources.
+
 ## What Stage B must prove (acceptance)
 
 | # | Claim | Evidence |

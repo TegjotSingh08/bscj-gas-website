@@ -32,14 +32,25 @@ fictional-data demonstration) and `STAGE_B_PLAN.md` (real-email acceptance).
 - SMS/WhatsApp sending to tenants (by design); agency "Support" messaging (replaced by a contact card — phone/WhatsApp).
 - Extraction from PDFs/scans (by design, not promised).
 
-**Owner decision** (the code refuses to invent these)
-1. Agent pricing figures (account prices; public `/letting-agents` page stays off until then).
-2. Billing responsibility per agency — landlord (current default) or agency.
-3. Legal entity on invoices, payment terms, "how to pay", bank details; VAT status for the issuing entity (configuration, currently "not registered").
-4. CP12 renewal interval/policy for reminders; who supplies the landlord address on the record; policy for tenants with no email.
-5. Whether to allow a record to be submitted without a landlord address (the editor asks the engineer to confirm, then sends it; the office sees the "left blank" notice).
-5a. Vacant access: whether BSCJ will hold agency keys and for how long; who may confirm a collection; key-safe retention after the job.
-6. Stage B approvals (inbox, resources, costs) and, separately and later, Stage C (live Stripe).
+**Owner decisions still open** (confirmed items are excluded: product prices and bundle saving, "£45 total" public wording, service area, daily cap,
+engineer identity, appointment lengths, same-day messaging).
+
+*Block the Stage B demonstration* (fictional data is used for everything else):
+1. The one approved recipient inbox, and authorisation to create the Stage B resources.
+
+*Block real certificate use (not a demonstration):*
+2. Jagjeet's appliance-check policy: which checks apply, when N/A is allowed, how a not-inspected appliance is recorded, mandatory readings.
+3. Whether a record may be submitted without a landlord address, and who supplies it.
+
+*Block onboarding a real agency:*
+4. Agent pricing (account prices; `/letting-agents` stays off until then).
+5. Billing responsibility per agency: landlord (current default) or agency.
+6. Legal entity on invoices, payment terms, "how to pay", bank details, and VAT status of the issuing entity (configuration, currently "not registered").
+7. CP12 renewal interval and reminder policy; policy for tenants with no email.
+8. Vacant access: whether BSCJ holds agency keys and for how long, who confirms a collection, key-safe retention after the job.
+9. Approval of the concrete 0016 release (fresh restore branch, private `ACCESS_SECRET_KEY`, migrate, push, smoke).
+
+*Later and separate:* Stage C live Stripe (needs a reviewed code change as well as a decision).
 
 ## Operational limitations to state to an agency
 - One portfolio file at a time, ≤500 properties and 2 MB; CSV or .xlsx only. BSCJ sets the column mapping per agency.

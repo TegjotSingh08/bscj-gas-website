@@ -60,6 +60,18 @@ until the release is accepted.
 5. `git push origin v2-compliance-platform` (no force); wait for the Vercel build to be Ready.
 6. Smoke (read-only; see below). Only then may an agency be told the feature exists.
 
+**Private `ACCESS_SECRET_KEY` setup (owner; I do not generate, see or set it).** Decision made: a dedicated key, set before the first
+key-safe record. The pilot has no `job_access` table until `0016` is applied, so no sealed record exists that this could orphan.
+1. Vercel → pilot project → Settings → Environment Variables → search `ACCESS_SECRET_KEY`. **If it already exists for Production, stop and tell me; never overwrite.**
+2. In a Terminal: `openssl rand -base64 32 | pbcopy` (copies without displaying; any string of 16+ characters is accepted, this gives about 44).
+3. Add `ACCESS_SECRET_KEY`, scope **Production only**, paste, save, then clear the clipboard (copy any other text). Store the value only in the team password manager.
+4. It reaches the application on the *next deployment*, so this happens before the release push. Never rotate it casually; rotation makes stored key-safes unreadable.
+5. Do not set it in Preview or Development, and do not put it in `.env.pilot`, chat or a commit.
+
+**Fresh restore point (owner, Neon console).** Pilot project → Branches → Create branch from the primary at the current time, named `pre-0016-<date>`;
+confirm the project's Postgres version is 12+. The branch is copy-on-write and may count towards plan limits: check the plan page first
+(a cost/limit uncertainty I cannot verify from here). Keep it and `pre-stage-a-2026-10-22` until the release is accepted. It is the better recovery than any down file.
+
 **Post-deploy checks (nothing written).** `/`, `/admin/login`, `/schedule` → 200; webhook `POST` → 503;
 admin Jobs → view *Access arranged* loads and is empty; admin `/admin/billing` still "payments not
 configured", automation off (do not save); the specimen job still "1 waiting for review" (look, do not
