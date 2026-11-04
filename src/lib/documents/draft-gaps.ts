@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import { certificateDrafts } from "@/lib/db/schema";
+import { summariseDraft, type DraftSummary } from "./draft-summary";
 
 /**
  * What a submitted record left blank that a reviewer should know about.
@@ -39,4 +40,16 @@ export async function draftGapsFor(jobId: string): Promise<DraftGaps | null> {
     .where(eq(certificateDrafts.jobId, jobId))
     .limit(1);
   return row ? gapsFromFields(row.fields) : null;
+}
+
+/** The office's fuller summary of a job's draft, or null when no draft exists. Admin-only callers. */
+export async function draftSummaryForOffice(jobId: string): Promise<DraftSummary | null> {
+  const db = getDb();
+  if (!db) return null;
+  const [row] = await db
+    .select({ fields: certificateDrafts.fields })
+    .from(certificateDrafts)
+    .where(eq(certificateDrafts.jobId, jobId))
+    .limit(1);
+  return row ? summariseDraft(row.fields) : null;
 }

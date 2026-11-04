@@ -150,7 +150,7 @@ did, or book one from the agency side (step 9) and do not let the tenant book it
 On **Submit for review**, if the landlord address or postcode is blank the
 generator says so once and offers **Submit as it stands** (or type them into
 the Customer / Landlord box). If submitted blank, the admin job page shows
-"Left blank on the record" beside the release control. Nothing is required and
+a "Not answered on the record" note beside the release control (landlord address/postcode, received-by name, each appliance's unanswered checks and unentered everyday readings; blanks, not errors, nothing turned into N/A, release not blocked; anything the server would have required is listed separately as "Missing, and normally required before submission"). Nothing is required and
 the property address is never used in its place.
 
 ## What this script does not claim

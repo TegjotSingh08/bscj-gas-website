@@ -46,6 +46,19 @@ recipient inbox, and explicit authorisation to create the five resources (Neon p
 Stripe sandbox webhook destination, branch `stage-b-acceptance`). Two updates to the plan: branch from current HEAD (it contains the guard), and
 the Stage B database will take **17** migrations, not 16. No prices, credentials or approvals are assumed from earlier.
 
+### 4 November 2026 (later) — office summary done; owner inputs bundled
+
+**Implemented locally (approved):** the admin job page now shows, beside the release control, a "Not answered on the record" note built from
+the existing draft (`src/lib/documents/draft-summary.ts`, `src/app/admin/jobs/DraftSummaryNote.tsx`), with what the server would require listed
+separately from advisory blanks (landlord address/postcode, received-by name, unanswered appliance checks, unentered everyday readings). Blanks are
+described as questions for the engineer, never as invalid, never as N/A; release rules are unchanged. Technical applicability, mandatory readings and N/A
+rules stay **pending Jagjeet**.
+
+**Remaining owner inputs (one list):** (a) Jagjeet's answers to the questionnaire; (b) the single approved Stage B recipient inbox; (c) explicit
+authorisation to create the Stage B resources (Neon project, Vercel project + Blob, Resend sending-only key, Stripe sandbox webhook destination,
+branch `stage-b-acceptance`); (d) approval of the concrete 0016 release (fresh Neon restore branch, then migrate, push, smoke) and the private
+`ACCESS_SECRET_KEY` setup above; (e) the commercial decisions listed in `B2B_COMPLETION.md` before a real agency is onboarded.
+
 ## Owner directions recorded 26 October 2026 (end of session; supersede the "decisions" wording below)
 
 - **Access secret:** use a dedicated `ACCESS_SECRET_KEY`, configured privately (Vercel Production) before the first key-safe record. Never print it; do not rotate it casually (rotation makes stored key-safes unreadable).
