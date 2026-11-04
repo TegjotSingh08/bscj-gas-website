@@ -6,6 +6,46 @@ Branch `v2-compliance-platform`. Nothing pushed or deployed. Read
 `docs/READINESS_MATRIX.md` for the implemented / demonstrated / live / owner
 split, and `docs/DEMO_SCRIPT.md` for the steps.
 
+## 4 November 2026 — resumption, bounded completion checklist
+
+Verified: HEAD `94acbdc` (nine ahead of `f3d7c74`; origin still `f3d7c74`); the only migration in the range is `0016`. Read-only pilot
+`db:status`: 16 applied, `0016` NOT APPLIED, 31 tables, 22 enums. **`job_access` does not exist on the pilot, so no encrypted access record
+can exist yet**; a dedicated key chosen now cannot orphan anything. No tests re-run (no code changed since the last gates).
+
+Checklist: (1) inspection-policy decision then implementation — **waiting on Jagjeet**; (2) access-key configuration and release preparation;
+(3) approved migration/deployment and focused smoke; (4) real-email acceptance (Stage B) — **waiting on recipient and authorisation**;
+(5) commercial decisions for a real agency (pricing, billing responsibility, legal entity/terms/VAT, renewal interval); (6) aesthetics.
+
+**(1) Appliance checks, as they exist.** Per appliance row (up to six): Appliance inspected (Yes/No); Safety device(s) correct operation,
+Ventilation provision satisfactory, Visual condition of flue and termination, Flue performance test, Appliance serviced, Appliance safe to use
+(each Yes/No/N/A). Readings are typed numbers. Questionnaire put to the owner for Jagjeet: which checks must be answered per appliance type;
+when N/A is permitted (and which can never be); how a not-inspected appliance is recorded (and whether it needs a reason, and where); what
+else a "not safe" answer requires; which readings are mandatory; whether the office should see which answers were left blank. Draft saving
+stays incomplete-friendly; submission to the office will require the applicable answers; release stays the office's decision. Implementation
+(server rule `describeIncompleteDraft` and the editor's `reviewIssues`, with the existing 192-case equivalence test extended) waits for answers.
+
+**(2) `ACCESS_SECRET_KEY`, from the code.** `src/lib/access/secret.ts`: any string of 16+ characters; HKDF-SHA256 derives a 32-byte AES-256-GCM
+key; read per call from the environment, falling back to `AUTH_SECRET`. Use `openssl rand -base64 32` (about 44 characters). Private setup (the
+owner, so the value is never printed or pasted into chat): in Vercel → pilot project → Settings → Environment Variables, **first check whether
+`ACCESS_SECRET_KEY` already exists for Production; if it does, stop — do not overwrite**. Otherwise generate and copy without displaying
+(`openssl rand -base64 32 | pbcopy`), add it for **Production only**, paste, save, and clear the clipboard. It takes effect on the next deployment,
+so set it before the release push. Never rotate it casually: rotation makes stored key-safes unreadable. Keep a copy only in the team's password
+manager. The local harness and `.env.local` use their own unrelated values.
+
+**(2) Restore point.** The old `pre-stage-a-2026-10-22` branch is not current. Before migrating: Neon console → pilot project → Branches →
+Create branch from the primary at the current time (suggested name `pre-0016-<date>`); confirm Postgres is 12 or later (the migration adds an
+enum value). Keep both branches until the release is accepted.
+
+**Compatibility and rollback once access jobs exist** (unchanged from `RELEASE_HANDOVER.md` §0a): the old build tolerates the migrated schema;
+a job in `awaiting_scheduling` is unknown to it (untested), the enum value cannot be dropped, and the down file removes `job_access`. So after the
+first access job, fix forward; roll back only after those jobs have been booked out of `awaiting_scheduling`. Opening the phone editor on a job
+with no draft saves an empty draft, so smoke checks use a disposable job, never the real £90 booking or the TEST specimen.
+
+**(4) Stage B.** `STAGE_B_PLAN.md` still stands (guard, fixture, three-layer restriction, B1–B7). Needed together from the owner: the one approved
+recipient inbox, and explicit authorisation to create the five resources (Neon project, Vercel project with Blob, Resend sending-only key,
+Stripe sandbox webhook destination, branch `stage-b-acceptance`). Two updates to the plan: branch from current HEAD (it contains the guard), and
+the Stage B database will take **17** migrations, not 16. No prices, credentials or approvals are assumed from earlier.
+
 ## Owner directions recorded 26 October 2026 (end of session; supersede the "decisions" wording below)
 
 - **Access secret:** use a dedicated `ACCESS_SECRET_KEY`, configured privately (Vercel Production) before the first key-safe record. Never print it; do not rotate it casually (rotation makes stored key-safes unreadable).
