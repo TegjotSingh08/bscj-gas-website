@@ -4,14 +4,15 @@ One checklist. Detail lives in `READINESS_MATRIX.md` (evidence per capability), 
 `AGENCY_MEETING_CHECKLIST.md` (meeting questions **and** the first-agency onboarding sequence, §7), `DEMO_SCRIPT.md` (the
 fictional-data demonstration) and `STAGE_B_PLAN.md` (real-email acceptance).
 
-## Remaining launch requirements (ordered; updated 5 November 2026)
+## Remaining launch blockers (5 November 2026; every item below is PENDING unless stated)
 
-**Implementation gaps** (small, none started beyond local work): (1) appliance-check validation at submission, after Jagjeet's answers; 
-Local and complete, not yet released: vacant access (migration `0016`), the phone editor, the office "not answered" summary, the agency portal restyle.
-**Owner decisions:** (3) Jagjeet's inspection policy; (4) approve the concrete `0016` release (fresh Neon restore branch, private `ACCESS_SECRET_KEY`, migrate, push, read-only smoke);
-(5) the commercial decisions listed under "Owner decisions still open" below (agent pricing, billing responsibility, legal entity/terms/bank/VAT, renewal interval, no-email tenants, vacant-key policy, landlord address).
-**External acceptance:** (6) Stage B real-email acceptance (recipient inbox and resource approvals); (7) a first-agency walkthrough with real data after (4) and (5); Stage C live payments stays separate.
-Visual completion is not launch readiness.
+Complete locally, not released: vacant access, the phone editor, the office "not answered" summary, the agency portal restyle, the frozen invoice service address. Visual completion is not launch readiness.
+
+1. **Implementation still required:** submission-time validation of appliance checks (server rule and editor together, with tests), only after item 2 is answered. Nothing else is known to be missing.
+2. **Jagjeet's technical decisions:** which appliance checks must be answered and for which appliance types; when N/A is permitted; how a not-inspected appliance is recorded; which readings are mandatory.
+3. **Owner commercial and configuration decisions:** agent pricing; billing responsibility per agency; legal entity, payment terms, "how to pay", bank details and VAT status; CP12 renewal interval and policy for tenants with no email; whether a record may go without a landlord address and who supplies it; vacant-key policy (hold agency keys, for how long, who confirms collection, key-safe retention); dedicated `ACCESS_SECRET_KEY` set privately before the first key-safe record.
+4. **Stage B external acceptance:** one approved recipient inbox and authorisation to create the isolated resources; then the real-email run (B1–B7 in `STAGE_B_PLAN.md`).
+5. **Deployment approval:** approve the concrete release in `RELEASE_HANDOVER.md` §0a (fresh Neon restore branch, migrate `0016`, push, read-only smoke). Re-checked after the invoice fix: `0016` is still the only migration in the range. Stage C (live Stripe) is separate and needs a reviewed code change.
 
 ## Status
 

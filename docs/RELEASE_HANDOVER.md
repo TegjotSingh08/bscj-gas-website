@@ -14,7 +14,7 @@ automatic invoicing and reminders stay **off** (Stage A state unchanged; set not
 the commits listed by `git log --oneline f3d7c74..HEAD`: records of Stage A (`3c845a8`, `cb41feb`,
 `8ecbd21`), Stage B preparation (`dc2fa94`: recipient allowlist, inert while the variable is unset),
 the agency renewals view (`8b7fd5e`), vacant access (`8f2259c`), the phone editor (`1d4fa83`) and the
-follow-up fixes in the final commit. **Exactly one migration is in the range: `0016`.** Re-derive
+follow-up fixes in the final commit. **Exactly one migration is in the range: `0016`** (re-checked after the invoice service-address fix, which only adds a key to the existing `billing_snapshot` jsonb at issue: no schema change). Re-derive
 before pushing: `git diff --name-only f3d7c74..HEAD -- drizzle`.
 
 **Migration 0016 against the deployed schema (16 applied).** Additive only: two new enums, one new
