@@ -488,6 +488,7 @@ describe("the certificate", () => {
         inspectionDate: "2026-09-20",
         nextDueDate: "2027-09-19",
         correctionReason: "",
+        landlordDetailsConfirmed: true,
       },
       today: "2026-09-22",
     });
@@ -690,6 +691,7 @@ describe("the certificate", () => {
         inspectionDate: "2026-09-20",
         nextDueDate: "2027-09-19",
         correctionReason: "",
+        landlordDetailsConfirmed: true,
       },
       today: "2026-09-22",
     });
@@ -781,6 +783,7 @@ describe("the invoice", () => {
         inspectionDate: "2026-09-20",
         nextDueDate: "2027-09-19",
         correctionReason: "",
+        landlordDetailsConfirmed: true,
       },
       today: "2026-09-22",
     });

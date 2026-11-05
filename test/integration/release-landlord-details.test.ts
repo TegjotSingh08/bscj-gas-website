@@ -45,21 +45,40 @@ const release = (confirmed?: boolean) =>
     today: "2026-11-05",
   });
 
-describe("releasing a record that has no landlord name or address", () => {
-  test("is refused until the reviewer confirms the PDF carries them; nothing is substituted", async () => {
+describe("a generated record with a known gap cannot be released, whatever is posted", () => {
+  test("a direct request carrying the confirmation is still refused; nothing is issued", async () => {
     await submitted({ certNo: "FIX-1", jobAddress: "14 Fixture Street", landlordName: "Ada Fixture" });
-    const refused = await release();
-    assert.equal(refused.ok, false);
-    assert.match(refused.ok ? "" : refused.errors?.landlordDetailsConfirmed ?? "", /landlord name or address/);
+    for (const confirmed of [undefined, false, true]) {
+      const refused = await release(confirmed);
+      assert.equal(refused.ok, false, `confirmed=${String(confirmed)}`);
+      assert.match(refused.ok ? "" : refused.error, /cannot be released[\s\S]*Send it back/);
+    }
     assert.equal((await conn.client.query(`select count(*)::int as n from certificate`)).rows[0].n, 0, "nothing was issued");
-
-    const allowed = await release(true);
-    assert.equal(allowed.ok, true, allowed.ok ? "" : allowed.error);
   });
 
-  test("a record with a landlord name and address releases without the extra confirmation", async () => {
+  test("the property address is never accepted in place of the landlord's", async () => {
+    await submitted({ certNo: "FIX-1", jobAddress: "14 Fixture Street, Wolverhampton", landlordName: "Ada Fixture" });
+    assert.equal((await release(true)).ok, false);
+  });
+
+  test("once corrected so the record carries a landlord name and address, it releases without any tick-box", async () => {
     await submitted({ certNo: "FIX-1", landlordName: "Ada Fixture", landlordAddress: "1 Owner Road" });
     const result = await release();
     assert.equal(result.ok, true, result.ok ? "" : result.error);
+  });
+
+  test("an agent's name and address, identified as such by the engineer, satisfy the same fields", async () => {
+    await submitted({ certNo: "FIX-1", landlordName: "Northgate Lettings (agent for Ada Fixture)", landlordAddress: "1 High Street" });
+    assert.equal((await release()).ok, true);
+  });
+});
+
+describe("a document with no record behind it needs the reviewer's explicit verification", () => {
+  test("refused without the tick, released with it; the message says why", async () => {
+    const refused = await release();
+    assert.equal(refused.ok, false);
+    assert.match(refused.ok ? "" : refused.error, /not generated from a record/);
+    const allowed = await release(true);
+    assert.equal(allowed.ok, true, allowed.ok ? "" : allowed.error);
   });
 });

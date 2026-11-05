@@ -65,6 +65,7 @@ const DETAILS = {
   inspectionDate: "2026-09-20",
   nextDueDate: "2027-09-19",
   correctionReason: "",
+  landlordDetailsConfirmed: true,
 };
 
 async function release(

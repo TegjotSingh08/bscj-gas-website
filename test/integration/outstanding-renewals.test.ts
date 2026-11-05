@@ -106,6 +106,7 @@ async function release(input: {
       inspectionDate: input.inspectionDate,
       nextDueDate: input.nextDueDate,
       correctionReason: input.correctionReason ?? "",
+      landlordDetailsConfirmed: true,
     },
     today: "2027-01-01",
   });

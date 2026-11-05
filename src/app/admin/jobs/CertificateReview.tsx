@@ -77,13 +77,16 @@ export function ReleaseCertificate({
   jobId,
   document,
   isCorrection,
-  landlordDetailsMissing = false,
+  landlordDetails = "ok",
 }: {
   jobId: string;
   document: PendingDocument;
   isCorrection: boolean;
-  /** The submitted record has no landlord name or address: the reviewer must confirm the PDF carries them. */
-  landlordDetailsMissing?: boolean;
+  /**
+   * ok: nothing to say. known_missing: a generated record lacks them, so release is refused (return it).
+   * unverified: an upload with no record behind it, so the reviewer must verify the PDF.
+   */
+  landlordDetails?: "ok" | "known_missing" | "unverified";
 }) {
   const [state, action, pending] = useActionState<ReleaseActionState, FormData>(
     releaseCertificateAction,
@@ -166,22 +169,20 @@ export function ReleaseCertificate({
           />
         </Field>
 
-        {landlordDetailsMissing && (
-          <div className="sm:col-span-2">
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border-2 border-flame-500 bg-flame-400/10 p-3 text-sm text-navy-900">
-              <input type="checkbox" name="landlordDetailsConfirmed" value="yes" className="mt-1" />
-              <span>
-                <strong>The PDF shows the landlord&apos;s name and address, or an explicitly identified agent&apos;s.</strong> The
-                record left them blank. The inspected property&apos;s address is not a substitute, and an agent is not described as the
-                landlord. If the PDF does not show them, send it back instead.
-              </span>
-            </label>
-            {errors.landlordDetailsConfirmed && (
-              <p role="alert" className="mt-1 text-xs font-semibold text-flame-700">
-                {errors.landlordDetailsConfirmed}
-              </p>
-            )}
-          </div>
+        {landlordDetails === "known_missing" && (
+          <p role="note" className="rounded-xl border border-flame-500 bg-flame-400/10 p-3 text-sm text-navy-900 sm:col-span-2">
+            <strong>This record has no landlord name or address, so it cannot be released.</strong> Use “Something is wrong — send it back to
+            the engineer” below. The corrected record will carry them; a tick-box cannot override a known gap.
+          </p>
+        )}
+        {landlordDetails === "unverified" && (
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-flame-500 bg-flame-400/10 p-3 text-sm text-navy-900 sm:col-span-2">
+            <input type="checkbox" name="landlordDetailsConfirmed" value="yes" className="mt-1" />
+            <span>
+              <strong>This document was not generated from a record.</strong> I have checked that the PDF shows the landlord&apos;s name and
+              address, or an explicitly identified agent&apos;s. The inspected property&apos;s address is not a substitute.
+            </span>
+          </label>
         )}
 
         {isCorrection && (

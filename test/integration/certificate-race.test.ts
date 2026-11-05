@@ -131,6 +131,7 @@ describe("A pauses, B corrects, A resumes", () => {
         inspectionDate: "2026-09-02",
         nextDueDate: "2027-09-01",
         correctionReason: "The inspection date was a day out.",
+        landlordDetailsConfirmed: true,
       },
       today: "2026-09-22",
     });
@@ -183,6 +184,7 @@ describe("A pauses, B corrects, A resumes", () => {
         inspectionDate: "2026-09-02",
         nextDueDate: "2027-09-01",
         correctionReason: "Corrected.",
+        landlordDetailsConfirmed: true,
       },
       today: "2026-09-22",
     });
@@ -203,6 +205,7 @@ describe("the ordinary paths still work", () => {
         inspectionDate: "2026-09-20",
         nextDueDate: "2027-09-19",
         correctionReason: "",
+        landlordDetailsConfirmed: true,
       },
       today: "2026-09-22",
     });
@@ -223,6 +226,7 @@ describe("the ordinary paths still work", () => {
         inspectionDate: "2026-09-20",
         nextDueDate: "2027-09-19",
         correctionReason: "",
+        landlordDetailsConfirmed: true,
       },
       today: "2026-09-22",
     });
@@ -237,6 +241,7 @@ describe("the ordinary paths still work", () => {
         inspectionDate: "2026-09-20",
         nextDueDate: "2027-06-30",
         correctionReason: "The due date was mistyped.",
+        landlordDetailsConfirmed: true,
       },
       today: "2026-09-22",
     });
@@ -256,6 +261,7 @@ describe("the ordinary paths still work", () => {
         inspectionDate: "2026-09-20",
         nextDueDate: "2027-09-19",
         correctionReason: "",
+        landlordDetailsConfirmed: true,
       },
       today: "2026-09-22",
     });
@@ -268,6 +274,7 @@ describe("the ordinary paths still work", () => {
         inspectionDate: "2026-09-20",
         nextDueDate: "2027-06-30",
         correctionReason: "Corrected.",
+        landlordDetailsConfirmed: true,
       },
       today: "2026-09-22",
     });
@@ -305,6 +312,7 @@ describe("applying the same certificate twice", () => {
         inspectionDate: "2026-09-20",
         nextDueDate: "2027-09-19",
         correctionReason: "",
+        landlordDetailsConfirmed: true,
       },
       today: "2026-09-22",
     });

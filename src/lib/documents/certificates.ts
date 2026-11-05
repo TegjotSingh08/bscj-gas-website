@@ -90,9 +90,13 @@ export type DocumentResult =
 
 const NOT_FOUND = "That job could not be found.";
 const NO_DATABASE = "The database is not available.";
-/** Shown when a record with no landlord name or address is released without the reviewer's confirmation. */
-const LANDLORD_DETAILS_REFUSAL =
-  "This record has no landlord name or address. Before release the PDF must show the landlord's name and address, or an explicitly identified agent's, and the inspected property's address is not a substitute. Tick the box only if the PDF does; otherwise send it back to the engineer.";
+/** A generated record whose submitted data lacks the landlord's (or an identified agent's) name or address. */
+const LANDLORD_DETAILS_KNOWN_MISSING =
+  "This record has no landlord name or address, so it cannot be released. Send it back to the engineer: the corrected record will carry them. A tick-box cannot override a known gap, and the inspected property's address is not a substitute.";
+
+/** An uploaded document: its contents cannot be read from structured data, so the reviewer must verify them. */
+const LANDLORD_DETAILS_UNVERIFIED =
+  "This document was not generated from a record, so its contents cannot be checked here. Before release, confirm the PDF shows the landlord's name and address, or an explicitly identified agent's, by ticking the box.";
 
 const RETURNED_REFUSAL =
   "That record was returned to the engineer for correction, so it cannot be released. Release the corrected one when it arrives.";
@@ -365,21 +369,26 @@ export async function releaseCertificate(input: {
 
   /*
     A record is released with the landlord's (or an explicitly identified agent's)
-    name and address on it. The application cannot tell an agent from a landlord and
-    never substitutes the inspected property's address, so when the submitted record
-    lacks either, the reviewer must say the PDF carries them before it can go out.
+    name and address on it. Two different situations, kept apart:
+
+    - A **generated** record (its submitted draft is on file) that lacks either is a
+      known gap. No confirmation overrides it: the engineer corrects it through the
+      return-for-correction flow so the new PDF actually carries the details.
+    - A **document with no draft behind it** (an upload) has contents the system
+      cannot establish, so the reviewer must say, explicitly, that the PDF shows them.
+
+    Neither case substitutes the inspected property's address, and the application
+    cannot tell an agent from a landlord, so it never describes one as the other.
   */
   const [submitted] = await db
     .select({ fields: certificateDrafts.fields })
     .from(certificateDrafts)
     .where(and(eq(certificateDrafts.jobId, jobId), eq(certificateDrafts.submittedDocumentId, documentId)))
     .limit(1);
-  if (submitted && landlordDetailsMissing(submitted.fields) && input.details.landlordDetailsConfirmed !== true) {
-    return {
-      ok: false,
-      error: "Not released: the landlord's details need your confirmation.",
-      errors: { landlordDetailsConfirmed: LANDLORD_DETAILS_REFUSAL },
-    };
+  if (submitted) {
+    if (landlordDetailsMissing(submitted.fields)) return { ok: false, error: LANDLORD_DETAILS_KNOWN_MISSING };
+  } else if (input.details.landlordDetailsConfirmed !== true) {
+    return { ok: false, error: LANDLORD_DETAILS_UNVERIFIED };
   }
 
   const [document] = await db
