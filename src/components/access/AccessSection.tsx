@@ -102,6 +102,7 @@ export function AccessSection({
   declaredOccupancy,
   errors,
   initial,
+  occupancyHref,
 }: {
   choice: AccessChoice;
   onChoice: (choice: AccessChoice) => void;
@@ -110,6 +111,8 @@ export function AccessSection({
   errors?: Record<string, string>;
   /** An existing arrangement being corrected: its non-secret answers come back pre-filled. */
   initial?: AccessInitial;
+  /** Where the agency can declare occupancy. Offered, in a new tab, beside a refusal that needs it. */
+  occupancyHref?: string;
 }) {
   const hasTenant = Boolean(tenant?.phone || tenant?.email);
   const [occupancy, setOccupancy] = useState<Occupancy | "">(initial?.occupancy ?? (declaredOccupancy === "unconfirmed" ? "" : declaredOccupancy));
@@ -186,6 +189,16 @@ export function AccessSection({
             </p>
           </fieldset>
           <Err message={errors?.occupancy} />
+          {errors?.occupancy && occupancyHref && (
+            <a
+              href={occupancyHref}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline"
+            >
+              Open the property page in a new tab (what you have entered here is kept)
+            </a>
+          )}
 
           {needsEntryConfirmation && (
             <div className="mt-4 rounded-xl bg-navy-50 p-4">

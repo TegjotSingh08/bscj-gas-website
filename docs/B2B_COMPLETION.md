@@ -4,6 +4,15 @@ One checklist. Detail lives in `READINESS_MATRIX.md` (evidence per capability), 
 `AGENCY_MEETING_CHECKLIST.md` (meeting questions **and** the first-agency onboarding sequence, §7), `DEMO_SCRIPT.md` (the
 fictional-data demonstration) and `STAGE_B_PLAN.md` (real-email acceptance).
 
+## Remaining launch requirements (ordered; updated 5 November 2026)
+
+**Implementation gaps** (small, none started beyond local work): (1) appliance-check validation at submission, after Jagjeet's answers; 
+Local and complete, not yet released: vacant access (migration `0016`), the phone editor, the office "not answered" summary, the agency portal restyle.
+**Owner decisions:** (3) Jagjeet's inspection policy; (4) approve the concrete `0016` release (fresh Neon restore branch, private `ACCESS_SECRET_KEY`, migrate, push, read-only smoke);
+(5) the commercial decisions listed under "Owner decisions still open" below (agent pricing, billing responsibility, legal entity/terms/bank/VAT, renewal interval, no-email tenants, vacant-key policy, landlord address).
+**External acceptance:** (6) Stage B real-email acceptance (recipient inbox and resource approvals); (7) a first-agency walkthrough with real data after (4) and (5); Stage C live payments stays separate.
+Visual completion is not launch readiness.
+
 ## Status
 
 **Demonstrated** (real screens, disposable database, fictional data; provider behaviour stubbed; phone width where it matters)

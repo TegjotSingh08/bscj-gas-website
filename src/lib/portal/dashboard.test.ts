@@ -6,11 +6,11 @@ import { bucketPill, dueWording, isOpenJob, jobTone, openJobs, renewalWorkLabel,
 describe("dashboard wording", () => {
   test("a due date is described against today, never calculated", () => {
     assert.equal(dueWording(null, "2026-11-05"), "No date on file");
-    assert.equal(dueWording("2026-11-05", "2026-11-05"), "5 November 2026 — due today");
-    assert.equal(dueWording("2026-11-13", "2026-11-05"), "13 November 2026 — in 8 days");
-    assert.equal(dueWording("2026-11-06", "2026-11-05"), "6 November 2026 — in 1 day");
-    assert.equal(dueWording("2026-11-02", "2026-11-05"), "2 November 2026 — 3 days overdue");
-    assert.equal(dueWording("2026-11-04", "2026-11-05"), "4 November 2026 — 1 day overdue");
+    assert.equal(dueWording("2026-11-05", "2026-11-05"), "5 Nov 2026 — due today");
+    assert.equal(dueWording("2026-11-13", "2026-11-05"), "13 Nov 2026 — in 8 days");
+    assert.equal(dueWording("2026-11-06", "2026-11-05"), "6 Nov 2026 — in 1 day");
+    assert.equal(dueWording("2026-11-02", "2026-11-05"), "2 Nov 2026 — 3 days overdue");
+    assert.equal(dueWording("2026-11-04", "2026-11-05"), "4 Nov 2026 — 1 day overdue");
   });
 
   test("only overdue is called out; unknown stays neutral and is still worded as unknown", () => {

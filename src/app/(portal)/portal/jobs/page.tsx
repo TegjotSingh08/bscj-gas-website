@@ -7,7 +7,7 @@ import { productFor } from "@/lib/booking/products";
 import { LinkButton } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/Panel";
 import { EmptyState, Unavailable } from "@/components/ui/States";
-import { jobTone } from "@/lib/portal/dashboard";
+import { jobTone, shortDate } from "@/lib/portal/dashboard";
 import { PortalNav } from "../PortalNav";
 import { customerStatusLabel } from "@/lib/jobs/customer-status";
 
@@ -70,7 +70,7 @@ export default async function AgencyJobsPage() {
                       {job.houseOrName} {job.street}, {job.postcode}
                     </p>
                     <p className="text-sm text-navy-700">
-                      {productFor(job.productId).subjectName} · {job.requestedAsap ? "As soon as possible" : (job.completeByDate ?? "No date asked for")}
+                      {productFor(job.productId).subjectName} · {job.requestedAsap ? "As soon as possible" : (job.completeByDate ? shortDate(job.completeByDate) : "No date asked for")}
                     </p>
                     <p className="mt-2 flex items-start gap-2 text-sm font-semibold text-navy-900">
                       <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${DOT[jobTone(job.lifecycleStatus)]}`} />
@@ -105,7 +105,7 @@ export default async function AgencyJobsPage() {
                           <span className="block text-xs text-navy-700">{job.postcode}</span>
                         </td>
                         <td className="px-4 py-3 text-navy-800">{productFor(job.productId).subjectName}</td>
-                        <td className="px-4 py-3 text-navy-800">{job.requestedAsap ? "As soon as possible" : (job.completeByDate ?? "—")}</td>
+                        <td className="px-4 py-3 text-navy-800">{job.requestedAsap ? "As soon as possible" : (job.completeByDate ? shortDate(job.completeByDate) : "—")}</td>
                         <td className="px-4 py-3 text-navy-900">
                           <span className="flex items-start gap-2 font-semibold">
                             <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${DOT[jobTone(job.lifecycleStatus)]}`} />

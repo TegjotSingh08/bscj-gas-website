@@ -101,7 +101,7 @@ export async function bookWorkAction(
     return {
       errors: {
         occupancy:
-          "A tenant is on file for this property, so it cannot be declared vacant here. If they have moved out, set the property to Vacant on its page and confirm the tenant has moved out.",
+          "A tenant is on file for this property, so it cannot be declared vacant here. If they have moved out, set the property to Vacant on its page and confirm the tenant has moved out, then submit this form again.",
       },
     };
   }

@@ -6,6 +6,7 @@ import { requireAgent } from "@/lib/auth/session";
 import { getProperty } from "@/lib/portfolio/queries";
 import { deadlineRisk } from "@/lib/compliance/renewal";
 import { productFor } from "@/lib/booking/products";
+import { shortDate } from "@/lib/portal/dashboard";
 import { PortalNav } from "../../PortalNav";
 import {
   ComplianceForm,
@@ -118,7 +119,7 @@ export default async function PropertyPage({
                     : "rounded-xl bg-navy-100 px-4 py-2 text-sm font-bold text-navy-800"
               }
             >
-              CP12 due {activeCycle.dueDate}
+              CP12 due {shortDate(activeCycle.dueDate)}
             </span>
           )}
           </div>
@@ -157,7 +158,7 @@ export default async function PropertyPage({
           </dl>
         </section>
 
-        <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
+        <section id="occupancy" className="mt-4 scroll-mt-4 rounded-2xl border border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Occupancy</h2>
           <p className="mt-2 text-sm text-navy-700">
             {property.occupancyStatus === "occupied" && "You have told us the property is occupied."}
@@ -243,8 +244,8 @@ export default async function PropertyPage({
           <h2 className="text-sm font-extrabold text-navy-900">Compliance</h2>
           {activeCycle ? (
             <dl className="mt-2">
-              <Row label="CP12 expires" value={activeCycle.dueDate} />
-              <Row label="Last inspected" value={activeCycle.inspectionDate} />
+              <Row label="CP12 expires" value={shortDate(activeCycle.dueDate)} />
+              <Row label="Last inspected" value={activeCycle.inspectionDate ? shortDate(activeCycle.inspectionDate) : null} />
               <Row
                 label="Source"
                 value={

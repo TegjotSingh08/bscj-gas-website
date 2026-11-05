@@ -237,6 +237,18 @@ export type LoadedInvoice = {
   lines: InvoiceLineRow[];
 };
 
+/**
+ * The service address frozen at issue, when there is one. Invoices issued before
+ * it was captured have none and fall back to the property as it is now, exactly
+ * as they always did; nothing historical is rewritten.
+ */
+export function issuedPropertyLine(status: string, billingSnapshot: unknown): string | null {
+  if (!isIssued(status as InvoiceStatus)) return null;
+  if (typeof billingSnapshot !== "object" || billingSnapshot === null) return null;
+  const line = (billingSnapshot as { propertyLine?: unknown }).propertyLine;
+  return typeof line === "string" && line.trim() !== "" ? line : null;
+}
+
 function addressOfProperty(row: {
   houseOrName: string | null;
   street: string | null;
@@ -353,7 +365,7 @@ export async function loadInvoice(
     organisationName: row.organisationName,
     primaryJobId: row.primaryJobId,
     jobReference: row.jobReference,
-    propertyLine: addressOfProperty(row),
+    propertyLine: issuedPropertyLine(status, row.billingSnapshot) ?? addressOfProperty(row),
     payerId: row.payerId,
     payerName: row.payerName ?? "",
     payerCompany: row.payerCompany,
@@ -1221,6 +1233,12 @@ export async function issueInvoiceAs(
     contactName: invoice.payerName,
     email: invoice.payerEmail,
     addressLines: billingAddressLines(invoice.billingAddress),
+    /*
+      The service address as it was when this invoice was issued, frozen with the
+      payer. The property row stays editable, and an issued invoice must keep
+      describing the address its PDF was drawn with.
+    */
+    propertyLine: invoice.propertyLine,
     capturedAt: issuedAt.toISOString(),
   };
 

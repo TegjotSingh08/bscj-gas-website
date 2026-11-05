@@ -46,6 +46,18 @@ recipient inbox, and explicit authorisation to create the five resources (Neon p
 Stripe sandbox webhook destination, branch `stage-b-acceptance`). Two updates to the plan: branch from current HEAD (it contains the guard), and
 the Stage B database will take **17** migrations, not 16. No prices, credentials or approvals are assumed from earlier.
 
+### Portal finishing pass (5 November 2026)
+
+- **Invoice discrepancy:** the line text "— 31 Tettenhall Road" was fixture-only (real invoice lines carry the product name only). A related real defect was found and fixed: an issued invoice's service
+  address was read live from the property, so a later address edit would change the detail page while the stored PDF kept the old one. The address is now frozen in `billing_snapshot.propertyLine`
+  at issue (no migration; older invoices fall back to the property exactly as before, nothing rewritten), and the detail page and the PDF use the same value. Tests: `invoice-service-address.test.ts`, journey assertion.
+- **Presentation:** one date format (`shortDate`, "7 Nov 2026", date-only semantics kept) across dashboard, portfolio, property, renewals, jobs and invoices; one import label ("Import properties");
+  shorter invoice, Renewals and access wording (access received vs appointment confirmed kept distinct; key-safe note shortened); "Total" separated from the figure.
+- **Vacant journey (entirely through the UI):** booking refusal now links to the property's Occupancy section in a new tab; Occupancy → Vacant → tick "tenant has moved out" ends the tenancy (row kept, `ended_on` set), and the
+  original booking form is resubmitted. Defect found and fixed on the way: the booking form lost its note, complete-by date and (visually) the service, appliance count and timing choices after any refused submit; all are now held in state and mirrored.
+  Demonstrated with fictional data (job `awaiting_scheduling`, key-safe sealed, no code or location shown to the agency).
+- Gates after the last change: 2599 unit, 508 integration, typecheck, build, lint (one old warning).
+
 ### Agency portal visual rollout (local only; after design review)
 
 Dashboard refined (counts and "Add property / Import portfolio" at the top, three renewal and three job rows on phones with "View all … (N)" and full counts, new wording

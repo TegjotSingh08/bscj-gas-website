@@ -25,9 +25,9 @@ export function daysBetween(fromIso: string, toIso: string): number {
 export function dueWording(dueDate: string | null, today: string): string {
   if (!dueDate) return "No date on file";
   const days = daysBetween(today, dueDate);
-  if (days < 0) return `${longDate(dueDate)} — ${-days} day${days === -1 ? "" : "s"} overdue`;
-  if (days === 0) return `${longDate(dueDate)} — due today`;
-  return `${longDate(dueDate)} — in ${days} day${days === 1 ? "" : "s"}`;
+  if (days < 0) return `${shortDate(dueDate)} — ${-days} day${days === -1 ? "" : "s"} overdue`;
+  if (days === 0) return `${shortDate(dueDate)} — due today`;
+  return `${shortDate(dueDate)} — in ${days} day${days === 1 ? "" : "s"}`;
 }
 
 export function bucketPill(bucket: DueBucket): { tone: PillTone; label: string } {

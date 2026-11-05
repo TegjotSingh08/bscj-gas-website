@@ -100,7 +100,7 @@ export default async function PortalDashboardPage() {
               <LinkButton href="/portal/portfolio/new" variant="primary">
                 Add property
               </LinkButton>
-              <LinkButton href="/portal/portfolio/import">Import portfolio</LinkButton>
+              <LinkButton href="/portal/portfolio/import">Import properties</LinkButton>
             </div>
 
             <div className="mt-8 grid gap-6 lg:grid-cols-3">

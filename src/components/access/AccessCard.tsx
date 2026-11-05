@@ -89,8 +89,7 @@ export function AccessCard({
             <p className="mt-1 text-sm text-navy-900">The stored details cannot be read. Ask the agency to enter them again.</p>
           ) : viewer === "agency" ? (
             <p className="mt-1 text-sm text-navy-900">
-              The key safe details you gave are saved. For security they are not shown again, and only BSCJ&apos;s office and the
-              assigned engineer can see them.
+              Saved. For security they are not shown again; only BSCJ&apos;s office and the assigned engineer can see them.
             </p>
           ) : (
             <p className="mt-1 text-sm text-navy-900">
@@ -100,8 +99,7 @@ export function AccessCard({
         </div>
       )}
       <p className="mt-3 text-xs text-navy-600">
-        {OCCUPANCY_LABELS[access.occupancy]} property.{" "}
-        {viewer === "agency" && "Access is arranged, but the appointment is confirmed only when BSCJ fixes it."}
+        {OCCUPANCY_LABELS[access.occupancy]} property.
       </p>
     </section>
   );

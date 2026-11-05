@@ -11,10 +11,9 @@ import {
   listDueWork,
   resolveRange,
   type DueBucket,
-  type DueWorkRow,
 } from "@/lib/compliance/due-work";
 import { PageHeader } from "@/components/ui/Panel";
-import { renewalWorkLabel } from "@/lib/portal/dashboard";
+import { dueWording, renewalWorkLabel, shortDate } from "@/lib/portal/dashboard";
 import { PortalNav } from "../PortalNav";
 
 export const metadata: Metadata = {
@@ -48,30 +47,6 @@ const BUCKET_STYLE: Record<DueBucket, string> = {
   unknown: "border-navy-200 bg-navy-50",
 };
 
-function longDate(iso: string): string {
-  const [year, month, day] = iso.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 1, day)));
-}
-
-function daysBetween(fromIso: string, toIso: string): number {
-  const a = Date.parse(`${fromIso}T00:00:00Z`);
-  const b = Date.parse(`${toIso}T00:00:00Z`);
-  return Math.round((b - a) / 86_400_000);
-}
-
-function dueWording(row: DueWorkRow, today: string): string {
-  if (!row.dueDate) return "No date on file";
-  const days = daysBetween(today, row.dueDate);
-  if (days < 0) return `${longDate(row.dueDate)} — ${-days} day${days === -1 ? "" : "s"} overdue`;
-  if (days === 0) return `${longDate(row.dueDate)} — due today`;
-  return `${longDate(row.dueDate)} — in ${days} day${days === 1 ? "" : "s"}`;
-}
-
 function one(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -104,7 +79,7 @@ export default async function RenewalsPage({
 
   const groups: { bucket: DueBucket; title: string; blurb: string }[] = [
     { bucket: "overdue", title: "Overdue", blurb: "The date on file has passed." },
-    { bucket: "in_range", title: "Due within your date range", blurb: `Between ${longDate(range.from)} and ${longDate(range.to)}.` },
+    { bucket: "in_range", title: "Due within your date range", blurb: `${shortDate(range.from)} to ${shortDate(range.to)}.` },
     { bucket: "unknown", title: "No date on file", blurb: "We do not know when these are next due. Book an inspection, or tell us the date of the last certificate." },
   ];
 
@@ -114,25 +89,22 @@ export default async function RenewalsPage({
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
         <PageHeader
           title="Renewals"
-          intro={`Upcoming and overdue certificate renewals. Dates are the ones on file, from certificates BSCJ has released or that you imported or entered. Prefer to talk? Call or WhatsApp ${business.phoneDisplay}.`}
+          intro="Upcoming and overdue certificate renewals."
         />
 
-        <form method="get" className="mt-5 flex flex-wrap items-end gap-3 rounded-2xl border border-navy-200 bg-white p-4">
+        <form method="get" className="mt-4 grid grid-cols-2 items-end gap-3 rounded-2xl border border-navy-200 bg-white p-4 sm:flex">
           <label className="text-sm font-bold text-navy-900">
             Due from
-            <input type="date" name="from" defaultValue={range.from} className="mt-1 block min-h-12 rounded-xl border border-edge px-3 py-2 text-base font-normal normal-case text-navy-900" />
+            <input type="date" name="from" defaultValue={range.from} className="mt-1 block min-h-12 w-full rounded-xl border border-edge px-3 py-2 text-base font-normal text-navy-900" />
           </label>
           <label className="text-sm font-bold text-navy-900">
             to
-            <input type="date" name="to" defaultValue={range.to} className="mt-1 block min-h-12 rounded-xl border border-edge px-3 py-2 text-base font-normal normal-case text-navy-900" />
+            <input type="date" name="to" defaultValue={range.to} className="mt-1 block min-h-12 w-full rounded-xl border border-edge px-3 py-2 text-base font-normal text-navy-900" />
           </label>
-          <button type="submit" className="min-h-12 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-800">
+          <button type="submit" className="col-span-2 min-h-12 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-800 sm:col-span-1">
             Show
           </button>
-          <p className="basis-full text-xs text-navy-700">
-            Showing today ({longDate(today)}) onwards to the end date, as a starting view you can change.
-            Overdue properties and those with no date are always shown.
-          </p>
+          <p className="col-span-2 text-sm text-navy-700 sm:basis-full">Dates are those on file, from certificates BSCJ has released or that you entered or imported. Overdue and undated properties are always shown.</p>
         </form>
 
         {!result ? (
@@ -180,7 +152,7 @@ export default async function RenewalsPage({
                               <p className="text-sm text-navy-700">
                                 {service} · Landlord: {row.landlordName}
                               </p>
-                              <p className="mt-1 text-sm font-bold text-navy-900">{dueWording(row, today)}</p>
+                              <p className="mt-1 text-sm font-bold text-navy-900">{dueWording(row.dueDate, today)}</p>
                             </div>
                             <div className="text-sm">
                               {row.jobs.length > 0 ? (

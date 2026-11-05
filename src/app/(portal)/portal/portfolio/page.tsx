@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requireAgent } from "@/lib/auth/session";
 import { listPortfolio, portfolioSummary } from "@/lib/portfolio/queries";
 import { deadlineRisk } from "@/lib/compliance/renewal";
+import { shortDate } from "@/lib/portal/dashboard";
 import { PortalNav } from "../PortalNav";
 
 export const metadata: Metadata = {
@@ -170,7 +171,7 @@ export default async function PortfolioPage({
                     <p className="mt-2">
                       {row.dueDate ? (
                         <span className={`inline-block rounded-lg px-2.5 py-1 text-sm font-bold ${RISK_STYLE[risk ?? "normal"]}`}>
-                          CP12 due {row.dueDate}
+                          CP12 due {shortDate(row.dueDate)}
                           {risk === "overdue" ? " · overdue" : ""}
                         </span>
                       ) : (
@@ -214,7 +215,7 @@ export default async function PortfolioPage({
                         <td className="px-4 py-3">
                           {row.dueDate ? (
                             <span className={`inline-block rounded-lg px-2.5 py-1 text-xs font-bold ${RISK_STYLE[risk ?? "normal"]}`}>
-                              {row.dueDate}
+                              {shortDate(row.dueDate)}
                               {risk === "overdue" ? " · overdue" : ""}
                             </span>
                           ) : (

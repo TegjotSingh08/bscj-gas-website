@@ -44,7 +44,7 @@ export default async function PortalInvoicesPage() {
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
         <PageHeader
           title="Invoices"
-          intro={`Invoices BSCJ has issued for work on ${organisationName}’s properties. Each is addressed to the person named under “Billed to”, who may be a landlord rather than ${organisationName}; you can see and download it because the work was booked through your account.`}
+          intro="Invoices for work booked through your account. “Billed to” identifies who is responsible for payment."
         />
 
         <div className="mt-6">

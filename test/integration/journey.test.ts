@@ -885,6 +885,10 @@ describe("the invoice", () => {
     assert.equal(rows[0].status, "issued");
     assert.ok(rows[0].number, "an issued invoice has a number");
     assert.equal(rows[0].total_pence, 4500);
+    const frozen = await conn.client.query<{ line: string | null }>(
+      "select billing_snapshot->>'propertyLine' as line from invoice",
+    );
+    assert.ok(frozen.rows[0].line, "the service address printed on the PDF is frozen with the payer at issue");
 
     const paid = await markInvoicePaid({
       session: admin() as never,

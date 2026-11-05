@@ -21,6 +21,8 @@ export function Field({
   hint,
   error,
   readOnly = false,
+  value,
+  onValueChange,
 }: {
   name: string;
   label: string;
@@ -31,6 +33,9 @@ export function Field({
   hint?: string;
   error?: string;
   readOnly?: boolean;
+  /** Controlled use: the form keeps the value, so a refused submit cannot reset it. */
+  value?: string;
+  onValueChange?: (value: string) => void;
 }) {
   return (
     <div>
@@ -43,7 +48,7 @@ export function Field({
         name={name}
         type={type}
         required={required}
-        defaultValue={defaultValue}
+        {...(value !== undefined ? { value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onValueChange?.(e.target.value) } : { defaultValue })}
         placeholder={placeholder}
         readOnly={readOnly}
         aria-invalid={error ? true : undefined}

@@ -26,7 +26,7 @@ export function describeCustomerStatus(
       return {
         title: "Access arranged — we will fix the appointment",
         detail:
-          "No tenant is being invited for this job. BSCJ will choose a time using the access you gave and confirm it here. Until then there is no appointment.",
+          "No tenant is being invited. BSCJ will choose a time from the access you gave and confirm it here; until then there is no appointment.",
       };
     case "scheduled":
       return { title: "Appointment scheduled", detail: "A time has been agreed and is shown below." };

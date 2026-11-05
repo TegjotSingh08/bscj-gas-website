@@ -67,6 +67,9 @@ export function BookWorkForm({
   const [productId, setProductId] = useState(quotes[0]?.productId ?? "cp12");
   const [applianceCount, setApplianceCount] = useState(1);
   const [timing, setTiming] = useState<"asap" | "deadline">("asap");
+  // Held in state, not in the DOM: a refused submit resets a form's own inputs and would wipe what was typed.
+  const [completeBy, setCompleteBy] = useState("");
+  const [notes, setNotes] = useState("");
   const hasTenant = Boolean(tenant?.phone || tenant?.email);
   // With a tenant on file the usual route is pre-selected; with none, nothing is
   // chosen for the agency: how we get in has to be said, not assumed.
@@ -97,7 +100,8 @@ export function BookWorkForm({
             >
               <input
                 type="radio"
-                name="productId"
+                form="book-ui-only"
+                name="product-ui"
                 value={quote.productId}
                 checked={productId === quote.productId}
                 onChange={() => setProductId(quote.productId)}
@@ -133,7 +137,8 @@ export function BookWorkForm({
             </label>
             <select
               id="applianceCount"
-              name="applianceCount"
+              form="book-ui-only"
+              name="appliances-ui"
               value={applianceCount}
               onChange={(event) => setApplianceCount(Number(event.target.value))}
               className={fieldClass}
@@ -152,11 +157,15 @@ export function BookWorkForm({
             </p>
           </div>
         )}
-        {!selected?.appliancePricing && (
-          // Sent regardless so the server has a value; the registry ignores it
-          // for a service that is not priced by appliance.
-          <input type="hidden" name="applianceCount" value={1} />
-        )}
+        {/*
+          What is submitted comes from state, not from the DOM: a refused submit resets a
+          form's own inputs, so the choices above are UI-only and mirrored here. The count
+          is sent regardless so the server has a value; the registry ignores it for a
+          service that is not priced by appliance.
+        */}
+        <input type="hidden" name="productId" value={productId} />
+        <input type="hidden" name="timing" value={timing} />
+        <input type="hidden" name="applianceCount" value={selected?.appliancePricing ? applianceCount : 1} />
       </section>
 
       <section className="rounded-2xl border border-navy-200 bg-white p-5">
@@ -165,7 +174,8 @@ export function BookWorkForm({
           <label className="flex cursor-pointer items-center gap-3 text-sm text-navy-900">
             <input
               type="radio"
-              name="timing"
+              form="book-ui-only"
+              name="timing-ui"
               value="asap"
               checked={timing === "asap"}
               onChange={() => setTiming("asap")}
@@ -175,7 +185,8 @@ export function BookWorkForm({
           <label className="flex cursor-pointer items-center gap-3 text-sm text-navy-900">
             <input
               type="radio"
-              name="timing"
+              form="book-ui-only"
+              name="timing-ui"
               value="deadline"
               checked={timing === "deadline"}
               onChange={() => setTiming("deadline")}
@@ -191,6 +202,8 @@ export function BookWorkForm({
               label="Complete by"
               type="date"
               required
+              value={completeBy}
+              onValueChange={setCompleteBy}
               error={state.errors?.completeByDate}
             />
           </div>
@@ -217,6 +230,7 @@ export function BookWorkForm({
         tenant={tenant}
         declaredOccupancy={occupancy}
         errors={state.errors}
+        occupancyHref={`/portal/portfolio/${propertyId}#occupancy`}
       />
 
       <section className="rounded-2xl border border-navy-200 bg-white p-5">
@@ -227,6 +241,8 @@ export function BookWorkForm({
         <textarea
           name="notes"
           aria-labelledby="notes-label"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
           rows={3}
           placeholder="Access, the tenant's hours, a boiler that has been playing up…"
           className={fieldClass}
