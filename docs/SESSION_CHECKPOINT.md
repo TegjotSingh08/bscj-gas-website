@@ -46,6 +46,20 @@ recipient inbox, and explicit authorisation to create the five resources (Neon p
 Stripe sandbox webhook destination, branch `stage-b-acceptance`). Two updates to the plan: branch from current HEAD (it contains the guard), and
 the Stage B database will take **17** migrations, not 16. No prices, credentials or approvals are assumed from earlier.
 
+### 5 November 2026 — office summary verified; first aesthetics slice (agency dashboard)
+
+- **Office summary:** rendered in the disposable harness at desktop and 375px. Reproduced and fixed one defect: the note was shown from the live draft and sat
+  between document cards without saying which it described. It is now bound to the document the draft was submitted as (`submittedDocumentId`; none once the office
+  returns the record and the engineer edits again), named in its heading, and placed under that document's release card; required-for-submission items and advisory
+  blanks are listed separately. Integration test added.
+- **Design primitives** (`src/components/ui/`: `Panel`, `PageHeader`, `Stat`, `Pill`, `LinkButton`, `EmptyState`, `Unavailable`, `Skeleton`), one extra theme token
+  (`flame-700`, above 5:1 on white, for small orange text), a calmer `PortalNav` and sign-out button (hairline borders, 44–48px targets).
+- **Agency dashboard** (`src/app/(portal)/portal/(overview)/page.tsx`, with its own `loading.tsx`; wording/tone/order in `src/lib/portal/dashboard.ts`, unit-tested): renewals
+  needing attention first (same agency-scoped query as Renewals; no date is calculated), jobs in progress (the lifecycle's own words), portfolio figures, next actions,
+  contact. Empty, all-clear, populated and loading states shown. No new metric, claim or workflow; permissions unchanged.
+- **Not yet done:** rolling the primitives across portfolio, jobs, invoices, admin and engineer screens (awaiting design review). Pilot, real booking and TEST specimen untouched.
+- Gates after the last code change: 2597 unit, 506 integration, typecheck, build, lint (one old warning).
+
 ### 4 November 2026 (later) — office summary done; owner inputs bundled
 
 **Implemented locally (approved):** the admin job page now shows, beside the release control, a "Not answered on the record" note built from

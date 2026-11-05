@@ -1,0 +1,70 @@
+import type { PillTone } from "@/components/ui/Pill";
+import type { DueBucket } from "@/lib/compliance/due-work";
+
+/**
+ * How the agency dashboard words and groups things it already has.
+ *
+ * Pure on purpose: it takes rows the existing queries return and decides only
+ * presentation — wording, tone, order and how many to show. It reads no data,
+ * calculates no due date and invents no status; a due date is what is on file and
+ * a job's state is the lifecycle's own.
+ */
+
+export function longDate(iso: string): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(Date.UTC(year, month - 1, day)),
+  );
+}
+
+export function daysBetween(fromIso: string, toIso: string): number {
+  return Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / 86_400_000);
+}
+
+/** "12 November 2026 — in 8 days", "… — 3 days overdue", or "No date on file". */
+export function dueWording(dueDate: string | null, today: string): string {
+  if (!dueDate) return "No date on file";
+  const days = daysBetween(today, dueDate);
+  if (days < 0) return `${longDate(dueDate)} — ${-days} day${days === -1 ? "" : "s"} overdue`;
+  if (days === 0) return `${longDate(dueDate)} — due today`;
+  return `${longDate(dueDate)} — in ${days} day${days === 1 ? "" : "s"}`;
+}
+
+export function bucketPill(bucket: DueBucket): { tone: PillTone; label: string } {
+  switch (bucket) {
+    case "overdue":
+      return { tone: "attention", label: "Overdue" };
+    case "in_range":
+      return { tone: "waiting", label: "Due soon" };
+    case "unknown":
+      return { tone: "neutral", label: "No date on file" };
+    default:
+      return { tone: "neutral", label: "Later" };
+  }
+}
+
+const CLOSED = new Set(["completed", "cancelled"]);
+
+export function isOpenJob(status: string): boolean {
+  return !CLOSED.has(status);
+}
+
+/** Tone for a job's state. The words come from `customerStatusLabel`; this only colours them. */
+export function jobTone(status: string): PillTone {
+  switch (status) {
+    case "remedial_required":
+      return "attention";
+    case "in_progress":
+    case "engineer_assigned":
+    case "scheduled":
+      return "active";
+    default:
+      return "waiting";
+  }
+}
+
+/** The open jobs, in the order given, capped. */
+export function openJobs<T extends { lifecycleStatus: string }>(jobs: readonly T[], limit: number): { shown: T[]; total: number } {
+  const open = jobs.filter((job) => isOpenJob(job.lifecycleStatus));
+  return { shown: open.slice(0, limit), total: open.length };
+}

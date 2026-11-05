@@ -12,6 +12,8 @@
   --color-flame-400: #ffab2e;
   --color-flame-500: #f78d09;
   --color-flame-600: #db7304;
+  /* Text on white that has to be read: flame-600 is 3.4:1, this is above 5:1. */
+  --color-flame-700: #a65500;
 
   --color-trust-600: #0f7a52;
   --color-trust-50: #eaf6f1;

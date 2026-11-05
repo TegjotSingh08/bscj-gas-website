@@ -27,34 +27,28 @@ export function PortalNav({
   ] as const;
 
   return (
-    <header className="border-b-2 border-navy-200 bg-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-flame-600">
-            BSCJ Gas &amp; Heating
-          </p>
-          <p className="text-lg font-extrabold text-navy-900">
-            {organisationName}
-          </p>
+    <header className="border-b border-navy-200 bg-white">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pt-4 sm:px-6">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-wider text-flame-700">BSCJ Gas &amp; Heating</p>
+          <p className="truncate text-lg font-extrabold tracking-tight text-navy-900">{organisationName}</p>
         </div>
-        <div className="flex items-center gap-4">
-          <span className="hidden text-sm text-navy-600 sm:inline">
-            {userName}
-          </span>
+        <div className="flex shrink-0 items-center gap-4">
+          <span className="hidden text-sm text-navy-700 sm:inline">{userName}</span>
           <SignOutButton />
         </div>
       </div>
-      <nav className="mx-auto max-w-6xl px-4">
+      <nav aria-label="Portal" className="mx-auto mt-2 max-w-6xl px-2 sm:px-5">
         <ul className="flex gap-1 overflow-x-auto">
           {links.map((link) => (
-            <li key={link.key}>
+            <li key={link.key} className="shrink-0">
               <Link
                 href={link.href}
                 aria-current={current === link.key ? "page" : undefined}
                 className={
                   current === link.key
-                    ? "inline-block border-b-4 border-flame-500 px-4 py-3 text-sm font-bold text-navy-900"
-                    : "inline-block border-b-4 border-transparent px-4 py-3 text-sm font-bold text-navy-600 hover:text-navy-900"
+                    ? "inline-flex min-h-12 items-center border-b-4 border-flame-500 px-3 text-sm font-extrabold text-navy-900 sm:px-4"
+                    : "inline-flex min-h-12 items-center border-b-4 border-transparent px-3 text-sm font-bold text-navy-700 hover:text-navy-900 sm:px-4"
                 }
               >
                 {link.label}

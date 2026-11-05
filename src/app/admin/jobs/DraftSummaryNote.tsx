@@ -6,12 +6,13 @@ import type { DraftSummary } from "@/lib/documents/draft-summary";
  * "not answered", which is not an error and not a pass — the engineer is the one
  * who can say whether it applies. Nothing here blocks the release.
  */
-export function DraftSummaryNote({ summary }: { summary: DraftSummary }) {
+export function DraftSummaryNote({ summary, filename }: { summary: DraftSummary; filename: string }) {
   if (summary.empty) return null;
   const u = summary.unanswered;
   const landlord = [u.landlordAddress ? "address" : null, u.landlordPostcode ? "postcode" : null].filter(Boolean).join(" and ");
   return (
-    <div role="note" className="mt-2 rounded-lg border-2 border-flame-500 bg-white px-3 py-2 text-sm text-navy-900">
+    <div role="note" aria-label={`Unanswered fields on ${filename}`} className="mt-2 rounded-lg border-2 border-flame-500 bg-white px-3 py-2 text-sm text-navy-900">
+      <p className="text-xs font-bold uppercase tracking-wide text-navy-600">About {filename}</p>
       {summary.requiredForSubmission.length > 0 && (
         <div>
           <p className="font-bold">Missing, and normally required before submission</p>

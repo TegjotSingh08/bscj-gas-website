@@ -440,7 +440,6 @@ export default async function AdminJobPage({
                 Uploaded and not released. The agency cannot see these, and
                 nobody has been emailed.
               </p>
-              {draftSummary && <DraftSummaryNote summary={draftSummary} />}
               <div className="mt-3 grid gap-3">
                 {pendingDocuments.map((doc) => (
                   <div key={doc.id}>
@@ -449,6 +448,7 @@ export default async function AdminJobPage({
                       document={doc}
                       isCorrection={currentCertificate !== null}
                     />
+                    {draftSummary?.documentId === doc.id && <DraftSummaryNote summary={draftSummary.summary} filename={doc.filename} />}
                     <ReturnForCorrection jobId={job.id} documentId={doc.id} />
                   </div>
                 ))}
