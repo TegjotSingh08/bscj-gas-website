@@ -3,13 +3,13 @@
 /** Shared form furniture for the portfolio screens. Presentation only. */
 
 export const fieldClass =
-  "mt-1.5 w-full rounded-xl border-2 border-navy-200 bg-white px-4 py-2.5 text-base text-navy-900 focus:border-flame-500 focus:outline-none";
+  "mt-1.5 min-h-12 w-full rounded-xl border border-edge bg-white px-4 py-3 text-base text-navy-900 placeholder:text-navy-700/60 focus:border-navy-900 focus:outline-none";
 
 export const primaryClass =
-  "rounded-xl bg-flame-500 px-6 py-3 text-base font-bold text-white hover:bg-flame-600 disabled:opacity-60";
+  "min-h-12 rounded-xl bg-flame-500 px-6 py-3 text-base font-bold text-navy-900 hover:bg-flame-400 disabled:opacity-60";
 
 export const secondaryClass =
-  "rounded-xl border-2 border-navy-200 px-5 py-2.5 text-sm font-bold text-navy-900 hover:border-navy-600";
+  "min-h-12 rounded-xl border border-edge px-5 py-2.5 text-sm font-bold text-navy-900 hover:border-navy-600";
 
 export function Field({
   name,
@@ -36,7 +36,7 @@ export function Field({
     <div>
       <label htmlFor={name} className="block text-sm font-bold text-navy-900">
         {label}
-        {required && <span className="text-flame-600"> *</span>}
+        {required && <span className="text-flame-700"> (required)</span>}
       </label>
       <input
         id={name}
@@ -51,12 +51,12 @@ export function Field({
         className={readOnly ? `${fieldClass} bg-navy-50` : fieldClass}
       />
       {hint && !error && (
-        <p id={`${name}-hint`} className="mt-1 text-xs text-navy-600">
+        <p id={`${name}-hint`} className="mt-1 text-sm text-navy-700">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${name}-error`} className="mt-1 text-xs font-semibold text-flame-600">
+        <p id={`${name}-error`} className="mt-1.5 text-sm font-semibold text-flame-700">
           {error}
         </p>
       )}
@@ -76,8 +76,8 @@ export function Notice({
       role={tone === "error" ? "alert" : "status"}
       className={
         tone === "error"
-          ? "mb-4 rounded-xl border-2 border-flame-500 bg-flame-400/10 px-4 py-3 text-sm font-semibold text-navy-900"
-          : "mb-4 rounded-xl border-2 border-navy-200 bg-navy-50 px-4 py-3 text-sm font-semibold text-navy-900"
+          ? "mb-4 rounded-xl border border-flame-500 bg-flame-400/10 px-4 py-3 text-sm font-semibold text-navy-900"
+          : "mb-4 rounded-xl border border-navy-200 bg-navy-50 px-4 py-3 text-sm font-semibold text-navy-900"
       }
     >
       {children}

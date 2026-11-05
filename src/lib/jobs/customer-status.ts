@@ -15,7 +15,7 @@ export function describeCustomerStatus(
     case "tenant_outreach":
     case "awaiting_tenant":
       return {
-        title: "Booked — we are arranging the appointment",
+        title: "Request received — arranging the appointment",
         detail: tenantEmailMissing
           ? "We have no email address for the tenant, so nothing has been sent to them yet."
           : invited
@@ -29,7 +29,7 @@ export function describeCustomerStatus(
           "No tenant is being invited for this job. BSCJ will choose a time using the access you gave and confirm it here. Until then there is no appointment.",
       };
     case "scheduled":
-      return { title: "Appointment booked", detail: "A time has been agreed and is shown below." };
+      return { title: "Appointment scheduled", detail: "A time has been agreed and is shown below." };
     case "engineer_assigned":
       return { title: "Engineer allocated", detail: "An engineer is booked for the appointment shown below." };
     case "in_progress":

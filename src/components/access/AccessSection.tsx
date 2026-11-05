@@ -35,7 +35,7 @@ const OPTIONS: { value: AccessMethod; title: string; hint: string }[] = [
 function Err({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p role="alert" className="mt-1 text-xs font-semibold text-flame-600">
+    <p role="alert" className="mt-1 text-xs font-semibold text-flame-700">
       {message}
     </p>
   );

@@ -66,3 +66,34 @@ export function Stat({ label, value, hint }: { label: string; value: number | st
     </div>
   );
 }
+
+/**
+ * A figure that is also a way in: the count, and the page behind it. Used for the
+ * at-a-glance row so the numbers a person reads are one tap from their detail.
+ * `attention` is for a count that means something needs doing, and is never
+ * applied to a zero.
+ */
+export function StatLink({
+  href,
+  label,
+  value,
+  attention = false,
+}: {
+  href: string;
+  label: string;
+  value: number;
+  attention?: boolean;
+}) {
+  const flagged = attention && value > 0;
+  return (
+    <Link
+      href={href}
+      className={`block min-h-12 rounded-xl border px-4 py-3 transition-colors hover:border-navy-600 ${
+        flagged ? "border-flame-500 bg-flame-400/10" : "border-navy-200 bg-white"
+      }`}
+    >
+      <span className="block text-sm font-semibold text-navy-800">{label}</span>
+      <span className="mt-0.5 block text-2xl font-extrabold tabular-nums tracking-tight text-navy-900">{value}</span>
+    </Link>
+  );
+}

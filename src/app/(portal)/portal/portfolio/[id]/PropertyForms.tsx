@@ -92,7 +92,7 @@ export function EditPropertyForm({
           defaultValue={property.accessNotes ?? ""}
           className={fieldClass}
         />
-        <p className="mt-1 text-xs text-navy-600">
+        <p className="mt-1 text-xs text-navy-700">
           <strong>Do not put a key-safe code or where keys are kept here.</strong> These notes appear in calendar entries and
           emails. When you book work, choose &ldquo;Key safe&rdquo; instead: it is stored encrypted and never emailed.
         </p>
@@ -385,7 +385,7 @@ export function OccupancyForm({
         </label>
       )}
       {state.errors?.occupancy && (
-        <p role="alert" className="mt-2 text-xs font-semibold text-flame-600">
+        <p role="alert" className="mt-2 text-xs font-semibold text-flame-700">
           {state.errors.occupancy}
         </p>
       )}

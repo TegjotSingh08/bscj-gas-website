@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { requireAgent } from "@/lib/auth/session";
 import { loadInvoice } from "@/lib/invoices/invoices";
 import { formatPence } from "@/lib/invoices/model";
+import { shortDate } from "@/lib/portal/dashboard";
 import { PortalNav } from "../../PortalNav";
 
 export const metadata: Metadata = {
@@ -44,15 +45,15 @@ export default async function PortalInvoicePage({
         current="invoices"
       />
 
-      <main className="mx-auto max-w-3xl px-4 py-8">
+      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
         <Link
           href="/portal/invoices"
-          className="text-sm font-bold text-navy-600 hover:text-navy-900"
+          className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline"
         >
           ← All invoices
         </Link>
 
-        <h1 className="mt-2 text-2xl font-extrabold text-navy-900">
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
           {invoice.number}
         </h1>
         {invoice.propertyLine && (
@@ -62,9 +63,9 @@ export default async function PortalInvoicePage({
           </p>
         )}
 
-        <section className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section className="mt-6 rounded-2xl border border-navy-200 bg-white p-5">
           <table className="w-full text-left text-sm">
-            <thead className="border-b-2 border-navy-200 text-xs font-bold uppercase tracking-wide text-navy-600">
+            <thead className="border-b border-navy-200 text-xs font-bold uppercase tracking-wide text-navy-700">
               <tr>
                 <th className="py-2">Description</th>
                 <th className="py-2 text-right">Qty</th>
@@ -73,8 +74,8 @@ export default async function PortalInvoicePage({
             </thead>
             <tbody>
               {invoice.lines.map((line) => (
-                <tr key={line.id} className="border-b border-navy-100">
-                  <td className="py-2 text-navy-900">{line.description}</td>
+                <tr key={line.id} className="border-b border-navy-100 align-top">
+                  <td className="break-words py-2 pr-3 text-navy-900">{line.description}</td>
                   <td className="py-2 text-right text-navy-700">
                     {line.quantity}
                   </td>
@@ -86,25 +87,25 @@ export default async function PortalInvoicePage({
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={2} className="py-2 text-right font-bold">
+                <td colSpan={2} className="py-3 pr-4 text-right font-bold text-navy-900">
                   Total
                 </td>
-                <td className="py-2 text-right text-lg font-extrabold text-navy-900">
+                <td className="py-3 text-right text-lg font-extrabold tabular-nums text-navy-900">
                   {formatPence(invoice.totalPence)}
                 </td>
               </tr>
             </tfoot>
           </table>
 
-          <dl className="mt-4 grid gap-2 border-t-2 border-navy-100 pt-4 text-sm sm:grid-cols-2">
+          <dl className="mt-4 grid gap-2 border-t border-navy-100 pt-4 text-sm sm:grid-cols-2">
             {invoice.payerName && (
               <div className="sm:col-span-2">
-                <dt className="text-xs font-bold uppercase tracking-wide text-navy-600">
+                <dt className="text-xs font-bold uppercase tracking-wide text-navy-700">
                   Billed to
                 </dt>
                 <dd className="text-navy-900">
                   {invoice.payerName}
-                  <span className="block text-xs text-navy-600">
+                  <span className="block text-xs text-navy-700">
                     This invoice is addressed to them. You can see it because
                     the work was booked through {organisationName}.
                   </span>
@@ -112,27 +113,32 @@ export default async function PortalInvoicePage({
               </div>
             )}
             <div>
-              <dt className="text-xs font-bold uppercase tracking-wide text-navy-600">
+              <dt className="text-xs font-bold uppercase tracking-wide text-navy-700">
                 Issued
               </dt>
               <dd className="text-navy-900">
-                {invoice.issuedAt?.toLocaleDateString("en-GB") ?? "—"}
+                {shortDate(invoice.issuedAt)}
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-bold uppercase tracking-wide text-navy-600">
+              <dt className="text-xs font-bold uppercase tracking-wide text-navy-700">
                 Due
               </dt>
-              <dd className="text-navy-900">{invoice.dueDate ?? "—"}</dd>
+              <dd className="text-navy-900">{shortDate(invoice.dueDate)}</dd>
             </div>
             <div>
-              <dt className="text-xs font-bold uppercase tracking-wide text-navy-600">
+              <dt className="text-xs font-bold uppercase tracking-wide text-navy-700">
                 Payment
               </dt>
               <dd className="text-navy-900">
-                {invoice.paidOn
-                  ? `Received ${invoice.paidOn}`
-                  : "Not yet recorded"}
+                {invoice.paidOn ? (
+                  `Received ${shortDate(invoice.paidOn)}`
+                ) : (
+                  <>
+                    Not yet recorded
+                    <span className="block text-xs text-navy-700">Online payment is not available. Pay using the details printed on the invoice.</span>
+                  </>
+                )}
               </dd>
             </div>
           </dl>
@@ -142,7 +148,7 @@ export default async function PortalInvoicePage({
               href={`/api/documents/${invoice.documentId}`}
               target="_blank"
               rel="noreferrer"
-              className="mt-5 inline-block rounded-xl bg-flame-500 px-6 py-3 text-sm font-bold text-white hover:bg-flame-600"
+              className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-flame-500 px-6 py-3 text-sm font-bold text-navy-900 hover:bg-flame-400"
             >
               Download the invoice
             </a>

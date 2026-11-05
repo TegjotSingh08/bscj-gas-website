@@ -26,17 +26,17 @@ export default async function AddPropertyPage() {
         current="portfolio"
       />
 
-      <main className="mx-auto max-w-3xl px-4 py-8">
+      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
         <Link
           href="/portal/portfolio"
-          className="text-sm font-bold text-flame-600 underline"
+          className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline"
         >
           Back to portfolio
         </Link>
-        <h1 className="mt-2 text-2xl font-extrabold text-navy-900">
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
           Add a property
         </h1>
-        <p className="mt-1 text-sm text-navy-600">
+        <p className="mt-1 text-sm text-navy-700">
           The postcode fills in the rest. Only the landlord and the address are
           required — add the tenant and the certificate date if you have them.
         </p>

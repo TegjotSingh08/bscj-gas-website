@@ -29,7 +29,7 @@ const money = (pence: number) => `£${(pence / 100).toFixed(2)}`;
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="border-b border-navy-100 py-2 last:border-0 sm:grid sm:grid-cols-3 sm:gap-4">
-      <dt className="text-xs font-bold uppercase tracking-wide text-navy-600">
+      <dt className="text-xs font-bold uppercase tracking-wide text-navy-700">
         {label}
       </dt>
       <dd className="mt-0.5 text-sm text-navy-900 sm:col-span-2 sm:mt-0">
@@ -103,19 +103,19 @@ export default async function AgencyJobPage({
         current="jobs"
       />
 
-      <main className="mx-auto max-w-3xl px-4 py-8">
-        <Link href="/portal/jobs" className="text-sm font-bold text-flame-600 underline">
+      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+        <Link href="/portal/jobs" className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline">
           Back to jobs
         </Link>
 
-        <h1 className="mt-2 text-2xl font-extrabold text-navy-900">
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
           {job.reference}
         </h1>
-        <p className="text-sm text-navy-600">
+        <p className="text-sm text-navy-700">
           Quote this reference if you call us about it.
         </p>
 
-        <div className="mt-4 rounded-2xl border-2 border-navy-200 bg-navy-50 p-5">
+        <div className="mt-4 rounded-2xl border border-navy-200 bg-navy-50 p-5">
           <p className="text-sm font-bold text-navy-900">{status.title}</p>
           <p className="mt-1 text-sm text-navy-700">{status.detail}</p>
           {tenantReplaced &&
@@ -146,7 +146,7 @@ export default async function AgencyJobPage({
                     There is no current tenant on the{" "}
                     <Link
                       href={`/portal/portfolio/${property.id}`}
-                      className="font-bold text-flame-600 underline"
+                      className="font-bold text-navy-900 underline"
                     >
                       property
                     </Link>
@@ -163,14 +163,14 @@ export default async function AgencyJobPage({
                 <strong>To fix this:</strong> add the tenant&rsquo;s email on{" "}
                 <Link
                   href={`/portal/portfolio/${property.id}`}
-                  className="font-bold text-flame-600 underline"
+                  className="font-bold text-navy-900 underline"
                 >
                   the property
                 </Link>{" "}
                 (Change tenant); BSCJ can then send the invitation. Or give
                 the tenant reference <strong>{job.reference}</strong> and the
                 property postcode to choose a time at{" "}
-                <Link href="/schedule" className="font-bold text-flame-600 underline">
+                <Link href="/schedule" className="font-bold text-navy-900 underline">
                   /schedule
                 </Link>
                 .
@@ -198,7 +198,7 @@ export default async function AgencyJobPage({
             />
           )}
 
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Work requested</h2>
           <dl className="mt-2">
             <Row label="Service" value={product.name} />
@@ -233,7 +233,7 @@ export default async function AgencyJobPage({
           </dl>
         </section>
 
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Property</h2>
           <dl className="mt-2">
             <Row
@@ -241,7 +241,7 @@ export default async function AgencyJobPage({
               value={
                 <Link
                   href={`/portal/portfolio/${property.id}`}
-                  className="font-bold text-flame-600 underline"
+                  className="font-bold text-navy-900 underline"
                 >
                   {property.houseOrName} {property.street}
                 </Link>
@@ -253,7 +253,7 @@ export default async function AgencyJobPage({
         </section>
 
         {(includesGasSafetyRecord(job.productId) || certificates.length > 0) && (
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">
             Gas safety record
           </h2>
@@ -286,7 +286,7 @@ export default async function AgencyJobPage({
                       {cert.certificateNumber}
                       {cert.version > 1 && ` · version ${cert.version}`}
                     </p>
-                    <p className="text-xs font-bold uppercase tracking-wide text-navy-600">
+                    <p className="text-xs font-bold uppercase tracking-wide text-navy-700">
                       {cert.status === "issued" ? "Current" : "Superseded"}
                     </p>
                   </div>
@@ -302,7 +302,7 @@ export default async function AgencyJobPage({
                       href={`/api/documents/${cert.documentId}`}
                       target="_blank"
                       rel="noopener"
-                      className="mt-2 inline-block rounded-xl bg-flame-500 px-5 py-2.5 text-sm font-extrabold text-navy-900 hover:bg-flame-400"
+                      className="mt-2 inline-flex min-h-12 items-center rounded-xl bg-flame-500 px-5 py-2.5 text-sm font-extrabold text-navy-900 hover:bg-flame-400"
                     >
                       Open the certificate
                     </a>
@@ -314,7 +314,7 @@ export default async function AgencyJobPage({
         </section>
         )}
 
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Price</h2>
           <dl className="mt-2">
             <Row label="Total" value={money(job.priceTotalPence)} />

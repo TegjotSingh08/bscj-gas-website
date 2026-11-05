@@ -28,7 +28,7 @@ export function ChangeAccess({
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="mt-4 min-h-12 rounded-xl border-2 border-navy-300 px-5 text-sm font-bold text-navy-900">
+      <button type="button" onClick={() => setOpen(true)} className="mt-4 min-h-12 rounded-xl border border-edge px-5 text-sm font-bold text-navy-900">
         Correct the access details
       </button>
     );
@@ -45,16 +45,16 @@ export function ChangeAccess({
           </span>
         </label>
       )}
-      {state.needsConfirmation && <p role="alert" className="mt-2 text-sm font-semibold text-flame-600">{state.needsConfirmation}</p>}
+      {state.needsConfirmation && <p role="alert" className="mt-2 text-sm font-semibold text-flame-700">{state.needsConfirmation}</p>}
       <div className="mt-3 flex gap-3">
         <button type="submit" disabled={pending || choice === ""} className="min-h-12 rounded-xl bg-navy-900 px-5 text-sm font-extrabold text-white disabled:opacity-50">
           {pending ? "Saving…" : "Save changes"}
         </button>
-        <button type="button" onClick={() => setOpen(false)} className="min-h-12 rounded-xl border-2 border-navy-300 px-5 text-sm font-bold text-navy-900">
+        <button type="button" onClick={() => setOpen(false)} className="min-h-12 rounded-xl border border-edge px-5 text-sm font-bold text-navy-900">
           Cancel
         </button>
       </div>
-      {state.error && <p role="alert" className="mt-3 text-sm font-semibold text-flame-600">{state.error}</p>}
+      {state.error && <p role="alert" className="mt-3 text-sm font-semibold text-flame-700">{state.error}</p>}
       {state.message && <p role="status" className="mt-3 text-sm font-semibold text-trust-600">{state.message}</p>}
     </form>
   );

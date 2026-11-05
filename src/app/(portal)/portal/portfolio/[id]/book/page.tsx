@@ -83,41 +83,41 @@ export default async function BookWorkPage({
         current="portfolio"
       />
 
-      <main className="mx-auto max-w-3xl px-4 py-8">
+      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
         <Link
           href={`/portal/portfolio/${property.id}`}
-          className="text-sm font-bold text-flame-600 underline"
+          className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline"
         >
           Back to the property
         </Link>
-        <h1 className="mt-2 text-2xl font-extrabold text-navy-900">Book work</h1>
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">Book work</h1>
 
-        <div className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <div className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
           <dl className="grid gap-3 sm:grid-cols-3">
             <div>
-              <dt className="text-xs font-bold uppercase tracking-wide text-navy-600">
+              <dt className="text-xs font-bold uppercase tracking-wide text-navy-700">
                 Property
               </dt>
               <dd className="mt-0.5 text-sm font-bold text-navy-900">
                 {property.houseOrName} {property.street}
               </dd>
-              <dd className="text-xs text-navy-600">{property.postcode}</dd>
+              <dd className="text-xs text-navy-700">{property.postcode}</dd>
             </div>
             <div>
-              <dt className="text-xs font-bold uppercase tracking-wide text-navy-600">
+              <dt className="text-xs font-bold uppercase tracking-wide text-navy-700">
                 Landlord
               </dt>
               <dd className="mt-0.5 text-sm text-navy-900">{landlord.name}</dd>
             </div>
             <div>
-              <dt className="text-xs font-bold uppercase tracking-wide text-navy-600">
+              <dt className="text-xs font-bold uppercase tracking-wide text-navy-700">
                 Tenant
               </dt>
               <dd className="mt-0.5 text-sm text-navy-900">
                 {current?.name ?? "None on file"}
               </dd>
               {current?.phone && (
-                <dd className="text-xs text-navy-600">{current.phone}</dd>
+                <dd className="text-xs text-navy-700">{current.phone}</dd>
               )}
             </div>
           </dl>
@@ -126,7 +126,7 @@ export default async function BookWorkPage({
               No tenant contact on file.{" "}
               <Link
                 href={`/portal/portfolio/${property.id}`}
-                className="font-bold text-flame-600 underline"
+                className="font-bold text-navy-900 underline"
               >
                 Add one
               </Link>{" "}

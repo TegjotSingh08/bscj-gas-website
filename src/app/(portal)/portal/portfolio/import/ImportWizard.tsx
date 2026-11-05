@@ -36,7 +36,7 @@ const ACTION_CLASS: Record<RowAction, string> = {
   create: "bg-navy-50 text-navy-900 border-navy-200",
   duplicate_in_file: "bg-white text-navy-700 border-navy-200",
   conflict: "bg-flame-400/10 text-navy-900 border-flame-500",
-  unchanged: "bg-white text-navy-600 border-navy-100",
+  unchanged: "bg-white text-navy-700 border-navy-100",
   error: "bg-flame-400/10 text-navy-900 border-flame-500",
 };
 
@@ -100,7 +100,7 @@ export function ImportWizard() {
         ref={uploadRef}
         tabIndex={-1}
         aria-label="Upload and review"
-        className="mt-4 scroll-mt-4 rounded-2xl outline-none border-2 border-navy-200 bg-white p-5"
+        className="mt-4 scroll-mt-4 rounded-2xl outline-none border border-navy-200 bg-white p-5"
       >
         <h2 className="text-sm font-extrabold text-navy-900">
           1. Upload your file
@@ -110,14 +110,14 @@ export function ImportWizard() {
           {preview.error && (
             <p
               role="alert"
-              className="mb-4 rounded-xl border-2 border-flame-500 bg-flame-400/10 px-4 py-3 text-sm font-semibold text-navy-900"
+              className="mb-4 rounded-xl border border-flame-500 bg-flame-400/10 px-4 py-3 text-sm font-semibold text-navy-900"
             >
               {preview.error}
             </p>
           )}
 
           {preview.missingColumns && preview.missingColumns.length > 0 && (
-            <p className="mb-4 rounded-xl border-2 border-navy-200 bg-navy-50 px-4 py-3 text-sm text-navy-900">
+            <p className="mb-4 rounded-xl border border-navy-200 bg-navy-50 px-4 py-3 text-sm text-navy-900">
               Still needed:{" "}
               <span className="font-mono text-xs font-bold">
                 {preview.missingColumns.join(", ")}
@@ -126,7 +126,7 @@ export function ImportWizard() {
           )}
 
           {preview.duplicatedColumns && preview.duplicatedColumns.length > 0 && (
-            <p className="mb-4 rounded-xl border-2 border-flame-500 bg-flame-400/10 px-4 py-3 text-sm text-navy-900">
+            <p className="mb-4 rounded-xl border border-flame-500 bg-flame-400/10 px-4 py-3 text-sm text-navy-900">
               Claimed twice:{" "}
               <span className="font-mono text-xs font-bold">
                 {preview.duplicatedColumns.join(", ")}
@@ -156,7 +156,7 @@ export function ImportWizard() {
             accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             required
             onChange={(event) => setChosenFile(event.target.files?.[0] ?? null)}
-            className="block w-full rounded-xl border-2 border-navy-200 bg-white px-4 py-3 text-sm text-navy-900 file:mr-4 file:rounded-lg file:border-0 file:bg-navy-100 file:px-4 file:py-2 file:text-sm file:font-bold file:text-navy-900"
+            className="block w-full rounded-xl border border-navy-200 bg-white px-4 py-3 text-sm text-navy-900 file:mr-4 file:rounded-lg file:border-0 file:bg-navy-100 file:px-4 file:py-2 file:text-sm file:font-bold file:text-navy-900"
           />
 
           {/*
@@ -185,11 +185,11 @@ export function ImportWizard() {
           <button
             type="submit"
             disabled={previewPending}
-            className="mt-4 rounded-xl bg-flame-500 px-6 py-3 text-base font-bold text-white hover:bg-flame-600 disabled:opacity-60"
+            className="mt-4 min-h-12 rounded-xl bg-flame-500 px-6 py-3 text-base font-bold text-navy-900 hover:bg-flame-400 disabled:opacity-60"
           >
             {previewPending ? "Reading…" : "Check my file"}
           </button>
-          <p className="mt-2 text-xs text-navy-600">
+          <p className="mt-2 text-xs text-navy-700">
             This reads the file and shows you what it would do. It writes
             nothing.
           </p>
@@ -200,7 +200,7 @@ export function ImportWizard() {
         <section
           data-testid="profile-drift"
           role="alert"
-          className="mt-6 rounded-2xl border-2 border-flame-500 bg-white p-5"
+          className="mt-6 rounded-2xl border border-flame-500 bg-white p-5"
         >
           <h2 className="text-sm font-extrabold text-navy-900">
             This file does not match its saved settings
@@ -269,12 +269,12 @@ function MappingPanel({
   const ignored = resolved.filter((column) => !column.key);
 
   return (
-    <details className="mb-4 rounded-xl border-2 border-navy-200 bg-white p-4" open>
+    <details className="mb-4 rounded-xl border border-navy-200 bg-white p-4" open>
       <summary className="cursor-pointer text-sm font-bold text-navy-900">
         How we read your file ({used.length} of {resolved.length} columns used)
       </summary>
 
-      <p className="mt-2 text-xs text-navy-600">
+      <p className="mt-2 text-xs text-navy-700">
         {configured
           ? "BSCJ has set up how your spreadsheet is read. If any of this is wrong, tell us and we will change it — do not edit your file."
           : "Read using the standard headings, because no profile has been set up for your agency yet. If your export uses different wording, ask BSCJ to set one up."}
@@ -284,14 +284,15 @@ function MappingPanel({
         {used.map((column) => (
           <li
             key={`${column.header}-${column.index}`}
-            className="sm:grid sm:grid-cols-2 sm:gap-3"
+            className="flex flex-col gap-0.5 border-b border-navy-100 pb-2 last:border-0 sm:grid sm:grid-cols-2 sm:gap-3"
           >
-            <span className="font-mono text-xs font-bold text-navy-900">
+            <span className="break-all font-mono text-xs font-bold text-navy-900">
               {column.header || <em className="font-sans">(no heading)</em>}
             </span>
-            <span className="text-navy-700">
+            <span className="text-navy-800">
+              <span className="sm:hidden">Used as: </span>
               {column.key}{" "}
-              <span className="text-xs text-navy-600">
+              <span className="text-xs text-navy-700">
                 ({VIA_LABEL[column.via] ?? column.via})
               </span>
             </span>
@@ -300,7 +301,7 @@ function MappingPanel({
       </ul>
 
       {ignored.length > 0 && (
-        <p className="mt-3 text-xs text-navy-600">
+        <p className="mt-3 text-xs text-navy-700">
           Not used:{" "}
           <span className="font-mono font-bold">
             {ignored.map((column) => column.header).join(", ")}
@@ -309,9 +310,9 @@ function MappingPanel({
       )}
 
       {profile && (
-        <dl className="mt-4 grid gap-2 border-t-2 border-navy-100 pt-3 text-xs sm:grid-cols-2">
+        <dl className="mt-4 grid gap-2 border-t border-navy-100 pt-3 text-xs sm:grid-cols-2">
           <div>
-            <dt className="font-bold uppercase tracking-wide text-navy-600">
+            <dt className="font-bold uppercase tracking-wide text-navy-700">
               Second name column
             </dt>
             <dd className="text-navy-900">
@@ -319,7 +320,7 @@ function MappingPanel({
             </dd>
           </div>
           <div>
-            <dt className="font-bold uppercase tracking-wide text-navy-600">
+            <dt className="font-bold uppercase tracking-wide text-navy-700">
               Dates
             </dt>
             <dd className="text-navy-900">
@@ -327,7 +328,7 @@ function MappingPanel({
             </dd>
           </div>
           <div>
-            <dt className="font-bold uppercase tracking-wide text-navy-600">
+            <dt className="font-bold uppercase tracking-wide text-navy-700">
               Addresses
             </dt>
             <dd className="text-navy-900">
@@ -335,7 +336,7 @@ function MappingPanel({
             </dd>
           </div>
           <div>
-            <dt className="font-bold uppercase tracking-wide text-navy-600">
+            <dt className="font-bold uppercase tracking-wide text-navy-700">
               Missing landlord contact
             </dt>
             <dd className="text-navy-900">
@@ -411,12 +412,12 @@ function Review({
     <form action={action} className="mt-4">
       <input type="hidden" name="plan" value={sealed} />
 
-      <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
+      <section className="rounded-2xl border border-navy-200 bg-white p-5">
         <h2 className="text-sm font-extrabold text-navy-900">
           2. Check what this will do
         </h2>
         {filename && (
-          <p className="mt-1 text-xs text-navy-600">
+          <p className="mt-1 text-xs text-navy-700">
             From <span className="font-bold">{filename}</span>
           </p>
         )}
@@ -424,14 +425,14 @@ function Review({
         {error && (
           <p
             role="alert"
-            className="mt-4 rounded-xl border-2 border-flame-500 bg-flame-400/10 px-4 py-3 text-sm font-semibold text-navy-900"
+            className="mt-4 rounded-xl border border-flame-500 bg-flame-400/10 px-4 py-3 text-sm font-semibold text-navy-900"
           >
             {error}
           </p>
         )}
 
         {unknownColumns && unknownColumns.length > 0 && (
-          <p className="mt-4 rounded-xl border-2 border-navy-200 bg-navy-50 px-4 py-3 text-sm text-navy-900">
+          <p className="mt-4 rounded-xl border border-navy-200 bg-navy-50 px-4 py-3 text-sm text-navy-900">
             These columns were not recognised and will be ignored:{" "}
             <span className="font-mono text-xs font-bold">
               {unknownColumns.join(", ")}
@@ -450,7 +451,7 @@ function Review({
         </dl>
 
         {heldByPolicy.length > 0 && (
-          <div className="mt-5 rounded-xl border-2 border-navy-300 bg-navy-50 p-4">
+          <div className="mt-5 rounded-xl border border-edge bg-navy-50 p-4">
             <h3 className="text-sm font-extrabold text-navy-900">
               {heldByPolicy.length} row
               {heldByPolicy.length === 1 ? " was" : "s were"} held — no landlord
@@ -472,7 +473,7 @@ function Review({
               ))}
             </ul>
             {heldByPolicy.length > 50 && (
-              <p className="mt-2 text-xs text-navy-600">
+              <p className="mt-2 text-xs text-navy-700">
                 …and {heldByPolicy.length - 50} more.
               </p>
             )}
@@ -485,7 +486,7 @@ function Review({
           hold these" here would be describing a setting that says the opposite.
         */}
         {heldByAmbiguity.length > 0 && (
-          <div className="mt-5 rounded-xl border-2 border-navy-300 bg-navy-50 p-4">
+          <div className="mt-5 rounded-xl border border-edge bg-navy-50 p-4">
             <h3 className="text-sm font-extrabold text-navy-900">
               {heldByAmbiguity.length} row
               {heldByAmbiguity.length === 1 ? " was" : "s were"} held — more than
@@ -507,7 +508,7 @@ function Review({
               ))}
             </ul>
             {heldByAmbiguity.length > 50 && (
-              <p className="mt-2 text-xs text-navy-600">
+              <p className="mt-2 text-xs text-navy-700">
                 …and {heldByAmbiguity.length - 50} more.
               </p>
             )}
@@ -515,7 +516,7 @@ function Review({
         )}
 
         {contactless.length > 0 && (
-          <div className="mt-5 rounded-xl border-2 border-navy-300 bg-navy-50 p-4">
+          <div className="mt-5 rounded-xl border border-edge bg-navy-50 p-4">
             <h3 className="text-sm font-extrabold text-navy-900">
               {contactless.length} propert{contactless.length === 1 ? "y" : "ies"}{" "}
               will be recorded with no landlord email address
@@ -538,7 +539,7 @@ function Review({
         )}
 
         {errors.length > 0 && (
-          <div className="mt-5 rounded-xl border-2 border-flame-500 bg-flame-400/10 p-4">
+          <div className="mt-5 rounded-xl border border-flame-500 bg-flame-400/10 p-4">
             <h3 className="text-sm font-extrabold text-navy-900">
               {errors.length} row{errors.length === 1 ? "" : "s"} cannot be read
             </h3>
@@ -567,7 +568,7 @@ function Review({
               ))}
             </ul>
             {errors.length > 50 && (
-              <p className="mt-2 text-xs text-navy-600">
+              <p className="mt-2 text-xs text-navy-700">
                 …and {errors.length - 50} more.
               </p>
             )}
@@ -621,7 +622,7 @@ function Review({
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[40rem] text-left text-sm">
               <thead>
-                <tr className="border-b-2 border-navy-200 text-xs uppercase tracking-wide text-navy-600">
+                <tr className="border-b-2 border-navy-200 text-xs uppercase tracking-wide text-navy-700">
                   <th className="py-2 pr-3 font-bold">Row</th>
                   <th className="py-2 pr-3 font-bold">Property</th>
                   <th className="py-2 pr-3 font-bold">Landlord</th>
@@ -632,13 +633,13 @@ function Review({
               <tbody className="divide-y divide-navy-100">
                 {plan.rows.map((row) => (
                   <tr key={row.line}>
-                    <td className="py-2 pr-3 align-top text-navy-600">
+                    <td className="py-2 pr-3 align-top text-navy-700">
                       {row.line}
                     </td>
                     <td className="py-2 pr-3 align-top text-navy-900">
                       {row.address}
                       {row.action === "duplicate_in_file" && (
-                        <span className="block text-xs text-navy-600">
+                        <span className="block text-xs text-navy-700">
                           Same as row {row.duplicateOfLine}
                         </span>
                       )}
@@ -646,7 +647,7 @@ function Review({
                     <td className="py-2 pr-3 align-top text-navy-700">
                       {row.record?.landlord.name ?? "—"}
                       {row.landlordExisting && (
-                        <span className="block text-xs text-navy-600">
+                        <span className="block text-xs text-navy-700">
                           Same email as one on file — will be reused
                         </span>
                       )}
@@ -670,7 +671,7 @@ function Review({
         </details>
       </section>
 
-      <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+      <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
         <h2 className="text-sm font-extrabold text-navy-900">3. Confirm</h2>
         <p className="mt-2 text-sm text-navy-700">
           This adds up to <span className="font-bold">{counts.create}</span>{" "}
@@ -686,12 +687,12 @@ function Review({
         <button
           type="submit"
           disabled={pending || counts.create + conflicts.length === 0}
-          className="mt-4 rounded-xl bg-flame-500 px-6 py-3 text-base font-bold text-white hover:bg-flame-600 disabled:opacity-60"
+          className="mt-4 min-h-12 rounded-xl bg-flame-500 px-6 py-3 text-base font-bold text-navy-900 hover:bg-flame-400 disabled:opacity-60"
         >
           {pending ? "Importing…" : "Import these properties"}
         </button>
         {counts.create + conflicts.length === 0 && (
-          <p className="mt-2 text-xs text-navy-600">
+          <p className="mt-2 text-xs text-navy-700">
             There is nothing to write — every row is already in your portfolio,
             repeated, or could not be read.
           </p>
@@ -716,7 +717,7 @@ function IdentityRow({ row }: { row: PlannedRow }) {
   const name = row.record?.landlord.name ?? "";
 
   return (
-    <li className="rounded-xl border-2 border-navy-300 bg-navy-50 p-4">
+    <li className="rounded-xl border border-edge bg-navy-50 p-4">
       <p className="text-sm font-bold text-navy-900">
         Row {row.line} — {row.address}
       </p>
@@ -784,7 +785,7 @@ function ConflictRow({ row }: { row: PlannedRow }) {
   const applicable = row.conflictsApplicable === true;
 
   return (
-    <li className="rounded-xl border-2 border-flame-500 bg-flame-400/5 p-4">
+    <li className="rounded-xl border border-flame-500 bg-flame-400/5 p-4">
       <p className="text-sm font-bold text-navy-900">
         Row {row.line} — {row.address}
       </p>
@@ -795,21 +796,21 @@ function ConflictRow({ row }: { row: PlannedRow }) {
             <span className="font-bold text-navy-900">{conflict.field}</span>
             <div className="mt-0.5 grid gap-1 sm:grid-cols-2">
               <p className="text-navy-700">
-                <span className="text-xs uppercase tracking-wide text-navy-600">
+                <span className="text-xs uppercase tracking-wide text-navy-700">
                   You have
                 </span>
                 <br />
                 {conflict.current}
               </p>
               <p className="text-navy-700">
-                <span className="text-xs uppercase tracking-wide text-navy-600">
+                <span className="text-xs uppercase tracking-wide text-navy-700">
                   Your file says
                 </span>
                 <br />
                 {conflict.incoming}
               </p>
             </div>
-            <p className="mt-1 text-xs text-navy-600">{conflict.effect}</p>
+            <p className="mt-1 text-xs text-navy-700">{conflict.effect}</p>
           </li>
         ))}
       </ul>
@@ -851,7 +852,7 @@ function Count({
         emphasis ? "border-navy-600 bg-navy-50" : "border-navy-200 bg-white"
       }`}
     >
-      <dt className="text-xs font-bold uppercase tracking-wide text-navy-600">
+      <dt className="text-xs font-bold uppercase tracking-wide text-navy-700">
         {label}
       </dt>
       <dd className="mt-0.5 text-2xl font-extrabold text-navy-900">{value}</dd>
@@ -874,13 +875,13 @@ function Result({ state }: { state: ConfirmState }) {
   const skipped = done.rows.filter((row) => row.outcome === "skipped");
 
   return (
-    <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+    <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
       <h2 className="text-lg font-extrabold text-navy-900">
         {done.failed === 0 ? "Import finished" : "Import partly finished"}
       </h2>
 
       {done.repeat && (
-        <p className="mt-2 rounded-xl border-2 border-navy-200 bg-navy-50 px-4 py-3 text-sm text-navy-900">
+        <p className="mt-2 rounded-xl border border-navy-200 bg-navy-50 px-4 py-3 text-sm text-navy-900">
           This import had already been submitted, so nothing was written twice.
           Here is what it did the first time.
         </p>
@@ -894,7 +895,7 @@ function Result({ state }: { state: ConfirmState }) {
       </dl>
 
       {failed.length > 0 && (
-        <div className="mt-5 rounded-xl border-2 border-flame-500 bg-flame-400/10 p-4">
+        <div className="mt-5 rounded-xl border border-flame-500 bg-flame-400/10 p-4">
           <h3 className="text-sm font-extrabold text-navy-900">
             These rows did not go in
           </h3>
@@ -905,7 +906,7 @@ function Result({ state }: { state: ConfirmState }) {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-navy-600">
+          <p className="mt-2 text-xs text-navy-700">
             Everything else is in. Fix these rows and import them on their own —
             re-uploading the whole file is safe, the rest will show as already
             in your portfolio.
@@ -931,7 +932,7 @@ function Result({ state }: { state: ConfirmState }) {
       <div className="mt-5 flex flex-wrap gap-3">
         <Link
           href="/portal/portfolio"
-          className="rounded-xl bg-flame-500 px-6 py-3 text-base font-bold text-white hover:bg-flame-600"
+          className="inline-flex items-center justify-center text-center min-h-12 rounded-xl bg-flame-500 px-6 py-3 text-base font-bold text-navy-900 hover:bg-flame-400"
         >
           See my portfolio
         </Link>
@@ -943,7 +944,7 @@ function Result({ state }: { state: ConfirmState }) {
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a
           href="/portal/portfolio/import"
-          className="rounded-xl border-2 border-navy-200 px-6 py-3 text-base font-bold text-navy-900 hover:border-navy-600"
+          className="inline-flex items-center justify-center text-center min-h-12 rounded-xl border border-edge px-6 py-3 text-base font-bold text-navy-900 hover:border-navy-600"
         >
           Import another file
         </a>
@@ -993,7 +994,7 @@ function WorkbookChoice({
   return (
     <section
       data-testid="workbook-choice"
-      className="mb-4 rounded-2xl border-2 border-flame-500 bg-flame-400/10 p-4"
+      className="mb-4 rounded-2xl border border-flame-500 bg-flame-400/10 p-4"
     >
       <h3 className="text-sm font-extrabold text-navy-900">
         {askingAboutHeader
@@ -1010,7 +1011,7 @@ function WorkbookChoice({
         <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
           {choose.sheets.map((option) => (
             <li key={option.index} className="min-w-0">
-              <label className="flex min-w-0 cursor-pointer gap-3 rounded-xl border-2 border-navy-200 bg-white p-3">
+              <label className="flex min-w-0 cursor-pointer gap-3 rounded-xl border border-navy-200 bg-white p-3">
                 <input
                   type="radio"
                   name="chooseSheet"
@@ -1023,13 +1024,13 @@ function WorkbookChoice({
                   <span className="block text-sm font-bold text-navy-900">
                     {option.name}
                   </span>
-                  <span className="block text-xs text-navy-600">
+                  <span className="block text-xs text-navy-700">
                     {option.rows} row{option.rows === 1 ? "" : "s"},{" "}
                     {option.columns} column{option.columns === 1 ? "" : "s"} ·{" "}
                     {option.headerReason}
                   </span>
                   {option.sample[0] && (
-                    <span className="mt-1 block truncate text-xs text-navy-500">
+                    <span className="mt-1 block truncate text-xs text-navy-700">
                       Starts: {option.sample[0].filter(Boolean).join(" · ")}
                     </span>
                   )}
@@ -1048,7 +1049,7 @@ function WorkbookChoice({
           <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
             {sheet.sample.map((row, index) => (
               <li key={index} className="min-w-0">
-                <label className="flex min-w-0 cursor-pointer gap-3 rounded-xl border-2 border-navy-200 bg-white p-3">
+                <label className="flex min-w-0 cursor-pointer gap-3 rounded-xl border border-navy-200 bg-white p-3">
                   <input
                     type="radio"
                     name="chooseHeaderRow"
@@ -1058,7 +1059,7 @@ function WorkbookChoice({
                     className="mt-1"
                   />
                   <span className="min-w-0">
-                    <span className="block text-xs font-bold text-navy-600">
+                    <span className="block text-xs font-bold text-navy-700">
                       Row {index + 1}
                     </span>
                     <span className="block truncate text-sm text-navy-900">
@@ -1069,7 +1070,7 @@ function WorkbookChoice({
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-navy-600">
+          <p className="mt-2 text-xs text-navy-700">
             Rows above the one you pick are skipped, and shown on the preview so
             you can check none of them was data.
           </p>
@@ -1131,7 +1132,7 @@ function ValueConcerns({
   return (
     <section
       data-testid="value-concerns"
-      className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-5"
+      className="mt-6 rounded-2xl border border-navy-200 bg-white p-5"
     >
       <h2 className="text-sm font-extrabold text-navy-900">
         What the spreadsheet had already changed
@@ -1144,7 +1145,7 @@ function ValueConcerns({
             {concerns?.slice(0, 8).map((concern, index) => (
               <li
                 key={`${concern.row}-${concern.heading}-${index}`}
-                className="rounded-xl border-2 border-navy-200 bg-navy-50 px-3 py-2 text-xs text-navy-800"
+                className="rounded-xl border border-navy-200 bg-navy-50 px-3 py-2 text-xs text-navy-800"
               >
                 <strong>
                   Row {concern.row}, “{concern.heading}”
@@ -1154,7 +1155,7 @@ function ValueConcerns({
             ))}
           </ul>
           {concerns && concerns.length > 8 && (
-            <p className="mt-2 text-xs text-navy-600">
+            <p className="mt-2 text-xs text-navy-700">
               and {concerns.length - 8} more like it.
             </p>
           )}
@@ -1167,17 +1168,17 @@ function ValueConcerns({
 
       {skipped && skipped.length > 0 && (
         <>
-          <h3 className="mt-4 text-xs font-extrabold uppercase tracking-wide text-navy-600">
+          <h3 className="mt-4 text-xs font-extrabold uppercase tracking-wide text-navy-700">
             Rows skipped above the headings
           </h3>
           <ul className="mt-2 grid gap-1">
             {skipped.slice(0, 5).map((row, index) => (
-              <li key={index} className="truncate text-xs text-navy-600">
+              <li key={index} className="truncate text-xs text-navy-700">
                 {row.filter(Boolean).join(" · ")}
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-navy-600">
+          <p className="mt-2 text-xs text-navy-700">
             These were above the heading row, so they were not imported. If one
             of them was a property, choose a different heading row.
           </p>

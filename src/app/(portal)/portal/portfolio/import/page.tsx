@@ -42,20 +42,20 @@ export default async function ImportPage() {
   const unfinished = await listUnfinishedImports(session.organisationId);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
+    <main className="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy-900">
+          <h1 className="text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
             Import properties
           </h1>
-          <p className="mt-1 text-sm text-navy-600">
+          <p className="mt-1 text-sm text-navy-700">
             Upload a spreadsheet, check what it will do, then confirm. Nothing
             is written until you confirm.
           </p>
         </div>
         <Link
           href="/portal/portfolio"
-          className="text-sm font-bold text-flame-600 underline"
+          className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline"
         >
           Back to portfolio
         </Link>
@@ -64,7 +64,7 @@ export default async function ImportPage() {
       {unfinished.length > 0 && (
         <section
           role="status"
-          className="mt-6 rounded-2xl border-2 border-flame-500 bg-flame-400/10 p-5"
+          className="mt-6 rounded-2xl border border-flame-500 bg-flame-400/10 p-5"
         >
           <h2 className="text-sm font-extrabold text-navy-900">
             {unfinished.length === 1
@@ -108,7 +108,7 @@ export default async function ImportPage() {
         <details> — keyboard-operable and announced by screen readers without
         any script.
       */}
-      <section className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-5">
+      <section className="mt-6 rounded-2xl border border-navy-200 bg-white p-5">
         <h2 className="text-sm font-extrabold text-navy-900">Before you upload</h2>
         <ul className="mt-2 space-y-1 text-sm text-navy-700">
           <li>
@@ -121,7 +121,7 @@ export default async function ImportPage() {
             <a
               href="/portal/portfolio/import/template"
               download={TEMPLATE_FILENAME}
-              className="font-bold text-flame-600 underline"
+              className="font-bold text-navy-900 underline"
             >
               CSV template
             </a>
@@ -142,13 +142,13 @@ export default async function ImportPage() {
 
       <ImportWizard />
 
-      <details className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-5">
+      <details className="mt-6 rounded-2xl border border-navy-200 bg-white p-5">
         <summary className="cursor-pointer text-sm font-extrabold text-navy-900">
           Column guide, date rules and file limits
         </summary>
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
           <div className="lg:col-span-2">
-          <h3 className="mt-6 text-xs font-extrabold uppercase tracking-wide text-navy-600">
+          <h3 className="mt-6 text-xs font-extrabold uppercase tracking-wide text-navy-700">
             Required
           </h3>
           <dl className="mt-2 divide-y divide-navy-100">
@@ -164,7 +164,7 @@ export default async function ImportPage() {
             ))}
           </dl>
 
-          <h3 className="mt-5 text-xs font-extrabold uppercase tracking-wide text-navy-600">
+          <h3 className="mt-5 text-xs font-extrabold uppercase tracking-wide text-navy-700">
             Optional
           </h3>
           <dl className="mt-2 divide-y divide-navy-100">
@@ -181,7 +181,7 @@ export default async function ImportPage() {
           </dl>
           </div>
           <aside className="space-y-4">
-          <div className="rounded-2xl border-2 border-navy-200 bg-white p-5">
+          <div className="rounded-2xl border border-navy-200 bg-white p-5">
             <h2 className="text-sm font-extrabold text-navy-900">Dates</h2>
             <p className="mt-2 text-sm text-navy-700">
               Write dates as{" "}
@@ -200,7 +200,7 @@ export default async function ImportPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border-2 border-navy-200 bg-white p-5">
+          <div className="rounded-2xl border border-navy-200 bg-white p-5">
             <h2 className="text-sm font-extrabold text-navy-900">Limits</h2>
             <ul className="mt-2 space-y-1 text-sm text-navy-700">
               <li>
@@ -215,7 +215,7 @@ export default async function ImportPage() {
               <li>Up to {LIMITS.rows} properties at a time.</li>
               <li>Up to {LIMITS.bytes / 1024 / 1024} MB per file.</li>
             </ul>
-            <p className="mt-2 text-xs text-navy-600">
+            <p className="mt-2 text-xs text-navy-700">
               A larger portfolio is fine — split it and import in parts. Nothing
               is lost between parts.
             </p>

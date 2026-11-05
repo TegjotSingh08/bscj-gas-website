@@ -3,6 +3,8 @@ import Link from "next/link";
 
 import { requireAgent } from "@/lib/auth/session";
 import { listLandlords } from "@/lib/portfolio/queries";
+import { PageHeader, Panel } from "@/components/ui/Panel";
+import { EmptyState, Unavailable } from "@/components/ui/States";
 import { PortalNav } from "../PortalNav";
 import { NewLandlordForm } from "./LandlordForms";
 
@@ -32,44 +34,34 @@ export default async function LandlordsPage() {
         current="landlords"
       />
 
-      <main className="mx-auto max-w-4xl px-4 py-8">
-        <h1 className="text-2xl font-extrabold text-navy-900">Landlords</h1>
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+        <PageHeader title="Landlords" intro="The owners behind your properties, and how to reach them." />
 
-        {landlords === null ? (
-          <p className="mt-6 rounded-xl bg-navy-50 px-4 py-3 text-sm text-navy-700">
-            Landlords are temporarily unavailable.
-          </p>
-        ) : landlords.length === 0 ? (
-          <p className="mt-6 rounded-xl bg-navy-50 px-4 py-3 text-sm text-navy-700">
-            No landlords yet. Add one below, or add a property and create the
-            landlord as you go.
-          </p>
-        ) : (
-          <ul className="mt-6 divide-y divide-navy-100 rounded-2xl border-2 border-navy-200 bg-white">
-            {landlords.map((landlord) => (
-              <li key={landlord.id} className="px-4 py-3 hover:bg-navy-50">
-                <Link
-                  href={`/portal/landlords/${landlord.id}`}
-                  className="font-bold text-flame-600 underline"
-                >
-                  {landlord.name}
-                </Link>
-                {landlord.company && (
-                  <span className="text-sm text-navy-600"> — {landlord.company}</span>
-                )}
-                <p className="text-xs text-navy-600">
-                  {landlord.email} · {landlord.phone} · {landlord.propertyCount}{" "}
-                  {landlord.propertyCount === 1 ? "property" : "properties"}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="mt-6">
+          {landlords === null ? (
+            <Unavailable>Landlords are temporarily unavailable. Please try again, or call us.</Unavailable>
+          ) : landlords.length === 0 ? (
+            <EmptyState title="No landlords yet">Add one below, or add a property and create the landlord as you go.</EmptyState>
+          ) : (
+            <ul className="divide-y divide-navy-100 rounded-2xl border border-navy-200 bg-white">
+              {landlords.map((landlord) => (
+                <li key={landlord.id} className="px-4 py-4 hover:bg-navy-50 sm:px-5">
+                  <Link href={`/portal/landlords/${landlord.id}`} className="block min-h-11 break-words text-base font-extrabold text-navy-900 underline">
+                    {landlord.name}
+                    {landlord.company && <span className="font-semibold text-navy-800"> — {landlord.company}</span>}
+                  </Link>
+                  <p className="break-words text-sm text-navy-700">
+                    {landlord.email} · {landlord.phone} · {landlord.propertyCount} {landlord.propertyCount === 1 ? "property" : "properties"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
-        <section className="mt-8 rounded-2xl border-2 border-navy-200 bg-white p-5">
-          <h2 className="text-sm font-extrabold text-navy-900">New landlord</h2>
+        <Panel title="New landlord" className="mt-8" headingId="new-landlord">
           <NewLandlordForm />
-        </section>
+        </Panel>
       </main>
     </>
   );

@@ -46,6 +46,19 @@ recipient inbox, and explicit authorisation to create the five resources (Neon p
 Stripe sandbox webhook destination, branch `stage-b-acceptance`). Two updates to the plan: branch from current HEAD (it contains the guard), and
 the Stage B database will take **17** migrations, not 16. No prices, credentials or approvals are assumed from earlier.
 
+### Agency portal visual rollout (local only; after design review)
+
+Dashboard refined (counts and "Add property / Import portfolio" at the top, three renewal and three job rows on phones with "View all … (N)" and full counts, new wording
+"Upcoming and overdue certificate renewals", "Due within 60 days", "Work booked / Access arranged / Request received · REF"; "Booked" now only where an appointment exists, and
+customer-status titles say "Request received — arranging the appointment" and "Appointment scheduled"). Phone navigation is a visible 3×2 grid (tabs from the sm breakpoint).
+Shared primitives (`src/components/ui`) and a scoped `--color-edge` token applied across portfolio, property, renewals, jobs, job detail and access, invoices, landlords, book work, add property
+and import; jobs, invoices and portfolio lists are cards on phones and tables from md (no sideways scrolling); one date format (`shortDate`); form fields 48px with required marked in words;
+the shared access section's error text darkened (also affects the admin office form). Verified at 375, 430 and desktop: no page-level overflow, no unlabelled fields (one found and fixed),
+contrast computed (body ≥ 12:1, orange text ≥ 5.4:1, borders ≥ 3:1), booking validation keeps entered values, import error and preview states, invoice PDF links, payment note ("Online payment is not available.
+Pay using the details printed on the invoice."), key-safe job shows no code or location to the agency. Out of scope and untouched: public site, admin, engineer editor, certificate PDF.
+Remaining design issues: access section and its cards still use the older heavier borders (shared with admin); nav takes two rows on phones; the demo seed data lives outside the repo.
+Not claimed: real-agency readiness (Jagjeet's policy, 0016 release, ACCESS_SECRET_KEY, Stage B and commercial decisions remain open).
+
 ### 5 November 2026 — office summary verified; first aesthetics slice (agency dashboard)
 
 - **Office summary:** rendered in the disposable harness at desktop and 375px. Reproduced and fixed one defect: the note was shown from the live draft and sat

@@ -9,14 +9,18 @@ export default function Loading() {
         Loading your dashboard
       </p>
       <PageHeader title="Dashboard" />
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-[4.5rem] rounded-xl" />
+        ))}
+      </div>
+      <div className="mt-3 flex gap-3">
+        <Skeleton className="h-12 w-40 rounded-xl" />
+        <Skeleton className="h-12 w-44 rounded-xl" />
+      </div>
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
         <div className="rounded-2xl border border-navy-200 bg-white p-6 lg:col-span-2">
           <Skeleton className="h-5 w-56" />
-          <div className="mt-5 grid grid-cols-3 gap-4">
-            <Skeleton className="h-14" />
-            <Skeleton className="h-14" />
-            <Skeleton className="h-14" />
-          </div>
           <div className="mt-6 space-y-5">
             {[0, 1, 2].map((i) => (
               <div key={i}>

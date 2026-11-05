@@ -101,7 +101,7 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
       {state.message && <Notice tone="error">{state.message}</Notice>}
 
       {/* ---- Landlord ---- */}
-      <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
+      <section className="rounded-2xl border border-navy-200 bg-white p-5">
         <h2 className="text-sm font-extrabold text-navy-900">Landlord</h2>
 
         {landlords.length > 0 && (
@@ -157,7 +157,7 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
       </section>
 
       {/* ---- Address ---- */}
-      <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
+      <section className="rounded-2xl border border-navy-200 bg-white p-5">
         <h2 className="text-sm font-extrabold text-navy-900">Address</h2>
 
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
@@ -166,7 +166,7 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
               htmlFor="postcode"
               className="block text-sm font-bold text-navy-900"
             >
-              Postcode<span className="text-flame-600"> *</span>
+              Postcode<span className="text-flame-700"> *</span>
             </label>
             <input
               id="postcode"
@@ -177,7 +177,7 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
               className={fieldClass}
             />
             {postcode.kind === "checking" && (
-              <p className="mt-1 text-xs text-navy-600">Checking…</p>
+              <p className="mt-1 text-xs text-navy-700">Checking…</p>
             )}
             {postcode.kind === "valid" && (
               <p className="mt-1 text-xs font-semibold text-navy-700">
@@ -187,12 +187,12 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
               </p>
             )}
             {postcode.kind === "invalid" && (
-              <p className="mt-1 text-xs font-semibold text-flame-600">
+              <p className="mt-1 text-xs font-semibold text-flame-700">
                 {postcode.message}
               </p>
             )}
             {state.errors?.postcode && (
-              <p className="mt-1 text-xs font-semibold text-flame-600">
+              <p className="mt-1 text-xs font-semibold text-flame-700">
                 {state.errors.postcode}
               </p>
             )}
@@ -222,7 +222,7 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
               onChange={(event) => setTown(event.target.value)}
               className={fieldClass}
             />
-            <p className="mt-1 text-xs text-navy-600">
+            <p className="mt-1 text-xs text-navy-700">
               Filled in from the postcode. Change it if it is wrong.
             </p>
           </div>
@@ -242,7 +242,7 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
             placeholder="Parking, side gate, a dog…"
             className={fieldClass}
           />
-          <p className="mt-1 text-xs text-navy-600">
+          <p className="mt-1 text-xs text-navy-700">
           <strong>Do not put a key-safe code or where keys are kept here.</strong> These notes appear in calendar entries and
           emails. When you book work, choose &ldquo;Key safe&rdquo; instead: it is stored encrypted and never emailed.
         </p>
@@ -250,11 +250,11 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
       </section>
 
       {/* ---- Tenant ---- */}
-      <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
+      <section className="rounded-2xl border border-navy-200 bg-white p-5">
         <h2 className="text-sm font-extrabold text-navy-900">
-          Tenant <span className="font-normal text-navy-600">— optional</span>
+          Tenant <span className="font-normal text-navy-700">— optional</span>
         </h2>
-        <p className="mt-1 text-sm text-navy-600">
+        <p className="mt-1 text-sm text-navy-700">
           Leave blank if the property is empty or you do not have the details
           yet. You can add them later, and we will need them before a tenant can
           choose their own appointment.
@@ -284,12 +284,12 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
       </section>
 
       {/* ---- Compliance ---- */}
-      <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
+      <section className="rounded-2xl border border-navy-200 bg-white p-5">
         <h2 className="text-sm font-extrabold text-navy-900">
           Current certificate{" "}
-          <span className="font-normal text-navy-600">— optional</span>
+          <span className="font-normal text-navy-700">— optional</span>
         </h2>
-        <p className="mt-1 text-sm text-navy-600">
+        <p className="mt-1 text-sm text-navy-700">
           If you know when the current CP12 runs out, add it and we will tell
           you when the renewal is coming. Leave it blank if you do not — we will
           not guess.
@@ -312,13 +312,13 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <button type="submit" disabled={pending} className={primaryClass}>
           {pending ? "Saving…" : "Save property"}
         </button>
         <Link
           href="/portal/portfolio"
-          className="text-sm font-bold text-navy-600 underline"
+          className="inline-flex min-h-11 items-center justify-center text-sm font-bold text-navy-900 underline"
         >
           Cancel
         </Link>

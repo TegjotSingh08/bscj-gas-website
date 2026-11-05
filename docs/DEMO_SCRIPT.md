@@ -54,7 +54,7 @@ Sign out between roles (button top right). The demo workbook is
 | 6 | Same | Upload a workbook with two sheets. | "Which sheet holds the portfolio?" — **nothing pre-selected**, button disabled until you pick. |
 | 7 | Same | Upload a damaged `.xlsx`, then an old `.xls`. | Plain-English refusal each time; the form stays usable. |
 | 8 | Agency 2 · same screen | Upload the workbook. | Refused: "Still needed: postcode" — Agency 2 has no profile. Nothing written. |
-| 9 | Agency 1 · property → Book work | Book a CP12 for 3 Bee Street (double-click the button if you like). | One job, £45.00, "Booked — we are arranging the appointment". |
+| 9 | Agency 1 · property → Book work | Book a CP12 for 3 Bee Street (double-click the button if you like). | One job, £45.00, "Request received — arranging the appointment". |
 | 10 | Tenant · `/schedule` | Reference + postcode `WV7 7BB`. (A wrong postcode gives a generic refusal and the phone number.) Choose a date, a time, **Confirm this appointment**. | "Your appointment is booked". Double-clicking Confirm books once. |
 | 11 | Admin · `/admin/jobs/<id>` | Allocate to "Fixture Engineer". | Status Allocated; appointment and calendar sync shown. |
 | 12 | Admin · `/admin/staff/<engineer id>` | Enter a clearly fictional certificate profile (company, address, Gas Safe, ID). | "Saved". |
@@ -74,7 +74,7 @@ Sign out between roles (button top right). The demo workbook is
 ### The agency's renewals view (agency 1)
 Sign in as `agent@fixture.example.invalid`. The dashboard shows an **overdue / no date on file** banner and a **Renewals** tab.
 Open **Renewals**: counts at the top, then Overdue, Due in the range, No date on file — each line a property and a service, with
-"Request work" or, where a job exists, "Already in hand" with its reference and status. Change the dates and press **Show**; the
+"Request work" or, where a job exists, "Work booked", "Access arranged" or "Request received" with its reference. Change the dates and press **Show**; the
 default (today to sixty days) is a starting view, not a policy. The rival agency's sign-in shows only its own properties. It
 contacts nobody and books nothing.
 

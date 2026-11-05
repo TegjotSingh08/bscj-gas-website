@@ -6,7 +6,6 @@ import { isoDateInZone } from "@/lib/booking/time";
 import { productFor } from "@/lib/booking/products";
 import { business } from "@/lib/business";
 import { requireAgent } from "@/lib/auth/session";
-import { customerStatusLabel } from "@/lib/jobs/customer-status";
 import {
   DEFAULT_PAGE_SIZE,
   listDueWork,
@@ -14,6 +13,8 @@ import {
   type DueBucket,
   type DueWorkRow,
 } from "@/lib/compliance/due-work";
+import { PageHeader } from "@/components/ui/Panel";
+import { renewalWorkLabel } from "@/lib/portal/dashboard";
 import { PortalNav } from "../PortalNav";
 
 export const metadata: Metadata = {
@@ -42,7 +43,7 @@ export const dynamic = "force-dynamic";
 
 const BUCKET_STYLE: Record<DueBucket, string> = {
   overdue: "border-flame-500 bg-flame-400/10",
-  in_range: "border-navy-300 bg-white",
+  in_range: "border-edge bg-white",
   later: "border-navy-100 bg-white",
   unknown: "border-navy-200 bg-navy-50",
 };
@@ -103,61 +104,58 @@ export default async function RenewalsPage({
 
   const groups: { bucket: DueBucket; title: string; blurb: string }[] = [
     { bucket: "overdue", title: "Overdue", blurb: "The date on file has passed." },
-    { bucket: "in_range", title: "Due in the range you chose", blurb: `Between ${longDate(range.from)} and ${longDate(range.to)}.` },
+    { bucket: "in_range", title: "Due within your date range", blurb: `Between ${longDate(range.from)} and ${longDate(range.to)}.` },
     { bucket: "unknown", title: "No date on file", blurb: "We do not know when these are next due. Book an inspection, or tell us the date of the last certificate." },
   ];
 
   return (
     <>
       <PortalNav organisationName={organisationName} userName={user.name} current="renewals" />
-      <main className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-extrabold text-navy-900">Renewals</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-navy-700">
-          Each line is one of your properties and one service. Dates come from
-          certificates BSCJ has released, or that you imported or entered — we
-          never guess one. Nothing here contacts anybody or books anything; open a
-          property to request work. Prefer to talk? Call or WhatsApp {business.phoneDisplay}.
-        </p>
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+        <PageHeader
+          title="Renewals"
+          intro={`Upcoming and overdue certificate renewals. Dates are the ones on file, from certificates BSCJ has released or that you imported or entered. Prefer to talk? Call or WhatsApp ${business.phoneDisplay}.`}
+        />
 
-        <form method="get" className="mt-5 flex flex-wrap items-end gap-3 rounded-2xl border-2 border-navy-200 bg-white p-4">
-          <label className="text-xs font-bold uppercase tracking-wide text-navy-600">
+        <form method="get" className="mt-5 flex flex-wrap items-end gap-3 rounded-2xl border border-navy-200 bg-white p-4">
+          <label className="text-sm font-bold text-navy-900">
             Due from
-            <input type="date" name="from" defaultValue={range.from} className="mt-1 block rounded-lg border-2 border-navy-200 px-3 py-2 text-sm font-normal normal-case text-navy-900" />
+            <input type="date" name="from" defaultValue={range.from} className="mt-1 block min-h-12 rounded-xl border border-edge px-3 py-2 text-base font-normal normal-case text-navy-900" />
           </label>
-          <label className="text-xs font-bold uppercase tracking-wide text-navy-600">
+          <label className="text-sm font-bold text-navy-900">
             to
-            <input type="date" name="to" defaultValue={range.to} className="mt-1 block rounded-lg border-2 border-navy-200 px-3 py-2 text-sm font-normal normal-case text-navy-900" />
+            <input type="date" name="to" defaultValue={range.to} className="mt-1 block min-h-12 rounded-xl border border-edge px-3 py-2 text-base font-normal normal-case text-navy-900" />
           </label>
-          <button type="submit" className="rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-800">
+          <button type="submit" className="min-h-12 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-800">
             Show
           </button>
-          <p className="basis-full text-xs text-navy-600">
+          <p className="basis-full text-xs text-navy-700">
             Showing today ({longDate(today)}) onwards to the end date, as a starting view you can change.
             Overdue properties and those with no date are always shown.
           </p>
         </form>
 
         {!result ? (
-          <p role="alert" className="mt-6 rounded-xl border-2 border-flame-500 bg-flame-400/10 p-4 text-sm font-semibold text-navy-900">
+          <p role="alert" className="mt-6 rounded-xl border border-flame-500 bg-flame-400/10 p-4 text-sm font-semibold text-navy-900">
             We could not load your renewals just now. Please try again, or call {business.phoneDisplay}.
           </p>
         ) : (
           <>
-            <div className="mt-6 grid gap-4 sm:grid-cols-3">
+            <div className="mt-6 grid grid-cols-3 gap-3">
               {[
                 ["Overdue", summary?.overdue ?? 0],
-                ["Due in your range", summary?.inRange ?? 0],
+                ["Due soon", summary?.inRange ?? 0],
                 ["No date on file", summary?.unknown ?? 0],
               ].map(([label, value]) => (
-                <div key={String(label)} className="rounded-2xl border-2 border-navy-200 bg-white p-5">
-                  <p className="text-xs font-bold uppercase tracking-wide text-navy-600">{label}</p>
-                  <p className="mt-1 text-2xl font-extrabold text-navy-900">{value}</p>
+                <div key={String(label)} className="rounded-xl border border-navy-200 bg-white px-4 py-3">
+                  <p className="text-xs font-bold uppercase tracking-wide text-navy-700">{label}</p>
+                  <p className="mt-1 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">{value}</p>
                 </div>
               ))}
             </div>
 
             {rows.length === 0 && (
-              <p className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-5 text-sm text-navy-700">
+              <p className="mt-6 rounded-2xl border border-navy-200 bg-white p-5 text-sm text-navy-700">
                 Nothing is overdue or due in this range, and every property has a date on file.
               </p>
             )}
@@ -167,13 +165,13 @@ export default async function RenewalsPage({
               if (inGroup.length === 0) return null;
               return (
                 <section key={group.bucket} className="mt-8" aria-labelledby={`g-${group.bucket}`}>
-                  <h2 id={`g-${group.bucket}`} className="text-lg font-extrabold text-navy-900">{group.title}</h2>
-                  <p className="text-sm text-navy-600">{group.blurb}</p>
+                  <h2 id={`g-${group.bucket}`} className="text-lg font-extrabold tracking-tight text-navy-900">{group.title}</h2>
+                  <p className="text-sm text-navy-700">{group.blurb}</p>
                   <ul className="mt-3 grid gap-3">
                     {inGroup.map((row) => {
                       const service = row.productId ? productFor(row.productId as never)?.name ?? row.productId : "Gas safety certificate (CP12)";
                       return (
-                        <li key={row.key} className={`rounded-2xl border-2 p-4 ${BUCKET_STYLE[row.bucket]}`}>
+                        <li key={row.key} className={`rounded-2xl border p-4 ${BUCKET_STYLE[row.bucket]}`}>
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
                               <Link href={`/portal/portfolio/${row.propertyId}`} className="text-sm font-extrabold text-navy-900 underline">
@@ -187,14 +185,13 @@ export default async function RenewalsPage({
                             <div className="text-sm">
                               {row.jobs.length > 0 ? (
                                 <div>
-                                  <p className="text-xs font-bold uppercase tracking-wide text-navy-600">Already in hand</p>
                                   <ul>
                                     {row.jobs.map((job) => (
                                       <li key={job.id}>
+                                        {renewalWorkLabel(job.status)} ·{" "}
                                         <Link href={`/portal/jobs/${job.id}`} className="font-bold underline">
                                           {job.reference}
-                                        </Link>{" "}
-                                        — {customerStatusLabel(job.status)}
+                                        </Link>
                                       </li>
                                     ))}
                                   </ul>
@@ -202,9 +199,9 @@ export default async function RenewalsPage({
                               ) : (
                                 <Link
                                   href={`/portal/portfolio/${row.propertyId}/book`}
-                                  className="inline-block rounded-xl bg-flame-500 px-4 py-2 text-sm font-bold text-white hover:bg-flame-600"
+                                  className="inline-flex min-h-12 items-center rounded-xl bg-flame-500 px-4 py-2 text-sm font-extrabold text-navy-900 hover:bg-flame-400"
                                 >
-                                  Request work
+                                  Book work
                                 </Link>
                               )}
                             </div>
@@ -220,7 +217,7 @@ export default async function RenewalsPage({
             {result.totalPages > 1 && (
               <nav className="mt-8 flex items-center justify-between text-sm font-bold" aria-label="Pages">
                 {page > 0 ? <Link href={link(page - 1)} className="underline">← Previous</Link> : <span />}
-                <span className="text-navy-600">Page {page + 1} of {result.totalPages}</span>
+                <span className="text-navy-700">Page {page + 1} of {result.totalPages}</span>
                 {page + 1 < result.totalPages ? <Link href={link(page + 1)} className="underline">Next →</Link> : <span />}
               </nav>
             )}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { bucketPill, dueWording, isOpenJob, jobTone, openJobs } from "./dashboard";
+import { bucketPill, dueWording, isOpenJob, jobTone, openJobs, renewalWorkLabel, shortDate } from "./dashboard";
 
 describe("dashboard wording", () => {
   test("a due date is described against today, never calculated", () => {
@@ -48,5 +48,25 @@ describe("jobs in progress", () => {
     const { shown, total } = openJobs(jobs, 2);
     assert.deepEqual(shown.map((j) => j.id), ["b", "c"]);
     assert.equal(total, 3);
+  });
+});
+
+describe("how a renewal says work covers it", () => {
+  test("only a state with an appointment is called booked", () => {
+    assert.equal(renewalWorkLabel("scheduled"), "Work booked");
+    assert.equal(renewalWorkLabel("engineer_assigned"), "Work booked");
+    for (const s of ["draft", "tenant_outreach", "awaiting_tenant"]) assert.equal(renewalWorkLabel(s), "Request received", s);
+    assert.equal(renewalWorkLabel("awaiting_scheduling"), "Access arranged");
+    assert.equal(renewalWorkLabel("in_progress"), "Visit in progress");
+    assert.equal(renewalWorkLabel("remedial_required"), "Further work needed");
+  });
+});
+
+describe("one date format", () => {
+  test("ISO dates and instants read the same way, and nothing is invented", () => {
+    assert.equal(shortDate("2026-11-07"), "7 Nov 2026");
+    assert.equal(shortDate(new Date("2026-11-02T10:00:00Z")), "2 Nov 2026");
+    assert.equal(shortDate(null), "—");
+    assert.equal(shortDate("not a date"), "—");
   });
 });

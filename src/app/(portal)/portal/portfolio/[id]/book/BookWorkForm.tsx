@@ -83,7 +83,7 @@ export function BookWorkForm({
       {state.message && <Notice tone="error">{state.message}</Notice>}
       {state.errors?.form && <Notice tone="error">{state.errors.form}</Notice>}
 
-      <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
+      <section className="rounded-2xl border border-navy-200 bg-white p-5">
         <h2 className="text-sm font-extrabold text-navy-900">Service</h2>
         <div className="mt-3 space-y-2">
           {quotes.map((quote) => (
@@ -91,8 +91,8 @@ export function BookWorkForm({
               key={quote.productId}
               className={
                 productId === quote.productId
-                  ? "flex cursor-pointer items-start gap-3 rounded-xl border-2 border-flame-500 bg-flame-400/5 p-4"
-                  : "flex cursor-pointer items-start gap-3 rounded-xl border-2 border-navy-200 p-4 hover:border-navy-400"
+                  ? "flex cursor-pointer items-start gap-3 rounded-xl border border-flame-500 bg-flame-400/5 p-4"
+                  : "flex cursor-pointer items-start gap-3 rounded-xl border border-navy-200 p-4 hover:border-navy-400"
               }
             >
               <input
@@ -107,7 +107,7 @@ export function BookWorkForm({
                 <span className="block text-sm font-bold text-navy-900">
                   {quote.name}
                 </span>
-                <span className="block text-xs text-navy-600">
+                <span className="block text-xs text-navy-700">
                   {quote.tagline} · {quote.durationMinutes} minutes on site
                 </span>
               </span>
@@ -118,7 +118,7 @@ export function BookWorkForm({
           ))}
         </div>
         {state.errors?.productId && (
-          <p className="mt-2 text-xs font-semibold text-flame-600">
+          <p className="mt-2 text-xs font-semibold text-flame-700">
             {state.errors.productId}
           </p>
         )}
@@ -146,7 +146,7 @@ export function BookWorkForm({
                 ),
               )}
             </select>
-            <p className="mt-1 text-xs text-navy-600">
+            <p className="mt-1 text-xs text-navy-700">
               The certificate covers one boiler and two more. Anything beyond
               that is priced per appliance.
             </p>
@@ -159,7 +159,7 @@ export function BookWorkForm({
         )}
       </section>
 
-      <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
+      <section className="rounded-2xl border border-navy-200 bg-white p-5">
         <h2 className="text-sm font-extrabold text-navy-900">When</h2>
         <div className="mt-3 space-y-2">
           <label className="flex cursor-pointer items-center gap-3 text-sm text-navy-900">
@@ -219,20 +219,21 @@ export function BookWorkForm({
         errors={state.errors}
       />
 
-      <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
-        <h2 className="text-sm font-extrabold text-navy-900">
+      <section className="rounded-2xl border border-navy-200 bg-white p-5">
+        <h2 id="notes-label" className="text-base font-extrabold text-navy-900">
           Anything we should know?{" "}
-          <span className="font-normal text-navy-600">— optional</span>
+          <span className="font-normal text-navy-700">— optional</span>
         </h2>
         <textarea
           name="notes"
-          rows={2}
+          aria-labelledby="notes-label"
+          rows={3}
           placeholder="Access, the tenant's hours, a boiler that has been playing up…"
           className={fieldClass}
         />
       </section>
 
-      <div className="rounded-2xl border-2 border-navy-900 bg-navy-900 p-5 text-white">
+      <div className="rounded-2xl border border-navy-900 bg-navy-900 p-5 text-white">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-sm font-bold">{selected?.name}</span>
           <span className="text-2xl font-extrabold">
@@ -248,13 +249,13 @@ export function BookWorkForm({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <button type="submit" disabled={pending} className={primaryClass}>
           {pending ? "Submitting…" : "Book this work"}
         </button>
         <Link
           href={`/portal/portfolio/${propertyId}`}
-          className="text-sm font-bold text-navy-600 underline"
+          className="inline-flex min-h-11 items-center justify-center text-sm font-bold text-navy-900 underline"
         >
           Cancel
         </Link>

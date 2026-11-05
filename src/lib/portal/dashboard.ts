@@ -68,3 +68,32 @@ export function openJobs<T extends { lifecycleStatus: string }>(jobs: readonly T
   const open = jobs.filter((job) => isOpenJob(job.lifecycleStatus));
   return { shown: open.slice(0, limit), total: open.length };
 }
+
+/**
+ * How a renewal row says that work already covers it. Only a state that means an
+ * appointment exists is called "booked"; a request that has merely been received,
+ * or access that is arranged but not yet fixed to a time, says so.
+ */
+export function renewalWorkLabel(status: string): string {
+  switch (status) {
+    case "scheduled":
+    case "engineer_assigned":
+      return "Work booked";
+    case "in_progress":
+      return "Visit in progress";
+    case "remedial_required":
+      return "Further work needed";
+    case "awaiting_scheduling":
+      return "Access arranged";
+    default:
+      return "Request received";
+  }
+}
+
+/** `2026-11-07` or a Date → `7 Nov 2026`, in UK time. One format for every date a person reads in the portal. */
+export function shortDate(value: string | Date | null | undefined): string {
+  if (!value) return "—";
+  const date = typeof value === "string" ? new Date(`${value.slice(0, 10)}T12:00:00Z`) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" }).format(date);
+}

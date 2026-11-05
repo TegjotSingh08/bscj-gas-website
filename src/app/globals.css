@@ -9,6 +9,9 @@
   --color-navy-800: #112643;
   --color-navy-900: #0b1b30;
 
+  /* A visible edge for controls and secondary buttons (3:1 on white). Scoped to the agency portal; navy-300 is deliberately left undefined because other surfaces rely on it. */
+  --color-edge: #7690b8;
+
   --color-flame-400: #ffab2e;
   --color-flame-500: #f78d09;
   --color-flame-600: #db7304;

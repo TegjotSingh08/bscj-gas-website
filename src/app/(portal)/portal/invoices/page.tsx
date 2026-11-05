@@ -4,6 +4,10 @@ import Link from "next/link";
 import { requireAgent } from "@/lib/auth/session";
 import { listInvoices } from "@/lib/invoices/invoices";
 import { formatPence } from "@/lib/invoices/model";
+import { PageHeader } from "@/components/ui/Panel";
+import { Pill } from "@/components/ui/Pill";
+import { EmptyState } from "@/components/ui/States";
+import { shortDate } from "@/lib/portal/dashboard";
 import { PortalNav } from "../PortalNav";
 
 export const metadata: Metadata = {
@@ -37,90 +41,88 @@ export default async function PortalInvoicesPage() {
         current="invoices"
       />
 
-      <main className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-extrabold text-navy-900">Invoices</h1>
-        <p className="mt-2 text-sm text-navy-700">
-          Invoices BSCJ has issued for work on {organisationName}&rsquo;s
-          properties. Each is addressed to the person named under “Billed to”,
-          who may be a landlord rather than {organisationName}; you can see and
-          download it because the work was booked through your account.
-        </p>
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+        <PageHeader
+          title="Invoices"
+          intro={`Invoices BSCJ has issued for work on ${organisationName}’s properties. Each is addressed to the person named under “Billed to”, who may be a landlord rather than ${organisationName}; you can see and download it because the work was booked through your account.`}
+        />
 
-        {invoices.length === 0 ? (
-          <div className="mt-6 rounded-2xl border-2 border-dashed border-navy-300 bg-white p-8 text-center">
-            <h2 className="text-lg font-extrabold text-navy-900">
-              Nothing invoiced yet
-            </h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-navy-700">
-              An invoice appears here once the work is done and it has been
-              issued.
-            </p>
-          </div>
-        ) : (
-          <div className="mt-6 overflow-x-auto rounded-2xl border-2 border-navy-200 bg-white">
-            <table className="w-full min-w-[48rem] text-left text-sm">
-              <thead className="border-b-2 border-navy-200 text-xs font-bold uppercase tracking-wide text-navy-600">
-                <tr>
-                  <th className="px-4 py-3">Number</th>
-                  <th className="px-4 py-3">Billed to</th>
-                  <th className="px-4 py-3">Job</th>
-                  <th className="px-4 py-3">Issued</th>
-                  <th className="px-4 py-3">Due</th>
-                  <th className="px-4 py-3 text-right">Total</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody>
+        <div className="mt-6">
+          {invoices.length === 0 ? (
+            <EmptyState title="Nothing invoiced yet">An invoice appears here once the work is done and it has been issued.</EmptyState>
+          ) : (
+            <>
+              {/* Phones: one card per invoice, nothing to scroll sideways. */}
+              <ul className="grid gap-3 md:hidden">
                 {invoices.map((invoice) => (
-                  <tr
-                    key={invoice.id}
-                    className="border-b border-navy-100 last:border-0"
-                  >
-                    <td className="px-4 py-3 font-bold text-navy-900">
-                      <Link
-                        href={`/portal/invoices/${invoice.id}`}
-                        className="hover:underline"
-                      >
+                  <li key={invoice.id} className="rounded-2xl border border-navy-200 bg-white p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <Link href={`/portal/invoices/${invoice.id}`} className="text-base font-extrabold text-navy-900 underline">
                         {invoice.number}
                       </Link>
-                    </td>
-                    <td className="px-4 py-3 text-navy-700">
-                      {invoice.payerName ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-navy-700">
-                      {invoice.jobReference ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-navy-700">
-                      {invoice.issuedAt?.toLocaleDateString("en-GB") ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-navy-700">
-                      {invoice.dueDate ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-right font-bold text-navy-900">
-                      {formatPence(invoice.totalPence)}
-                    </td>
-                    <td className="px-4 py-3 text-navy-700">
-                      {invoice.paidOn ? `Paid ${invoice.paidOn}` : "Outstanding"}
-                    </td>
-                    <td className="px-4 py-3 text-right">
+                      <p className="text-base font-extrabold tabular-nums text-navy-900">{formatPence(invoice.totalPence)}</p>
+                    </div>
+                    <p className="mt-1 break-words text-sm text-navy-700">Billed to {invoice.payerName ?? "—"}</p>
+                    <p className="text-sm text-navy-700">
+                      Job {invoice.jobReference ?? "—"} · Issued {shortDate(invoice.issuedAt)} · Due {shortDate(invoice.dueDate)}
+                    </p>
+                    <div className="mt-3 flex items-center justify-between gap-3">
+                      <Pill tone={invoice.paidOn ? "active" : "waiting"}>{invoice.paidOn ? `Paid ${shortDate(invoice.paidOn)}` : "Outstanding"}</Pill>
                       {invoice.documentId && (
-                        <a
-                          href={`/api/documents/${invoice.documentId}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-bold text-flame-600 hover:underline"
-                        >
-                          PDF
+                        <a href={`/api/documents/${invoice.documentId}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline">
+                          Open PDF
                         </a>
                       )}
-                    </td>
-                  </tr>
+                    </div>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+              </ul>
+
+              <div className="hidden overflow-x-auto rounded-2xl border border-navy-200 bg-white md:block">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-navy-200 bg-navy-50 text-xs font-bold uppercase tracking-wide text-navy-700">
+                    <tr>
+                      <th className="px-4 py-3">Number</th>
+                      <th className="px-4 py-3">Billed to</th>
+                      <th className="px-4 py-3">Job</th>
+                      <th className="px-4 py-3">Issued</th>
+                      <th className="px-4 py-3">Due</th>
+                      <th className="px-4 py-3 text-right">Total</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invoices.map((invoice) => (
+                      <tr key={invoice.id} className="border-b border-navy-100 last:border-0">
+                        <td className="px-4 py-3 font-bold text-navy-900">
+                          <Link href={`/portal/invoices/${invoice.id}`} className="underline">
+                            {invoice.number}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3 text-navy-700">{invoice.payerName ?? "—"}</td>
+                        <td className="px-4 py-3 text-navy-700">{invoice.jobReference ?? "—"}</td>
+                        <td className="px-4 py-3 text-navy-700">{shortDate(invoice.issuedAt)}</td>
+                        <td className="px-4 py-3 text-navy-700">{shortDate(invoice.dueDate)}</td>
+                        <td className="px-4 py-3 text-right font-bold tabular-nums text-navy-900">{formatPence(invoice.totalPence)}</td>
+                        <td className="px-4 py-3">
+                          <Pill tone={invoice.paidOn ? "active" : "waiting"}>{invoice.paidOn ? `Paid ${shortDate(invoice.paidOn)}` : "Outstanding"}</Pill>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {invoice.documentId && (
+                            <a href={`/api/documents/${invoice.documentId}`} target="_blank" rel="noreferrer" className="font-bold text-navy-900 underline">
+                              PDF
+                            </a>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
       </main>
     </>
   );

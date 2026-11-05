@@ -35,7 +35,7 @@ function todayIso(): string {
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="border-b border-navy-100 py-2 last:border-0 sm:grid sm:grid-cols-3 sm:gap-4">
-      <dt className="text-xs font-bold uppercase tracking-wide text-navy-600">
+      <dt className="text-xs font-bold uppercase tracking-wide text-navy-700">
         {label}
       </dt>
       <dd className="mt-0.5 text-sm text-navy-900 sm:col-span-2 sm:mt-0">
@@ -84,27 +84,27 @@ export default async function PropertyPage({
         current="portfolio"
       />
 
-      <main className="mx-auto max-w-4xl px-4 py-8">
+      <main className="mx-auto max-w-4xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
         <Link
           href="/portal/portfolio"
-          className="text-sm font-bold text-flame-600 underline"
+          className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline"
         >
           Back to portfolio
         </Link>
 
         <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-extrabold text-navy-900">
+            <h1 className="text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
               {property.houseOrName} {property.street}
             </h1>
-            <p className="text-sm text-navy-600">
+            <p className="text-sm text-navy-700">
               {[property.town, property.postcode].filter(Boolean).join(", ")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href={`/portal/portfolio/${property.id}/book`}
-              className="rounded-xl bg-flame-500 px-5 py-3 text-sm font-bold text-white hover:bg-flame-600"
+              className="inline-flex items-center justify-center text-center min-h-12 rounded-xl bg-flame-500 px-5 py-3 text-sm font-bold text-navy-900 hover:bg-flame-400"
             >
               Book work
             </Link>
@@ -112,7 +112,7 @@ export default async function PropertyPage({
             <span
               className={
                 risk === "overdue"
-                  ? "rounded-xl bg-flame-500 px-4 py-2 text-sm font-bold text-white"
+                  ? "min-h-12 rounded-xl bg-flame-500 px-4 py-2 text-sm font-bold text-white"
                   : risk === "urgent"
                     ? "rounded-xl bg-flame-400/20 px-4 py-2 text-sm font-bold text-flame-700"
                     : "rounded-xl bg-navy-100 px-4 py-2 text-sm font-bold text-navy-800"
@@ -124,7 +124,7 @@ export default async function PropertyPage({
           </div>
         </div>
 
-        <section className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section className="mt-6 rounded-2xl border border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Property</h2>
           <dl className="mt-2">
             <Row label="Address" value={`${property.houseOrName} ${property.street}`} />
@@ -137,7 +137,7 @@ export default async function PropertyPage({
           </div>
         </section>
 
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Landlord</h2>
           <dl className="mt-2">
             <Row
@@ -145,7 +145,7 @@ export default async function PropertyPage({
               value={
                 <Link
                   href={`/portal/landlords/${landlord.id}`}
-                  className="font-bold text-flame-600 underline"
+                  className="font-bold text-navy-900 underline"
                 >
                   {landlord.name}
                 </Link>
@@ -157,7 +157,7 @@ export default async function PropertyPage({
           </dl>
         </section>
 
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Occupancy</h2>
           <p className="mt-2 text-sm text-navy-700">
             {property.occupancyStatus === "occupied" && "You have told us the property is occupied."}
@@ -175,7 +175,7 @@ export default async function PropertyPage({
           />
         </section>
 
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Current tenancy</h2>
 
           {current ? (
@@ -214,7 +214,7 @@ export default async function PropertyPage({
 
           {past.length > 0 && (
             <div className="mt-6 border-t-2 border-navy-100 pt-4">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-navy-600">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-navy-700">
                 Previous tenancies
               </h3>
               {/*
@@ -228,7 +228,7 @@ export default async function PropertyPage({
                       {tenancy.name ?? "Unnamed tenant"}
                     </span>
                     {tenancy.phone ? ` · ${tenancy.phone}` : ""}
-                    <span className="block text-xs text-navy-600">
+                    <span className="block text-xs text-navy-700">
                       {tenancy.startedOn ?? "start not recorded"} to{" "}
                       {tenancy.endedOn}
                     </span>
@@ -239,7 +239,7 @@ export default async function PropertyPage({
           )}
         </section>
 
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Compliance</h2>
           {activeCycle ? (
             <dl className="mt-2">
@@ -276,14 +276,14 @@ export default async function PropertyPage({
           </div>
         </section>
 
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Jobs</h2>
           {jobs.length === 0 ? (
             <p className="mt-2 text-sm text-navy-700">
               No work booked for this property yet.{" "}
               <Link
                 href={`/portal/portfolio/${property.id}/book`}
-                className="font-bold text-flame-600 underline"
+                className="font-bold text-navy-900 underline"
               >
                 Book work
               </Link>
@@ -295,7 +295,7 @@ export default async function PropertyPage({
                 <li key={job.id} className="py-2 text-sm">
                   <Link
                     href={`/portal/jobs/${job.id}`}
-                    className="font-bold text-flame-600 underline"
+                    className="font-bold text-navy-900 underline"
                   >
                     {job.reference}
                   </Link>

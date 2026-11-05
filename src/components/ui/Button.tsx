@@ -7,7 +7,7 @@ const BASE =
 const VARIANTS = {
   /** The single most useful next step on a page. */
   primary: "bg-flame-500 text-navy-900 hover:bg-flame-400",
-  secondary: "border border-navy-300 bg-white text-navy-900 hover:border-navy-600 hover:bg-navy-50",
+  secondary: "border border-edge bg-white text-navy-900 hover:border-navy-600 hover:bg-navy-50",
   quiet: "text-navy-900 underline decoration-flame-500 decoration-2 underline-offset-4 hover:text-flame-700",
 } as const;
 

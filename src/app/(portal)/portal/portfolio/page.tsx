@@ -24,10 +24,10 @@ function todayIso(): string {
 }
 
 const RISK_STYLE: Record<string, string> = {
-  overdue: "bg-flame-500 text-white",
+  overdue: "bg-flame-400/25 text-navy-900 ring-1 ring-inset ring-flame-500",
   urgent: "bg-flame-400/20 text-flame-700",
   approaching: "bg-navy-100 text-navy-800",
-  normal: "bg-navy-50 text-navy-600",
+  normal: "bg-navy-50 text-navy-700",
 };
 
 /**
@@ -65,12 +65,12 @@ export default async function PortfolioPage({
         current="portfolio"
       />
 
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-extrabold text-navy-900">Portfolio</h1>
+            <h1 className="text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">Portfolio</h1>
             {summary && (
-              <p className="mt-1 text-sm text-navy-600">
+              <p className="mt-1 text-sm text-navy-700">
                 {summary.properties}{" "}
                 {summary.properties === 1 ? "property" : "properties"} ·{" "}
                 {summary.landlords}{" "}
@@ -80,16 +80,16 @@ export default async function PortfolioPage({
               </p>
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">
             <Link
               href="/portal/portfolio/import"
-              className="rounded-xl border-2 border-navy-200 px-5 py-3 text-sm font-bold text-navy-900 hover:border-navy-600"
+              className="inline-flex items-center justify-center text-center min-h-12 rounded-xl border border-edge px-5 py-3 text-sm font-bold text-navy-900 hover:border-navy-600"
             >
-              Import from a spreadsheet
+              Import properties
             </Link>
             <Link
               href="/portal/portfolio/new"
-              className="rounded-xl bg-flame-500 px-5 py-3 text-sm font-bold text-white hover:bg-flame-600"
+              className="inline-flex items-center justify-center text-center min-h-12 rounded-xl bg-flame-500 px-5 py-3 text-sm font-bold text-navy-900 hover:bg-flame-400"
             >
               Add property
             </Link>
@@ -103,11 +103,11 @@ export default async function PortfolioPage({
             defaultValue={q}
             placeholder="Search address, postcode, landlord or tenant"
             aria-label="Search the portfolio"
-            className="w-full rounded-xl border-2 border-navy-200 bg-white px-4 py-2.5 text-base text-navy-900 focus:border-flame-500 focus:outline-none"
+            className="min-h-12 w-full rounded-xl border border-edge bg-white px-4 py-3 text-base text-navy-900 focus:border-navy-900 focus:outline-none"
           />
           <button
             type="submit"
-            className="rounded-xl border-2 border-navy-200 px-5 py-2.5 text-sm font-bold text-navy-900 hover:border-navy-600"
+            className="min-h-12 rounded-xl border border-edge px-5 py-2.5 text-sm font-bold text-navy-900 hover:border-navy-600"
           >
             Search
           </button>
@@ -118,19 +118,19 @@ export default async function PortfolioPage({
             The portfolio is temporarily unavailable.
           </p>
         ) : rows.length === 0 && q ? (
-          <div className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-8 text-center">
+          <div className="mt-6 rounded-2xl border border-navy-200 bg-white p-8 text-center">
             <p className="text-sm text-navy-700">
               Nothing matched “{q}”.
             </p>
             <Link
               href="/portal/portfolio"
-              className="mt-2 inline-block text-sm font-bold text-flame-600 underline"
+              className="mt-2 inline-block text-sm font-bold text-navy-900 underline"
             >
               Clear the search
             </Link>
           </div>
         ) : rows.length === 0 ? (
-          <div className="mt-6 rounded-2xl border-2 border-dashed border-navy-300 bg-white p-8 text-center">
+          <div className="mt-6 rounded-2xl border border-dashed border-edge bg-white p-8 text-center">
             <h2 className="text-lg font-extrabold text-navy-900">
               Add your first property
             </h2>
@@ -141,78 +141,94 @@ export default async function PortfolioPage({
             </p>
             <Link
               href="/portal/portfolio/new"
-              className="mt-5 inline-block rounded-xl bg-flame-500 px-6 py-3 text-sm font-bold text-white hover:bg-flame-600"
+              className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-flame-500 px-6 py-3 text-sm font-bold text-navy-900 hover:bg-flame-400"
             >
               Add property
             </Link>
           </div>
         ) : (
-          <div className="mt-6 overflow-x-auto rounded-2xl border-2 border-navy-200 bg-white">
-            <table className="w-full min-w-[52rem] text-left text-sm">
-              <thead className="bg-navy-50 text-xs uppercase tracking-wide text-navy-600">
-                <tr>
-                  <th className="px-4 py-3 font-bold">Property</th>
-                  <th className="px-4 py-3 font-bold">Landlord</th>
-                  <th className="px-4 py-3 font-bold">Tenant</th>
-                  <th className="px-4 py-3 font-bold">CP12 due</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-navy-100">
-                {rows.map((row) => {
-                  const risk = row.dueDate
-                    ? deadlineRisk(row.dueDate, today)
-                    : null;
-                  return (
-                    <tr key={row.id} className="hover:bg-navy-50">
-                      <td className="px-4 py-3">
-                        <Link
-                          href={`/portal/portfolio/${row.id}`}
-                          className="font-bold text-flame-600 underline"
-                        >
-                          {row.houseOrName} {row.street}
-                        </Link>
-                        <p className="text-xs text-navy-600">
-                          {[row.town, row.postcode].filter(Boolean).join(", ")}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3 text-navy-700">
-                        <Link
-                          href={`/portal/landlords/${row.landlordId}`}
-                          className="underline"
-                        >
-                          {row.landlordName}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3 text-navy-700">
-                        {row.tenantName ? (
-                          row.tenantName
-                        ) : row.tenancyId ? (
-                          <span className="text-navy-500">Tenant unnamed</span>
-                        ) : (
-                          <span className="text-navy-500">No tenant on file</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        {row.dueDate ? (
-                          <span
-                            className={`inline-block rounded-lg px-2.5 py-1 text-xs font-bold ${
-                              RISK_STYLE[risk ?? "normal"]
-                            }`}
-                          >
-                            {row.dueDate}
-                            {risk === "overdue" ? " · overdue" : ""}
-                          </span>
-                        ) : (
-                          // Never "compliant" and never "overdue" by assumption.
-                          <span className="text-xs text-navy-500">Not known</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <>
+            {/* Phones: a card per property, so nothing scrolls sideways. */}
+            <ul className="mt-6 grid gap-3 md:hidden">
+              {rows.map((row) => {
+                const risk = row.dueDate ? deadlineRisk(row.dueDate, today) : null;
+                return (
+                  <li key={row.id} className="rounded-2xl border border-navy-200 bg-white p-4">
+                    <Link href={`/portal/portfolio/${row.id}`} className="block break-words py-1 text-base font-extrabold text-navy-900 underline">
+                      {row.houseOrName} {row.street}
+                    </Link>
+                    <p className="text-sm text-navy-700">{[row.town, row.postcode].filter(Boolean).join(", ")}</p>
+                    <p className="mt-2 text-sm text-navy-800">
+                      Landlord:{" "}
+                      <Link href={`/portal/landlords/${row.landlordId}`} className="font-semibold underline">
+                        {row.landlordName}
+                      </Link>
+                    </p>
+                    <p className="text-sm text-navy-800">
+                      Tenant: {row.tenantName ? row.tenantName : row.tenancyId ? "unnamed" : "none on file"}
+                    </p>
+                    <p className="mt-2">
+                      {row.dueDate ? (
+                        <span className={`inline-block rounded-lg px-2.5 py-1 text-sm font-bold ${RISK_STYLE[risk ?? "normal"]}`}>
+                          CP12 due {row.dueDate}
+                          {risk === "overdue" ? " · overdue" : ""}
+                        </span>
+                      ) : (
+                        <span className="inline-block rounded-lg bg-navy-100 px-2.5 py-1 text-sm font-bold text-navy-900">CP12 date not on file</span>
+                      )}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="mt-6 hidden overflow-x-auto rounded-2xl border border-navy-200 bg-white md:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-navy-200 bg-navy-50 text-xs uppercase tracking-wide text-navy-700">
+                  <tr>
+                    <th className="px-4 py-3 font-bold">Property</th>
+                    <th className="px-4 py-3 font-bold">Landlord</th>
+                    <th className="px-4 py-3 font-bold">Tenant</th>
+                    <th className="px-4 py-3 font-bold">CP12 due</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-navy-100">
+                  {rows.map((row) => {
+                    const risk = row.dueDate ? deadlineRisk(row.dueDate, today) : null;
+                    return (
+                      <tr key={row.id} className="hover:bg-navy-50">
+                        <td className="px-4 py-3">
+                          <Link href={`/portal/portfolio/${row.id}`} className="font-bold text-navy-900 underline">
+                            {row.houseOrName} {row.street}
+                          </Link>
+                          <p className="text-xs text-navy-700">{[row.town, row.postcode].filter(Boolean).join(", ")}</p>
+                        </td>
+                        <td className="px-4 py-3 text-navy-800">
+                          <Link href={`/portal/landlords/${row.landlordId}`} className="underline">
+                            {row.landlordName}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3 text-navy-800">
+                          {row.tenantName ? row.tenantName : row.tenancyId ? <span className="text-navy-700">Tenant unnamed</span> : <span className="text-navy-700">No tenant on file</span>}
+                        </td>
+                        <td className="px-4 py-3">
+                          {row.dueDate ? (
+                            <span className={`inline-block rounded-lg px-2.5 py-1 text-xs font-bold ${RISK_STYLE[risk ?? "normal"]}`}>
+                              {row.dueDate}
+                              {risk === "overdue" ? " · overdue" : ""}
+                            </span>
+                          ) : (
+                            // Never "compliant" and never "overdue" by assumption.
+                            <span className="inline-block rounded-lg bg-navy-100 px-2.5 py-1 text-xs font-bold text-navy-900">Not on file</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </main>
     </>

@@ -36,18 +36,18 @@ export default async function LandlordPage({
         current="landlords"
       />
 
-      <main className="mx-auto max-w-3xl px-4 py-8">
-        <Link href="/portal/landlords" className="text-sm font-bold text-flame-600 underline">
+      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+        <Link href="/portal/landlords" className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline">
           Back to landlords
         </Link>
-        <h1 className="mt-2 text-2xl font-extrabold text-navy-900">
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
           {landlord.name}
         </h1>
         {landlord.company && (
-          <p className="text-sm text-navy-600">{landlord.company}</p>
+          <p className="text-sm text-navy-700">{landlord.company}</p>
         )}
 
-        <section className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section className="mt-6 rounded-2xl border border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Contact</h2>
           {/*
             Said plainly rather than shown as a blank line. A landlord imported
@@ -58,12 +58,12 @@ export default async function LandlordPage({
           */}
           <p className="mt-2 text-sm text-navy-900">
             {landlord.email ?? (
-              <span className="text-navy-600">No email on file yet</span>
+              <span className="text-navy-700">No email on file yet</span>
             )}
           </p>
           <p className="text-sm text-navy-900">
             {landlord.phone ?? (
-              <span className="text-navy-600">No phone number on file yet</span>
+              <span className="text-navy-700">No phone number on file yet</span>
             )}
           </p>
           {(!landlord.email || !landlord.phone) && (
@@ -78,14 +78,14 @@ export default async function LandlordPage({
           </div>
         </section>
 
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">
             Properties ({properties.length})
           </h2>
           {properties.length === 0 ? (
             <p className="mt-2 text-sm text-navy-700">
               No properties yet.{" "}
-              <Link href="/portal/portfolio/new" className="font-bold text-flame-600 underline">
+              <Link href="/portal/portfolio/new" className="font-bold text-navy-900 underline">
                 Add one
               </Link>
               .
@@ -96,11 +96,11 @@ export default async function LandlordPage({
                 <li key={property.id} className="py-2 text-sm">
                   <Link
                     href={`/portal/portfolio/${property.id}`}
-                    className="font-bold text-flame-600 underline"
+                    className="font-bold text-navy-900 underline"
                   >
                     {property.houseOrName} {property.street}
                   </Link>
-                  <span className="text-navy-600"> · {property.postcode}</span>
+                  <span className="text-navy-700"> · {property.postcode}</span>
                 </li>
               ))}
             </ul>
