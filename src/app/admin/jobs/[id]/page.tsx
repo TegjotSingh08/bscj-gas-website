@@ -447,6 +447,7 @@ export default async function AdminJobPage({
                       jobId={job.id}
                       document={doc}
                       isCorrection={currentCertificate !== null}
+                      landlordDetailsMissing={draftSummary?.documentId === doc.id && draftSummary.summary.landlordDetailsMissing}
                     />
                     {draftSummary?.documentId === doc.id && <DraftSummaryNote summary={draftSummary.summary} filename={doc.filename} />}
                     <ReturnForCorrection jobId={job.id} documentId={doc.id} />

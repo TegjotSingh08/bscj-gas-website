@@ -24,6 +24,13 @@ export type DraftSummary = {
     landlordPostcode: boolean;
     receivedByName: boolean;
   };
+  /**
+   * What the engineer wrote about an appliance that was not inspected or is not safe to use.
+   * Shown so the reviewer reads it beside the PDF; it never replaces the defects and warning notice.
+   */
+  recorded: { row: number; title: string; notInspected: string | null; unsafe: string | null }[];
+  /** The landlord's name or address is blank: release needs the reviewer's confirmation. */
+  landlordDetailsMissing: boolean;
   /** True when there is nothing to tell the reviewer. */
   empty: boolean;
 };
@@ -71,6 +78,15 @@ export function summariseDraft(fields: unknown): DraftSummary {
     }))
     .filter((a) => a.checks.length > 0 || a.readings.length > 0);
 
+  const recorded = usedApplianceRows(bag)
+    .map((row) => ({
+      row,
+      title: applianceTitle(bag, row),
+      notInspected: !blank(`app_${row}_inspectedReason`) ? bag[`app_${row}_inspectedReason`].trim() : null,
+      unsafe: !blank(`app_${row}_unsafeReason`) ? bag[`app_${row}_unsafeReason`].trim() : null,
+    }))
+    .filter((r) => r.notInspected || r.unsafe);
+
   const requiredForSubmission = [...describeIncompleteDraft(bag)];
   const unanswered = {
     appliances,
@@ -81,11 +97,21 @@ export function summariseDraft(fields: unknown): DraftSummary {
   return {
     requiredForSubmission,
     unanswered,
+    recorded,
+    landlordDetailsMissing: landlordDetailsMissing(bag),
     empty:
+      recorded.length === 0 &&
       requiredForSubmission.length === 0 &&
       appliances.length === 0 &&
       !unanswered.landlordAddress &&
       !unanswered.landlordPostcode &&
       !unanswered.receivedByName,
   };
+}
+
+/** The landlord's name or address is blank on the record (a name and address, or an identified agent's, must be on the final PDF). */
+export function landlordDetailsMissing(fields: unknown): boolean {
+  const bag = typeof fields === "object" && fields !== null ? (fields as Record<string, unknown>) : {};
+  const blank = (id: string) => typeof bag[id] !== "string" || (bag[id] as string).trim() === "";
+  return blank("landlordName") || blank("landlordAddress");
 }

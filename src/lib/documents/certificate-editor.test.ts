@@ -29,7 +29,7 @@ const complete = (): CertificateDraftFields => ({
   sigDate: "03/11/2026",
   issuedPrintName: "A Engineer",
   app_1_location: "Kitchen",
-  app_1_type: "Boiler",
+  app_1_type: "Hob",
   ...Object.fromEntries(CERTIFICATE_OUTCOME_FIELDS.map((id) => [id, "yes"])),
 });
 
@@ -177,5 +177,86 @@ describe("reopening never replaces what the engineer entered", () => {
     assert.equal(merged.jobAddress, "From the job");
     assert.equal(merged.instEngineer, "", "an emptied field stays emptied");
     assert.equal(merged.certNo, "X");
+  });
+});
+
+describe("the owner-confirmed appliance rules", () => {
+  const boiler = (extra: CertificateDraftFields = {}): CertificateDraftFields => ({
+    ...complete(),
+    app_1_location: "Airing cupboard",
+    app_1_type: "Combi Boiler",
+    ...extra,
+  });
+  const blockers = (fields: CertificateDraftFields) =>
+    blockingIssues(reviewIssues(fields, { issued: true, received: false })).map((i) => i.target);
+  const answers = Object.fromEntries(
+    ["inspected", "safetyDevice", "ventilation", "visualFlue", "fluePerformance", "serviced", "safeToUse"].map((k) => [`app_1_${k}`, "Yes"]),
+  );
+  const readings = { app_1_highRatio: "0.0004", app_1_highCO: "12", app_1_highCO2: "9.1" };
+
+  test("an inspected boiler needs all seven checks and the three high combustion readings, each pointing at its field", () => {
+    const targets = blockers(boiler());
+    for (const k of ["inspected", "safetyDevice", "ventilation", "visualFlue", "fluePerformance", "serviced", "safeToUse", "highRatio", "highCO", "highCO2"]) {
+      assert.ok(targets.includes(`app_1_${k}`), k);
+    }
+    assert.ok(!targets.includes("app_1_heatInput"), "heat input is not requested as mandatory");
+    assert.ok(!targets.includes("app_1_operatingPressure"), "operating pressure is not requested as mandatory");
+    assert.ok(!targets.includes("app_1_lowCO"), "low combustion readings are not requested as mandatory");
+    assert.deepEqual(blockers(boiler({ ...answers, ...readings })), []);
+  });
+
+  test("any explicit answer satisfies a check: Serviced does not have to be Yes, and N/A or No are answers", () => {
+    const fields = boiler({ ...answers, ...readings, app_1_serviced: "No", app_1_fluePerformance: "N/A", app_1_ventilation: "N/A" });
+    assert.deepEqual(blockers(fields), []);
+  });
+
+  test("Inspected: No needs this appliance's reason, and does not force fabricated readings or other checks", () => {
+    const fields = boiler({ app_1_inspected: "No" });
+    assert.deepEqual(blockers(fields), ["app_1_inspectedReason"]);
+    assert.deepEqual(blockers({ ...fields, app_1_inspectedReason: "No access to the cupboard" }), []);
+  });
+
+  test("Safe to use: No needs this appliance's reason, for any appliance, and Inspected: No with Safe: Yes stays possible", () => {
+    const hob = { ...complete(), app_1_safeToUse: "No" };
+    assert.deepEqual(blockers(hob), ["app_1_unsafeReason"]);
+    assert.deepEqual(blockers({ ...hob, app_1_unsafeReason: "Loose hose connection" }), []);
+    const odd = boiler({ app_1_inspected: "No", app_1_inspectedReason: "Not accessible", app_1_safeToUse: "Yes" });
+    assert.deepEqual(blockers(odd), [], "no restriction was added without clarification");
+  });
+
+  test("a non-boiler keeps the earlier, lighter rule", () => {
+    assert.deepEqual(blockers({ ...complete(), app_1_type: "Gas fire" }), []);
+    assert.deepEqual(blockers({ ...complete(), app_1_type: "Boiler cupboard heater" }).includes("app_1_highCO"), true, "a type that names a boiler is treated as one");
+  });
+
+  test("messages name the appliance, and the editor and the server say exactly the same things", () => {
+    const fields = boiler({ app_1_safeToUse: "No", app_2_location: "Hall", app_2_type: "Boiler", app_2_inspected: "No" });
+    const mine = serverLabelsFrom(reviewIssues(fields, { issued: true, received: false })).sort();
+    assert.deepEqual(mine, [...serverRule(fields)].sort());
+    assert.ok(mine.some((m) => m.startsWith("Appliance 1 (Airing cupboard Combi Boiler): ")));
+    assert.ok(mine.some((m) => m === "Appliance 2 (Hall Boiler): reason it was not inspected"));
+  });
+
+  test("agreement holds across many appliance shapes", () => {
+    const types = ["", "Boiler", "Hob", "Fire"];
+    const inspected = ["", "Yes", "No"];
+    const safe = ["", "Yes", "No"];
+    for (const type of types) for (const i of inspected) for (const sf of safe) for (const rs of [false, true]) {
+      const fields = { ...complete(), app_1_type: type, app_1_inspected: i, app_1_safeToUse: sf, ...(rs ? { app_1_inspectedReason: "r", app_1_unsafeReason: "u", app_1_highCO: "1" } : {}) };
+      assert.deepEqual(serverLabelsFrom(reviewIssues(fields, { issued: true, received: false })).sort(), [...serverRule(fields)].sort(), JSON.stringify(fields));
+    }
+  });
+
+  test("an unsafe appliance without a warning notice or defects draws an advisory, never a block", () => {
+    const fields = { ...complete(), app_1_safeToUse: "No", app_1_unsafeReason: "Gas escape at joint" };
+    const issues = reviewIssues(fields, { issued: true, received: false });
+    assert.ok(issues.some((i) => i.id === "unsafe-notice-1" && !i.blocking));
+    assert.deepEqual(blockingIssues(issues), []);
+  });
+
+  test("removing an appliance removes its reasons too", () => {
+    const next = removeAppliance({ ...complete(), app_1_inspectedReason: "x", app_2_location: "B" }, 1);
+    assert.equal(next.app_1_inspectedReason ?? "", "");
+    assert.equal(next.app_1_location, "B");
   });
 });

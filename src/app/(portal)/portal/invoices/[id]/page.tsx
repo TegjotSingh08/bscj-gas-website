@@ -58,7 +58,7 @@ export default async function PortalInvoicePage({
         </h1>
         {invoice.propertyLine && (
           <p className="mt-1 text-sm text-navy-700">
-            For work at {invoice.propertyLine}
+            {invoice.propertyLineIsFrozen ? <>For work at {invoice.propertyLine}</> : <>Property on file today: {invoice.propertyLine}. The service address for this invoice is on the original PDF.</>}
             {invoice.jobReference && <> · job {invoice.jobReference}</>}
           </p>
         )}

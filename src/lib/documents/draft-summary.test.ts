@@ -7,7 +7,7 @@ import { summariseDraft } from "./draft-summary";
 const complete = {
   certNo: "N-1", instEngineer: "E", jobAddress: "1 St", sigDate: "01/01/2027", issuedPrintName: "E",
   coFitted: "yes", coTested: "yes", chkEmergency: "yes", chkTightness: "yes", chkPipework: "yes", chkBonding: "yes",
-  app_1_location: "Kitchen", app_1_type: "Boiler",
+  app_1_location: "Kitchen", app_1_type: "Hob",
 };
 
 describe("the office's summary of unanswered fields", () => {
@@ -47,5 +47,18 @@ describe("the office's summary of unanswered fields", () => {
     assert.equal(summariseDraft(null).requiredForSubmission.length > 0, true);
     summariseDraft("x");
     summariseDraft({ app_1_type: 5 });
+  });
+});
+
+describe("reasons the engineer recorded", () => {
+  test("an unsafe or uninspected appliance's reasons are shown to the reviewer, per appliance", () => {
+    const s = summariseDraft({ ...complete, app_1_inspected: "No", app_1_inspectedReason: "No access", app_1_safeToUse: "No", app_1_unsafeReason: "Loose joint" });
+    assert.equal(s.recorded.length, 1);
+    assert.equal(s.recorded[0].notInspected, "No access");
+    assert.equal(s.recorded[0].unsafe, "Loose joint");
+    assert.equal(s.empty, false);
+  });
+  test("no reasons, nothing recorded", () => {
+    assert.deepEqual(summariseDraft(complete).recorded, []);
   });
 });

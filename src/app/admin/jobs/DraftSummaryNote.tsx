@@ -23,8 +23,23 @@ export function DraftSummaryNote({ summary, filename }: { summary: DraftSummary;
           </ul>
         </div>
       )}
-      {(u.appliances.length > 0 || landlord || u.receivedByName) && (
+      {summary.recorded.length > 0 && (
         <div className={summary.requiredForSubmission.length > 0 ? "mt-3" : undefined}>
+          <p className="font-bold">Reasons the engineer recorded</p>
+          {summary.recorded.map((r) => (
+            <div key={r.row} className="mt-1">
+              <p className="font-semibold">
+                Appliance {r.row}: {r.title}
+              </p>
+              {r.notInspected && <p>Not inspected: {r.notInspected}</p>}
+              {r.unsafe && <p>Not safe to use: {r.unsafe}</p>}
+            </div>
+          ))}
+          <p className="mt-1 text-xs text-navy-700">Read these with the defects and warning notice on the PDF. A note does not replace the engineer&apos;s unsafe-situation procedure.</p>
+        </div>
+      )}
+      {(u.appliances.length > 0 || landlord || u.receivedByName) && (
+        <div className={summary.requiredForSubmission.length > 0 || summary.recorded.length > 0 ? "mt-3" : undefined}>
           <p className="font-bold">Not answered on the record</p>
           <p className="mt-1 text-xs text-navy-700">
             These are blanks, not errors and not passes: nothing has been assumed or turned into N/A. Whether each one applies is the
@@ -42,7 +57,8 @@ export function DraftSummaryNote({ summary, filename }: { summary: DraftSummary;
           {landlord && (
             <p className="mt-2">
               The landlord&apos;s {landlord} {u.landlordAddress && u.landlordPostcode ? "are" : "is"} blank. The application does not hold
-              these for a customer and the property address is not used in their place.
+              these for a customer, and the property address is not used in their place. Before release the PDF must show the landlord&apos;s
+              name and address, or an explicitly identified agent&apos;s.
             </p>
           )}
           {u.receivedByName && <p className="mt-2">No “received by” name was recorded (nobody may have been present).</p>}

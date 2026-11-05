@@ -128,7 +128,7 @@ export default async function AdminInvoicePage({
             >
               {invoice.jobReference}
             </Link>
-            {invoice.propertyLine && <> — {invoice.propertyLine}</>}
+            {invoice.propertyLine && <> — {invoice.issuedAt && !invoice.propertyLineIsFrozen ? <>property on file today: {invoice.propertyLine}</> : invoice.propertyLine}</>}
           </p>
         )}
 
@@ -239,7 +239,14 @@ export default async function AdminInvoicePage({
                     )
                   }
                 />
-                <Row label="Service address" value={invoice.propertyLine} />
+                <Row
+                  label={invoice.issuedAt && !invoice.propertyLineIsFrozen ? "Property on file today" : "Service address"}
+                  value={
+                    invoice.issuedAt && !invoice.propertyLineIsFrozen
+                      ? invoice.propertyLine ? `${invoice.propertyLine} — the address this invoice was issued for is on the original PDF` : null
+                      : invoice.propertyLine
+                  }
+                />
                 <Row label="Agency" value={invoice.organisationName} />
                 <Row
                   label="Job was quoted"

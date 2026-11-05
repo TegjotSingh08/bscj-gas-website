@@ -27,7 +27,7 @@ import {
   type Issue,
   type StepId,
 } from "@/lib/documents/certificate-editor";
-import { CERTIFICATE_OUTCOME_FIELDS } from "@/lib/documents/certificate-draft-fields";
+import { CERTIFICATE_OUTCOME_FIELDS, isBoilerType } from "@/lib/documents/certificate-draft-fields";
 import { drawCertificate } from "./draw";
 import { SignaturePad } from "./SignaturePad";
 import { useCertificateDraft, type SaveState } from "./useCertificateDraft";
@@ -824,13 +824,18 @@ function ApplianceEditor({
   const set = (column: string) => (value: string) => onField(key(row, column), value);
   const unflued = isUnflued(fields, row);
   const hasLow = ["lowRatio", "lowCO", "lowCO2"].some((c) => get(c).trim() !== "");
+  const boiler = isBoilerType(get("type"));
+  const notInspected = get("inspected") === "No";
+  // A boiler that was inspected must answer every check and give the three high combustion readings.
+  const mustAnswer = boiler && !notInspected;
+  const requiredHint = mustAnswer ? "Required for a boiler. Choose Yes, No or N/A: any explicit answer." : undefined;
   const [showLow, setShowLow] = useState(hasLow);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const reading = (column: string, label: string, unit?: string) => (
+  const reading = (column: string, label: string, unit?: string, required = false) => (
     <Text
       id={key(row, column)}
-      label={unit ? `${label} (${unit})` : label}
+      label={`${unit ? `${label} (${unit})` : label}${required && mustAnswer ? " — required" : ""}`}
       value={get(column)}
       onChange={set(column)}
       error={readingIssue(get(column))}
@@ -848,7 +853,17 @@ function ApplianceEditor({
       <Text id={key(row, "make")} label="Make" value={get("make")} onChange={set("make")} />
       <Text id={key(row, "model")} label="Model" value={get("model")} onChange={set("model")} />
       <Segmented id={key(row, "landlordsAppliance")} label="Whose appliance is it?" options={APPLIANCE_CHOICES.landlordsAppliance.map((v) => ({ value: v, label: v }))} value={get("landlordsAppliance")} onChange={set("landlordsAppliance")} />
-      <Segmented id={key(row, "inspected")} label="Inspected?" options={yn} value={get("inspected")} onChange={set("inspected")} />
+      <Segmented id={key(row, "inspected")} label="Inspected?" options={yn} value={get("inspected")} onChange={set("inspected")} hint={requiredHint} />
+      {notInspected && (
+        <Text
+          id={key(row, "inspectedReason")}
+          label="Why it was not inspected (required)"
+          area
+          value={get("inspectedReason")}
+          onChange={set("inspectedReason")}
+          hint="Specific to this appliance. What else an uninspected appliance must record is for your own judgement."
+        />
+      )}
 
       <h3 className="mt-7 text-sm font-extrabold uppercase tracking-wide text-navy-600">Flue</h3>
       <Segmented
@@ -868,8 +883,8 @@ function ApplianceEditor({
       ) : (
         <>
           <Text id={key(row, "flueType")} label="Flue type" value={get("flueType")} onChange={set("flueType")} />
-          <Segmented id={key(row, "visualFlue")} label="Visual condition of flue and termination satisfactory" options={ynna} value={get("visualFlue")} onChange={set("visualFlue")} />
-          <Segmented id={key(row, "fluePerformance")} label="Flue performance test" options={ynna} value={get("fluePerformance")} onChange={set("fluePerformance")} />
+          <Segmented id={key(row, "visualFlue")} label="Visual condition of flue and termination satisfactory" options={ynna} value={get("visualFlue")} onChange={set("visualFlue")} hint={requiredHint} />
+          <Segmented id={key(row, "fluePerformance")} label="Flue performance test" options={ynna} value={get("fluePerformance")} onChange={set("fluePerformance")} hint={requiredHint} />
         </>
       )}
 
@@ -878,9 +893,9 @@ function ApplianceEditor({
       {reading("operatingPressure", "Operating pressure", "mbar")}
       {reading("heatInput", "Heat input", "kW")}
       <p className="mt-5 text-sm font-bold text-navy-900">High combustion reading</p>
-      {reading("highRatio", "Ratio")}
-      {reading("highCO", "CO", "ppm")}
-      {reading("highCO2", "CO₂", "%")}
+      {reading("highRatio", "Ratio", undefined, true)}
+      {reading("highCO", "CO", "ppm", true)}
+      {reading("highCO2", "CO₂", "%", true)}
       {showLow ? (
         <>
           <p className="mt-5 text-sm font-bold text-navy-900">Low combustion reading</p>
@@ -895,10 +910,20 @@ function ApplianceEditor({
       )}
 
       <h3 className="mt-7 text-sm font-extrabold uppercase tracking-wide text-navy-600">Checks</h3>
-      <Segmented id={key(row, "safetyDevice")} label="Safety device(s) correct operation" options={ynna} value={get("safetyDevice")} onChange={set("safetyDevice")} />
-      <Segmented id={key(row, "ventilation")} label="Ventilation provision satisfactory" options={ynna} value={get("ventilation")} onChange={set("ventilation")} />
-      <Segmented id={key(row, "serviced")} label="Appliance serviced" options={ynna} value={get("serviced")} onChange={set("serviced")} />
-      <Segmented id={key(row, "safeToUse")} label="Appliance safe to use" options={ynna} value={get("safeToUse")} onChange={set("safeToUse")} />
+      <Segmented id={key(row, "safetyDevice")} label="Safety device(s) correct operation" options={ynna} value={get("safetyDevice")} onChange={set("safetyDevice")} hint={requiredHint} />
+      <Segmented id={key(row, "ventilation")} label="Ventilation provision satisfactory" options={ynna} value={get("ventilation")} onChange={set("ventilation")} hint={requiredHint} />
+      <Segmented id={key(row, "serviced")} label="Appliance serviced" options={ynna} value={get("serviced")} onChange={set("serviced")} hint={requiredHint} />
+      <Segmented id={key(row, "safeToUse")} label="Appliance safe to use" options={ynna} value={get("safeToUse")} onChange={set("safeToUse")} hint={requiredHint} />
+      {get("safeToUse") === "No" && (
+        <Text
+          id={key(row, "unsafeReason")}
+          label="Why it is not safe to use (required)"
+          area
+          value={get("unsafeReason")}
+          onChange={set("unsafeReason")}
+          hint="Specific to this appliance. Also complete the defects and warning notice fields on the Findings step. This note does not replace your unsafe-situation procedure."
+        />
+      )}
 
       <div className="mt-8 grid gap-3">
         <button type="button" onClick={onDone} className={`${bigButton} bg-navy-900 text-white`}>Done with this appliance</button>

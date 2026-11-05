@@ -253,6 +253,9 @@
 
   /* mid row: defects / co alarm */
   .mid-row{display:flex;gap:10px;margin-bottom:10px;}
+  .appnotes{border:1px solid #1f3a5f;border-radius:4px;padding:6px 8px;margin-bottom:10px;}
+  .appnote{margin:4px 0;}
+  .appnote .field-line{margin:2px 0;}
   .defects-box{flex:2;background:#f4f7fc;padding:8px 10px;border:1px solid #999;border-radius:4px;}
   .defects-box textarea{height:58px;}
   .defects-box .sub-label{font-size:11px;font-weight:bold;margin-top:5px;}
@@ -536,6 +539,7 @@
 
   <div class="section-title">Appliance Details &amp; Inspection Details</div>
   <div id="applianceTableWrap"></div>
+  <div id="applianceNotesWrap"></div>
 
   <div class="mid-row">
     <div class="defects-box">
@@ -860,7 +864,7 @@ const APPLIANCE_COLS = [
   {key:'landlordsAppliance', label:"Landlord's Appliance", w:'5.5%', type:'select', options:['','Landlord','Tenant']},
   {key:'inspected', label:'Appliance Inspected', w:'3.3%', type:'select', options:['','Yes','No']},
   {key:'operatingPressure', label:'Operating Pressure (mbar)', w:'5%', type:'text'},
-  {key:'heatInput', label:'Heat Input (kW/h)', w:'4.5%', type:'text'},
+  {key:'heatInput', label:'Heat Input (kW)', w:'4.5%', type:'text'},
   {key:'highRatio', label:'Ratio', w:'3.3%', type:'text', group:'High Combustion Reading'},
   {key:'highCO', label:'CO ppm', w:'3.3%', type:'text', group:'High Combustion Reading'},
   {key:'highCO2', label:'CO2 %', w:'3.3%', type:'text', group:'High Combustion Reading'},
@@ -965,6 +969,47 @@ function buildApplianceTable(){
   }
 
   wrap.innerHTML = `<table class="appliance"><thead>${groupHeader}${subHeader}</thead><tbody>${bodyRows}</tbody></table>`;
+}
+
+/*
+  Appliance notes: the engineer's own reason when an appliance was NOT inspected, or
+  was found NOT safe to use. One short note per appliance, shown only where one
+  applies (or has been written), so an ordinary certificate looks exactly as it did.
+  They sit beside the appliance table and never replace the defects and warning
+  notice boxes below it.
+*/
+const APPLIANCE_NOTE_FIELDS = [
+  {key:'inspectedReason', label:'Not inspected: reason', when:'inspected'},
+  {key:'unsafeReason', label:'Not safe to use: reason', when:'safeToUse'},
+];
+function buildApplianceNotes(){
+  const wrap = document.getElementById('applianceNotesWrap');
+  let html = '<div class="appnotes" id="appnotesBox" style="display:none"><div class="sub-label">Appliance notes</div>';
+  for(let r=1;r<=APPLIANCE_ROWS;r++){
+    html += `<div class="appnote" id="appnote_${r}" style="display:none"><b>Appliance ${r}</b>`;
+    APPLIANCE_NOTE_FIELDS.forEach(f=>{
+      html += `<div class="field-line" id="appnoteLine_${r}_${f.key}" style="display:none"><label>${f.label}</label><input type="text" id="app_${r}_${f.key}"></div>`;
+    });
+    html += '</div>';
+  }
+  wrap.innerHTML = html + '</div>';
+}
+function refreshApplianceNotes(){
+  let any = false;
+  for(let r=1;r<=APPLIANCE_ROWS;r++){
+    let rowShown = false;
+    APPLIANCE_NOTE_FIELDS.forEach(f=>{
+      const sel = document.getElementById(`app_${r}_${f.when}`);
+      const input = document.getElementById(`app_${r}_${f.key}`);
+      if(!input) return;
+      const show = (sel && sel.value === 'No') || input.value.trim() !== '';
+      document.getElementById(`appnoteLine_${r}_${f.key}`).style.display = show ? '' : 'none';
+      if(show) rowShown = true;
+    });
+    document.getElementById(`appnote_${r}`).style.display = rowShown ? '' : 'none';
+    if(rowShown) any = true;
+  }
+  document.getElementById('appnotesBox').style.display = any ? '' : 'none';
 }
 
 /* ---------------- Landlord dropdowns ---------------- */
@@ -1231,6 +1276,7 @@ function buildFilename(){
    a form control at all — plain text always renders complete and crisp.
    Buttons and the landlord picker are stripped from the copy too. */
 function makePrintClone(){
+  refreshApplianceNotes();
   const src = qs('sheet');
   const clone = src.cloneNode(true);
   const srcFields = src.querySelectorAll('input, select, textarea');
@@ -1838,6 +1884,9 @@ document.addEventListener('change', (e)=>{
 
 /* ---------------- Init ---------------- */
 buildApplianceTable();
+buildApplianceNotes();
+document.addEventListener('input', ()=>refreshApplianceNotes());
+document.addEventListener('change', ()=>refreshApplianceNotes());
 populateLandlordSelects();
 /*
   The draft exactly as it was stored, taken before anything can rewrite it.
@@ -2577,6 +2626,7 @@ async function connectedBoot(){
   if(!CONNECTED.on) return;
   try{ await connectedBootInner(); }
   finally{
+    refreshApplianceNotes();
     if(EMBED && embedSettle){
       /* Whatever happened, the editor is told: it never waits on a page that failed. */
       document.querySelectorAll('#sheet input, #sheet select, #sheet textarea').forEach(el => {

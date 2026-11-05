@@ -4,6 +4,28 @@ Prepared 23 October 2026. **Nothing here has been created, deployed or sent.** S
 already proven). It never touches the pilot, live Stripe, the real calendar or real customers. Live payment activation
 is Stage C and is separate.
 
+## Concrete approval proposal (5 November 2026) — NOTHING CREATED OR SENT; this is not approval
+
+**Recorded:** the sole test recipient is `tegjotsingh@hotmail.com` (owner-selected). It would be the only entry in `BSCJ_EMAIL_ALLOWED_RECIPIENTS` and the only deliverable address in the fixture. Scope and spend below still need explicit approval; a generic "yes" is not approval.
+
+**Create (all new, all deleted at the end):** Neon project `bscj-stage-b` (empty database, 17 migrations); Vercel project `bscj-stage-b` (Production branch `stage-b-acceptance`) with one Blob store; Resend API key `stage-b-acceptance` (sending only); one Stripe sandbox webhook destination; git branch `stage-b-acceptance` from current HEAD, pushed by the owner.
+**Reuse (no new resource):** the existing Vercel team, Resend account and verified `bscj-solutions.com`, the Stripe sandbox and its card-only payment-method configuration. Nothing from the pilot (no connection string, no data, no Preview-environment variable) is reused.
+
+**What the run proves:** B1 invoice email delivered; B2 its link opens the correct sandbox Checkout; B3 one verified payment produces exactly one delivered receipt; B4 an unpaid invoice gets its reminder; B5 payment or a hold suppresses reminders; B6 the pay form works on the deployed build with and without JavaScript; B7 a non-listed recipient is refused with no provider request.
+
+**Email budget (all to the one inbox):** at most **10 delivered messages** (2 invoice emails, 1 receipt, 1 reminder, and up to 6 spare for a re-run of a failed step) and at most **20 provider send attempts including retries**. B7 sends nothing. If either number would be exceeded the run stops and reports. Resend's free-plan limits (below) are far above this.
+
+**Isolation:** empty Stage B database filled only by the fictional fixture; the pilot Vercel project and database are never touched; the recipient guard refuses any other address before a request leaves; Google, Redis, live-Stripe and `BSCJ_PILOT*` variables are not set; staff and agency log-in addresses stay `@example.invalid`.
+
+**Cleanup (same day as acceptance):** delete the Vercel project and Blob store, the Neon project, the Stripe webhook destination and the `stage-b-acceptance` branch; revoke the Resend key; confirm in each console that nothing remains.
+
+**Costs and limits — verified from official pages on 5 November 2026 (search snippets; confirm in each console before creating anything):**
+- Vercel: Pro is [$20/month including one deploying seat and $20 of usage credit](https://vercel.com/docs/plans/pro-plan); Blob has no fixed allowance on Pro and is usage-priced ($0.023/GB storage, $0.40 per million simple operations, $5.00 per million advanced operations) per [Vercel pricing](https://vercel.com/docs/pricing); [cron jobs are included in all plans](https://vercel.com/docs/cron-jobs/usage-and-pricing), each run billed as a function invocation, up to 100 per project at once-per-minute minimum. A second project adds no seat fee; its usage draws on the same credit.
+- Neon: the [pricing page](https://neon.com/pricing) and [Free-plan FAQ](https://neon.com/faqs/free-plan-limits-and-quotas) list Free as $0 with 100 projects, 100 CU-hours and 1 GB per project; an older [blog post](https://neon.com/blog/10x-projects-on-free-plan) says 10 projects, so confirm the current figures. Paid usage is $0.106 per CU-hour and $0.35 per GB-month.
+- Resend: [Free is 3,000 emails/month, 100/day](https://resend.com/docs/knowledge-base/account-quotas-and-limits) with 3 verified domains; [Pro is $20/month](https://resend.com/pricing).
+- Stripe: a sandbox exists in [Stripe's docs](https://docs.stripe.com/webhooks) with a 16-destination webhook cap (per-mode not stated); **I could not verify from official pages whether any sandbox charge applies**, and I will not assume none.
+- **Cannot verify from here:** which plan the Neon account is on, how much of the Vercel credit is already used, whether the Resend account is on Free or Pro, any account-specific allowance. Expected new fixed fee: none; this is an expectation, not a verified fact.
+
 ## Update 4 November 2026 — minimum proposal (still nothing created)
 
 - **Branch from current HEAD** (it contains the recipient guard); the Stage B database therefore takes **17** migrations (through `0016`), not 16.

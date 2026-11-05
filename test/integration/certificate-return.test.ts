@@ -10,7 +10,7 @@ import {
   type Connection,
 } from "../support/disposable-postgres";
 import { setDbForTesting } from "../../src/lib/db/client";
-import { seed, type Fixture } from "../support/fixtures";
+import { seed, type Fixture, BOILER_ROW_1 } from "../support/fixtures";
 import {
   loadCertificateDraft,
   saveCertificateDraft,
@@ -99,6 +99,9 @@ function completeFields(overrides: Record<string, string> = {}) {
     issuedPrintName: "Fixture Engineer",
     app_1_location: "Kitchen",
     app_1_type: "Boiler",
+    ...BOILER_ROW_1,
+    landlordName: "Ada Fixture",
+    landlordAddress: "1 Owner Road, Wolverhampton",
     app_1_make: "Fixture",
     coFitted: "yes",
     coTested: "yes",

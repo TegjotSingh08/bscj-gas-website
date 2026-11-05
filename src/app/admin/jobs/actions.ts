@@ -232,6 +232,7 @@ export async function releaseCertificateAction(
       inspectionDate: form.get("inspectionDate"),
       nextDueDate: form.get("nextDueDate"),
       correctionReason: form.get("correctionReason"),
+      landlordDetailsConfirmed: form.get("landlordDetailsConfirmed") === "yes",
     },
     // The server's day, not the browser's.
     today: isoDateInZone(new Date(), bookingConfig.timeZone),

@@ -1,4 +1,8 @@
 import {
+  APPLIANCE_CHECKS,
+  applianceName,
+  BOILER_REQUIRED_READINGS,
+  isBoilerType,
   CERTIFICATE_DRAFT_APPLIANCE_COLUMNS,
   CERTIFICATE_DRAFT_APPLIANCE_ROWS,
   CERTIFICATE_OUTCOME_FIELDS,
@@ -287,9 +291,45 @@ export function reviewIssues(
     issues.push({ id: "sig-issued", message: "Sign the certificate (“Issued by”).", step: "sign", target: "sig:issued", blocking: true });
   }
 
+  // The owner-confirmed appliance rules (the same ones the server applies).
+  for (const row of usedApplianceRows(fields)) {
+    const label = applianceName(fields, row);
+    const value = (column: string) => (fields[key(row, column)] ?? "").trim();
+    const need = (column: string, message: string, serverLabel: string) => {
+      if (!value(column)) {
+        issues.push({
+          id: `app-${row}-${column}`,
+          message: `${label}: ${message}`,
+          step: "appliances",
+          target: key(row, column),
+          blocking: true,
+          serverLabel: `${label}: ${serverLabel}`,
+        });
+      }
+    };
+    if (value("inspected") === "No") {
+      need("inspectedReason", "say why it was not inspected.", "reason it was not inspected");
+    } else if (isBoilerType(fields[key(row, "type")])) {
+      for (const check of APPLIANCE_CHECKS) need(check.key, `answer “${check.label}”.`, check.label);
+      for (const reading of BOILER_REQUIRED_READINGS) need(reading.key, `enter ${reading.label}.`, reading.label);
+    }
+    if (value("safeToUse") === "No") {
+      need("unsafeReason", "say why it is not safe to use.", "reason it is not safe to use");
+    }
+  }
+
   // Advisory.
   for (const row of usedApplianceRows(fields)) {
     const name = applianceTitle(fields, row);
+    if ((fields[key(row, "safeToUse")] ?? "").trim() === "No" && !has("defects") && !has("labelsIssued")) {
+      issues.push({
+        id: `unsafe-notice-${row}`,
+        message: `${name} is recorded as not safe to use: check the defects and the warning notice fields on the Findings step. A note here does not replace your unsafe-situation procedure.`,
+        step: "findings",
+        target: "defects",
+        blocking: false,
+      });
+    }
     for (const reading of READING_KEYS) {
       const problem = readingIssue(fields[key(row, reading)] ?? "");
       if (problem) {
@@ -299,7 +339,9 @@ export function reviewIssues(
     if (!(fields[key(row, "location")] ?? "").trim() || !(fields[key(row, "type")] ?? "").trim()) {
       issues.push({ id: `identity-${row}`, message: `${name}: add its location and type.`, step: "appliances", target: key(row, "location"), blocking: false });
     }
-    const blank = APPLIANCE_CHECK_KEYS.filter((check) => !(fields[key(row, check)] ?? "").trim());
+    // Checks a boiler must answer are blocking above; everywhere else a blank still prints blank.
+    const requiredHere = isBoilerType(fields[key(row, "type")]) && (fields[key(row, "inspected")] ?? "").trim() !== "No";
+    const blank = requiredHere ? [] : APPLIANCE_CHECK_KEYS.filter((check) => !(fields[key(row, check)] ?? "").trim());
     if (blank.length > 0) {
       issues.push({
         id: `checks-${row}`,

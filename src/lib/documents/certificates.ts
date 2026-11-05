@@ -40,6 +40,7 @@ import {
   type CertificateRecipient,
   type ReleaseInput,
 } from "./release";
+import { landlordDetailsMissing } from "./draft-summary";
 import {
   approvalFromKey,
   certificateFromKey,
@@ -89,6 +90,10 @@ export type DocumentResult =
 
 const NOT_FOUND = "That job could not be found.";
 const NO_DATABASE = "The database is not available.";
+/** Shown when a record with no landlord name or address is released without the reviewer's confirmation. */
+const LANDLORD_DETAILS_REFUSAL =
+  "This record has no landlord name or address. Before release the PDF must show the landlord's name and address, or an explicitly identified agent's, and the inspected property's address is not a substitute. Tick the box only if the PDF does; otherwise send it back to the engineer.";
+
 const RETURNED_REFUSAL =
   "That record was returned to the engineer for correction, so it cannot be released. Release the corrected one when it arrives.";
 
@@ -357,6 +362,25 @@ export async function releaseCertificate(input: {
     .where(eq(jobs.id, jobId))
     .limit(1);
   if (!job) return { ok: false, error: NOT_FOUND };
+
+  /*
+    A record is released with the landlord's (or an explicitly identified agent's)
+    name and address on it. The application cannot tell an agent from a landlord and
+    never substitutes the inspected property's address, so when the submitted record
+    lacks either, the reviewer must say the PDF carries them before it can go out.
+  */
+  const [submitted] = await db
+    .select({ fields: certificateDrafts.fields })
+    .from(certificateDrafts)
+    .where(and(eq(certificateDrafts.jobId, jobId), eq(certificateDrafts.submittedDocumentId, documentId)))
+    .limit(1);
+  if (submitted && landlordDetailsMissing(submitted.fields) && input.details.landlordDetailsConfirmed !== true) {
+    return {
+      ok: false,
+      error: "Not released: the landlord's details need your confirmation.",
+      errors: { landlordDetailsConfirmed: LANDLORD_DETAILS_REFUSAL },
+    };
+  }
 
   const [document] = await db
     .select({

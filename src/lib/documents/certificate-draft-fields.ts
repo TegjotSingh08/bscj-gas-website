@@ -85,7 +85,42 @@ export const CERTIFICATE_DRAFT_APPLIANCE_COLUMNS = [
   "fluePerformance",
   "serviced",
   "safeToUse",
+  /*
+    Appliance-specific reasons. Required only when the engineer has answered
+    "Inspected: No" or "Safe to use: No" for that appliance; they never replace
+    the warning-notice and defect fields on the record.
+  */
+  "inspectedReason",
+  "unsafeReason",
 ] as const;
+
+/** The seven checks a row carries, in sheet order, with the words used for them. */
+export const APPLIANCE_CHECKS: readonly { key: string; label: string }[] = [
+  { key: "inspected", label: "Appliance inspected" },
+  { key: "safetyDevice", label: "Safety device(s) correct operation" },
+  { key: "ventilation", label: "Ventilation provision satisfactory" },
+  { key: "visualFlue", label: "Visual condition of flue and termination" },
+  { key: "fluePerformance", label: "Flue performance test" },
+  { key: "serviced", label: "Appliance serviced" },
+  { key: "safeToUse", label: "Appliance safe to use" },
+];
+
+/**
+ * What the owner has confirmed is mandatory for a boiler that was inspected: the
+ * three high-combustion measurements. Heat input, operating pressure and the low
+ * combustion readings are deliberately not on this list (not requested), which is
+ * not a claim that they are never technically needed.
+ */
+export const BOILER_REQUIRED_READINGS: readonly { key: string; label: string }[] = [
+  { key: "highRatio", label: "High combustion ratio" },
+  { key: "highCO", label: "High combustion CO (ppm)" },
+  { key: "highCO2", label: "High combustion CO₂ (%)" },
+];
+
+/** A boiler, by what the engineer typed as its type. Anything else keeps the earlier, lighter rules. */
+export function isBoilerType(type: string | undefined): boolean {
+  return /\bboiler\b/i.test(type ?? "");
+}
 
 /**
  * The six safety outcomes.
@@ -199,7 +234,58 @@ export function describeIncompleteDraft(
     missing.push(`Safety outcome: ${OUTCOME_LABELS[id] ?? id}`);
   }
 
+  missing.push(...applianceRuleGaps(fields));
+
   return missing;
+}
+
+/** How an appliance is named in a message: its own words, never a guess. */
+export function applianceName(fields: CertificateDraftFields, row: number): string {
+  const part = (column: string) => (fields[`app_${row}_${column}`] ?? "").trim();
+  const named = [part("location"), part("type")].filter(Boolean).join(" ");
+  return named ? `Appliance ${row} (${named})` : `Appliance ${row}`;
+}
+
+/**
+ * The owner-confirmed appliance rules, and only those.
+ *
+ * - A boiler that was not marked "not inspected" needs all seven checks answered
+ *   (any answer, including N/A or No: an explicit answer is required, a Yes is not)
+ *   and the three high-combustion readings entered.
+ * - "Inspected: No" needs a reason for that appliance. What else an uninspected
+ *   boiler must still record is an open question for the engineer, so nothing more
+ *   is required of it here.
+ * - "Safe to use: No" needs the engineer's reason for that appliance, for any
+ *   appliance. This is a record of their finding, never a judgement made here.
+ *
+ * Nothing infers one answer from another, and no blank is ever read as Yes or N/A.
+ * Non-boilers keep the earlier rule: nothing beyond a row existing.
+ */
+function applianceRuleGaps(fields: CertificateDraftFields): string[] {
+  const gaps: string[] = [];
+  const has = (id: string) => (fields[id] ?? "").trim() !== "";
+  for (let row = 1; row <= CERTIFICATE_DRAFT_APPLIANCE_ROWS; row += 1) {
+    const used = CERTIFICATE_DRAFT_APPLIANCE_COLUMNS.some((column) => has(`app_${row}_${column}`));
+    if (!used) continue;
+    const name = applianceName(fields, row);
+    const value = (column: string) => (fields[`app_${row}_${column}`] ?? "").trim();
+    const notInspected = value("inspected") === "No";
+
+    if (notInspected) {
+      if (!has(`app_${row}_inspectedReason`)) gaps.push(`${name}: reason it was not inspected`);
+    } else if (isBoilerType(fields[`app_${row}_type`])) {
+      for (const check of APPLIANCE_CHECKS) {
+        if (!has(`app_${row}_${check.key}`)) gaps.push(`${name}: ${check.label}`);
+      }
+      for (const reading of BOILER_REQUIRED_READINGS) {
+        if (!has(`app_${row}_${reading.key}`)) gaps.push(`${name}: ${reading.label}`);
+      }
+    }
+    if (value("safeToUse") === "No" && !has(`app_${row}_unsafeReason`)) {
+      gaps.push(`${name}: reason it is not safe to use`);
+    }
+  }
+  return gaps;
 }
 
 /** What each outcome is called on the sheet, for a message a person reads. */

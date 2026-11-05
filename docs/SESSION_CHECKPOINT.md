@@ -46,6 +46,13 @@ recipient inbox, and explicit authorisation to create the five resources (Neon p
 Stripe sandbox webhook destination, branch `stage-b-acceptance`). Two updates to the plan: branch from current HEAD (it contains the guard), and
 the Stage B database will take **17** migrations, not 16. No prices, credentials or approvals are assumed from earlier.
 
+### Appliance policy, invoice PDF and Stage B proposal (5 November 2026)
+
+- **Invoice PDF, real:** a fictional invoice issued through the admin path stored a real PDF whose text shows the service address; after editing the property's street the stored PDF is byte-identical, and the admin and agency detail pages still show the issued address (frozen in `billing_snapshot.propertyLine`). A legacy invoice (key removed) shows "Property on file today … the address this invoice was issued for is on the original PDF" and a re-render omits the address. No migration; range still `0016` only.
+- **Appliance rules, release warning, office summary, kW label, appliance notes on the PDF:** see `B2B_COMPLETION.md`. One fictional certificate PDF inspected (boiler, unsafe fire with reason, uninspected boiler with reason). Release of a record without landlord name/address is refused in the real UI until the reviewer confirms.
+- **Stage B:** recipient recorded, concrete proposal and sourced costs in `STAGE_B_PLAN.md`; nothing created or sent.
+- **Commercial:** first agency paying is a provisional preference, pending.
+
 ### Portal finishing pass (5 November 2026)
 
 - **Invoice discrepancy:** the line text "— 31 Tettenhall Road" was fixture-only (real invoice lines carry the product name only). A related real defect was found and fixed: an issued invoice's service

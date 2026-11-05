@@ -42,6 +42,7 @@ describe("an issued invoice keeps describing the address it was issued for", () 
     const id = await issued({ payerName: "Ada Fixture", addressLines: [], propertyLine: "14, Fixture Street, Wolverhampton, WV1 1AA" });
     const scope = { kind: "organisation", organisationId: fx.organisationId } as never;
     assert.equal((await loadInvoice(scope, id))?.propertyLine, "14, Fixture Street, Wolverhampton, WV1 1AA");
+    assert.equal((await loadInvoice(scope, id))?.propertyLineIsFrozen, true);
 
     await conn.client.query(`update property set street = 'Renamed Road' where id = (select property_id from job where id = $1)`, [fx.jobId]);
     assert.equal(
@@ -55,6 +56,8 @@ describe("an issued invoice keeps describing the address it was issued for", () 
     const id = await issued({ payerName: "Ada Fixture", addressLines: [] });
     const scope = { kind: "organisation", organisationId: fx.organisationId } as never;
     await conn.client.query(`update property set street = 'Renamed Road' where id = (select property_id from job where id = $1)`, [fx.jobId]);
-    assert.match((await loadInvoice(scope, id))?.propertyLine ?? "", /Renamed Road/);
+    const legacy = await loadInvoice(scope, id);
+    assert.match(legacy?.propertyLine ?? "", /Renamed Road/);
+    assert.equal(legacy?.propertyLineIsFrozen, false, "it is the property's current record, and is not presented as the issued address");
   });
 });

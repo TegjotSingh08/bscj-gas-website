@@ -4,6 +4,12 @@ One checklist. Detail lives in `READINESS_MATRIX.md` (evidence per capability), 
 `AGENCY_MEETING_CHECKLIST.md` (meeting questions **and** the first-agency onboarding sequence, §7), `DEMO_SCRIPT.md` (the
 fictional-data demonstration) and `STAGE_B_PLAN.md` (real-email acceptance).
 
+## Appliance policy: implemented versus unresolved (5 November 2026)
+
+**Implemented (owner-confirmed; drafts stay incomplete-friendly, nothing inferred):** a boiler that is not marked "not inspected" needs all seven checks answered (any explicit answer; Serviced need not be Yes) and the three high-combustion readings; "Inspected: No" needs that appliance's reason; "Safe to use: No" (any appliance) needs that appliance's reason, with an advisory to complete defects and the warning notice (the note never replaces the unsafe-situation procedure); heat input labelled kW; reasons print in an "Appliance notes" block on the PDF and appear in the office review; the editor and the server say the same things (tested). Landlord address may be missing at submission (office warning kept); release now needs the reviewer's confirmation that the PDF shows the landlord's, or an explicitly identified agent's, name and address (never the property address, never an agent called the landlord).
+**Unresolved, behaviour unchanged (Jagjeet):** which appliance and flue arrangements permit N/A for visual flue and flue performance; what else an uninspected boiler must record; whether heat input is mandatory too; which boiler checks permit N/A; whether non-boiler checks need explicit answers. Inspected No with Safe Yes remains possible; the professional basis is unresolved. Technical validation is NOT complete.
+**Commercial preference (pending confirmation for that agency):** the first agency itself paying. No global billing default, existing invoice, entity, VAT, bank detail, term or price has changed.
+
 ## Remaining launch blockers (5 November 2026; every item below is PENDING unless stated)
 
 Complete locally, not released: vacant access, the phone editor, the office "not answered" summary, the agency portal restyle, the frozen invoice service address. Visual completion is not launch readiness.

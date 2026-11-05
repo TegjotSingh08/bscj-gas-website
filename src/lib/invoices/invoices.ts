@@ -208,6 +208,12 @@ export type LoadedInvoice = {
   jobReference: string | null;
   /** The service address. Never the billing address. */
   propertyLine: string | null;
+  /**
+   * True when `propertyLine` is the service address frozen at issue. False for a draft (the
+   * property as it is now) and for an invoice issued before the address was frozen, where it
+   * is only the property's current record and says nothing verified about the past.
+   */
+  propertyLineIsFrozen: boolean;
   payerId: string;
   payerName: string;
   payerCompany: string | null;
@@ -366,6 +372,7 @@ export async function loadInvoice(
     primaryJobId: row.primaryJobId,
     jobReference: row.jobReference,
     propertyLine: issuedPropertyLine(status, row.billingSnapshot) ?? addressOfProperty(row),
+    propertyLineIsFrozen: issuedPropertyLine(status, row.billingSnapshot) !== null,
     payerId: row.payerId,
     payerName: row.payerName ?? "",
     payerCompany: row.payerCompany,
@@ -1029,7 +1036,8 @@ function renderInputFor(source: RenderSource) {
       payerName: billing?.payerName ?? invoice.payerCompany ?? invoice.payerName,
       billingAddressLines:
         billing?.addressLines ?? billingAddressLines(invoice.billingAddress),
-      propertyLine: invoice.propertyLine,
+      /* An issued invoice with no frozen address omits it rather than print today's property as history. */
+      propertyLine: issued && !invoice.propertyLineIsFrozen ? null : invoice.propertyLine,
       lines: invoice.lines.map((line) => ({
         description: line.description,
         quantity: line.quantity,

@@ -137,10 +137,18 @@ describe("the draft's field list and the generator's sheet", () => {
     const columns = [...GENERATOR.matchAll(/\{key:'([A-Za-z0-9]+)',\s*label:/g)].map(
       (match) => match[1],
     );
+    // The table's columns, then the two appliance notes the generator builds beside it.
+    const notes = [...GENERATOR.matchAll(/\{key:'(inspectedReason|unsafeReason)',\s*label:/g)].map((match) => match[1]);
     assert.deepEqual(
-      columns,
-      [...CERTIFICATE_DRAFT_APPLIANCE_COLUMNS],
+      columns.filter((column) => !notes.includes(column)),
+      [...CERTIFICATE_DRAFT_APPLIANCE_COLUMNS].filter((column) => !notes.includes(column)),
       "the appliance columns are the ones the server will store",
+    );
+    assert.deepEqual(notes, ["inspectedReason", "unsafeReason"]);
+    assert.deepEqual(
+      [...CERTIFICATE_DRAFT_APPLIANCE_COLUMNS].slice(-2),
+      ["inspectedReason", "unsafeReason"],
+      "the notes are the last two columns the server stores",
     );
   });
 

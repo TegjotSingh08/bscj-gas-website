@@ -90,6 +90,8 @@ export type ReleaseInput = {
   inspectionDate: unknown;
   nextDueDate: unknown;
   correctionReason: unknown;
+  /** The reviewer's statement that the PDF names the landlord, or an explicitly identified agent, with an address. */
+  landlordDetailsConfirmed?: unknown;
 };
 
 export type ReleaseDetails = {

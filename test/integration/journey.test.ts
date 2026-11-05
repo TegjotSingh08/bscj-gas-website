@@ -8,7 +8,7 @@ import {
   stop,
   type Connection,
 } from "../support/disposable-postgres";
-import { seed, type Fixture } from "../support/fixtures";
+import { seed, type Fixture, BOILER_ROW_1 } from "../support/fixtures";
 import { TEST_SIGNATURE_PNG } from "../support/signature";
 
 /**
@@ -621,6 +621,9 @@ describe("the certificate", () => {
       issuedPrintName: "Fixture Engineer",
       app_1_location: "Kitchen",
       app_1_type: "Boiler",
+    ...BOILER_ROW_1,
+    landlordName: "Ada Fixture",
+    landlordAddress: "1 Owner Road, Wolverhampton",
       coFitted: "yes",
       coTested: "yes",
       chkEmergency: "yes",
