@@ -2,6 +2,10 @@
 
 > **Update 26 October 2026.** Added vacant-property access (commit `8f2259c`, migration `0016`, unapplied on the pilot) and the phone certificate editor (no migration). See `docs/B2B_COMPLETION.md`. Stage B real-email acceptance is still pending the owner's approvals. Nothing pushed or deployed; deployed pilot remains `f3d7c74`.
 
+## 10 November 2026 — accessibility and interaction check (portal)
+
+Measured (441 text colour combinations across 12 portal pages at 1280/375, the More sheet and the sign-in page): fixed the sign-in button (white on orange, 2.4:1, now navy; the shared form also serves `/admin/login`), the overdue status pill (now `flame-800`) and placeholder text (now 75% navy). Added a "Skip to content" link and `scroll-padding` so focus never lands under the phone bars; a refused booking now moves focus to the first problem field (values already survived). Verified: Escape/backdrop/Close/link close the sheet and focus returns to More; no unnamed controls (AX tree). Office pages still have pre-existing orange-text contrast failures (flame-600), untouched. Not testable here: a real on-screen keyboard and screen readers.
+
 ## 10 November 2026 — agency portal visual upgrade (local only)
 
 Baseline tag `demo-baseline-ffde3b0` (before). Navy sidebar on laptops (brand mark = the site's flame icon plus the existing "BSCJ Gas & Heating" name; no new logo), slim top bar + bottom tab bar + "More" sheet (native `<dialog>`) on phones; warm-white page, shadow cards instead of bordered boxes, redesigned dashboard

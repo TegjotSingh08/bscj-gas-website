@@ -80,7 +80,7 @@ export default async function RenewalsPage({
   return (
     <>
       <PortalNav organisationName={organisationName} userName={user.name} current="renewals" />
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
+      <main id="portal-main" tabIndex={-1} className="focus:outline-none mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <PageHeader
           title="Renewals"
           intro="Upcoming and overdue certificate renewals."

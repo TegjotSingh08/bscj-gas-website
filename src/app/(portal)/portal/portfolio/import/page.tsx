@@ -42,7 +42,7 @@ export default async function ImportPage() {
   const unfinished = await listUnfinishedImports(session.organisationId);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
+    <main id="portal-main" tabIndex={-1} className="focus:outline-none mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <h1 className="text-3xl font-black tracking-tight text-navy-900 sm:text-4xl">

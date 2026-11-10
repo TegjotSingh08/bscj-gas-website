@@ -66,7 +66,7 @@ export default async function PortfolioPage({
         current="portfolio"
       />
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
+      <main id="portal-main" tabIndex={-1} className="focus:outline-none mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-3xl font-black tracking-tight text-navy-900 sm:text-4xl">Portfolio</h1>
@@ -104,7 +104,7 @@ export default async function PortfolioPage({
             defaultValue={q}
             placeholder="Search address, postcode, landlord or tenant"
             aria-label="Search the portfolio"
-            className="min-h-12 w-full rounded-xl border border-edge bg-white px-4 py-3 text-base text-navy-900 focus:border-navy-900 focus:outline-none"
+            className="min-h-12 w-full rounded-xl border border-edge bg-white px-4 py-3 text-base text-navy-900 placeholder:text-navy-700/75 focus:border-navy-900 focus:outline-none"
           />
           <button
             type="submit"

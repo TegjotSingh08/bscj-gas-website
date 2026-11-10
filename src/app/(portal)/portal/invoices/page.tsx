@@ -41,7 +41,7 @@ export default async function PortalInvoicesPage() {
         current="invoices"
       />
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
+      <main id="portal-main" tabIndex={-1} className="focus:outline-none mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <PageHeader
           title="Invoices"
           intro="Invoices for work booked through your account. “Billed to” identifies who is responsible for payment."

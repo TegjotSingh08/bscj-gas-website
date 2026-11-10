@@ -116,7 +116,7 @@ export function CredentialsForm({
       <button
         type="submit"
         disabled={submitting}
-        className="mt-6 w-full rounded-xl bg-flame-500 px-6 py-4 text-base font-bold text-white hover:bg-flame-600 disabled:opacity-60"
+        className="mt-6 w-full rounded-xl bg-flame-500 px-6 py-4 text-base font-extrabold text-navy-900 hover:bg-flame-400 active:bg-flame-600 disabled:opacity-60"
       >
         {submitting ? "Signing in…" : "Sign in"}
       </button>

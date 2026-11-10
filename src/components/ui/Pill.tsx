@@ -2,7 +2,7 @@ export type PillTone = "attention" | "active" | "waiting" | "neutral";
 
 const TONES: Record<PillTone, { box: string; dot: string }> = {
   /** Something a person should look at. Never used for decoration. */
-  attention: { box: "bg-flame-400/20 text-flame-700 ring-1 ring-inset ring-flame-500/40", dot: "bg-flame-600" },
+  attention: { box: "bg-flame-400/20 text-flame-800 ring-1 ring-inset ring-flame-500/40", dot: "bg-flame-600" },
   /** Work is moving. */
   active: { box: "bg-trust-50 text-navy-900 ring-1 ring-inset ring-trust-600/30", dot: "bg-trust-600" },
   /** Waiting on somebody else, or planned. */

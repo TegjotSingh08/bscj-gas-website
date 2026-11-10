@@ -44,6 +44,14 @@ export function PortalNav({
 
   return (
     <>
+      {/* Bypass block: the sidebar has eight stops before the page's own content. */}
+      <a
+        href="#portal-main"
+        className="sr-only z-50 rounded-xl bg-flame-500 px-5 py-3 text-sm font-extrabold text-navy-900 focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Skip to content
+      </a>
+
       {/* ---------- Laptop: sidebar ---------- */}
       <aside data-portal-sidebar className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-navy-900 text-white lg:flex">
         <div className="px-6 pb-6 pt-7">

@@ -38,7 +38,7 @@ export default async function AgencyJobsPage() {
         current="jobs"
       />
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
+      <main id="portal-main" tabIndex={-1} className="focus:outline-none mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <PageHeader title="Jobs" intro="Work you have requested, from first request to completion." />
 
         <div className="mt-6">

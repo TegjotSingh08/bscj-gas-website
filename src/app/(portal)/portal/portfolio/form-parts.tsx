@@ -3,7 +3,7 @@
 /** Shared form furniture for the portfolio screens. Presentation only. */
 
 export const fieldClass =
-  "mt-1.5 min-h-12 w-full rounded-xl border border-edge bg-white px-4 py-3 text-base text-navy-900 placeholder:text-navy-700/60 transition-shadow focus:border-navy-900 focus:outline-none focus:ring-4 focus:ring-flame-500/30";
+  "mt-1.5 min-h-12 w-full rounded-xl border border-edge bg-white px-4 py-3 text-base text-navy-900 placeholder:text-navy-700/75 transition-shadow focus:border-navy-900 focus:outline-none focus:ring-4 focus:ring-flame-500/30";
 
 export const primaryClass =
   "min-h-12 rounded-xl bg-flame-500 px-6 py-3 text-base font-extrabold text-navy-900 shadow-[0_1px_0_rgba(11,27,48,0.12),0_6px_14px_-6px_rgba(247,141,9,0.7)] transition-colors hover:bg-flame-400 active:bg-flame-600 disabled:opacity-60";

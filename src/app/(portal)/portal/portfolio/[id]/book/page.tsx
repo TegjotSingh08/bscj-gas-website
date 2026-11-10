@@ -84,7 +84,7 @@ export default async function BookWorkPage({
         current="portfolio"
       />
 
-      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
+      <main id="portal-main" tabIndex={-1} className="focus:outline-none mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <Link
           href={`/portal/portfolio/${property.id}`}
           className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-navy-700 hover:text-navy-900"

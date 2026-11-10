@@ -34,7 +34,7 @@ export default async function LandlordsPage() {
         current="landlords"
       />
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
+      <main id="portal-main" tabIndex={-1} className="focus:outline-none mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <PageHeader title="Landlords" intro="The owners behind your properties, and how to reach them." />
 
         <div className="mt-6">

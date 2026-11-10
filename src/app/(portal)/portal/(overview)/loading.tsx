@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui/Panel";
 /** The dashboard's shape while its data loads: same panels, same places, nothing invented. */
 export default function Loading() {
   return (
-    <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10" aria-busy="true">
+    <main id="portal-main" tabIndex={-1} className="focus:outline-none mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10" aria-busy="true">
       <p role="status" className="sr-only">
         Loading your dashboard
       </p>

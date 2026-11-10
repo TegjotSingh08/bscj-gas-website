@@ -90,7 +90,7 @@ export default async function PropertyPage({
         current="portfolio"
       />
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
+      <main id="portal-main" tabIndex={-1} className="focus:outline-none mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <Link href="/portal/portfolio" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-navy-700 hover:text-navy-900">
           <Icon name="back" className="h-4 w-4" />
           Portfolio

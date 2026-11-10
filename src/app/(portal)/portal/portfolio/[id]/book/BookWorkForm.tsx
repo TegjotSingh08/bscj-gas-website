@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import { AccessSection, type AccessChoice } from "@/components/access/AccessSection";
@@ -75,6 +75,21 @@ export function BookWorkForm({
     {},
   );
 
+  const formRef = useRef<HTMLFormElement>(null);
+  /*
+    After a refused submit, take the person to the first problem. The button is at the
+    bottom of a long form and the messages are above it, so without this nothing visibly
+    happens. Entered values are untouched; this only moves focus and the scroll position.
+  */
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form || pending) return;
+    if (!state.message && !(state.errors && Object.keys(state.errors).length)) return;
+    const invalid = form.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (invalid) invalid.focus();
+    else form.querySelector<HTMLElement>('[role="alert"]')?.scrollIntoView({ block: "center" });
+  }, [state, pending]);
+
   // Minted once per mounted form. A second click reuses it, which is what
   // makes the retry a retry rather than a second job.
   const submissionKey = useMemo(() => crypto.randomUUID(), []);
@@ -94,7 +109,7 @@ export function BookWorkForm({
   const price = selected?.byAppliances[applianceCount];
 
   return (
-    <form action={action} className="mt-6 space-y-6">
+    <form ref={formRef} action={action} className="mt-6 space-y-6">
       <input type="hidden" name="propertyId" value={propertyId} />
       <input type="hidden" name="submissionKey" value={submissionKey} />
 
