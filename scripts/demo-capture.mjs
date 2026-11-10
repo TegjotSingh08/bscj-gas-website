@@ -219,7 +219,7 @@ if (process.env.DEMO_MAKE_CERT === "1") {
   } finally {
     ws.close();
     chrome.kill("SIGTERM");
-    rmSync(profile, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
   }
   process.exit(0);
 }

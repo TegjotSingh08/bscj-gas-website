@@ -1495,7 +1495,38 @@ async function renderCertificatePdf(){
   await new Promise(r=>setTimeout(r, 60));
 
   try{
-    const canvas = await html2canvas(host.firstChild, {scale:3, backgroundColor:'#ffffff'});
+    let canvas = await html2canvas(host.firstChild, {scale:3, backgroundColor:'#ffffff'});
+    /*
+      Demonstration output only. A certificate whose number starts with DEMO-NOT-VALID (the
+      fictional demonstration records; no real number can) is stamped on every page. Anything
+      else is drawn exactly as before.
+    */
+    const certNoEl = qs('certNo');
+    if(certNoEl && /^DEMO-NOT-VALID/i.test(String(certNoEl.value||'').trim())){
+      /* Banners go in added strips above and below the sheet, so no field is covered. */
+      const W = canvas.width, u = W / 1000, band = Math.round(36*u);
+      const out = document.createElement('canvas');
+      out.width = W; out.height = canvas.height + band*2;
+      const c = out.getContext('2d');
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, out.width, out.height);
+      c.drawImage(canvas, 0, band);
+      c.fillStyle = 'rgb(190,20,20)';
+      c.fillRect(0, 0, W, band);
+      c.fillRect(0, out.height - band, W, band);
+      c.fillStyle = '#ffffff';
+      c.font = 'bold ' + (22*u) + 'px Helvetica, Arial, sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('DEMONSTRATION \u2014 NOT VALID FOR USE', W/2, band/2);
+      c.fillText('DEMONSTRATION \u2014 NOT VALID FOR USE \u2014 FICTIONAL DATA', W/2, out.height - band/2);
+      c.save();
+      c.translate(W/2, out.height/2); c.rotate(-0.42);
+      c.fillStyle = 'rgba(190,20,20,0.13)';
+      c.font = 'bold ' + (92*u) + 'px Helvetica, Arial, sans-serif';
+      c.fillText('DEMONSTRATION', 0, -52*u);
+      c.fillText('NOT VALID FOR USE', 0, 52*u);
+      c.restore();
+      canvas = out;
+    }
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
     const pageW = 297, pageH = 210, margin = 5;
