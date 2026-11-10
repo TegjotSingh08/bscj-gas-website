@@ -2,6 +2,15 @@
 
 > **Update 26 October 2026.** Added vacant-property access (commit `8f2259c`, migration `0016`, unapplied on the pilot) and the phone certificate editor (no migration). See `docs/B2B_COMPLETION.md`. Stage B real-email acceptance is still pending the owner's approvals. Nothing pushed or deployed; deployed pilot remains `f3d7c74`.
 
+## 10 November 2026 — careers-fair demonstration readiness
+
+Local only; no push, deployment, pilot migration, paid resource or message. Base HEAD `f7f4d1a`. `npm run demo` starts the existing disposable harness with a fictional agency
+(`test/support/demo-seed.ts`, `demo-session.ts`; providers are never stubbed, so nothing appears sent or paid); `npm run demo:reset` restores fixtures (SIGUSR2, no restart);
+`npm run demo:capture` walks it in headless Chrome and builds `docs/demo/fallback/BSCJ-demo-walkthrough.pdf` (offline, fictional). Sample certificate drawn once by the real generator:
+`docs/demo/DEMO-NOT-VALID-certificate.pdf`. Presentation pack: `docs/DEMO_PACK.md`. Code changes: portal job page certificate dates use `shortDate`; development badge hidden only when
+`BSCJ_DISPOSABLE_DB=1`; harness accepts `BSCJ_BROWSER_DOCUMENT_DIR`. Pending and unchanged: Jagjeet's appliance policy, Stage B real email (unapproved), first-agency-pays preference,
+`ACCESS_SECRET_KEY`, Neon restore branch, release approval for `0016`, live payments and commercial details.
+
 Branch `v2-compliance-platform`. Nothing pushed or deployed. Read
 `docs/READINESS_MATRIX.md` for the implemented / demonstrated / live / owner
 split, and `docs/DEMO_SCRIPT.md` for the steps.

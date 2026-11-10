@@ -16,6 +16,7 @@ import { PortalNav } from "../../PortalNav";
 import { ReassignTenant } from "./ReassignTenant";
 import { describeCustomerStatus } from "@/lib/jobs/customer-status";
 import { includesGasSafetyRecord } from "@/lib/booking/products";
+import { shortDate } from "@/lib/portal/dashboard";
 
 export const metadata: Metadata = {
   title: "Job",
@@ -291,8 +292,8 @@ export default async function AgencyJobPage({
                     </p>
                   </div>
                   <dl className="mt-1">
-                    <Row label="Inspection date" value={cert.inspectionDate} />
-                    <Row label="Next due" value={cert.nextDueDate} />
+                    <Row label="Inspection date" value={shortDate(cert.inspectionDate)} />
+                    <Row label="Next due" value={shortDate(cert.nextDueDate)} />
                     {cert.correctionReason && (
                       <Row label="Correction" value={cert.correctionReason} />
                     )}

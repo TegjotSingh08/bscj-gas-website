@@ -51,3 +51,8 @@ next-env.d.ts
 
 # Rendered email previews. Regenerate with: npm run previews
 previews/
+
+# Demo capture intermediates (the PDF is kept)
+docs/demo/fallback/*.png
+docs/demo/fallback/manifest.json
+docs/demo/fallback/1*-sample-*.pdf

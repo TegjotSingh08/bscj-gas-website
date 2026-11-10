@@ -76,7 +76,8 @@ let documentDir: string | null = null;
  * `.env.example` in the browser test.
  */
 export function isolatedEnvironment(): NodeJS.ProcessEnv {
-  documentDir ??= mkdtempSync(path.join(tmpdir(), "bscj-browser-docs-"));
+  documentDir ??=
+    process.env.BSCJ_BROWSER_DOCUMENT_DIR ?? mkdtempSync(path.join(tmpdir(), "bscj-browser-docs-"));
 
   /*
     Anything inherited that names a database is removed rather than merely

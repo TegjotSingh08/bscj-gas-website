@@ -32,6 +32,10 @@ const nextConfig: NextConfig = {
   // an attacker should be handed.
   poweredByHeader: false,
 
+  // The throwaway demonstration session hides the development badge so a
+  // presentation is not distracted by it. Unset everywhere else.
+  ...(process.env.BSCJ_DISPOSABLE_DB === "1" ? { devIndicators: false as const } : {}),
+
   /*
     The certificate generator is read from disk at request time by
     `/engineer/certificate`, so its three files have to travel with the
