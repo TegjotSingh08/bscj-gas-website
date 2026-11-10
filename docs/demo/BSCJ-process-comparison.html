@@ -1,219 +1,353 @@
 <!doctype html>
 <!--
-  BSCJ process comparison — editable source.
+  BSCJ process comparison — editable source (five A4 pages) and the one-page handout.
 
-  Three A4 pages, offline: the only external files are in ./process-comparison-assets/
-  (the Inter font and three cropped screenshots of the fictional demo). To rebuild the PDF:
+  One file makes both PDFs. Everything is local: ./process-comparison-assets/ holds the Inter font and three
+  cropped screenshots of the fictional demo. Diagrams are inline SVG/CSS. Rebuild from the repository root:
 
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu \
-      --no-pdf-header-footer --print-to-pdf=docs/demo/BSCJ-process-comparison.pdf \
-      file://$PWD/docs/demo/BSCJ-process-comparison.html
+    CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    # five-page comparison
+    "$CHROME" --headless=new --disable-gpu --no-pdf-header-footer \
+      --print-to-pdf=docs/demo/BSCJ-process-comparison.pdf "file://$PWD/docs/demo/BSCJ-process-comparison.html"
+    # one-page handout: the identical final page (#glance hides pages 1 to 4)
+    "$CHROME" --headless=new --disable-gpu --no-pdf-header-footer \
+      --print-to-pdf=docs/demo/BSCJ-at-a-glance.pdf "file://$PWD/docs/demo/BSCJ-process-comparison.html#glance"
 
-  Screenshots are re-cropped from a running `npm run demo` (see the notes file). Numbers on page 3 are
-  illustrative assumptions, explained in BSCJ-process-comparison-notes.md. Nothing here is measured.
+  Page 4's numbers are hypothetical arithmetic on chosen assumptions; see BSCJ-process-comparison-notes.md.
 -->
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <title>BSCJ — Less chasing. Clearer property records.</title>
+<script>if (location.hash === "#glance") document.documentElement.classList.add("glance");</script>
 <style>
   @font-face { font-family: "Inter"; src: url("process-comparison-assets/Inter-latin.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
   :root {
     --navy: #0b1b30; --navy-700: #16304f; --navy-600: #1c3a63; --navy-200: #c2d5ec; --navy-100: #e3ecf7;
-    --paper: #f7f5f0; --sand: #e4dfd5; --sand-100: #efebe3; --flame: #f78d09; --flame-700: #a65500; --flame-800: #8a4600; --trust: #0f7a52; --trust-50: #eaf6f1;
+    --paper: #f7f5f0; --sand: #e4dfd5; --sand-100: #efebe3; --flame: #f78d09; --flame-700: #a65500; --flame-800: #8a4600;
+    --body: 11pt; --label: 10pt;
   }
   @page { size: A4; margin: 0; }
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; background: #d8d4cb; font-family: "Inter", "Helvetica Neue", Arial, sans-serif; color: var(--navy); font-size: var(--body); line-height: 1.38; }
+  .page { width: 210mm; height: 297mm; margin: 0 auto 8mm; background: var(--paper); position: relative; overflow: hidden; padding: 13mm 15mm 18mm; break-after: page; page-break-after: always; display: flex; flex-direction: column; }
   .page > * { flex-shrink: 0; }
-  body { margin: 0; background: #d8d4cb; font-family: "Inter", "Helvetica Neue", Arial, sans-serif; color: var(--navy); font-size: 9.5pt; line-height: 1.38; }
-  .page { width: 210mm; height: 297mm; margin: 0 auto 8mm; background: var(--paper); position: relative; overflow: hidden; padding: 13mm 15mm 17mm; page-break-after: always; break-after: page; display: flex; flex-direction: column; }
-  @media print { body { background: none; } .page { margin: 0; } }
+  @media print { body { background: none; } .page { margin: 0; } .page:last-child { break-after: auto; page-break-after: auto; } }
+  .glance .page:not(#glance-page) { display: none; }
+  .glance body { background: none; } .glance .page { margin: 0; }
+  .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+  svg.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-  /* Header and footer */
-  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6mm; }
+  /* Header / footer */
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5mm; }
   .brand { display: flex; align-items: center; gap: 3mm; }
   .brand svg { width: 9mm; height: 9mm; }
   .brand b { display: block; font-size: 13pt; font-weight: 900; letter-spacing: -0.01em; line-height: 1; }
-  .brand span { display: block; margin-top: 1mm; font-size: 6.5pt; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--navy-700); }
-  .tag { font-size: 8pt; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--flame-800); }
-  .foot { position: absolute; left: 15mm; right: 15mm; bottom: 7mm; display: flex; justify-content: space-between; gap: 6mm; font-size: 8pt; color: var(--navy-700); border-top: 0.3mm solid var(--sand); padding-top: 2.5mm; }
+  .brand span { display: block; margin-top: 1mm; font-size: 8pt; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--navy-700); }
+  .tag { font-size: 10pt; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--flame-800); }
+  .foot { position: absolute; left: 15mm; right: 15mm; bottom: 7mm; display: flex; justify-content: space-between; gap: 6mm; font-size: 9pt; color: var(--navy-700); border-top: 0.3mm solid var(--sand); padding-top: 2mm; }
 
-  h1 { margin: 0; font-size: 23.5pt; line-height: 1.05; font-weight: 900; letter-spacing: -0.025em; }
+  h1 { margin: 0; font-size: 24pt; line-height: 1.06; font-weight: 900; letter-spacing: -0.025em; }
   h1 em { font-style: normal; color: var(--flame-800); }
-  .lede { margin: 2mm 0 0; font-size: 10.5pt; line-height: 1.38; color: var(--navy-700); max-width: 170mm; }
-  h2 { margin: 0; font-size: 12.5pt; font-weight: 800; letter-spacing: -0.01em; }
-  .eyebrow { font-size: 8pt; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--flame-800); }
+  .lede { margin: 2mm 0 0; font-size: 11pt; line-height: 1.38; color: var(--navy-700); }
+  h2 { margin: 0; font-size: 13pt; font-weight: 800; letter-spacing: -0.01em; }
 
-  /* Chips for who does what */
-  .chip { display: inline-block; padding: 0.4mm 2.2mm; border-radius: 10mm; font-size: 7.5pt; font-weight: 800; letter-spacing: 0.04em; vertical-align: middle; white-space: nowrap; }
-  .chip.you { background: var(--navy); color: #fff; }
-  .chip.office { background: #fde2bd; color: var(--flame-800); box-shadow: inset 0 0 0 0.3mm rgba(247,141,9,0.55); }
-  .legend { display: flex; gap: 4mm; align-items: center; margin-top: 3mm; font-size: 8.5pt; color: var(--navy-700); }
-  .note { margin-top: 3mm; padding: 2mm 4mm; border-left: 1mm solid var(--flame); background: #fff; border-radius: 0 2mm 2mm 0; font-size: 9pt; color: var(--navy-700); max-width: 168mm; }
+  /* People chips: text label always present; shape differs too */
+  .chip { display: inline-flex; align-items: center; gap: 1.2mm; padding: 0.5mm 2.4mm 0.5mm 1.8mm; font-size: 10pt; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+  .chip svg.i { width: 3.6mm; height: 3.6mm; }
+  .chip.team { background: var(--navy); color: #fff; border-radius: 1.2mm; }
+  .chip.office { background: #fde2bd; color: var(--flame-800); border-radius: 10mm; box-shadow: inset 0 0 0 0.35mm rgba(247,141,9,0.7); }
+  .chip.other { background: #fff; color: var(--navy); border-radius: 10mm; box-shadow: inset 0 0 0 0.35mm var(--navy-700); }
+  .chip.eng { background: #fff; color: var(--navy); border-radius: 1.2mm; box-shadow: inset 0 0 0 0.35mm var(--navy-700); }
 
-  /* Page 1: rows */
-  .cols { display: grid; grid-template-columns: 1fr 1.32fr 0.78fr; gap: 0 5mm; margin-top: 3.5mm; padding: 0 4mm 1.5mm; font-size: 7.5pt; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--navy-700); }
+  .legend { display: flex; flex-wrap: wrap; gap: 2mm 3mm; align-items: center; margin-top: 3.5mm; padding: 2.2mm 3.5mm; background: #fff; border-radius: 3mm; font-size: 10pt; color: var(--navy-700); }
+  .legend b { color: var(--navy); }
+
+  /* ===== Page 1: flows ===== */
+  .flows { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8mm; margin-top: 4mm; }
+  .flow h2 { font-size: 12pt; padding: 2mm 3mm; border-radius: 2.5mm; margin-bottom: 3.5mm; }
+  .flow.manual h2 { background: var(--navy-100); color: var(--navy); }
+  .flow.bscj h2 { background: #fde2bd; color: var(--flame-800); }
+  .flow h2 small { display: block; font-size: 10pt; font-weight: 500; color: var(--navy-700); margin-top: 0.4mm; }
+  .stepgrid { display: grid; grid-template-columns: 1fr 9mm; align-items: stretch; }
+  .card { display: flex; gap: 2.6mm; align-items: flex-start; background: #fff; border-radius: 3.2mm; padding: 2.2mm 3mm 2.4mm; box-shadow: 0 0.2mm 0.7mm rgba(11,27,48,0.12); position: relative; }
+  .card .ic { width: 9mm; height: 9mm; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 5.2mm; flex: none; margin-top: 0.3mm; }
+  .manual .ic { background: var(--navy-100); color: var(--navy); }
+  .bscj .ic { background: #fde2bd; color: var(--flame-800); }
+  .card .n { position: absolute; top: -2mm; left: -2mm; width: 5.6mm; height: 5.6mm; border-radius: 50%; background: var(--navy); color: #fff; font-size: 10pt; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .card h3 { margin: 0 0 1.1mm; font-size: 11pt; line-height: 1.2; font-weight: 800; }
+  .card .who { display: flex; flex-wrap: wrap; gap: 1.2mm; }
+  .down { display: flex; justify-content: center; height: 6.5mm; align-items: center; color: var(--navy-700); }
+  .down svg { width: 4.4mm; height: 5.4mm; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  /* the back-and-forth bracket on the right of two cards */
+  .loop { position: relative; }
+  .loop::before { content: ""; position: absolute; right: 2mm; width: 4.2mm; border-style: solid; border-color: var(--navy-700); border-width: 0; }
+  .loop.t::before { top: 50%; bottom: 0; border-top-width: 0.6mm; border-right-width: 0.6mm; border-radius: 0 3mm 0 0; }
+  .loop.m::before { top: 0; bottom: 0; border-right-width: 0.6mm; }
+  .loop.b::before { top: 0; bottom: 50%; border-bottom-width: 0.6mm; border-right-width: 0.6mm; border-radius: 0 0 3mm 0; }
+  .loop.self::before { top: 22%; bottom: 22%; border-top-width: 0.6mm; border-right-width: 0.6mm; border-bottom-width: 0.6mm; border-radius: 0 3mm 3mm 0; }
+  .loop .head { position: absolute; left: 0.4mm; width: 3.4mm; height: 3.4mm; color: var(--navy-700); stroke: none; }
+  .loop.t .head { top: calc(50% - 1.7mm); } .loop.b .head { top: calc(50% - 1.7mm); }
+  .loop.self .head.up { top: calc(22% - 1.7mm); } .loop.self .head.dn { top: calc(78% - 1.7mm); }
+  .loop .mark { position: absolute; right: 0.7mm; top: 50%; transform: translateY(-50%); width: 5.4mm; height: 5.4mm; border-radius: 50%; background: #fff; border: 0.5mm solid var(--navy-700); font-size: 10pt; font-weight: 800; display: flex; align-items: center; justify-content: center; z-index: 2; }
+  .loopnote { margin-top: 3.5mm; display: flex; gap: 3mm; align-items: flex-start; background: #fff; border-radius: 3mm; padding: 2.4mm 3.5mm; font-size: 10.5pt; color: var(--navy-700); box-shadow: 0 0.2mm 0.7mm rgba(11,27,48,0.1); }
+  .loopnote .mk { width: 5.4mm; height: 5.4mm; flex: none; border-radius: 50%; border: 0.5mm solid var(--navy-700); font-size: 10pt; font-weight: 800; display: flex; align-items: center; justify-content: center; color: var(--navy); margin-top: 0.3mm; }
+  .loopnote b { color: var(--navy); }
+  .honest { margin-top: 3mm; padding: 2.4mm 4mm; border-left: 1.2mm solid var(--flame); background: #fff; border-radius: 0 2.5mm 2.5mm 0; font-size: 10.5pt; color: var(--navy-700); }
+  .honest b { color: var(--navy); }
+
+  /* ===== Page 2: seven tasks ===== */
+  .cols { display: grid; grid-template-columns: 1fr 1.32fr 0.78fr; gap: 0 5mm; margin-top: 3mm; padding: 0 4mm 1.4mm; font-size: 10pt; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--navy-700); }
   .cols .b { color: var(--flame-800); }
   .rows { display: flex; flex-direction: column; gap: 2mm; }
-  .row { background: #fff; border-radius: 4mm; padding: 2.4mm 4mm 2.8mm; box-shadow: 0 0.2mm 0.6mm rgba(11,27,48,0.08); }
-  .row .head { display: flex; align-items: center; gap: 2.5mm; margin-bottom: 1.2mm; }
-  .row .n { width: 5.2mm; height: 5.2mm; border-radius: 50%; background: var(--navy); color: #fff; font-size: 8pt; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-  .row h3 { margin: 0; font-size: 10pt; font-weight: 800; letter-spacing: -0.005em; }
+  .row { background: #fff; border-radius: 3.6mm; padding: 2.1mm 4mm 2.5mm; box-shadow: 0 0.2mm 0.6mm rgba(11,27,48,0.1); }
+  .row .head { display: flex; align-items: center; gap: 2.5mm; margin-bottom: 1.1mm; }
+  .row .n { width: 5.6mm; height: 5.6mm; border-radius: 50%; background: var(--navy); color: #fff; font-size: 10pt; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .row h3 { margin: 0; font-size: 11pt; font-weight: 800; }
   .row .head .chips { margin-left: auto; display: flex; gap: 1.5mm; }
   .row .cells { display: grid; grid-template-columns: 1fr 1.32fr 0.78fr; gap: 0 5mm; }
-  .row .cells p { margin: 0; font-size: 9.2pt; line-height: 1.36; }
+  .row .cells p { margin: 0; font-size: 10pt; line-height: 1.34; }
   .row .cells .m { color: var(--navy-700); }
   .row .cells .b { padding-left: 3mm; border-left: 0.7mm solid var(--flame); }
-  .row .cells .w { font-weight: 700; color: var(--trust); }
-  .row .cells .w { color: #0b5d3f; }
-  .fine { margin: 3mm 0 0; font-size: 8.5pt; color: var(--navy-700); }
+  .row .cells .w { font-weight: 700; color: #0b5d3f; }
+  .fine { margin: 3mm 0 0; font-size: 10pt; color: var(--navy-700); }
 
-  /* Page 2 */
-  .two { display: grid; grid-template-columns: 1fr 72mm; gap: 7mm; margin-top: 4.5mm; flex: 1; min-height: 0; }
-  .steps { display: flex; flex-direction: column; gap: 0; }
-  .step { display: grid; grid-template-columns: 8mm 1fr; gap: 3mm; padding-bottom: 3.2mm; position: relative; }
-  .step:not(:last-child)::before { content: ""; position: absolute; left: 3.6mm; top: 7.5mm; bottom: 0.5mm; width: 0.5mm; background: var(--sand); }
-  .step .dot { width: 7.5mm; height: 7.5mm; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 800; font-size: 9pt; display: flex; align-items: center; justify-content: center; }
-  .step h3 { margin: 0 0 0.6mm; font-size: 10pt; font-weight: 800; }
-  .step h3 .chip { margin-left: 1.5mm; }
-  .step p { margin: 0; font-size: 9pt; color: var(--navy-700); }
-  .branch { margin: 0.5mm 0 3.2mm 11mm; display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm; }
-  .branch div { background: #fff; border-radius: 3mm; padding: 2.4mm 3mm; font-size: 8.8pt; line-height: 1.34; box-shadow: 0 0.2mm 0.6mm rgba(11,27,48,0.08); }
-  .branch b { display: block; font-size: 8pt; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.8mm; }
-  .branch .occ b { color: var(--navy-600); } .branch .occ { border-top: 1mm solid var(--navy-600); }
-  .branch .vac b { color: var(--flame-800); } .branch .vac { border-top: 1mm solid var(--flame); }
-  .portal { margin-top: auto; background: var(--navy); color: #fff; border-radius: 4mm; padding: 4mm 5mm; }
-  .portal h2 { font-size: 11pt; color: #fff; }
-  .portal p { margin: 1.4mm 0 0; font-size: 9pt; color: var(--navy-200); }
-  .portal ul { margin: 1.6mm 0 0; padding-left: 4.2mm; font-size: 9pt; color: #fff; }
-  .portal li { margin-bottom: 0.7mm; }
-  .portal .no { margin-top: 2mm; padding-top: 2mm; border-top: 0.3mm solid rgba(255,255,255,0.25); font-size: 8.8pt; color: var(--navy-200); }
-  .shots { display: flex; flex-direction: column; gap: 3.2mm; }
+  /* ===== Page 3: journey ===== */
+  .two { display: grid; grid-template-columns: 1fr 86mm; gap: 7mm; margin-top: 4mm; }
+  .steps { display: flex; flex-direction: column; }
+  .step { display: grid; grid-template-columns: 8mm 1fr; gap: 3mm; padding-bottom: 3mm; position: relative; }
+  .step:not(.last)::before { content: ""; position: absolute; left: 3.6mm; top: 8mm; bottom: 0.4mm; width: 0.5mm; background: var(--navy-700); opacity: 0.35; }
+  .step .dot { width: 7.5mm; height: 7.5mm; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 800; font-size: 10.5pt; display: flex; align-items: center; justify-content: center; }
+  .step h3 { margin: 0 0 0.8mm; font-size: 11pt; font-weight: 800; display: flex; align-items: center; gap: 2mm; flex-wrap: wrap; }
+  .step p { margin: 0; font-size: 10.5pt; line-height: 1.34; color: var(--navy-700); }
+  .fork { margin: -1mm 0 1.5mm 11mm; }
+  .fork svg { display: block; width: 100%; height: 8mm; }
+  .fork .two2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+  .branch { background: #fff; border-radius: 3mm; padding: 2.2mm 3mm 2.6mm; font-size: 10pt; line-height: 1.32; box-shadow: 0 0.2mm 0.6mm rgba(11,27,48,0.1); }
+  .branch b { display: flex; align-items: center; gap: 1.6mm; font-size: 10.5pt; margin-bottom: 0.8mm; }
+  .branch b svg.i { width: 5mm; height: 5mm; padding: 0.9mm; border-radius: 50%; }
+  .branch.occ { border-top: 1.2mm solid var(--navy-600); } .branch.occ b svg.i { background: var(--navy-100); }
+  .branch.vac { border-top: 1.2mm dashed var(--flame); } .branch.vac b svg.i { background: #fde2bd; }
+  .shots { display: flex; flex-direction: column; gap: 3.5mm; }
   figure { margin: 0; }
-  figure .frame { border-radius: 4mm; overflow: hidden; background: #fff; box-shadow: 0 0 0 0.3mm var(--sand), 0 0.6mm 1.6mm rgba(11,27,48,0.1); }
+  figure .frame { border-radius: 3.6mm; overflow: hidden; background: #fff; box-shadow: 0 0 0 0.3mm var(--sand), 0 0.6mm 1.6mm rgba(11,27,48,0.1); }
   figure img { display: block; width: 100%; height: auto; }
-  figcaption { margin-top: 1.2mm; font-size: 8.3pt; line-height: 1.3; color: var(--navy-700); }
+  figcaption { margin-top: 1.2mm; font-size: 10pt; line-height: 1.3; color: var(--navy-700); }
   figcaption b { color: var(--navy); }
+  .sample { display: inline-block; margin-left: 1mm; padding: 0.2mm 1.8mm; border: 0.4mm dashed var(--flame-800); color: var(--flame-800); font-weight: 800; font-size: 10pt; border-radius: 1mm; }
+  .tested { margin-top: auto; display: flex; gap: 4mm; align-items: flex-start; background: #fff; border-radius: 3mm; padding: 2.6mm 4mm; border-left: 1.2mm dashed var(--flame); font-size: 10.5pt; color: var(--navy-700); }
+  .tested b { color: var(--navy); }
 
-  /* Page 3 */
-  .est-title { font-size: 15pt; line-height: 1.12; font-weight: 900; letter-spacing: -0.02em; margin: 0; }
-  .est-sub { margin: 1.6mm 0 0; font-size: 9pt; color: var(--navy-700); }
+  /* ===== Page 4: estimate ===== */
+  .est-title { font-size: 15.5pt; line-height: 1.12; font-weight: 900; letter-spacing: -0.02em; margin: 0; }
+  .qual { margin-top: 3mm; display: flex; gap: 3.5mm; align-items: flex-start; padding: 3mm 4mm; background: #fff; border-radius: 3mm; border: 0.7mm solid var(--flame-800); font-size: 11pt; line-height: 1.35; }
+  .qual .badge { flex: none; padding: 0.6mm 2.4mm; background: var(--flame-800); color: #fff; font-size: 10pt; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; border-radius: 1mm; margin-top: 0.4mm; }
   table { border-collapse: collapse; width: 100%; }
-  .assume { margin-top: 3.2mm; background: #fff; border-radius: 3.5mm; overflow: hidden; box-shadow: 0 0.2mm 0.6mm rgba(11,27,48,0.08); }
-  .assume th, .assume td { padding: 1.05mm 2.4mm; font-size: 8.8pt; text-align: center; vertical-align: middle; }
-  .assume thead th { font-size: 8pt; font-weight: 800; color: #fff; background: var(--navy); line-height: 1.2; }
-  .assume thead tr.g th { background: var(--navy-600); font-size: 8pt; letter-spacing: 0.04em; }
+  .assume { margin-top: 3.2mm; background: #fff; border-radius: 3.5mm; overflow: hidden; box-shadow: 0 0.2mm 0.6mm rgba(11,27,48,0.1); }
+  .assume th, .assume td { padding: 1.4mm 2.2mm; font-size: 10.5pt; text-align: center; vertical-align: middle; }
+  .assume thead th { font-weight: 800; color: #fff; background: var(--navy); line-height: 1.2; }
+  .assume thead tr.g th { background: var(--navy-600); }
   .assume thead th.l, .assume td.l { text-align: left; }
   .assume tbody tr + tr td { border-top: 0.25mm solid var(--sand-100); }
-  .assume td.l { font-weight: 600; } .assume td.l small { display: block; font-weight: 400; font-size: 8pt; color: var(--navy-700); }
-  .assume td.bs { color: var(--navy); font-weight: 800; background: #fff7ea; }
+  .assume td.l { font-weight: 600; } .assume td.l small { display: block; font-weight: 400; font-size: 10pt; color: var(--navy-700); }
+  .assume td.bs { font-weight: 800; background: #fff3df; }
   .assume tr.tot td { font-weight: 800; background: var(--sand-100); border-top: 0.4mm solid var(--navy); }
-  .assume tr.sav td { font-weight: 900; font-size: 10pt; color: #0b5d3f; background: var(--trust-50); }
-  .calc { margin-top: 3mm; display: grid; grid-template-columns: 1.18fr 0.95fr; gap: 4mm; }
-  .box { background: #fff; border-radius: 3.5mm; padding: 3mm 4mm; box-shadow: 0 0.2mm 0.6mm rgba(11,27,48,0.08); }
-  .box h2 { font-size: 10pt; margin-bottom: 1.4mm; }
-  .box p { margin: 0 0 1.2mm; font-size: 8.8pt; color: var(--navy-700); }
-  .res { width: 100%; } .res th, .res td { white-space: nowrap; padding: 1.5mm 1mm; font-size: 8.6pt; text-align: center; } .res th { font-size: 7.8pt; font-weight: 800; color: var(--navy-700); border-bottom: 0.3mm solid var(--sand); }
-  .res td.l { text-align: left; font-weight: 700; } .res td small { display: block; color: var(--navy-700); font-size: 7.6pt; } .res td b { font-size: 9.6pt; }
-  .formula { margin: 0 0 1.5mm; padding: 1.5mm 2.5mm; background: var(--sand-100); border-radius: 2mm; font-size: 8.8pt; font-weight: 700; text-align: center; }
-  .fill { display: grid; grid-template-columns: auto 1fr; gap: 2.2mm 2mm; align-items: end; font-size: 8.8pt; margin-top: 1.5mm; }
-  .fill i { border-bottom: 0.3mm solid var(--navy-700); height: 4.6mm; display: block; }
-  .scope { margin-top: 3mm; display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
-  .scope h2 { font-size: 9.5pt; margin-bottom: 1mm; }
-  .scope ul { margin: 0; padding-left: 4mm; font-size: 8.8pt; color: var(--navy-700); }
-  .scope li { margin-bottom: 0.6mm; }
-  .scope .now h2 { color: #0b5d3f; } .scope .next h2 { color: var(--flame-800); }
-  .cta { margin-top: auto; background: var(--navy); color: #fff; border-radius: 4mm; padding: 4.2mm 5.5mm; display: flex; gap: 6mm; align-items: center; justify-content: space-between; }
-  .cta p { margin: 0; font-size: 12pt; line-height: 1.3; font-weight: 800; max-width: 118mm; }
+  .assume tr.sav td { font-weight: 800; background: #fff; color: var(--navy); border-top: 0.4mm dashed var(--flame-800); }
+  .assume tr.sav td .hy { margin-left: 1.5mm; padding: 0 1.6mm; border: 0.35mm dashed var(--flame-800); color: var(--flame-800); font-size: 10pt; border-radius: 1mm; }
+  .calc { margin-top: 4mm; display: grid; grid-template-columns: 1.18fr 0.95fr; gap: 4mm; }
+  .box { background: #fff; border-radius: 3.5mm; padding: 3mm 4mm; box-shadow: 0 0.2mm 0.6mm rgba(11,27,48,0.1); }
+  .box h2 { font-size: 11pt; margin-bottom: 1.4mm; }
+  .box p { margin: 0 0 1.2mm; font-size: 11pt; color: var(--navy-700); line-height: 1.34; }
+  .res { width: 100%; } .res th, .res td { white-space: nowrap; padding: 1.7mm 1mm; font-size: 10.5pt; text-align: center; } .res th { font-weight: 800; color: var(--navy-700); border-bottom: 0.3mm solid var(--sand); }
+  .res td.l { text-align: left; font-weight: 700; } .res td b { font-size: 10.5pt; }
+  .formula { margin: 0 0 1.5mm; padding: 1.5mm 2.5mm; background: var(--sand-100); border-radius: 2mm; font-size: 10.5pt; font-weight: 700; text-align: center; }
+  .fill { display: grid; grid-template-columns: auto 1fr; gap: 3mm 2mm; align-items: end; font-size: 11pt; margin-top: 1.5mm; }
+  .fill i { border-bottom: 0.3mm solid var(--navy-700); height: 5mm; display: block; }
+
+  /* ===== Page 5: at a glance ===== */
+  .g-title { font-size: 28pt; line-height: 1.03; font-weight: 900; letter-spacing: -0.03em; margin: 0; }
+  .g-title em { font-style: normal; color: var(--flame-800); }
+  .g-sentence { margin: 4mm 0 0; font-size: 13pt; line-height: 1.38; max-width: 170mm; }
+  .g-benefits { margin-top: 5.5mm; display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .g-ben { display: flex; gap: 3.5mm; background: #fff; border-radius: 3.5mm; padding: 3.4mm 4mm; box-shadow: 0 0.2mm 0.6mm rgba(11,27,48,0.1); }
+  .g-ben .ic { width: 10mm; height: 10mm; border-radius: 50%; background: #fde2bd; color: var(--flame-800); display: flex; align-items: center; justify-content: center; font-size: 5.6mm; flex: none; }
+  .g-ben h3 { margin: 0 0 0.8mm; font-size: 12pt; font-weight: 800; line-height: 1.2; }
+  .g-ben p { margin: 0; font-size: 11.5pt; line-height: 1.33; color: var(--navy-700); }
+  .g-steps { margin-top: 5.5mm; display: grid; grid-template-columns: 1fr 9mm 1fr 9mm 1fr; align-items: stretch; }
+  .g-step { background: var(--navy); color: #fff; border-radius: 3.5mm; padding: 3.4mm 4mm; display: flex; flex-direction: column; gap: 1mm; }
+  .g-step .k { font-size: 10pt; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #ffab2e; display: flex; align-items: center; gap: 2mm; }
+  .g-step .k svg.i { width: 5mm; height: 5mm; }
+  .g-step h3 { margin: 0; font-size: 13pt; font-weight: 900; }
+  .g-step p { margin: 0; font-size: 11pt; line-height: 1.3; color: var(--navy-200); }
+  .g-arrow { display: flex; align-items: center; justify-content: center; color: var(--navy-700); }
+  .g-arrow svg { width: 6mm; height: 8mm; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .g-split { margin-top: 5.5mm; display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+  .g-col { background: #fff; border-radius: 3.5mm; padding: 3.4mm 4.5mm; box-shadow: 0 0.2mm 0.6mm rgba(11,27,48,0.1); }
+  .g-col h2 { display: flex; align-items: center; gap: 2mm; font-size: 12pt; margin-bottom: 1.5mm; }
+  .g-col.team { border-top: 1.4mm solid var(--navy); } .g-col.office { border-top: 1.4mm dashed var(--flame); }
+  .g-col ul { margin: 0; padding-left: 4.4mm; font-size: 11.5pt; line-height: 1.34; }
+  .g-col li { margin-bottom: 0.9mm; }
+  .g-ready { margin-top: 5.5mm; padding: 3mm 4.5mm; background: #fff; border-radius: 0 3mm 3mm 0; border-left: 1.4mm dashed var(--flame); font-size: 11.5pt; line-height: 1.38; }
+  .g-ready b { color: var(--flame-800); }
+  #glance-page .g-ready + .cta { margin-top: 5.5mm; }
+  .cta { margin-top: auto; background: var(--navy); color: #fff; border-radius: 4mm; padding: 4mm 5.5mm; display: flex; gap: 6mm; align-items: center; justify-content: space-between; }
+  .cta p { margin: 0; font-size: 12pt; line-height: 1.32; font-weight: 800; max-width: 108mm; }
   .cta p span { color: #ffab2e; }
-  .cta .who { font-size: 8.8pt; color: var(--navy-200); text-align: right; line-height: 1.5; font-weight: 500; }
-  .cta .who b { color: #fff; font-size: 10pt; }
-  .disc { margin: 2.4mm 0 0; font-size: 8.3pt; color: var(--navy-700); }
+  .cta .sub { display: block; margin-top: 1.4mm; font-weight: 500; font-size: 10.5pt; color: var(--navy-200); }
+  .cta .sub { color: var(--navy-200); }
+  .cta .who { font-size: 10pt; color: var(--navy-200); text-align: right; line-height: 1.5; font-weight: 500; white-space: nowrap; }
+  .cta .who b { color: #fff; font-size: 11.5pt; }
 </style>
 </head>
 <body>
 
-<!-- ========================= PAGE 1 ========================= -->
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><path d="M14 10a4 4 0 1 0-3.9 4L11 15v2h2v2h2v-2.5l1.5-1.5A4 4 0 0 0 14 10zM8.5 9.5h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4m-4 4a8 8 0 0 0 14.9 3M20 19v-4h-4"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zm3 5h6m-6 4h6m-6 4h3"/></symbol>
+  <symbol id="i-dash" viewBox="0 0 24 24"><path d="M4 13h6V4H4v9zm0 7h6v-4H4v4zm10 0h6v-9h-6v9zm0-16v4h6V4h-6z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm-1 5h16M8 3v4m8-4v4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></symbol>
+  <symbol id="i-bld" viewBox="0 0 24 24"><path d="M4 21V5l8-3 8 3v16M4 21h16M9 8h2m2 0h2M9 12h2m2 0h2M10 21v-4h4v4"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.3-.7-.7-2.3 2.4-2.4z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 20v-1a4 4 0 0 0-3-3.9M15.5 4.2a3.5 3.5 0 0 1 0 6.6"/></symbol>
+  <symbol id="i-head" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H5a1 1 0 0 1-1-1v-4zm16 0h-3v5h2a1 1 0 0 0 1-1v-4z"/></symbol>
+  <symbol id="i-arrowdown" viewBox="0 0 20 24"><path d="M10 2v17M3 13l7 8 7-8"/></symbol>
+  <symbol id="i-arrowright" viewBox="0 0 28 36"><path d="M2 18h22M16 7l10 11-10 11"/></symbol>
+  <symbol id="i-headl" viewBox="0 0 14 14"><path d="M12 2L3 7l9 5z" style="fill:currentColor;stroke:none"/></symbol>
+</svg>
+
+<!-- ============================ PAGE 1 ============================ -->
 <section class="page">
   <div class="top">
-    <div class="brand">
-      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#f78d09"/><path d="M32 10c2 8-5 11-5 18a5 5 0 0 0 10 0c0-2-.6-3.6-1.2-5 5 3.4 8.2 8.2 8.2 13.6C44 45.5 38.6 51 32 51s-12-5.5-12-14.4C20 26 26.4 17.6 32 10z" fill="#0b1b30"/></svg>
-      <div><b>BSCJ</b><span>Gas &amp; Heating</span></div>
+    <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#f78d09"/><path d="M32 10c2 8-5 11-5 18a5 5 0 0 0 10 0c0-2-.6-3.6-1.2-5 5 3.4 8.2 8.2 8.2 13.6C44 45.5 38.6 51 32 51s-12-5.5-12-14.4C20 26 26.4 17.6 32 10z" fill="#0b1b30"/></svg><div><b>BSCJ</b><span>Gas &amp; Heating</span></div></div>
+    <div class="tag">For letting agents · 1 of 5</div>
+  </div>
+
+  <h1>How the work gets <em>coordinated</em></h1>
+  <p class="lede">Two ways to get a gas-safety visit organised. Follow each flow from top to bottom.</p>
+
+  <div class="legend"><b>Who is involved:</b>
+    <span class="chip team"><svg class="i"><use href="#i-bld"/></svg>Your team</span>
+    <span class="chip other"><svg class="i"><use href="#i-key"/></svg>Tenant / key holder</span>
+    <span class="chip other"><svg class="i"><use href="#i-person"/></svg>Contractor</span>
+    <span class="chip office"><svg class="i"><use href="#i-head"/></svg>BSCJ office</span>
+    <span class="chip eng"><svg class="i"><use href="#i-wrench"/></svg>Engineer</span>
+  </div>
+
+  <div class="flows">
+    <!-- Typical manual workflow -->
+    <div class="flow manual">
+      <h2>A typical manual workflow<small>Spreadsheets, email and phone calls</small></h2>
+      <div class="stepgrid">
+        <div class="card"><span class="n">1</span><span class="ic"><svg class="i"><use href="#i-sheet"/></svg></span><div><h3>Check the spreadsheet</h3><div class="who"><span class="chip team"><svg class="i"><use href="#i-bld"/></svg>Your team</span></div></div></div><div></div>
+        <div class="down"><svg><use href="#i-arrowdown"/></svg></div><div></div>
+        <div class="card"><span class="n">2</span><span class="ic"><svg class="i"><use href="#i-person"/></svg></span><div><h3>Find property and contact details</h3><div class="who"><span class="chip team"><svg class="i"><use href="#i-bld"/></svg>Your team</span></div></div></div><div></div>
+        <div class="down"><svg><use href="#i-arrowdown"/></svg></div><div></div>
+        <div class="card"><span class="n">3</span><span class="ic"><svg class="i"><use href="#i-mail"/></svg></span><div><h3>Email or call the contractor</h3><div class="who"><span class="chip team"><svg class="i"><use href="#i-bld"/></svg>Your team</span><span class="chip other"><svg class="i"><use href="#i-person"/></svg>Contractor</span></div></div></div>
+        <div class="loop t"><svg class="head"><use href="#i-headl"/></svg></div>
+        <div class="down"><svg><use href="#i-arrowdown"/></svg></div><div class="loop m"><span class="mark">A</span></div>
+        <div class="card"><span class="n">4</span><span class="ic"><svg class="i"><use href="#i-key"/></svg></span><div><h3>Coordinate tenant or keys</h3><div class="who"><span class="chip team"><svg class="i"><use href="#i-bld"/></svg>Your team</span><span class="chip other"><svg class="i"><use href="#i-key"/></svg>Tenant / key holder</span></div></div></div>
+        <div class="loop b"><svg class="head"><use href="#i-headl"/></svg></div>
+        <div class="down"><svg><use href="#i-arrowdown"/></svg></div><div></div>
+        <div class="card"><span class="n">5</span><span class="ic"><svg class="i"><use href="#i-refresh"/></svg></span><div><h3>Chase progress</h3><div class="who"><span class="chip team"><svg class="i"><use href="#i-bld"/></svg>Your team</span><span class="chip other"><svg class="i"><use href="#i-person"/></svg>Contractor</span></div></div></div><div></div>
+        <div class="down"><svg><use href="#i-arrowdown"/></svg></div><div></div>
+        <div class="card"><span class="n">6</span><span class="ic"><svg class="i"><use href="#i-file"/></svg></span><div><h3>Receive and file the certificate and invoice</h3><div class="who"><span class="chip other"><svg class="i"><use href="#i-person"/></svg>Contractor</span><span class="chip team"><svg class="i"><use href="#i-bld"/></svg>Your team</span></div></div></div><div></div>
+      </div>
     </div>
-    <div class="tag">For letting agents · Process comparison</div>
+
+    <!-- BSCJ workflow -->
+    <div class="flow bscj">
+      <h2>The BSCJ workflow<small>Agency portal, with BSCJ’s office</small></h2>
+      <div class="stepgrid">
+        <div class="card"><span class="n">1</span><span class="ic"><svg class="i"><use href="#i-dash"/></svg></span><div><h3>Review renewals</h3><div class="who"><span class="chip team"><svg class="i"><use href="#i-bld"/></svg>Your team</span></div></div></div><div></div>
+        <div class="down"><svg><use href="#i-arrowdown"/></svg></div><div></div>
+        <div class="card"><span class="n">2</span><span class="ic"><svg class="i"><use href="#i-plus"/></svg></span><div><h3>Request work with property and access details</h3><div class="who"><span class="chip team"><svg class="i"><use href="#i-bld"/></svg>Your team</span></div></div></div><div></div>
+        <div class="down"><svg><use href="#i-arrowdown"/></svg></div><div></div>
+        <div class="card"><span class="n">3</span><span class="ic"><svg class="i"><use href="#i-cal"/></svg></span><div><h3>BSCJ’s office coordinates the visit</h3><div class="who"><span class="chip office"><svg class="i"><use href="#i-head"/></svg>BSCJ office</span><span class="chip other"><svg class="i"><use href="#i-key"/></svg>Tenant / key holder</span><span class="chip eng"><svg class="i"><use href="#i-wrench"/></svg>Engineer</span></div></div></div>
+        <div class="loop self"><svg class="head up"><use href="#i-headl"/></svg><span class="mark">A</span><svg class="head dn"><use href="#i-headl"/></svg></div>
+        <div class="down"><svg><use href="#i-arrowdown"/></svg></div><div></div>
+        <div class="card"><span class="n">4</span><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span><div><h3>Follow job progress</h3><div class="who"><span class="chip team"><svg class="i"><use href="#i-bld"/></svg>Your team</span></div></div></div><div></div>
+        <div class="down"><svg><use href="#i-arrowdown"/></svg></div><div></div>
+        <div class="card"><span class="n">5</span><span class="ic"><svg class="i"><use href="#i-receipt"/></svg></span><div><h3>Find the released certificate and invoice with the job</h3><div class="who"><span class="chip team"><svg class="i"><use href="#i-bld"/></svg>Your team</span><span class="chip office"><svg class="i"><use href="#i-head"/></svg>BSCJ office</span></div></div></div><div></div>
+      </div>
+    </div>
   </div>
 
-  <h1>Less chasing. <em>Clearer property records.</em></h1>
-  <p class="lede">How BSCJ’s agency portal compares with <b>a typical manual workflow</b>: spreadsheets, email and phone calls, for gas-safety work across a portfolio.</p>
-  <div class="note">Agencies that already use integrated property software may have fewer manual steps than shown here. Use this to compare with your own process.</div>
-  <div class="legend"><span class="chip you">You</span> your agency does this <span class="chip office" style="margin-left:3mm">BSCJ office</span> BSCJ’s office does this</div>
+  <div class="loopnote"><span class="mk">A</span><span><b>Example loop, not every agency’s experience.</b> When availability or access changes, the arrangement can go round again. With BSCJ, the office handles that exchange with the tenant or key holder.</span></div>
+  <div class="honest"><b>BSCJ still does the work.</b> The office schedules visits and confirms access, an engineer carries out the inspection, and the office checks each certificate before release. Agencies already using integrated software may have fewer manual steps than shown.</div>
 
-  <div class="cols"><div>A typical manual workflow</div><div class="b">With BSCJ</div><div>Practical benefit</div></div>
-  <div class="rows">
-    <div class="row"><div class="head"><span class="n">1</span><h3>Finding upcoming renewals</h3><span class="chips"><span class="chip you">You</span></span></div>
-      <div class="cells"><p class="m">Filter a spreadsheet or diary by date, then check whether work is already booked.</p><p class="b">One list of overdue, due-soon and undated properties, showing where work is already in hand.</p><p class="w">One place to start. Fewer cross-checks.</p></div></div>
-
-    <div class="row"><div class="head"><span class="n">2</span><h3>Requesting work and sharing property details</h3><span class="chips"><span class="chip you">You</span></span></div>
-      <div class="cells"><p class="m">Email or phone the address, landlord, tenant and access notes, retyped for each job.</p><p class="b">Details live on the property record. Choose the service and send one request; the price is shown before you submit.</p><p class="w">Enter details once, then reuse them.</p></div></div>
-
-    <div class="row"><div class="head"><span class="n">3</span><h3>Occupied-property appointments</h3><span class="chips"><span class="chip you">You</span><span class="chip office">BSCJ office</span></span></div>
-      <div class="cells"><p class="m">Pass on tenant details, wait for replies, then relay times between tenant, agent and engineer.</p><p class="b">The tenant picks a time through a secure link, or BSCJ’s office books it with them. You see the agreed appointment.</p><p class="w">Fewer messages relayed by your team.</p></div></div>
-
-    <div class="row"><div class="head"><span class="n">4</span><h3>Vacant-property access and key collection</h3><span class="chips"><span class="chip you">You</span><span class="chip office">BSCJ office</span></span></div>
-      <div class="cells"><p class="m">Phone round to agree key pick-up or a key-safe code. Details end up scattered across messages.</p><p class="b">You record how we get in: keys, key safe, keys BSCJ holds, or a named contact. BSCJ’s office schedules and confirms.</p><p class="w">One access record. Key-safe codes are stored encrypted.</p></div></div>
-
-    <div class="row"><div class="head"><span class="n">5</span><h3>Checking job progress</h3><span class="chips"><span class="chip office">BSCJ office updates</span></span></div>
-      <div class="cells"><p class="m">Call or email the contractor to ask where a job has got to.</p><p class="b">Each job shows a plain status, such as request received, appointment scheduled or completed.</p><p class="w">Look it up instead of asking.</p></div></div>
-
-    <div class="row"><div class="head"><span class="n">6</span><h3>Receiving and finding certificates</h3><span class="chips"><span class="chip office">BSCJ office</span></span></div>
-      <div class="cells"><p class="m">A PDF arrives by email. Save it, rename it, update the renewal date by hand.</p><p class="b">BSCJ’s office checks and releases the certificate. It sits on the job, and the property’s renewal date follows it.</p><p class="w">Certificates stay with the job and the property.</p></div></div>
-
-    <div class="row"><div class="head"><span class="n">7</span><h3>Finding invoices and who is billed</h3><span class="chips"><span class="chip office">BSCJ office</span></span></div>
-      <div class="cells"><p class="m">Search email for the invoice, then check who it was addressed to.</p><p class="b">The invoice list shows each invoice by job, with “Billed to”. It goes to the landlord unless agreed otherwise.</p><p class="w">Find an invoice by job. Clear who it is addressed to.</p></div></div>
-  </div>
-  <p class="fine">BSCJ’s office still schedules visits, confirms access, checks certificates and issues invoices. Online payment is not available yet; invoices say how to pay.</p>
-
-  <div class="foot"><span>BSCJ Gas &amp; Heating · www.bscj-solutions.com</span><span>Page 1 of 3</span></div>
+  <div class="foot"><span>BSCJ Gas &amp; Heating · www.bscj-solutions.com</span><span>Page 1 of 5</span></div>
 </section>
 
-<!-- ========================= PAGE 2 ========================= -->
+<!-- ============================ PAGE 2 ============================ -->
 <section class="page">
   <div class="top">
-    <div class="brand">
-      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#f78d09"/><path d="M32 10c2 8-5 11-5 18a5 5 0 0 0 10 0c0-2-.6-3.6-1.2-5 5 3.4 8.2 8.2 8.2 13.6C44 45.5 38.6 51 32 51s-12-5.5-12-14.4C20 26 26.4 17.6 32 10z" fill="#0b1b30"/></svg>
-      <div><b>BSCJ</b><span>Gas &amp; Heating</span></div>
-    </div>
-    <div class="tag">A concrete example</div>
+    <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#f78d09"/><path d="M32 10c2 8-5 11-5 18a5 5 0 0 0 10 0c0-2-.6-3.6-1.2-5 5 3.4 8.2 8.2 8.2 13.6C44 45.5 38.6 51 32 51s-12-5.5-12-14.4C20 26 26.4 17.6 32 10z" fill="#0b1b30"/></svg><div><b>BSCJ</b><span>Gas &amp; Heating</span></div></div>
+    <div class="tag">Task by task · 2 of 5</div>
   </div>
+  <h1>Seven tasks, <em>side by side</em></h1>
+  <div class="legend" style="margin-top:3mm"><span class="chip team"><svg class="i"><use href="#i-bld"/></svg>Your team</span> does this <span class="chip office" style="margin-left:2mm"><svg class="i"><use href="#i-head"/></svg>BSCJ office</span> does this</div>
 
-  <h1 style="font-size:23pt">One property, start to finish</h1>
-  <p class="lede" style="font-size:10pt">A fictional example from the working demo. Names, addresses and documents are invented.</p>
+  <div class="cols"><div>Typical manual workflow</div><div class="b">With BSCJ</div><div>Practical benefit</div></div>
+  <div class="rows">
+    <div class="row"><div class="head"><span class="n">1</span><h3>Finding upcoming renewals</h3><span class="chips"><span class="chip team">Your team</span></span></div>
+      <div class="cells"><p class="m">Filter a spreadsheet by date, then check what is already booked.</p><p class="b">One list of overdue, due-soon and undated properties, showing work already in hand.</p><p class="w">One place to start.</p></div></div>
+
+    <div class="row"><div class="head"><span class="n">2</span><h3>Requesting work and sharing details</h3><span class="chips"><span class="chip team">Your team</span></span></div>
+      <div class="cells"><p class="m">Email or phone the address, landlord, tenant and access notes each time.</p><p class="b">Details sit on the property record. Pick the service and send one request.</p><p class="w">Enter details once, reuse them.</p></div></div>
+
+    <div class="row"><div class="head"><span class="n">3</span><h3>Occupied-property appointments</h3><span class="chips"><span class="chip team">Your team</span><span class="chip office">BSCJ office</span></span></div>
+      <div class="cells"><p class="m">Pass on tenant details, wait, then relay times between tenant, agent and engineer.</p><p class="b">The tenant picks a time through a secure link, or BSCJ’s office books it with them. You see the result.</p><p class="w">Fewer messages relayed.</p></div></div>
+
+    <div class="row"><div class="head"><span class="n">4</span><h3>Vacant-property access and keys</h3><span class="chips"><span class="chip team">Your team</span><span class="chip office">BSCJ office</span></span></div>
+      <div class="cells"><p class="m">Phone round to agree key pick-up or a code; details scatter across messages.</p><p class="b">Choose keys, key safe, keys BSCJ holds or a named contact. BSCJ’s office schedules and confirms.</p><p class="w">One access record. Key-safe codes stored encrypted.</p></div></div>
+
+    <div class="row"><div class="head"><span class="n">5</span><h3>Checking job progress</h3><span class="chips"><span class="chip office">BSCJ office updates</span></span></div>
+      <div class="cells"><p class="m">Call or email to ask where a job has got to.</p><p class="b">Each job shows a plain status, from request received to completed.</p><p class="w">Look it up, don’t ask.</p></div></div>
+
+    <div class="row"><div class="head"><span class="n">6</span><h3>Receiving and finding certificates</h3><span class="chips"><span class="chip office">BSCJ office</span></span></div>
+      <div class="cells"><p class="m">A PDF arrives by email; save it, rename it, update the renewal date by hand.</p><p class="b">BSCJ’s office checks and releases it. It sits on the job and the renewal date follows.</p><p class="w">Certificates stay with the job.</p></div></div>
+
+    <div class="row"><div class="head"><span class="n">7</span><h3>Finding invoices and who is billed</h3><span class="chips"><span class="chip office">BSCJ office</span></span></div>
+      <div class="cells"><p class="m">Search email for the invoice; check who it was addressed to.</p><p class="b">The invoice list shows each invoice by job, with “Billed to” (the landlord unless agreed otherwise).</p><p class="w">Find by job. Clear who is billed.</p></div></div>
+  </div>
+  <p class="fine">Online payment is not available yet; invoices say how to pay. Nothing here shortens an inspection or a safety check.</p>
+
+  <div class="foot"><span>BSCJ Gas &amp; Heating · www.bscj-solutions.com</span><span>Page 2 of 5</span></div>
+</section>
+
+<!-- ============================ PAGE 3 ============================ -->
+<section class="page">
+  <div class="top">
+    <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#f78d09"/><path d="M32 10c2 8-5 11-5 18a5 5 0 0 0 10 0c0-2-.6-3.6-1.2-5 5 3.4 8.2 8.2 8.2 13.6C44 45.5 38.6 51 32 51s-12-5.5-12-14.4C20 26 26.4 17.6 32 10z" fill="#0b1b30"/></svg><div><b>BSCJ</b><span>Gas &amp; Heating</span></div></div>
+    <div class="tag">A concrete example · 3 of 5</div>
+  </div>
+  <h1 style="font-size:22pt">One property, <em>start to finish</em></h1>
+  <p class="lede">A fictional example from the working demo. Names, addresses and documents are invented.</p>
 
   <div class="two">
     <div class="steps">
-      <div class="step"><div class="dot">1</div><div><h3>A renewal needs attention <span class="chip you">You</span></h3><p>The dashboard lists overdue and due-soon properties and shows which already have work in hand.</p></div></div>
-      <div class="step"><div class="dot">2</div><div><h3>You request work <span class="chip you">You</span></h3><p>Choose the service and say whether the property is occupied or vacant.</p></div></div>
-      <div class="branch">
-        <div class="occ"><b>Occupied</b>The tenant picks a time through a secure link, or BSCJ’s office books it with them. You see the agreed appointment.</div>
-        <div class="vac"><b>Vacant</b>You give the access details. No tenant is invited. BSCJ schedules the engineer and confirms the arrangements.</div>
+      <div class="step"><div class="dot">1</div><div><h3>Renewal needs attention <span class="chip team">Your team</span></h3><p>The dashboard lists overdue and due-soon properties, and any work already in hand.</p></div></div>
+      <div class="step" style="padding-bottom:1mm"><div class="dot">2</div><div><h3>You request work <span class="chip team">Your team</span></h3><p>Choose the service, and say whether the property is occupied or vacant.</p></div></div>
+      <div class="fork">
+        <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M50 0V3M50 3H25M50 3H75M25 3V9.2M75 3V9.2" fill="none" stroke="#16304f" stroke-width="0.7" vector-effect="non-scaling-stroke"/><path d="M22.4 6.6L25 10l2.6-3.4M72.4 6.6L75 10l2.6-3.4" fill="none" stroke="#16304f" stroke-width="0.7" vector-effect="non-scaling-stroke"/></svg>
+        <div class="two2">
+          <div class="branch occ"><b><svg class="i"><use href="#i-users"/></svg>Occupied</b>The tenant picks a time through a secure link, or BSCJ’s office books it with them.</div>
+          <div class="branch vac"><b><svg class="i"><use href="#i-key"/></svg>Vacant</b>You give the access details. No tenant is invited. BSCJ schedules and confirms.</div>
+        </div>
       </div>
-      <div class="step"><div class="dot">3</div><div><h3>The visit <span class="chip office">BSCJ</span></h3><p>A Gas Safe registered engineer inspects. The portal does not shorten the inspection or any safety check.</p></div></div>
-      <div class="step"><div class="dot">4</div><div><h3>Certificate released <span class="chip office">BSCJ office</span></h3><p>The office checks the record first. The certificate then appears on the job and the property’s renewal date updates.</p></div></div>
-      <div class="step"><div class="dot">5</div><div><h3>Invoice issued <span class="chip office">BSCJ office</span></h3><p>Listed against the job and addressed to the landlord unless agreed otherwise. Sample documents in the demo are marked DEMO.</p></div></div>
-
-      <div class="portal">
-        <h2>A service supported by a portal, not another spreadsheet</h2>
-        <p>The portal gives you one shared record. It is meant to reduce:</p>
-        <ul>
-          <li>retyping address, landlord and tenant for each request</li>
-          <li>hunting for who holds the keys or the safe code</li>
-          <li>asking where a job has got to</li>
-          <li>finding last year’s certificate</li>
-          <li>working out who an invoice is addressed to</li>
-        </ul>
-        <div class="no">People still do the work: BSCJ’s office schedules, confirms and checks.</div>
-      </div>
+      <div class="step" style="margin-top:3mm"><div class="dot">3</div><div><h3>The visit <span class="chip eng"><svg class="i"><use href="#i-wrench"/></svg>Engineer</span></h3><p>A Gas Safe registered engineer inspects. No check is shortened.</p></div></div>
+      <div class="step"><div class="dot">4</div><div><h3>Certificate released <span class="chip office">BSCJ office</span></h3><p>The office checks the record, then releases it to the job.</p></div></div>
+      <div class="step last" style="padding-bottom:2mm"><div class="dot">5</div><div><h3>Invoice issued <span class="chip office">BSCJ office</span></h3><p>Listed against the job, addressed to the landlord unless agreed otherwise.</p></div></div>
+      <figure style="margin-top:auto"><div class="frame"><img src="process-comparison-assets/shot-certificate-card.png" alt="Gas safety record on a completed job: sample certificate DEMO-NOT-VALID-0001, current, with next due date"></div>
+        <figcaption><b>Step 4 · Completed job.</b> <span class="sample">SAMPLE</span> Not valid.</figcaption></figure>
     </div>
 
     <div class="shots">
@@ -221,49 +355,45 @@
         <figcaption><b>Step 1 · Renewals needing attention.</b> One property already has a request; the other offers “Book work”.</figcaption></figure>
       <figure><div class="frame"><img src="process-comparison-assets/shot-vacant-access.png" alt="How will we get in: arrange with a person, collect keys, key safe, BSCJ already holds the keys"></div>
         <figcaption><b>Step 2 · Vacant property.</b> Choose how we get in. No tenant has to pick a time.</figcaption></figure>
-      <figure><div class="frame"><img src="process-comparison-assets/shot-certificate-card.png" alt="Gas safety record on a completed job: sample certificate DEMO-NOT-VALID-0001, current, with next due date"></div>
-        <figcaption><b>Step 4 · Completed job.</b> Sample certificate, marked DEMO — not valid. Fictional data.</figcaption></figure>
     </div>
   </div>
 
-  <div class="foot"><span>Screenshots are from BSCJ’s demonstration environment with fictional data.</span><span>Page 2 of 3</span></div>
+  <div class="tested"><span><b>Being tested:</b> email delivery. <b>Not available yet:</b> online payment. Samples are marked DEMO.</span></div>
+
+  <div class="foot"><span>Screenshots: BSCJ’s demonstration environment, fictional data.</span><span>Page 3 of 5</span></div>
 </section>
 
-<!-- ========================= PAGE 3 ========================= -->
+<!-- ============================ PAGE 4 ============================ -->
 <section class="page">
   <div class="top">
-    <div class="brand">
-      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#f78d09"/><path d="M32 10c2 8-5 11-5 18a5 5 0 0 0 10 0c0-2-.6-3.6-1.2-5 5 3.4 8.2 8.2 8.2 13.6C44 45.5 38.6 51 32 51s-12-5.5-12-14.4C20 26 26.4 17.6 32 10z" fill="#0b1b30"/></svg>
-      <div><b>BSCJ</b><span>Gas &amp; Heating</span></div>
-    </div>
-    <div class="tag">Hypothetical · for discussion</div>
+    <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#f78d09"/><path d="M32 10c2 8-5 11-5 18a5 5 0 0 0 10 0c0-2-.6-3.6-1.2-5 5 3.4 8.2 8.2 8.2 13.6C44 45.5 38.6 51 32 51s-12-5.5-12-14.4C20 26 26.4 17.6 32 10z" fill="#0b1b30"/></svg><div><b>BSCJ</b><span>Gas &amp; Heating</span></div></div>
+    <div class="tag">Hypothetical · 4 of 5</div>
   </div>
-
   <h2 class="est-title">Illustrative admin-time estimate — validate against your workflow</h2>
-  <p class="est-sub">Active agency staff minutes per completed job. Not waiting time, not engineer inspection time. These are hypothetical modelling assumptions, not measurements, guarantees or industry benchmarks.</p>
+  <div class="qual"><span class="badge">Hypothetical</span><span><b>The 8 and 31 minutes are arithmetic on assumptions we chose.</b> They are not measured results, not typical industry savings and not a validated range. Active agency staff minutes per completed job only: no waiting time, no inspection time.</span></div>
 
   <div class="assume">
     <table>
       <thead>
-        <tr class="g"><th class="l" rowspan="2" style="width:84mm">Task, per completed job<br><span style="font-weight:500">(minutes of staff time)</span></th><th colspan="2">A · Already fairly tidy</th><th colspan="2">B · Heavily manual</th></tr>
+        <tr class="g"><th class="l" rowspan="2" style="width:80mm">Task, per completed job<br><span style="font-weight:500">(assumed minutes of staff time)</span></th><th colspan="2">A · Already fairly tidy</th><th colspan="2">B · Heavily manual</th></tr>
         <tr><th>Today</th><th>With BSCJ</th><th>Today</th><th>With BSCJ</th></tr>
       </thead>
       <tbody>
-        <tr><td class="l">1 · Finding renewals and deciding what to book</td><td>3</td><td class="bs">2</td><td>6</td><td class="bs">2</td></tr>
+        <tr><td class="l">1 · Finding renewals, deciding what to book</td><td>3</td><td class="bs">2</td><td>6</td><td class="bs">2</td></tr>
         <tr><td class="l">2 · Requesting work, sharing details<small>BSCJ minutes include entering the request</small></td><td>6</td><td class="bs">4</td><td>12</td><td class="bs">5</td></tr>
         <tr><td class="l">3 · Arranging the appointment or access<small>Includes chasing the tenant or key holder</small></td><td>8</td><td class="bs">5</td><td>20</td><td class="bs">8</td></tr>
         <tr><td class="l">4 · Checking progress of arranged jobs<small>Status checks only; not task 3</small></td><td>2</td><td class="bs">1</td><td>6</td><td class="bs">2</td></tr>
         <tr><td class="l">5 · Filing certificates, finding invoices</td><td>4</td><td class="bs">3</td><td>8</td><td class="bs">4</td></tr>
-        <tr class="tot"><td class="l">Total active minutes per job</td><td>23</td><td>15</td><td>52</td><td>21</td></tr>
-        <tr class="sav"><td class="l">Minutes saved per job</td><td colspan="2">23 − 15 = 8</td><td colspan="2">52 − 21 = 31</td></tr>
+        <tr class="tot"><td class="l">Total assumed minutes per job</td><td>23</td><td>15</td><td>52</td><td>21</td></tr>
+        <tr class="sav"><td class="l">Difference, per job <span class="hy">assumed</span></td><td colspan="2">23 − 15 = 8</td><td colspan="2">52 − 21 = 31</td></tr>
       </tbody>
     </table>
   </div>
 
   <div class="calc">
     <div class="box">
-      <h2>Staff hours per month</h2>
-      <div class="formula">minutes saved × jobs per month ÷ 60 = hours</div>
+      <h2>Staff hours per month <span style="font-weight:600;color:var(--flame-800)">· hypothetical</span></h2>
+      <div class="formula">minutes × jobs per month ÷ 60 = hours</div>
       <table class="res">
         <thead><tr><th>Jobs / month</th><th colspan="2">A · tidy</th><th colspan="2">B · heavily manual</th></tr></thead>
         <tbody>
@@ -272,45 +402,64 @@
           <tr><td class="l">50</td><td>8 × 50 ÷ 60</td><td><b>6.7 h</b></td><td>31 × 50 ÷ 60</td><td><b>25.8 h</b></td></tr>
         </tbody>
       </table>
-      <p style="margin-top:1.4mm;font-size:8.3pt">Rounded to 0.1 h. Not a promise of savings: your numbers decide.</p>
+      <p style="margin:1.4mm 0 0">Rounded to 0.1 h. Your numbers decide.</p>
     </div>
     <div class="box">
       <h2>Your numbers</h2>
       <p>Replace our assumptions with yours.</p>
-      <div class="fill">
-        <span>Jobs per month</span><i></i>
-        <span>Admin minutes per job today</span><i></i>
-        <span>Minutes per job with BSCJ</span><i></i>
-        <span>(today − BSCJ) × jobs ÷ 60 =</span><i></i>
-      </div>
-      <p style="margin:2mm 0 0;font-size:8.3pt">Hours per month. No hourly cost or financial return is stated here.</p>
+      <div class="fill"><span>Jobs per month</span><i></i><span>Minutes per job today</span><i></i><span>Minutes with BSCJ</span><i></i><span>Difference × jobs ÷ 60</span><i></i></div>
+      <p style="margin:2mm 0 0">= hours per month. No hourly cost or return is stated.</p>
     </div>
   </div>
 
   <div class="calc" style="grid-template-columns:1fr 1fr;margin-top:3mm">
-    <div class="box">
-      <h2>One-off set-up, kept separate</h2>
-      <p>Not in the table above. Preparing and checking your portfolio file (CSV or Excel) and adding landlord and tenant details. BSCJ sets up the column mapping for your file. The effort depends on your records, so we give no figure.</p>
-    </div>
-    <div class="box">
-      <h2>What the estimate leaves out</h2>
-      <p>Waiting time, engineer inspection time and tenants’ time. BSCJ minutes include entering and reviewing information in the portal.</p>
-    </div>
+    <div class="box"><h2>One-off set-up, kept separate</h2><p>Not in the table. Preparing and checking your portfolio file (CSV or Excel) and adding landlord and tenant details. BSCJ sets up the column mapping. The effort depends on your records, so we give no figure.</p></div>
+    <div class="box"><h2>Left out of the estimate</h2><p>Waiting time, engineer inspection time and tenants’ time. BSCJ minutes include entering and reviewing information in the portal.</p></div>
   </div>
 
-  <div class="scope">
-    <div class="now"><h2>Shown in today’s demonstration</h2>
-      <ul><li>Renewals dashboard and property records</li><li>Requests for occupied and vacant properties</li><li>Access arrangements and job status</li><li>Sample certificate and invoice</li><li>Engineers’ phone certificate form</li></ul></div>
-    <div class="next"><h2>Still being finalised before onboarding</h2>
-      <ul><li>Email delivery to tenants and agencies (in testing)</li><li>Online payment (not available yet)</li><li>Final technical rules for certificate content</li><li>Pricing and billing, agreed with each agency</li></ul></div>
+  <div class="foot"><span>Illustrative only. Nothing on this page is a measured result.</span><span>Page 4 of 5</span></div>
+</section>
+
+<!-- ============================ PAGE 5: AT A GLANCE ============================ -->
+<section class="page" id="glance-page">
+  <div class="top">
+    <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#f78d09"/><path d="M32 10c2 8-5 11-5 18a5 5 0 0 0 10 0c0-2-.6-3.6-1.2-5 5 3.4 8.2 8.2 8.2 13.6C44 45.5 38.6 51 32 51s-12-5.5-12-14.4C20 26 26.4 17.6 32 10z" fill="#0b1b30"/></svg><div><b>BSCJ</b><span>Gas &amp; Heating</span></div></div>
+    <div class="tag">For letting agents</div>
   </div>
 
-  <div class="cta" style="margin-top:4mm">
-    <p><span>Show us how your team handles renewals today.</span> We’ll walk through where BSCJ could reduce the admin.</p>
+  <h1 class="g-title">BSCJ at a <em>glance</em></h1>
+  <p class="g-sentence">BSCJ is a gas-safety service for letting agents, with a portal that keeps renewals, requests, access details, job progress, certificates and invoices in one place.</p>
+
+  <div class="g-benefits">
+    <div class="g-ben"><span class="ic"><svg class="i"><use href="#i-refresh"/></svg></span><div><h3>See renewals coming</h3><p>Overdue, due-soon and undated properties in one list.</p></div></div>
+    <div class="g-ben"><span class="ic"><svg class="i"><use href="#i-key"/></svg></span><div><h3>Clearer access</h3><p>Record how we get in, occupied or vacant, once.</p></div></div>
+    <div class="g-ben"><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span><div><h3>Progress in one place</h3><p>Each job shows its status, so there is less asking.</p></div></div>
+    <div class="g-ben"><span class="ic"><svg class="i"><use href="#i-receipt"/></svg></span><div><h3>Easier retrieval</h3><p>Released certificates and invoices sit with the job.</p></div></div>
+  </div>
+
+  <div class="g-steps">
+    <div class="g-step"><span class="k"><svg class="i"><use href="#i-dash"/></svg>Step 1</span><h3>Review</h3><p>See which renewals need attention.</p></div>
+    <div class="g-arrow"><svg viewBox="0 0 28 36"><path d="M2 18h22M16 7l10 11-10 11"/></svg></div>
+    <div class="g-step"><span class="k"><svg class="i"><use href="#i-plus"/></svg>Step 2</span><h3>Request</h3><p>Ask for work and share access details.</p></div>
+    <div class="g-arrow"><svg viewBox="0 0 28 36"><path d="M2 18h22M16 7l10 11-10 11"/></svg></div>
+    <div class="g-step"><span class="k"><svg class="i"><use href="#i-receipt"/></svg>Step 3</span><h3>Track and retrieve</h3><p>Follow the job, then find the documents.</p></div>
+  </div>
+
+  <div class="g-split">
+    <div class="g-col team"><h2><span class="chip team"><svg class="i"><use href="#i-bld"/></svg>Your team</span></h2>
+      <ul><li>Reviews renewals</li><li>Requests work and shares access details</li><li>Follows job progress</li><li>Finds certificates and invoices</li></ul></div>
+    <div class="g-col office"><h2><span class="chip office"><svg class="i"><use href="#i-head"/></svg>BSCJ office</span></h2>
+      <ul><li>Schedules visits, confirms access</li><li>Sends the engineer to inspect</li><li>Checks and releases certificates</li><li>Issues invoices</li></ul></div>
+  </div>
+
+  <div class="g-ready"><b>Demonstration, not yet onboarding.</b> What you have seen uses fictional data. Email delivery is still being tested, online payment is not available, and pricing and billing are agreed with each agency first.</div>
+
+  <div class="cta">
+    <p><span>Show us how your team handles renewals today.</span> We’ll walk through where BSCJ could reduce the admin.<span class="sub">Potential to reduce repeated chasing and re-entry; savings depend on your workflow.</span></p>
     <div class="who"><b>07494 949648</b><br>Call or WhatsApp<br>hello@bscj-solutions.com<br>www.bscj-solutions.com</div>
   </div>
 
-  <div class="foot"><span>Illustrative only. Nothing on this page is a measured result.</span><span>Page 3 of 3</span></div>
+  <div class="foot"><span>BSCJ Gas &amp; Heating · www.bscj-solutions.com</span><span>BSCJ at a glance</span></div>
 </section>
 
 </body>

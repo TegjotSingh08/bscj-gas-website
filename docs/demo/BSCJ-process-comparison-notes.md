@@ -1,8 +1,15 @@
 # BSCJ process comparison — notes (10 November 2026)
 
-Files: `BSCJ-process-comparison.pdf` (3 × A4, offline, fonts embedded) · `BSCJ-process-comparison.html` (editable source; its
-header comment has the rebuild command) · `process-comparison-assets/` (Inter font and three cropped screenshots of the
-fictional demo; replace a PNG and rebuild to update it). Nothing in the application or the running demo was changed.
+Files: `BSCJ-process-comparison.pdf` (**5 × A4**, offline, fonts embedded) · `BSCJ-at-a-glance.pdf` (the final page alone, 1 × A4,
+for handing out or showing first) · `BSCJ-process-comparison.html` (editable source for both; its header comment has the two rebuild
+commands, the handout uses `#glance`) · `process-comparison-assets/` (Inter font and three cropped screenshots of the fictional
+demo; replace a PNG and rebuild to update it). Nothing in the application or the running demo was changed.
+
+Pages: 1 "How the work gets coordinated" (two vertical flows with people/handoffs and an example back-and-forth loop, labelled A) ·
+2 the seven-task comparison · 3 one fictional property, occupied/vacant branch, three demo screenshots · 4 the hypothetical estimate ·
+5 "BSCJ at a glance". The page 1 loop is an example only; in the BSCJ flow it shows the office, not the agency, handling a change of
+availability or access. Actors on page 1 follow the code: the agency reviews, requests and follows; the office coordinates, checks
+certificates and issues invoices; an engineer inspects; "Contractor" appears only in the manual flow.
 
 ## Where the BSCJ column comes from
 
@@ -19,7 +26,7 @@ fictional demo; replace a PNG and rebuild to update it). Nothing in the applicat
 Deliberately **not** claimed: automatic scheduling, automatic key collection, automatic reminders, proven email delivery, live
 payments, compliance outcomes, production readiness, pricing, billing terms, legal-entity details, adoption or customer numbers.
 
-## The page 3 numbers
+## The page 4 numbers
 
 There is **no measured evidence** for time saved, so the page is a transparent hypothetical with two scenarios and a blank
 template. Every figure is a modelling assumption chosen to be plausible, not derived from data. Active agency staff minutes per
@@ -52,14 +59,21 @@ are lower than scenario A, the saving shrinks; the blank "Your numbers" box is t
 
 ## Checks done
 
-Every page rendered from the final PDF and inspected (no clipping or overlap; page 1 and 3 margins ≥ 13 mm; page 2 screenshots at
-about 9–10 pt equivalent); arithmetic recomputed; 3 pages; Inter subset fonts embedded; no links, localhost or QR code; contact details
+Every page of both final PDFs rendered and inspected (flow arrows point down / right, loop arrowheads point into the cards, no
+clipping or overlap); arithmetic recomputed; 5 pages and 1 page; Inter subset fonts embedded; no links, localhost or QR code; contact details
 only from `src/lib/business.ts` (phone/WhatsApp 07494 949648, hello@bscj-solutions.com, www.bscj-solutions.com).
+
+## Text sizes (honest minimums)
+
+Live text: body copy 10–11.5 pt (page 2 task cells 10 pt, other body 10.5–11.5 pt, the at-a-glance page 11–13 pt); diagram, table and
+chip labels 10 pt or more; the only smaller text is the wordmark's "Gas & Heating" line (8 pt) and the page footers (9 pt). Text inside
+the three screenshots is raster: at the page-3 scale (about 0.8×) its small descriptions are roughly 8–9 pt equivalent and headings
+about 10–11 pt, so it is legible but below the 10 pt target.
 
 ## 30-second spoken explanation
 
-"This is a one-page-at-a-time comparison of how a manual process usually works, with spreadsheets, email and phone calls, and how
+"This is a comparison of how a manual process usually works, with spreadsheets, email and phone calls, and how
 it works with our portal. You see your renewals in one list, send one request for occupied or empty properties, and our office
-schedules the visit and confirms access. Certificates and invoices sit with the job. Page three is a hypothetical estimate of
+schedules the visit and confirms access. Certificates and invoices sit with the job. Page four is a hypothetical estimate of
 admin time: not a promise, just arithmetic you can replace with your own numbers. If you tell me how many jobs you do a month
 and how long the admin takes today, we can see whether it's worth a closer look."
