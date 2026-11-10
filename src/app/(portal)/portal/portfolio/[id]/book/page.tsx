@@ -7,6 +7,7 @@ import { getProperty } from "@/lib/portfolio/queries";
 import { quoteAgentJob } from "@/lib/jobs/create-agent-job";
 import { productList } from "@/lib/booking/products";
 import { MAX_APPLIANCES } from "@/lib/booking/pricing";
+import { Icon } from "@/components/ui/Icon";
 import { PortalNav } from "../../../PortalNav";
 import { BookWorkForm, type Quote } from "./BookWorkForm";
 
@@ -83,16 +84,18 @@ export default async function BookWorkPage({
         current="portfolio"
       />
 
-      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <Link
           href={`/portal/portfolio/${property.id}`}
-          className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline"
+          className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-navy-700 hover:text-navy-900"
         >
-          Back to the property
+          <Icon name="back" className="h-4 w-4" />
+          {property.houseOrName} {property.street}
         </Link>
-        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">Book work</h1>
+        <h1 className="mt-1 text-3xl font-black tracking-tight text-navy-900 sm:text-4xl">Book work</h1>
+        <p className="mt-2 text-base text-navy-700">Choose the service and tell us how we get in. We will arrange the appointment.</p>
 
-        <div className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
+        <div className="mt-6 rounded-3xl bg-white p-5 shadow-card ring-1 ring-navy-900/5 sm:p-7">
           <dl className="grid gap-3 sm:grid-cols-3">
             <div>
               <dt className="text-xs font-bold uppercase tracking-wide text-navy-700">

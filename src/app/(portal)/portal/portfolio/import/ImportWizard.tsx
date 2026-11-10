@@ -412,7 +412,7 @@ function Review({
     <form action={action} className="mt-4">
       <input type="hidden" name="plan" value={sealed} />
 
-      <section className="rounded-2xl border border-navy-200 bg-white p-5">
+      <section className="rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
         <h2 className="text-sm font-extrabold text-navy-900">
           2. Check what this will do
         </h2>
@@ -671,7 +671,7 @@ function Review({
         </details>
       </section>
 
-      <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
+      <section className="mt-4 rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
         <h2 className="text-sm font-extrabold text-navy-900">3. Confirm</h2>
         <p className="mt-2 text-sm text-navy-700">
           This adds up to <span className="font-bold">{counts.create}</span>{" "}
@@ -875,7 +875,7 @@ function Result({ state }: { state: ConfirmState }) {
   const skipped = done.rows.filter((row) => row.outcome === "skipped");
 
   return (
-    <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
+    <section className="mt-4 rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
       <h2 className="text-lg font-extrabold text-navy-900">
         {done.failed === 0 ? "Import finished" : "Import partly finished"}
       </h2>
@@ -1132,7 +1132,7 @@ function ValueConcerns({
   return (
     <section
       data-testid="value-concerns"
-      className="mt-6 rounded-2xl border border-navy-200 bg-white p-5"
+      className="mt-6 rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5"
     >
       <h2 className="text-sm font-extrabold text-navy-900">
         What the spreadsheet had already changed

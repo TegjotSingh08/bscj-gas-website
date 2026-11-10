@@ -3,7 +3,6 @@ import Link from "next/link";
 
 import { bookingConfig } from "@/lib/booking/config";
 import { isoDateInZone } from "@/lib/booking/time";
-import { productFor } from "@/lib/booking/products";
 import { business } from "@/lib/business";
 import { requireAgent } from "@/lib/auth/session";
 import {
@@ -12,8 +11,9 @@ import {
   resolveRange,
   type DueBucket,
 } from "@/lib/compliance/due-work";
-import { PageHeader } from "@/components/ui/Panel";
-import { dueWording, renewalWorkLabel, shortDate } from "@/lib/portal/dashboard";
+import { Panel, PageHeader, StatStrip } from "@/components/ui/Panel";
+import { RenewalRow } from "@/components/portal/RenewalRow";
+import { shortDate } from "@/lib/portal/dashboard";
 import { PortalNav } from "../PortalNav";
 
 export const metadata: Metadata = {
@@ -40,12 +40,6 @@ export const dynamic = "force-dynamic";
  * real and actionable state.
  */
 
-const BUCKET_STYLE: Record<DueBucket, string> = {
-  overdue: "border-flame-500 bg-flame-400/10",
-  in_range: "border-edge bg-white",
-  later: "border-navy-100 bg-white",
-  unknown: "border-navy-200 bg-navy-50",
-};
 
 function one(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -86,13 +80,13 @@ export default async function RenewalsPage({
   return (
     <>
       <PortalNav organisationName={organisationName} userName={user.name} current="renewals" />
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <PageHeader
           title="Renewals"
           intro="Upcoming and overdue certificate renewals."
         />
 
-        <form method="get" className="mt-4 grid grid-cols-2 items-end gap-3 rounded-2xl border border-navy-200 bg-white p-4 sm:flex">
+        <form method="get" className="mt-6 grid grid-cols-2 items-end gap-3 rounded-3xl bg-white p-5 shadow-card ring-1 ring-navy-900/5 sm:flex sm:p-6">
           <label className="text-sm font-bold text-navy-900">
             Due from
             <input type="date" name="from" defaultValue={range.from} className="mt-1 block min-h-12 w-full rounded-xl border border-edge px-3 py-2 text-base font-normal text-navy-900" />
@@ -101,90 +95,57 @@ export default async function RenewalsPage({
             to
             <input type="date" name="to" defaultValue={range.to} className="mt-1 block min-h-12 w-full rounded-xl border border-edge px-3 py-2 text-base font-normal text-navy-900" />
           </label>
-          <button type="submit" className="col-span-2 min-h-12 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-800 sm:col-span-1">
+          <button type="submit" className="col-span-2 min-h-12 rounded-xl bg-navy-900 px-6 py-2.5 text-sm font-extrabold text-white transition-colors hover:bg-navy-700 active:bg-navy-800 sm:col-span-1">
             Show
           </button>
-          <p className="col-span-2 text-sm text-navy-700 sm:basis-full">Dates are those on file, from certificates BSCJ has released or that you entered or imported. Overdue and undated properties are always shown.</p>
+          <p className="col-span-2 text-sm leading-relaxed text-navy-700 sm:basis-full">Dates are those on file, from certificates BSCJ has released or that you entered or imported. Overdue and undated properties are always shown.</p>
         </form>
 
         {!result ? (
-          <p role="alert" className="mt-6 rounded-xl border border-flame-500 bg-flame-400/10 p-4 text-sm font-semibold text-navy-900">
+          <p role="alert" className="mt-6 rounded-xl border-l-4 border-flame-600 bg-flame-400/15 p-4 text-sm font-semibold text-navy-900">
             We could not load your renewals just now. Please try again, or call {business.phoneDisplay}.
           </p>
         ) : (
           <>
-            <div className="mt-6 grid grid-cols-3 gap-3">
-              {[
-                ["Overdue", summary?.overdue ?? 0],
-                ["Due soon", summary?.inRange ?? 0],
-                ["No date on file", summary?.unknown ?? 0],
-              ].map(([label, value]) => (
-                <div key={String(label)} className="rounded-xl border border-navy-200 bg-white px-4 py-3">
-                  <p className="text-xs font-bold uppercase tracking-wide text-navy-700">{label}</p>
-                  <p className="mt-1 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">{value}</p>
-                </div>
-              ))}
+            <div className="mt-6">
+              <StatStrip columns={3}>
+                {[
+                  ["Overdue", summary?.overdue ?? 0, true],
+                  ["Due soon", summary?.inRange ?? 0, false],
+                  ["No date on file", summary?.unknown ?? 0, false],
+                ].map(([label, value, attention]) => (
+                  <div key={String(label)} className="px-5 py-4 sm:px-6">
+                    <p className="flex items-center gap-2 text-sm font-semibold text-navy-700">
+                      {attention && Number(value) > 0 && <span aria-hidden className="h-2 w-2 rounded-full bg-flame-500" />}
+                      {label}
+                    </p>
+                    <p className={`mt-1 text-3xl font-black tabular-nums tracking-tight ${attention && Number(value) > 0 ? "text-flame-700" : "text-navy-900"}`}>{value}</p>
+                  </div>
+                ))}
+              </StatStrip>
             </div>
 
             {rows.length === 0 && (
-              <p className="mt-6 rounded-2xl border border-navy-200 bg-white p-5 text-sm text-navy-700">
+              <p className="mt-6 rounded-3xl bg-white p-6 text-sm text-navy-700 shadow-card ring-1 ring-navy-900/5">
                 Nothing is overdue or due in this range, and every property has a date on file.
               </p>
             )}
 
-            {groups.map((group) => {
-              const inGroup = rows.filter((row) => row.bucket === group.bucket);
-              if (inGroup.length === 0) return null;
-              return (
-                <section key={group.bucket} className="mt-8" aria-labelledby={`g-${group.bucket}`}>
-                  <h2 id={`g-${group.bucket}`} className="text-lg font-extrabold tracking-tight text-navy-900">{group.title}</h2>
-                  <p className="text-sm text-navy-700">{group.blurb}</p>
-                  <ul className="mt-3 grid gap-3">
-                    {inGroup.map((row) => {
-                      const service = row.productId ? productFor(row.productId as never)?.name ?? row.productId : "Gas safety certificate (CP12)";
-                      return (
-                        <li key={row.key} className={`rounded-2xl border p-4 ${BUCKET_STYLE[row.bucket]}`}>
-                          <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                              <Link href={`/portal/portfolio/${row.propertyId}`} className="text-sm font-extrabold text-navy-900 underline">
-                                {row.houseOrName} {row.street}, {row.postcode}
-                              </Link>
-                              <p className="text-sm text-navy-700">
-                                {service} · Landlord: {row.landlordName}
-                              </p>
-                              <p className="mt-1 text-sm font-bold text-navy-900">{dueWording(row.dueDate, today)}</p>
-                            </div>
-                            <div className="text-sm">
-                              {row.jobs.length > 0 ? (
-                                <div>
-                                  <ul>
-                                    {row.jobs.map((job) => (
-                                      <li key={job.id}>
-                                        {renewalWorkLabel(job.status)} ·{" "}
-                                        <Link href={`/portal/jobs/${job.id}`} className="font-bold underline">
-                                          {job.reference}
-                                        </Link>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              ) : (
-                                <Link
-                                  href={`/portal/portfolio/${row.propertyId}/book`}
-                                  className="inline-flex min-h-12 items-center rounded-xl bg-flame-500 px-4 py-2 text-sm font-extrabold text-navy-900 hover:bg-flame-400"
-                                >
-                                  Book work
-                                </Link>
-                              )}
-                            </div>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              );
-            })}
+            <div className="mt-8 space-y-8">
+              {groups.map((group) => {
+                const inGroup = rows.filter((row) => row.bucket === group.bucket);
+                if (inGroup.length === 0) return null;
+                return (
+                  <Panel key={group.bucket} title={group.title} description={group.blurb} headingId={`g-${group.bucket}`}>
+                    <ul className="-mt-1">
+                      {inGroup.map((row) => (
+                        <RenewalRow key={row.key} row={row} today={today} landlordLabel />
+                      ))}
+                    </ul>
+                  </Panel>
+                );
+              })}
+            </div>
 
             {result.totalPages > 1 && (
               <nav className="mt-8 flex items-center justify-between text-sm font-bold" aria-label="Pages">

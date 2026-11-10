@@ -42,10 +42,10 @@ export default async function ImportPage() {
   const unfinished = await listUnfinishedImports(session.organisationId);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+    <main className="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
+          <h1 className="text-3xl font-black tracking-tight text-navy-900 sm:text-4xl">
             Import properties
           </h1>
           <p className="mt-1 text-sm text-navy-700">
@@ -108,7 +108,7 @@ export default async function ImportPage() {
         <details> — keyboard-operable and announced by screen readers without
         any script.
       */}
-      <section className="mt-6 rounded-2xl border border-navy-200 bg-white p-5">
+      <section className="mt-6 rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
         <h2 className="text-sm font-extrabold text-navy-900">Before you upload</h2>
         <ul className="mt-2 space-y-1 text-sm text-navy-700">
           <li>
@@ -142,7 +142,7 @@ export default async function ImportPage() {
 
       <ImportWizard />
 
-      <details className="mt-6 rounded-2xl border border-navy-200 bg-white p-5">
+      <details className="mt-6 rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
         <summary className="cursor-pointer text-sm font-extrabold text-navy-900">
           Column guide, date rules and file limits
         </summary>
@@ -181,7 +181,7 @@ export default async function ImportPage() {
           </dl>
           </div>
           <aside className="space-y-4">
-          <div className="rounded-2xl border border-navy-200 bg-white p-5">
+          <div className="rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
             <h2 className="text-sm font-extrabold text-navy-900">Dates</h2>
             <p className="mt-2 text-sm text-navy-700">
               Write dates as{" "}
@@ -200,7 +200,7 @@ export default async function ImportPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-navy-200 bg-white p-5">
+          <div className="rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
             <h2 className="text-sm font-extrabold text-navy-900">Limits</h2>
             <ul className="mt-2 space-y-1 text-sm text-navy-700">
               <li>

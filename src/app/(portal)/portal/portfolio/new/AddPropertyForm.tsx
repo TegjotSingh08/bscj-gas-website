@@ -101,7 +101,7 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
       {state.message && <Notice tone="error">{state.message}</Notice>}
 
       {/* ---- Landlord ---- */}
-      <section className="rounded-2xl border border-navy-200 bg-white p-5">
+      <section className="rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
         <h2 className="text-sm font-extrabold text-navy-900">Landlord</h2>
 
         {landlords.length > 0 && (
@@ -157,7 +157,7 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
       </section>
 
       {/* ---- Address ---- */}
-      <section className="rounded-2xl border border-navy-200 bg-white p-5">
+      <section className="rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
         <h2 className="text-sm font-extrabold text-navy-900">Address</h2>
 
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
@@ -250,7 +250,7 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
       </section>
 
       {/* ---- Tenant ---- */}
-      <section className="rounded-2xl border border-navy-200 bg-white p-5">
+      <section className="rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
         <h2 className="text-sm font-extrabold text-navy-900">
           Tenant <span className="font-normal text-navy-700">— optional</span>
         </h2>
@@ -284,7 +284,7 @@ export function AddPropertyForm({ landlords }: { landlords: Landlord[] }) {
       </section>
 
       {/* ---- Compliance ---- */}
-      <section className="rounded-2xl border border-navy-200 bg-white p-5">
+      <section className="rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
         <h2 className="text-sm font-extrabold text-navy-900">
           Current certificate{" "}
           <span className="font-normal text-navy-700">— optional</span>

@@ -103,6 +103,7 @@ export function AccessSection({
   errors,
   initial,
   occupancyHref,
+  step,
 }: {
   choice: AccessChoice;
   onChoice: (choice: AccessChoice) => void;
@@ -113,6 +114,8 @@ export function AccessSection({
   initial?: AccessInitial;
   /** Where the agency can declare occupancy. Offered, in a new tab, beside a refusal that needs it. */
   occupancyHref?: string;
+  /** The portal booking form numbers its sections; the badge shows only when this is given. */
+  step?: number;
 }) {
   const hasTenant = Boolean(tenant?.phone || tenant?.email);
   const [occupancy, setOccupancy] = useState<Occupancy | "">(initial?.occupancy ?? (declaredOccupancy === "unconfirmed" ? "" : declaredOccupancy));
@@ -131,7 +134,12 @@ export function AccessSection({
 
   return (
     <section className="rounded-2xl border-2 border-navy-200 bg-white p-5" aria-labelledby="access-heading">
-      <h2 id="access-heading" className="text-sm font-extrabold text-navy-900">
+      <h2 id="access-heading" className="flex items-center gap-3 text-lg font-extrabold tracking-tight text-navy-900">
+        {step !== undefined && (
+          <span aria-hidden className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-navy-900 text-sm font-extrabold text-white">
+            {step}
+          </span>
+        )}
         How will we get in?
       </h2>
 

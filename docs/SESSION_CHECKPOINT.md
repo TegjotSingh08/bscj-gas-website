@@ -2,6 +2,13 @@
 
 > **Update 26 October 2026.** Added vacant-property access (commit `8f2259c`, migration `0016`, unapplied on the pilot) and the phone certificate editor (no migration). See `docs/B2B_COMPLETION.md`. Stage B real-email acceptance is still pending the owner's approvals. Nothing pushed or deployed; deployed pilot remains `f3d7c74`.
 
+## 10 November 2026 — agency portal visual upgrade (local only)
+
+Baseline tag `demo-baseline-ffde3b0` (before). Navy sidebar on laptops (brand mark = the site's flame icon plus the existing "BSCJ Gas & Heating" name; no new logo), slim top bar + bottom tab bar + "More" sheet (native `<dialog>`) on phones; warm-white page, shadow cards instead of bordered boxes, redesigned dashboard
+(welcome/context line, summary strip, renewals with status stripes via shared `RenewalRow`, job activity as a timeline), property/job pages with a strong header and two-column layout, numbered booking steps, branded sign-in, small local SVG icon set (no dependency, no remote font change).
+Scoped CSS (`.portal-shell` in `globals.css`) softens borders and form controls for the portal only; the demo marker shows only when `BSCJ_DISPOSABLE_DB=1`. No workflow, validation, data or permission change. Not touched: public site, office, engineer editor, certificate layout.
+Screenshots: `docs/demo/design/before` and `after` (1280/430/375). Walkthrough PDF rebuilt. Remaining: pending launch decisions unchanged; the shared access card/section keep some older internals (restyled in the portal only).
+
 ## 10 November 2026 — careers-fair demonstration readiness
 
 Local only; no push, deployment, pilot migration, paid resource or message. Base HEAD `f7f4d1a`. `npm run demo` starts the existing disposable harness with a fictional agency

@@ -38,7 +38,7 @@ export default async function AgencyJobsPage() {
         current="jobs"
       />
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <PageHeader title="Jobs" intro="Work you have requested, from first request to completion." />
 
         <div className="mt-6">
@@ -59,7 +59,7 @@ export default async function AgencyJobsPage() {
             <>
               <ul className="grid gap-3 md:hidden">
                 {jobs.map((job) => (
-                  <li key={job.id} className="rounded-2xl border border-navy-200 bg-white p-4">
+                  <li key={job.id} className="rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-4">
                     <div className="flex items-start justify-between gap-3">
                       <Link href={`/portal/jobs/${job.id}`} className="text-base font-extrabold text-navy-900 underline">
                         {job.reference}
@@ -80,7 +80,7 @@ export default async function AgencyJobsPage() {
                 ))}
               </ul>
 
-              <div className="hidden overflow-x-auto rounded-2xl border border-navy-200 bg-white md:block">
+              <div className="hidden overflow-x-auto rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 md:block">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-navy-200 bg-navy-50 text-xs font-bold uppercase tracking-wide text-navy-700">
                     <tr>

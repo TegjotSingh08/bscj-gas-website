@@ -12,6 +12,13 @@
   /* A visible edge for controls and secondary buttons (3:1 on white). Scoped to the agency portal; navy-300 is deliberately left undefined because other surfaces rely on it. */
   --color-edge: #7690b8;
 
+  /* Warm white page and surfaces for the agency portal. */
+  --color-paper: #f7f5f0;
+  --color-sand-100: #efebe3;
+  --color-sand-200: #e4dfd5;
+
+  --shadow-card: 0 1px 2px rgba(11, 27, 48, 0.05), 0 8px 24px -12px rgba(11, 27, 48, 0.12);
+
   --color-flame-400: #ffab2e;
   --color-flame-500: #f78d09;
   --color-flame-600: #db7304;
@@ -65,3 +72,30 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+  The agency portal's visual layer. Scoped to `.portal-shell`, so the public site,
+  the office and the engineer screens keep their own look. It softens the
+  portal's hairlines and neutral surfaces to a warm tone and gives controls a
+  pressed state; control edges that carry the 3:1 contrast requirement
+  (`border-edge`) are deliberately untouched.
+*/
+.portal-shell .border-navy-200 { border-color: var(--color-sand-200); }
+.portal-shell .border-navy-100 { border-color: #ebe7de; }
+.portal-shell .bg-navy-50 { background-color: #f4f1ea; }
+.portal-shell .divide-navy-100 > :not(:last-child) { border-color: #ebe7de; }
+.portal-shell button:not(:disabled):active,
+.portal-shell a[class*="rounded-xl"]:active { transform: translateY(1px); }
+.portal-shell button:disabled { cursor: not-allowed; opacity: 0.6; }
+.portal-shell button[type="submit"][aria-busy="true"] { opacity: 0.75; cursor: progress; }
+
+/* Form controls in the portal: a visible edge, a clear focus ring, and an explicit error state. */
+.portal-shell :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea) { border-color: var(--color-edge); }
+.portal-shell :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea):focus { border-color: var(--color-navy-900); box-shadow: 0 0 0 4px rgb(247 141 9 / 0.3); outline: none; }
+.portal-shell [aria-invalid="true"] { border-color: var(--color-flame-700); box-shadow: 0 0 0 3px rgb(166 85 0 / 0.18); }
+.portal-shell input[type="radio"], .portal-shell input[type="checkbox"] { accent-color: var(--color-navy-900); width: 1.15rem; height: 1.15rem; }
+/* The shared access section (also used by the office) is lifted to the portal's card style here only. */
+.portal-shell section[aria-labelledby="access-heading"], .portal-shell section[aria-labelledby="access-card-title"] { border: 0; border-radius: 1.5rem; box-shadow: var(--shadow-card); outline: 1px solid rgb(11 27 48 / 0.05); padding: 1.25rem; }
+@media (min-width: 640px) { .portal-shell section[aria-labelledby="access-heading"], .portal-shell section[aria-labelledby="access-card-title"] { padding: 1.75rem; } }
+.portal-shell #access-card-title { font-size: 1.125rem; letter-spacing: -0.01em; }
+.portal-shell section[aria-labelledby="access-heading"] label.cursor-pointer, .portal-shell section[aria-labelledby="access-heading"] .rounded-xl.border-2 { border-radius: 1rem; }

@@ -20,5 +20,14 @@ export default function PortalLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <div className="min-h-screen bg-navy-50">{children}</div>;
+  /*
+    `portal-shell` scopes the portal's visual layer (see globals.css). The left
+    padding makes room for the sidebar only when a page renders one (not the
+    sign-in page), and the bottom padding clears the phone tab bar.
+  */
+  return (
+    <div className="portal-shell min-h-screen bg-paper pb-0 md:pb-20 lg:pb-0 lg:has-[[data-portal-sidebar]]:pl-64">
+      {children}
+    </div>
+  );
 }

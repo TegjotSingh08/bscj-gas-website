@@ -194,6 +194,39 @@ async function documentImage(name, href, title, caption) {
   console.log("rendered", name);
 }
 
+if (process.env.DEMO_SHOTS) {
+  // Design review: DEMO_SHOTS="/portal,/portal/portfolio/{property.orchard}" DEMO_WIDTHS="1280,430,375" DEMO_OUT=/tmp/x
+  // Takes full-page shots as the agency; {job.x} / {property.x} come from the running demo's ids.
+  const ids = JSON.parse(readFileSync(path.join(process.env.TMPDIR ?? tmpdir(), "bscj-demo-ids.json"), "utf8"));
+  const out = path.resolve(process.env.DEMO_OUT ?? "docs/demo/design");
+  mkdirSync(out, { recursive: true });
+  try {
+    await signIn("/portal/login", "agent@demo.example.invalid");
+    for (const width of (process.env.DEMO_WIDTHS ?? "1280").split(",").map(Number)) {
+      const v = width >= 768 ? { width, height: 800, mobile: false, scale: 1 } : { width, height: 844, mobile: true, scale: 2 };
+      for (const spec of process.env.DEMO_SHOTS.split(",")) {
+        const url = spec.replace(/\{(\w+)\.(\w+)\}/g, (_, kind, key) => (kind === "job" ? ids.jobs : ids.properties)[key]);
+        await viewport(v);
+        await go(url);
+        const height = Math.min(await evaluate("document.documentElement.scrollHeight"), Number(process.env.DEMO_MAXH ?? 2600));
+        await viewport(v, Math.max(v.height, height));
+        await sleep(400);
+        const { data } = await send("Page.captureScreenshot", { format: "png" });
+        const name = `${spec.replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "root"}-${width}.png`;
+        writeFileSync(path.join(out, name), Buffer.from(data, "base64"));
+        const overflow = await evaluate("document.documentElement.scrollWidth - window.innerWidth");
+        console.log("shot", name, overflow > 0 ? `HORIZONTAL OVERFLOW ${overflow}px` : "no overflow");
+      }
+    }
+  } finally {
+    ws.close();
+    chrome.kill("SIGTERM");
+    await sleep(800);
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  }
+  process.exit(0);
+}
+
 if (process.env.DEMO_MAKE_CERT === "1") {
   // One-off: draw the sample certificate with the generator itself (the code that draws every real one),
   // from the prepared, signed, fictional record on the completed demo job. Output: docs/demo/.
@@ -299,6 +332,11 @@ try {
   await go(foundry);
   await shot("p4-job", "On a phone — job", "", PHONE, { full: true });
 
+  await go("/portal");
+  await clickText("More", "button");
+  await sleep(500);
+  await shot("p5-menu", "On a phone — More menu", "", PHONE);
+
   // ---- Optional engineer segment (separate sign-in, phone width) ----------------
   const pear = JSON.parse(readFileSync(path.join(process.env.TMPDIR ?? tmpdir(), "bscj-demo-ids.json"), "utf8")).jobs.pear;
   await viewport(PHONE);
@@ -310,7 +348,7 @@ try {
   await clickText("Next", "button");
   await sleep(600);
   await shot("e3-engineer-record-next", "Engineer — next step", "", PHONE);
-  manifest.forEach((m) => { if (m.phone) m.group = m.file.startsWith("e") ? "engineer" : "agency"; });
+  manifest.forEach((m) => { if (m.phone) m.group = m.file.startsWith("e") ? "engineer" : m.file.startsWith("p5") ? "extra" : "agency"; });
 
   writeFileSync(path.join(OUT, "manifest.json"), JSON.stringify(manifest, null, 2));
 } finally {

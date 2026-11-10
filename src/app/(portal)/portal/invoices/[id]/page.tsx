@@ -45,7 +45,7 @@ export default async function PortalInvoicePage({
         current="invoices"
       />
 
-      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <Link
           href="/portal/invoices"
           className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline"
@@ -53,7 +53,7 @@ export default async function PortalInvoicePage({
           ← All invoices
         </Link>
 
-        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
+        <h1 className="mt-2 text-3xl font-black tracking-tight text-navy-900 sm:text-4xl">
           {invoice.number}
         </h1>
         {invoice.propertyLine && (
@@ -63,7 +63,7 @@ export default async function PortalInvoicePage({
           </p>
         )}
 
-        <section className="mt-6 rounded-2xl border border-navy-200 bg-white p-5">
+        <section className="mt-6 rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-navy-200 text-xs font-bold uppercase tracking-wide text-navy-700">
               <tr>

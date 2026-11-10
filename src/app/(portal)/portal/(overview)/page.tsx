@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LinkButton } from "@/components/ui/Button";
-import { Panel, PageHeader, Stat, StatLink } from "@/components/ui/Panel";
-import { Pill } from "@/components/ui/Pill";
+import { RenewalRow } from "@/components/portal/RenewalRow";
+import { Icon } from "@/components/ui/Icon";
+import { Panel, PageHeader, Stat, StatLink, StatStrip } from "@/components/ui/Panel";
 import { EmptyState, Unavailable } from "@/components/ui/States";
 import { requireAgent } from "@/lib/auth/session";
 import { bookingConfig } from "@/lib/booking/config";
@@ -13,7 +14,7 @@ import { business } from "@/lib/business";
 import { listDueWork, resolveRange } from "@/lib/compliance/due-work";
 import { customerStatusLabel } from "@/lib/jobs/customer-status";
 import { listAgencyJobs } from "@/lib/jobs/portal-queries";
-import { bucketPill, daysBetween, dueWording, jobTone, openJobs, renewalWorkLabel } from "@/lib/portal/dashboard";
+import { daysBetween, jobTone, openJobs } from "@/lib/portal/dashboard";
 import { portfolioSummary } from "@/lib/portfolio/queries";
 import { PortalNav } from "../PortalNav";
 
@@ -62,11 +63,39 @@ export default async function PortalDashboardPage() {
   const horizon = daysBetween(range.from, range.to);
   const inProgress = jobs ? openJobs(jobs, JOB_ROWS) : null;
 
+  const firstName = user.name.split(" ")[0] || user.name;
+  const todayLabel = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: bookingConfig.timeZone }).format(new Date());
+  const overdue = due?.summary.overdue ?? 0;
+  /** Context line: counts only, straight from the same summary the figures below use. */
+  const context =
+    due === null
+      ? todayLabel
+      : overdue > 0
+        ? `${todayLabel} · ${overdue} ${overdue === 1 ? "renewal is" : "renewals are"} overdue`
+        : `${todayLabel} · nothing is overdue`;
+
   return (
     <>
       <PortalNav organisationName={organisationName} userName={user.name} current="dashboard" />
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
-        <PageHeader title="Dashboard" intro="Where your portfolio stands, and what needs doing next." />
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
+        <PageHeader
+          title={`Welcome back, ${firstName}`}
+          intro={context}
+          actions={
+            noProperties ? undefined : (
+              <>
+                <LinkButton href="/portal/portfolio/new" variant="primary">
+                  <Icon name="plus" className="h-5 w-5" />
+                  Add property
+                </LinkButton>
+                <LinkButton href="/portal/portfolio/import">
+                  <Icon name="upload" className="h-5 w-5" />
+                  Import properties
+                </LinkButton>
+              </>
+            )
+          }
+        />
 
         {noProperties ? (
           <div className="mt-8 grid gap-6 lg:grid-cols-3">
@@ -89,25 +118,22 @@ export default async function PortalDashboardPage() {
           </div>
         ) : (
           <>
-            {/* At a glance: the counts (always over the whole matching set, never the rows shown below) and the two ways to grow the portfolio. */}
-            <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <StatLink href="/portal/compliance" label="Overdue" value={due?.summary.overdue ?? 0} attention />
-              <StatLink href="/portal/compliance" label={`Due within ${horizon} days`} value={due?.summary.inRange ?? 0} />
-              <StatLink href="/portal/compliance" label="No date on file" value={due?.summary.unknown ?? 0} />
-              <StatLink href="/portal/jobs" label="Jobs in progress" value={inProgress?.total ?? 0} />
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:flex">
-              <LinkButton href="/portal/portfolio/new" variant="primary">
-                Add property
-              </LinkButton>
-              <LinkButton href="/portal/portfolio/import">Import properties</LinkButton>
+            {/* At a glance: counts over the whole matching set, never just the rows shown below. */}
+            <div className="mt-8">
+              <StatStrip>
+                <StatLink href="/portal/compliance" label="Overdue" value={due?.summary.overdue ?? 0} attention />
+                <StatLink href="/portal/compliance" label={`Due within ${horizon} days`} value={due?.summary.inRange ?? 0} />
+                <StatLink href="/portal/compliance" label="No date on file" value={due?.summary.unknown ?? 0} />
+                <StatLink href="/portal/jobs" label="Jobs in progress" value={inProgress?.total ?? 0} />
+              </StatStrip>
             </div>
 
-            <div className="mt-8 grid gap-6 lg:grid-cols-3">
+            <div className="mt-8 grid gap-8 lg:grid-cols-5">
               <Panel
                 title="Renewals needing attention"
                 description="Upcoming and overdue certificate renewals."
-                className="lg:col-span-2"
+                action={{ href: "/portal/compliance", label: "All renewals" }}
+                className="lg:col-span-3"
                 headingId="renewals"
               >
                 {due === null ? (
@@ -118,46 +144,14 @@ export default async function PortalDashboardPage() {
                   </EmptyState>
                 ) : (
                   <>
-                    <ul>
-                      {due.rows.map((row, index) => {
-                        const pill = bucketPill(row.bucket);
-                        const service = row.productId ? (productFor(row.productId as never)?.name ?? row.productId) : "Gas safety certificate (CP12)";
-                        return (
-                          <li
-                            key={row.key}
-                            /* Phones show the three most pressing; the rest are one tap away on the renewals page. */
-                            className={`${index >= PHONE_ROWS ? "hidden sm:flex" : "flex"} flex-col gap-3 border-t border-navy-100 py-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-start sm:justify-between`}
-                          >
-                            <div className="min-w-0">
-                              <Link href={`/portal/portfolio/${row.propertyId}`} className="break-words text-base font-extrabold text-navy-900 underline decoration-navy-200 decoration-2 underline-offset-4 hover:decoration-flame-500">
-                                {row.houseOrName} {row.street}, {row.postcode}
-                              </Link>
-                              <p className="mt-0.5 text-sm text-navy-700">
-                                {service} · {row.landlordName}
-                              </p>
-                              <p className="mt-1 text-sm font-semibold text-navy-900">{dueWording(row.dueDate, today)}</p>
-                            </div>
-                            <div className="flex shrink-0 flex-row items-center justify-between gap-3 sm:w-60 sm:flex-col sm:items-end">
-                              <Pill tone={pill.tone}>{pill.label}</Pill>
-                              {row.jobs.length > 0 ? (
-                                <p className="text-sm text-navy-800 sm:text-right">
-                                  {renewalWorkLabel(row.jobs[0].status)} ·{" "}
-                                  <Link href={`/portal/jobs/${row.jobs[0].id}`} className="whitespace-nowrap font-bold text-navy-900 underline">
-                                    {row.jobs[0].reference}
-                                  </Link>
-                                </p>
-                              ) : (
-                                <LinkButton href={`/portal/portfolio/${row.propertyId}/book`} className="min-h-11 px-4 py-2">
-                                  Book work
-                                </LinkButton>
-                              )}
-                            </div>
-                          </li>
-                        );
-                      })}
+                    <ul className="-mt-1">
+                      {due.rows.map((row, index) => (
+                        /* Phones show the three most pressing; the rest are one tap away on the renewals page. */
+                        <RenewalRow key={row.key} row={row} today={today} className={index >= PHONE_ROWS ? "max-sm:hidden" : ""} />
+                      ))}
                     </ul>
-                    <div className="mt-3 border-t border-navy-100 pt-4">
-                      <LinkButton href="/portal/compliance" className="w-full sm:w-auto">
+                    <div className="mt-2 border-t border-navy-100 pt-4 sm:hidden">
+                      <LinkButton href="/portal/compliance" className="w-full">
                         View all renewals ({due.summary.overdue + due.summary.inRange + due.summary.unknown})
                       </LinkButton>
                     </div>
@@ -165,58 +159,66 @@ export default async function PortalDashboardPage() {
                 )}
               </Panel>
 
-              <Panel title="Jobs in progress" description="Requests and visits not yet completed." headingId="jobs">
-                {inProgress === null ? (
-                  <Unavailable>Jobs are temporarily unavailable.</Unavailable>
-                ) : inProgress.shown.length === 0 ? (
-                  <EmptyState title="No jobs in progress">Request work from any property and it will appear here.</EmptyState>
-                ) : (
-                  <>
-                    <ul>
-                      {inProgress.shown.map((job, index) => (
-                        <li key={job.id} className={`${index >= PHONE_ROWS ? "hidden sm:block" : ""} border-t border-navy-100 py-3 first:border-t-0 first:pt-0`}>
-                          <div className="flex items-baseline justify-between gap-3">
-                            <Link href={`/portal/jobs/${job.id}`} className="text-sm font-extrabold text-navy-900 underline">
-                              {job.reference}
-                            </Link>
-                            <span className="text-xs text-navy-700">{productFor(job.productId).subjectName}</span>
-                          </div>
-                          <p className="mt-0.5 break-words text-sm text-navy-700">
-                            {job.houseOrName} {job.street}, {job.postcode}
-                          </p>
-                          <p className="mt-1.5 flex items-start gap-2 text-sm font-semibold text-navy-900">
-                            <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${dot[jobTone(job.lifecycleStatus)]}`} />
-                            {customerStatusLabel(job.lifecycleStatus)}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="mt-3 border-t border-navy-100 pt-4">
-                      <LinkButton href="/portal/jobs" className="w-full sm:w-auto">
-                        View all jobs ({inProgress.total})
-                      </LinkButton>
-                    </div>
-                  </>
-                )}
-              </Panel>
+              {/* Job activity: a timeline, deliberately unlike the renewal rows. */}
+              <section aria-labelledby="jobs" className="lg:col-span-2">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 id="jobs" className="text-lg font-extrabold tracking-tight text-navy-900 sm:text-xl">
+                      Job activity
+                    </h2>
+                    <p className="mt-1 text-sm text-navy-700">Requests and visits not yet completed.</p>
+                  </div>
+                  <Link href="/portal/jobs" className="inline-flex shrink-0 items-center gap-1 rounded-lg px-1 py-2 text-sm font-bold text-navy-900 hover:text-flame-700">
+                    All jobs
+                    <Icon name="arrow" className="h-4 w-4" />
+                  </Link>
+                </div>
+                <div className="mt-5">
+                  {inProgress === null ? (
+                    <Unavailable>Jobs are temporarily unavailable.</Unavailable>
+                  ) : inProgress.shown.length === 0 ? (
+                    <EmptyState title="No jobs in progress">Request work from any property and it will appear here.</EmptyState>
+                  ) : (
+                    <>
+                      <ol className="ml-1.5 space-y-6 border-l-2 border-sand-200 pl-6">
+                        {inProgress.shown.map((job, index) => (
+                          <li key={job.id} className={`${index >= PHONE_ROWS ? "hidden sm:block" : ""} relative`}>
+                            <span aria-hidden className={`absolute -left-[2.1rem] top-1 h-4 w-4 rounded-full ring-4 ring-paper ${dot[jobTone(job.lifecycleStatus)]}`} />
+                            <p className="text-sm font-extrabold text-navy-900">{customerStatusLabel(job.lifecycleStatus)}</p>
+                            <p className="mt-0.5 break-words text-sm text-navy-800">
+                              {job.houseOrName} {job.street}, {job.postcode}
+                            </p>
+                            <p className="mt-0.5 text-xs text-navy-700">
+                              {productFor(job.productId).subjectName} ·{" "}
+                              <Link href={`/portal/jobs/${job.id}`} className="font-bold text-navy-900 underline decoration-flame-500 decoration-2 underline-offset-4">
+                                {job.reference}
+                              </Link>
+                            </p>
+                          </li>
+                        ))}
+                      </ol>
+                      <div className="mt-6 sm:hidden">
+                        <LinkButton href="/portal/jobs" className="w-full">
+                          View all jobs ({inProgress.total})
+                        </LinkButton>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </section>
             </div>
 
-            <div className="mt-6 grid gap-6 lg:grid-cols-3">
-              <Panel title="Your portfolio" action={{ href: "/portal/portfolio", label: "Open portfolio" }} className="lg:col-span-2" headingId="portfolio">
+            <div className="mt-10 grid gap-8 lg:grid-cols-5">
+              <Panel title="Your portfolio" action={{ href: "/portal/portfolio", label: "Open portfolio" }} className="lg:col-span-3" headingId="portfolio">
                 {summary === null ? (
                   <Unavailable>Your portfolio is temporarily unavailable.</Unavailable>
                 ) : (
-                  <>
-                    <dl className="grid grid-cols-2 gap-5 sm:grid-cols-4">
-                      <Stat label="Properties" value={summary.properties} />
-                      <Stat label="Landlords" value={summary.landlords} />
-                      <Stat label="With a tenant" value={summary.withTenant} />
-                      <Stat label="With a CP12 date" value={summary.withCompliance} />
-                    </dl>
-                    <div className="mt-5">
-                      <LinkButton href="/portal/invoices">Invoices</LinkButton>
-                    </div>
-                  </>
+                  <dl className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+                    <Stat label="Properties" value={summary.properties} />
+                    <Stat label="Landlords" value={summary.landlords} />
+                    <Stat label="With a tenant" value={summary.withTenant} />
+                    <Stat label="With a CP12 date" value={summary.withCompliance} />
+                  </dl>
                 )}
               </Panel>
               <ContactPanel />
@@ -230,13 +232,15 @@ export default async function PortalDashboardPage() {
 
 function ContactPanel() {
   return (
-    <Panel title="Talk to BSCJ" headingId="contact">
-      <p className="text-sm leading-relaxed text-navy-700">About a job, a property or an invoice. Quote the job reference if you have one.</p>
-      <div className="mt-4 flex flex-col gap-3">
-        <a href={`tel:${business.phone}`} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-edge px-5 text-sm font-extrabold text-navy-900 hover:border-navy-600 hover:bg-navy-50">
+    <Panel title="Talk to BSCJ" headingId="contact" tone="navy" className="lg:col-span-2">
+      <p className="text-sm leading-relaxed text-navy-200">About a job, a property or an invoice. Quote the job reference if you have one.</p>
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row lg:flex-col">
+        <a href={`tel:${business.phone}`} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-flame-500 px-5 text-sm font-extrabold text-navy-900 transition-colors hover:bg-flame-400 active:bg-flame-600">
+          <Icon name="phone" className="h-5 w-5" />
           Call {business.phoneDisplay}
         </a>
-        <a href={business.whatsappHref} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-edge px-5 text-sm font-extrabold text-navy-900 hover:border-navy-600 hover:bg-navy-50">
+        <a href={business.whatsappHref} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-white/30 px-5 text-sm font-extrabold text-white transition-colors hover:bg-white/10 active:bg-white/15">
+          <Icon name="chat" className="h-5 w-5" />
           WhatsApp
         </a>
       </div>

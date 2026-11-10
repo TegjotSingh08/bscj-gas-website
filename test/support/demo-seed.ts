@@ -60,6 +60,8 @@ async function one<T = string>(q: Q, sql: string, params: unknown[] = []): Promi
 export async function seedDemo(connection: Connection): Promise<DemoSeedResult> {
   const q = connection.client;
   await reset(connection);
+  // `truncate … restart identity` leaves a free-standing sequence alone; invoice numbers should start again.
+  await q.query(`alter sequence if exists invoice_number_seq restart`);
 
   // The services read the database through the same seam the tests use.
   const { setDbForTesting } = await import("../../src/lib/db/client");

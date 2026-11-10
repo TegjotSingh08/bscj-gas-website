@@ -18,7 +18,7 @@ const when = (d: Date | null) =>
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   if (value === null || value === undefined || value === "") return null;
   return (
-    <div className="grid grid-cols-[9rem_1fr] gap-2 py-1 text-sm">
+    <div className="grid grid-cols-1 gap-0.5 py-1.5 text-sm sm:grid-cols-[9rem_1fr] sm:gap-2">
       <dt className="text-xs font-bold uppercase tracking-wide text-navy-600">{label}</dt>
       <dd className="text-navy-900 [overflow-wrap:anywhere]">{value}</dd>
     </div>

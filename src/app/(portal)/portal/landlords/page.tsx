@@ -34,7 +34,7 @@ export default async function LandlordsPage() {
         current="landlords"
       />
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <PageHeader title="Landlords" intro="The owners behind your properties, and how to reach them." />
 
         <div className="mt-6">
@@ -43,7 +43,7 @@ export default async function LandlordsPage() {
           ) : landlords.length === 0 ? (
             <EmptyState title="No landlords yet">Add one below, or add a property and create the landlord as you go.</EmptyState>
           ) : (
-            <ul className="divide-y divide-navy-100 rounded-2xl border border-navy-200 bg-white">
+            <ul className="divide-y divide-navy-100 rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5">
               {landlords.map((landlord) => (
                 <li key={landlord.id} className="px-4 py-4 hover:bg-navy-50 sm:px-5">
                   <Link href={`/portal/landlords/${landlord.id}`} className="block min-h-11 break-words text-base font-extrabold text-navy-900 underline">

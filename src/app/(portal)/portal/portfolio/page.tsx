@@ -66,10 +66,10 @@ export default async function PortfolioPage({
         current="portfolio"
       />
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">Portfolio</h1>
+            <h1 className="text-3xl font-black tracking-tight text-navy-900 sm:text-4xl">Portfolio</h1>
             {summary && (
               <p className="mt-1 text-sm text-navy-700">
                 {summary.properties}{" "}
@@ -119,7 +119,7 @@ export default async function PortfolioPage({
             The portfolio is temporarily unavailable.
           </p>
         ) : rows.length === 0 && q ? (
-          <div className="mt-6 rounded-2xl border border-navy-200 bg-white p-8 text-center">
+          <div className="mt-6 rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-8 text-center">
             <p className="text-sm text-navy-700">
               Nothing matched “{q}”.
             </p>
@@ -154,7 +154,7 @@ export default async function PortfolioPage({
               {rows.map((row) => {
                 const risk = row.dueDate ? deadlineRisk(row.dueDate, today) : null;
                 return (
-                  <li key={row.id} className="rounded-2xl border border-navy-200 bg-white p-4">
+                  <li key={row.id} className="rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-4">
                     <Link href={`/portal/portfolio/${row.id}`} className="block break-words py-1 text-base font-extrabold text-navy-900 underline">
                       {row.houseOrName} {row.street}
                     </Link>
@@ -183,7 +183,7 @@ export default async function PortfolioPage({
               })}
             </ul>
 
-            <div className="mt-6 hidden overflow-x-auto rounded-2xl border border-navy-200 bg-white md:block">
+            <div className="mt-6 hidden overflow-x-auto rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 md:block">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-navy-200 bg-navy-50 text-xs uppercase tracking-wide text-navy-700">
                   <tr>

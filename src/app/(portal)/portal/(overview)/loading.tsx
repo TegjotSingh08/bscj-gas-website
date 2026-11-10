@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui/Panel";
 /** The dashboard's shape while its data loads: same panels, same places, nothing invented. */
 export default function Loading() {
   return (
-    <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10" aria-busy="true">
+    <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10" aria-busy="true">
       <p role="status" className="sr-only">
         Loading your dashboard
       </p>
@@ -19,7 +19,7 @@ export default function Loading() {
         <Skeleton className="h-12 w-44 rounded-xl" />
       </div>
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
-        <div className="rounded-2xl border border-navy-200 bg-white p-6 lg:col-span-2">
+        <div className="rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-6 lg:col-span-2">
           <Skeleton className="h-5 w-56" />
           <div className="mt-6 space-y-5">
             {[0, 1, 2].map((i) => (
@@ -30,7 +30,7 @@ export default function Loading() {
             ))}
           </div>
         </div>
-        <div className="rounded-2xl border border-navy-200 bg-white p-6">
+        <div className="rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-6">
           <Skeleton className="h-5 w-40" />
           <div className="mt-6 space-y-5">
             {[0, 1, 2].map((i) => (

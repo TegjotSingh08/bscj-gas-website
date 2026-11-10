@@ -36,18 +36,18 @@ export default async function LandlordPage({
         current="landlords"
       />
 
-      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
         <Link href="/portal/landlords" className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline">
           Back to landlords
         </Link>
-        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
+        <h1 className="mt-2 text-3xl font-black tracking-tight text-navy-900 sm:text-4xl">
           {landlord.name}
         </h1>
         {landlord.company && (
           <p className="text-sm text-navy-700">{landlord.company}</p>
         )}
 
-        <section className="mt-6 rounded-2xl border border-navy-200 bg-white p-5">
+        <section className="mt-6 rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Contact</h2>
           {/*
             Said plainly rather than shown as a blank line. A landlord imported
@@ -78,7 +78,7 @@ export default async function LandlordPage({
           </div>
         </section>
 
-        <section className="mt-4 rounded-2xl border border-navy-200 bg-white p-5">
+        <section className="mt-4 rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
           <h2 className="text-sm font-extrabold text-navy-900">
             Properties ({properties.length})
           </h2>
