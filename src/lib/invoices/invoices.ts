@@ -25,6 +25,9 @@ import { productFor, isProductId } from "@/lib/booking/products";
 import { parsePriceSnapshot } from "@/lib/pricing/snapshot";
 import {
   buildIdentitySnapshot,
+  EMPTY_BUSINESS_IDENTITY,
+  EMPTY_INVOICE_TERMS,
+  NOT_VAT_REGISTERED,
   invoiceTotals,
   missingInvoiceIdentityFields,
   type BusinessIdentity,
@@ -1035,11 +1038,17 @@ type RenderSource = {
  */
 function renderInputFor(source: RenderSource) {
   const { invoice } = source;
+  /*
+    Anything past draft has been issued once, including a voided invoice, so it is drawn from what was frozen at issue
+    and never from today's settings or today's customer row.
+  */
+  const frozen = invoice.status !== "draft";
   const issued = isIssued(invoice.status);
 
   const snapshot =
-    issued && invoice.identitySnapshot && typeof invoice.identitySnapshot === "object"
+    frozen && invoice.identitySnapshot && typeof invoice.identitySnapshot === "object"
       ? (invoice.identitySnapshot as {
+          layout?: 1 | 2;
           identity?: BusinessIdentity;
           terms?: InvoiceTerms;
           vat?: VatPosition;
@@ -1047,17 +1056,26 @@ function renderInputFor(source: RenderSource) {
       : null;
 
   const billing =
-    issued && invoice.billingSnapshot && typeof invoice.billingSnapshot === "object"
+    frozen && invoice.billingSnapshot && typeof invoice.billingSnapshot === "object"
       ? (invoice.billingSnapshot as {
           payerName?: string;
           addressLines?: string[];
         })
       : null;
 
+  /*
+    An invoice issued before the issuer was recorded has no snapshot. It is **not** drawn with today's business
+    details: that would put a company on a document it did not issue. Its issuer lines stay empty, it keeps the
+    original layout, and the stored PDF is the record.
+  */
+  const legacyIssuer = frozen && !snapshot?.identity;
+
   return {
-    identity: snapshot?.identity ?? source.identity,
-    terms: snapshot?.terms ?? source.terms,
-    vat: snapshot?.vat ?? source.vat,
+    layout: (snapshot?.layout ?? (frozen ? 1 : 2)) as 1 | 2,
+    legacyIssuer,
+    identity: snapshot?.identity ?? (frozen ? EMPTY_BUSINESS_IDENTITY : source.identity),
+    terms: snapshot?.terms ?? (frozen ? EMPTY_INVOICE_TERMS : source.terms),
+    vat: snapshot?.vat ?? (frozen ? NOT_VAT_REGISTERED : source.vat),
     data: {
       number: invoice.number,
       date: source.issuedOn ? formatInvoiceDate(source.issuedOn) : null,
@@ -1066,7 +1084,7 @@ function renderInputFor(source: RenderSource) {
       billingAddressLines:
         billing?.addressLines ?? billingAddressLines(invoice.billingAddress),
       /* An issued invoice with no frozen address omits it rather than print today's property as history. */
-      propertyLine: issued && !invoice.propertyLineIsFrozen ? null : invoice.propertyLine,
+      propertyLine: frozen && !invoice.propertyLineIsFrozen ? null : invoice.propertyLine,
       lines: invoice.lines.map((line) => ({
         description: line.description,
         quantity: line.quantity,
@@ -1084,6 +1102,8 @@ function renderInputFor(source: RenderSource) {
 
 export type InvoicePreview = {
   svg: string;
+  /** True for an invoice issued before the issuer was recorded: its preview carries no issuer details. */
+  legacyIssuer: boolean;
   warnings: string[];
   blockers: IssueBlocker[];
 };
@@ -1112,18 +1132,18 @@ export async function previewInvoice(input: {
     invoice.issuedAt?.toISOString().slice(0, 10) ??
     new Date().toISOString().slice(0, 10);
 
-  const { svg, warnings } = renderInvoiceSvg(
-    renderInputFor({
-      invoice,
-      identity: config.identity,
-      terms: config.terms,
-      vat: config.vat,
-      issuedOn,
-    }),
-  );
+  const renderInput = renderInputFor({
+    invoice,
+    identity: config.identity,
+    terms: config.terms,
+    vat: config.vat,
+    issuedOn,
+  });
+  const { svg, warnings } = renderInvoiceSvg(renderInput);
 
   return {
     svg,
+    legacyIssuer: renderInput.legacyIssuer,
     warnings,
     blockers: issueBlockers({
       status: invoice.status,
@@ -1280,6 +1300,7 @@ export async function issueInvoiceAs(
   };
 
   const { bytes, warnings } = renderInvoicePdf({
+    layout: 2,
     identity: config.identity,
     terms: config.terms,
     vat: config.vat,

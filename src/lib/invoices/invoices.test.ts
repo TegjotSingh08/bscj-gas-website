@@ -563,7 +563,7 @@ describe("VAT stays switched off and unmentioned", () => {
   });
 
   test("no VAT wording reaches the page while registration is off", () => {
-    const { svg } = renderInvoiceSvg({
+    const { svg } = renderInvoiceSvg({ layout: 1,
       data: documentData(),
       identity: FIXTURE_IDENTITY,
       terms: FIXTURE_TERMS,
@@ -577,7 +577,7 @@ describe("VAT stays switched off and unmentioned", () => {
     assert.equal(totals.vatPence, 2000);
     assert.equal(totals.totalPence, 12000);
 
-    const { svg } = renderInvoiceSvg({
+    const { svg } = renderInvoiceSvg({ layout: 1,
       data: documentData({ subtotalPence: 10000, vatPence: 2000, totalPence: 12000 }),
       identity: FIXTURE_IDENTITY,
       terms: FIXTURE_TERMS,
@@ -600,7 +600,7 @@ describe("VAT stays switched off and unmentioned", () => {
 
   test("a position with no number prints no VAT, whatever it claims", () => {
     // The layout's own guard, independent of the parser.
-    const { svg } = renderInvoiceSvg({
+    const { svg } = renderInvoiceSvg({ layout: 1,
       data: documentData(),
       identity: FIXTURE_IDENTITY,
       terms: FIXTURE_TERMS,
@@ -645,7 +645,7 @@ describe("nothing about the business is invented", () => {
   });
 
   test("an unconfigured field prints nothing rather than a placeholder", () => {
-    const { svg } = renderInvoiceSvg({
+    const { svg } = renderInvoiceSvg({ layout: 1,
       data: documentData({ payerName: "A Payer", billingAddressLines: ["Somewhere"] }),
       identity: EMPTY_BUSINESS_IDENTITY,
       terms: EMPTY_INVOICE_TERMS,
@@ -691,7 +691,7 @@ describe("nothing about the business is invented", () => {
 
 describe("the page", () => {
   test("a PDF is produced, and it is a PDF", () => {
-    const { bytes, warnings } = renderInvoicePdf({
+    const { bytes, warnings } = renderInvoicePdf({ layout: 1,
       data: documentData(),
       identity: FIXTURE_IDENTITY,
       terms: FIXTURE_TERMS,
@@ -710,6 +710,7 @@ describe("the page", () => {
     // Deterministic: an invoice re-rendered from the same frozen data is the
     // same document, which is what makes a stored PDF checkable.
     const input = {
+      layout: 1 as const,
       data: documentData(),
       identity: FIXTURE_IDENTITY,
       terms: FIXTURE_TERMS,
@@ -722,6 +723,7 @@ describe("the page", () => {
 
   test("the preview and the PDF come from one set of instructions", () => {
     const input = {
+      layout: 1 as const,
       data: documentData(),
       identity: FIXTURE_IDENTITY,
       terms: FIXTURE_TERMS,
@@ -743,7 +745,7 @@ describe("the page", () => {
   });
 
   test("the service address and the billing address are both on it, and are different", () => {
-    const { svg } = renderInvoiceSvg({
+    const { svg } = renderInvoiceSvg({ layout: 1,
       data: documentData(),
       identity: FIXTURE_IDENTITY,
       terms: FIXTURE_TERMS,
@@ -754,7 +756,7 @@ describe("the page", () => {
   });
 
   test("a draft is stamped, so a preview cannot be mistaken for an invoice", () => {
-    const { svg } = renderInvoiceSvg({
+    const { svg } = renderInvoiceSvg({ layout: 1,
       data: documentData({ number: null, draft: true }),
       identity: FIXTURE_IDENTITY,
       terms: FIXTURE_TERMS,
@@ -764,7 +766,7 @@ describe("the page", () => {
   });
 
   test("a voided invoice is stamped VOID", () => {
-    const { svg } = renderInvoiceSvg({
+    const { svg } = renderInvoiceSvg({ layout: 1,
       data: documentData({ voided: true }),
       identity: FIXTURE_IDENTITY,
       terms: FIXTURE_TERMS,
@@ -774,7 +776,7 @@ describe("the page", () => {
   });
 
   test("a quantity above one is shown, so the arithmetic can be checked", () => {
-    const { svg } = renderInvoiceSvg({
+    const { svg } = renderInvoiceSvg({ layout: 1,
       data: documentData({
         lines: [
           {
@@ -796,7 +798,7 @@ describe("the page", () => {
   });
 
   test("text too long to fit is reported rather than printed over the footer", () => {
-    const { warnings } = renderInvoicePdf({
+    const { warnings } = renderInvoicePdf({ layout: 1,
       data: documentData({
         lines: Array.from({ length: 6 }, (_, i) => ({
           description: `Line ${i}: ${"a very long description that wraps ".repeat(8)}`,
@@ -816,7 +818,7 @@ describe("the page", () => {
   });
 
   test("an over-long billing address is reported", () => {
-    const { warnings } = renderInvoicePdf({
+    const { warnings } = renderInvoicePdf({ layout: 1,
       data: documentData({
         billingAddressLines: ["a", "b", "c", "d", "e", "f"],
       }),
@@ -828,7 +830,7 @@ describe("the page", () => {
   });
 
   test("the blank template renders without any data at all", () => {
-    const { bytes, warnings } = renderInvoicePdf({
+    const { bytes, warnings } = renderInvoicePdf({ layout: 1,
       data: {
         number: null,
         date: null,
@@ -854,7 +856,7 @@ describe("the page", () => {
   test("a payer name with a parenthesis cannot break the PDF syntax", () => {
     // `(`, `)` and `\` are the three characters a PDF string literal cares
     // about. An unescaped one corrupts the file rather than the text.
-    const { bytes } = renderInvoicePdf({
+    const { bytes } = renderInvoicePdf({ layout: 1,
       data: documentData({ payerName: "Fixture (Lettings) \\ Co" }),
       identity: FIXTURE_IDENTITY,
       terms: FIXTURE_TERMS,
@@ -866,7 +868,7 @@ describe("the page", () => {
   });
 
   test("SVG-significant characters in a description are escaped in the preview", () => {
-    const { svg } = renderInvoiceSvg({
+    const { svg } = renderInvoiceSvg({ layout: 1,
       data: documentData({
         lines: [
           {
@@ -910,7 +912,7 @@ describe("overflow is always reported, never silent", () => {
       even at the smallest size is reported rather than printed illegibly
       across the rule.
     */
-    const { warnings } = renderInvoiceSvg({
+    const { warnings } = renderInvoiceSvg({ layout: 1,
       data: documentData(),
       identity: {
         ...FIXTURE_IDENTITY,
@@ -924,7 +926,7 @@ describe("overflow is always reported, never silent", () => {
   });
 
   test("an ordinary long telephone and email do not trip it", () => {
-    const { warnings } = renderInvoiceSvg({
+    const { warnings } = renderInvoiceSvg({ layout: 1,
       data: documentData(),
       identity: {
         ...FIXTURE_IDENTITY,
@@ -947,7 +949,7 @@ describe("overflow is always reported, never silent", () => {
       paymentTerms:
         "Payment is due within fourteen days of the invoice date. Late payment may attract statutory interest under the Late Payment of Commercial Debts (Interest) Act 1998.",
     };
-    const { svg, warnings } = renderInvoiceSvg({
+    const { svg, warnings } = renderInvoiceSvg({ layout: 1,
       data: documentData(),
       identity: FIXTURE_IDENTITY,
       terms,
@@ -962,7 +964,7 @@ describe("overflow is always reported, never silent", () => {
   });
 
   test("payment terms too long for two lines say what is not printed", () => {
-    const { warnings } = renderInvoiceSvg({
+    const { warnings } = renderInvoiceSvg({ layout: 1,
       data: documentData(),
       identity: FIXTURE_IDENTITY,
       terms: { ...FIXTURE_TERMS, paymentTerms: long(40, "terms") },
@@ -974,7 +976,7 @@ describe("overflow is always reported, never silent", () => {
   });
 
   test("a truncated billing address names the lines that vanished", () => {
-    const { warnings } = renderInvoiceSvg({
+    const { warnings } = renderInvoiceSvg({ layout: 1,
       data: documentData({
         billingAddressLines: ["One", "Two", "Three", "Four", "Five", "WV9 9ZZ"],
       }),
@@ -990,7 +992,7 @@ describe("overflow is always reported, never silent", () => {
   });
 
   test("truncated payment details name what is missing", () => {
-    const { warnings } = renderInvoiceSvg({
+    const { warnings } = renderInvoiceSvg({ layout: 1,
       data: documentData(),
       identity: FIXTURE_IDENTITY,
       terms: {
@@ -1006,7 +1008,7 @@ describe("overflow is always reported, never silent", () => {
   });
 
   test("a masthead line nothing can shrink to fit is reported", () => {
-    const { warnings } = renderInvoiceSvg({
+    const { warnings } = renderInvoiceSvg({ layout: 1,
       data: documentData(),
       identity: { ...FIXTURE_IDENTITY, displayName: long(12, "Enormous") },
       terms: FIXTURE_TERMS,
@@ -1016,7 +1018,7 @@ describe("overflow is always reported, never silent", () => {
   });
 
   test("more services lines than the layout has room for are reported", () => {
-    const { warnings } = renderInvoiceSvg({
+    const { warnings } = renderInvoiceSvg({ layout: 1,
       data: documentData(),
       identity: { ...FIXTURE_IDENTITY, serviceLines: ["One", "Two", "Three"] },
       terms: FIXTURE_TERMS,
@@ -1031,7 +1033,7 @@ describe("overflow is always reported, never silent", () => {
       total below them that includes the ones that are not there. Stated in
       its own right rather than left to be inferred.
     */
-    const { warnings } = renderInvoiceSvg({
+    const { warnings } = renderInvoiceSvg({ layout: 1,
       data: documentData({
         lines: Array.from({ length: 8 }, (_, i) => ({
           description: `Line ${i}: ${long(10, "description")}`,
@@ -1055,7 +1057,7 @@ describe("overflow is always reported, never silent", () => {
     // 300pt was inherited from a generator whose names were short, and it
     // shrank ordinary agency names for no reason. Nothing sits to the right
     // of this line.
-    const { warnings } = renderInvoiceSvg({
+    const { warnings } = renderInvoiceSvg({ layout: 1,
       data: documentData({
         payerName: "Bartlett Residential Lettings (Wolverhampton) Limited",
       }),
@@ -1067,7 +1069,7 @@ describe("overflow is always reported, never silent", () => {
   });
 
   test("the extreme invoice is fully reported and still renders a valid PDF", () => {
-    const { bytes, warnings } = renderInvoicePdf({
+    const { bytes, warnings } = renderInvoicePdf({ layout: 1,
       data: documentData({
         payerName: long(9, "Extremely"),
         billingAddressLines: ["One", "Two", "Three", "Four", "WV9 9ZZ"],

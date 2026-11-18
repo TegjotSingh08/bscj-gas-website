@@ -28,6 +28,17 @@ import { FONTS, WINANSI, type FontFace } from "./fonts.generated";
 
 export type { FontFace };
 
+/**
+ * A face the layout may ask for. `display` is the heading face of the branded layout: it is drawn in Carlito Bold,
+ * the same embedded font file as `bold`, so one file is embedded however many headings use it. (The approved
+ * standalone builder uses DIN Alternate Bold here; that face is Apple's and is not redistributed in this repository.)
+ */
+export type PaintFace = FontFace | "display";
+
+export function resolveFace(face: PaintFace): FontFace {
+  return face === "display" ? "bold" : face;
+}
+
 // ---------------------------------------------------------------------------
 // Text metrics
 // ---------------------------------------------------------------------------
@@ -40,16 +51,16 @@ export type { FontFace };
  * character that measured as one thing and printed as another is how text
  * silently overflows a column.
  */
-function charWidth(face: FontFace, ch: string): number {
+function charWidth(face: PaintFace, ch: string): number {
   const cp = ch.codePointAt(0);
   if (cp === undefined) return 0;
   const b = cp < 128 ? cp : (WINANSI[String(cp)] ?? 63);
   if (b < 32 || b > 255) return 0;
-  return FONTS[face].w[b - 32] ?? 0;
+  return FONTS[resolveFace(face)].w[b - 32] ?? 0;
 }
 
 /** The width of a string at a given size, in points. */
-export function textWidth(face: FontFace, str: string, size: number): number {
+export function textWidth(face: PaintFace, str: string, size: number): number {
   let total = 0;
   for (const ch of str) total += charWidth(face, ch);
   return (total * size) / 1000;
@@ -63,7 +74,7 @@ export function textWidth(face: FontFace, str: string, size: number): number {
  * would otherwise print across the table border.
  */
 export function wrapText(
-  face: FontFace,
+  face: PaintFace,
   str: string,
   size: number,
   maxW: number,
@@ -111,7 +122,7 @@ export function wrapText(
  * last, since it reads as a rendering glitch rather than a missing fact.
  */
 function fitSize(
-  face: FontFace,
+  face: PaintFace,
   str: string,
   size: number,
   maxW: number,
@@ -131,7 +142,7 @@ function fitSize(
  * with one field printed over another.
  */
 export function fitOrOverflow(
-  face: FontFace,
+  face: PaintFace,
   str: string,
   size: number,
   maxW: number,
@@ -162,9 +173,19 @@ export abstract class Painter {
     this.h = height;
   }
 
+  /** The current ink, as `#rrggbb`. Black until set, which is what the original layout draws in. */
+  protected ink = "#000000";
+
+  color(hex: string): void {
+    this.ink = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toLowerCase() : "#000000";
+  }
+
+  /** Starts another page. Pages are the same size as the first. */
+  abstract newPage(): void;
+
   abstract rect(x: number, y: number, w: number, h: number): void;
   abstract text(
-    face: FontFace,
+    face: PaintFace,
     size: number,
     x: number,
     y: number,
@@ -172,7 +193,7 @@ export abstract class Painter {
   ): void;
 
   textCentre(
-    face: FontFace,
+    face: PaintFace,
     size: number,
     cx: number,
     y: number,
@@ -183,7 +204,7 @@ export abstract class Painter {
   }
 
   textRight(
-    face: FontFace,
+    face: PaintFace,
     size: number,
     rx: number,
     y: number,
@@ -195,7 +216,7 @@ export abstract class Painter {
 
   /** Centred text with a rule beneath it, as the original template draws it. */
   textCentreUnderlined(
-    face: FontFace,
+    face: PaintFace,
     size: number,
     cx: number,
     y: number,
@@ -241,25 +262,43 @@ function pdfLiteral(str: string): string {
 
 type PdfObject = { dict: string; stream?: Uint8Array };
 
+/** `#rrggbb` as a PDF fill operator. */
+function fillOp(hex: string): string {
+  if (hex === "#000000") return "0 g";
+  const n = (i: number) => f(parseInt(hex.slice(i, i + 2), 16) / 255);
+  return `${n(1)} ${n(3)} ${n(5)} rg`;
+}
+
 export class PdfPainter extends Painter {
-  private readonly ops: string[] = [];
+  /** One list of drawing operations per page. */
+  private readonly pageOps: string[][] = [[]];
   private readonly used = new Set<FontFace>();
 
+  private get ops(): string[] {
+    return this.pageOps[this.pageOps.length - 1]!;
+  }
+
+  newPage(): void {
+    this.pageOps.push([]);
+    this.ink = "#000000";
+  }
+
   rect(x: number, y: number, w: number, h: number): void {
-    this.ops.push(`0 g ${f(x)} ${f(y)} ${f(w)} ${f(h)} re f`);
+    this.ops.push(`${fillOp(this.ink)} ${f(x)} ${f(y)} ${f(w)} ${f(h)} re f`);
   }
 
   text(
-    face: FontFace,
+    face: PaintFace,
     size: number,
     x: number,
     y: number,
     str: string,
   ): void {
     if (!str) return;
-    this.used.add(face);
+    const key = resolveFace(face);
+    this.used.add(key);
     this.ops.push(
-      `BT /${face} ${f(size)} Tf 0 g 1 0 0 1 ${f(x)} ${f(y)} Tm ${pdfLiteral(str)} Tj ET`,
+      `BT /${key} ${f(size)} Tf ${fillOp(this.ink)} 1 0 0 1 ${f(x)} ${f(y)} Tm ${pdfLiteral(str)} Tj ET`,
     );
   }
 
@@ -283,8 +322,6 @@ export class PdfPainter extends Painter {
 
     const catalog = obj(null);
     const pages = obj(null);
-    const page = obj(null);
-    const content = obj(null);
 
     // Only the faces actually drawn are embedded. A blank template that never
     // uses the italic face does not carry 41 KB of it.
@@ -312,19 +349,24 @@ export class PdfPainter extends Painter {
       });
     }
 
-    const cs = this.ops.join("\n");
     const fontRes = faces.map((k) => `/${k} ${fontRefs[k]} 0 R`).join(" ");
 
+    const pageRefs: number[] = [];
+    for (const ops of this.pageOps) {
+      const cs = ops.join("\n");
+      const content = obj({ stream: latin1ToBytes(cs), dict: `/Length ${cs.length}` });
+      pageRefs.push(
+        obj({
+          dict:
+            `/Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${f(this.w)} ${f(this.h)}] ` +
+            `/Resources << /Font << ${fontRes} >> /ProcSet [/PDF /Text] >> /Contents ${content} 0 R`,
+        }),
+      );
+    }
+
     objects[catalog - 1] = { dict: `/Type /Catalog /Pages ${pages} 0 R` };
-    objects[pages - 1] = { dict: `/Type /Pages /Kids [${page} 0 R] /Count 1` };
-    objects[page - 1] = {
-      dict:
-        `/Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${f(this.w)} ${f(this.h)}] ` +
-        `/Resources << /Font << ${fontRes} >> /ProcSet [/PDF /Text] >> /Contents ${content} 0 R`,
-    };
-    objects[content - 1] = {
-      stream: latin1ToBytes(cs),
-      dict: `/Length ${cs.length}`,
+    objects[pages - 1] = {
+      dict: `/Type /Pages /Kids [${pageRefs.map((r) => `${r} 0 R`).join(" ")}] /Count ${pageRefs.length}`,
     };
 
     push("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n");
@@ -387,40 +429,63 @@ function escapeXml(s: string): string {
  * substitution shifts glyph shapes and nothing else.
  */
 export class SvgPainter extends Painter {
-  private readonly parts: string[] = [];
+  /** One list of SVG elements per page. */
+  private readonly pageParts: string[][] = [[]];
+
+  private get parts(): string[] {
+    return this.pageParts[this.pageParts.length - 1]!;
+  }
+
+  newPage(): void {
+    this.pageParts.push([]);
+    this.ink = "#000000";
+  }
 
   rect(x: number, y: number, w: number, h: number): void {
     // Flipped into SVG space, where y runs downwards.
     this.parts.push(
       `<rect x="${f(x)}" y="${f(this.h - y - h)}" width="${f(Math.max(w, 0.35))}" height="${f(
         Math.max(h, 0.35),
-      )}" fill="#000"/>`,
+      )}" fill="${this.ink}"/>`,
     );
   }
 
   text(
-    face: FontFace,
+    face: PaintFace,
     size: number,
     x: number,
     y: number,
     str: string,
   ): void {
     if (!str) return;
-    const { style, weight } = FACE_CSS[face];
+    const { style, weight } = FACE_CSS[resolveFace(face)];
+    /*
+      `textLength` pins each string to the width the layout measured with the embedded font, whatever face the browser
+      substitutes. Without it a wider fallback face (Helvetica where Calibri is absent) overruns a long business name
+      that the PDF fits perfectly, and the preview clips it.
+    */
+    const width = textWidth(face, str, size);
     this.parts.push(
       `<text x="${f(x)}" y="${f(this.h - y)}" font-family="Calibri, Carlito, Helvetica, sans-serif" ` +
-        `font-size="${f(size)}" font-style="${style}" font-weight="${weight}" fill="#000" ` +
+        `font-size="${f(size)}" font-style="${style}" font-weight="${weight}" fill="${this.ink}" ` +
+        `textLength="${f(width)}" lengthAdjust="spacingAndGlyphs" ` +
         `xml:space="preserve">${escapeXml(str)}</text>`,
     );
   }
 
+  /** Every page, one SVG each, stacked by the caller's markup. */
   build(): string {
-    return (
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(this.w)} ${f(this.h)}" ` +
-      `width="100%" role="img" aria-label="Invoice preview">` +
-      `<rect x="0" y="0" width="${f(this.w)}" height="${f(this.h)}" fill="#fff"/>` +
-      this.parts.join("") +
-      `</svg>`
-    );
+    const label = this.pageParts.length > 1 ? "Invoice preview, page" : "Invoice preview";
+    return this.pageParts
+      .map(
+        (parts, i) =>
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(this.w)} ${f(this.h)}" ` +
+          `width="100%" role="img" aria-label="${this.pageParts.length > 1 ? `${label} ${i + 1} of ${this.pageParts.length}` : label}"` +
+          `${i > 0 ? ' style="margin-top:12px"' : ""}>` +
+          `<rect x="0" y="0" width="${f(this.w)}" height="${f(this.h)}" fill="#fff"/>` +
+          parts.join("") +
+          `</svg>`,
+      )
+      .join("");
   }
 }

@@ -1,0 +1,165 @@
+process.env.AUTH_SECRET = "an-integration-test-secret-of-sufficient-length";
+process.env.BSCJ_DOCUMENT_STORE = "local";
+const DOC_DIR = process.env.BSCJ_DOCUMENT_DIR ?? "/tmp";
+process.env.BSCJ_DOCUMENT_DIR = DOC_DIR;
+
+import { test, describe, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+
+import { connect, reset, start, stop, type Connection } from "../support/disposable-postgres";
+import { seed, type Fixture } from "../support/fixtures";
+
+const { setDbForTesting } = await import("../../src/lib/db/client");
+const invoicesLib = await import("../../src/lib/invoices/invoices");
+const { getDocument } = await import("../../src/lib/storage/documents");
+
+let conn: Connection;
+let fx: Fixture;
+before(async () => {
+  await start();
+  conn = await connect();
+  setDbForTesting(conn.db as never);
+});
+after(async () => {
+  setDbForTesting(null);
+  await stop();
+});
+beforeEach(async () => {
+  await reset(conn);
+  fx = await seed(conn);
+  process.env.BSCJ_DOCUMENT_DIR = DOC_DIR;
+});
+
+const admin = () =>
+  ({ user: { id: fx.adminUserId, email: "admin@fixture.example.invalid", role: "admin" }, scope: { kind: "all" } }) as never;
+
+async function configure(name: string, extra: Record<string, unknown> = {}) {
+  const rows: [string, unknown][] = [
+    [
+      "business.identity",
+      {
+        displayName: name,
+        legalName: name,
+        companyNumber: "00000000",
+        addressLines: ["1 Fixture Way", "Wolverhampton"],
+        postcode: "WV1 1AA",
+        phone: "00000 000000",
+        email: "fixture@fixture.example.invalid",
+        footerText: "Fictional. Not a real invoice.",
+        ...extra,
+      },
+    ],
+    ["invoice.terms", { paymentTerms: "Fictional terms", paymentDueDays: 14, paymentInstructions: "Fictional instructions. Pay nobody." }],
+  ];
+  for (const [key, value] of rows) {
+    await conn.client.query(
+      `insert into business_setting (key, value) values ($1, $2::jsonb) on conflict (key) do update set value = excluded.value`,
+      [key, JSON.stringify(value)],
+    );
+  }
+}
+
+async function issueOne() {
+  await conn.client.query(
+    `update customer set billing_address_lines = '["1 Landlord Way","Wolverhampton"]'::jsonb, billing_postcode = 'WV1 1AA' where id = $1`,
+    [fx.landlordId],
+  );
+  const draft = await invoicesLib.createInvoiceDraft({ session: admin(), jobId: fx.jobId });
+  assert.ok(draft.ok && draft.invoiceId);
+  const issued = await invoicesLib.issueInvoice({ session: admin(), invoiceId: draft.invoiceId });
+  assert.ok(issued.ok, JSON.stringify(issued));
+  return draft.invoiceId;
+}
+
+const storedPdf = async (invoiceId: string) => {
+  const { rows } = await conn.client.query<{ blob_key: string }>(
+    `select d.blob_key from invoice i join document d on d.id = i.document_id where i.id = $1`,
+    [invoiceId],
+  );
+  const got = await getDocument(rows[0].blob_key);
+  assert.ok(got.ok);
+  return Buffer.from((got as { ok: true; bytes: Uint8Array }).bytes);
+};
+const previewText = async (invoiceId: string) => {
+  const preview = await invoicesLib.previewInvoice({ session: admin(), invoiceId });
+  assert.ok(preview);
+  return { preview, text: preview.svg.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ") };
+};
+
+describe("the issuer is frozen onto an invoice at issue", () => {
+  test("a new invoice is issued in the branded layout, with the issuer recorded; later settings edits change neither the preview nor the stored PDF", async () => {
+    await configure("FROZEN ISSUER LTD");
+    const id = await issueOne();
+
+    const [row] = (await conn.client.query<{ identity_snapshot: { layout: number; identity: { displayName: string; legalName: string } } }>(
+      `select identity_snapshot from invoice where id = $1`,
+      [id],
+    )).rows;
+    assert.equal(row.identity_snapshot.layout, 2);
+    assert.equal(row.identity_snapshot.identity.legalName, "FROZEN ISSUER LTD");
+
+    const pdfBefore = await storedPdf(id);
+    const hash = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+
+    // The business changes its details afterwards.
+    await configure("CHANGED ISSUER LTD", { companyNumber: "99999999", phone: "11111 111111" });
+
+    const { preview, text } = await previewText(id);
+    assert.equal(preview.legacyIssuer, false);
+    assert.match(text, /FROZEN ISSUER LTD/);
+    assert.match(text, /Company number 00000000/);
+    assert.doesNotMatch(text, /CHANGED ISSUER|99999999|11111 111111/);
+    assert.match(text, /BILL TO/);
+    assert.equal(hash(await storedPdf(id)), hash(pdfBefore), "the stored PDF is the same bytes");
+    assert.match(pdfBefore.toString("latin1"), /FontFile2/);
+  });
+
+  test("a voided invoice is still drawn from what was frozen, not from today's settings", async () => {
+    await configure("FROZEN ISSUER LTD");
+    const id = await issueOne();
+    const voided = await invoicesLib.voidInvoice({ session: admin(), invoiceId: id, reason: "Raised in error (test)" });
+    assert.ok(voided.ok, JSON.stringify(voided));
+    await configure("CHANGED ISSUER LTD");
+    const { text } = await previewText(id);
+    assert.match(text, /FROZEN ISSUER LTD/);
+    assert.doesNotMatch(text, /CHANGED ISSUER/);
+    assert.match(text, /VOID/);
+  });
+
+  test("an invoice issued before the issuer was recorded keeps the original layout and gets NO issuer details invented from today's settings", async () => {
+    await configure("TODAYS COMPANY LTD");
+    const id = await issueOne();
+    // Make it look like one issued before snapshots existed.
+    await conn.client.query(`update invoice set identity_snapshot = null where id = $1`, [id]);
+    const { preview, text } = await previewText(id);
+    assert.equal(preview.legacyIssuer, true);
+    assert.doesNotMatch(text, /TODAYS COMPANY/);
+    assert.doesNotMatch(text, /BILL TO/, "the original layout, not the branded one");
+    assert.match(text, /Invoice no:/);
+  });
+
+  test("an invoice snapshot written before layouts were versioned reads as the original layout", async () => {
+    await configure("FROZEN ISSUER LTD");
+    const id = await issueOne();
+    await conn.client.query(`update invoice set identity_snapshot = identity_snapshot - 'layout' where id = $1`, [id]);
+    const { text } = await previewText(id);
+    assert.match(text, /Invoice no:/);
+    assert.doesNotMatch(text, /BILL TO/);
+    assert.match(text, /FROZEN ISSUER LTD/, "its own frozen issuer is still honoured");
+  });
+
+  test("a draft is previewed in the branded layout from today's settings", async () => {
+    await configure("TODAYS COMPANY LTD");
+    await conn.client.query(
+      `update customer set billing_address_lines = '["1 Landlord Way","Wolverhampton"]'::jsonb, billing_postcode = 'WV1 1AA' where id = $1`,
+      [fx.landlordId],
+    );
+    const draft = await invoicesLib.createInvoiceDraft({ session: admin(), jobId: fx.jobId });
+    assert.ok(draft.ok && draft.invoiceId);
+    const { text } = await previewText(draft.invoiceId);
+    assert.match(text, /TODAYS COMPANY LTD/);
+    assert.match(text, /BILL TO/);
+    assert.match(text, /DRAFT/);
+  });
+});

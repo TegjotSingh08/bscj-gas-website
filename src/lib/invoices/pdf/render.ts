@@ -11,19 +11,20 @@
 
 import { PAGE, paintInvoice, type InvoiceRenderInput } from "./layout";
 import { PdfPainter, SvgPainter } from "./painter";
+import { paintInvoiceBranded } from "./layout-branded";
 
 export type RenderedPdf = { bytes: Uint8Array; warnings: string[] };
 export type RenderedSvg = { svg: string; warnings: string[] };
 
 export function renderInvoicePdf(input: InvoiceRenderInput): RenderedPdf {
   const painter = new PdfPainter(PAGE.w, PAGE.h);
-  const warnings = paintInvoice(input, painter);
+  const warnings = (input.layout === 1 ? paintInvoice : paintInvoiceBranded)(input, painter);
   return { bytes: painter.build(), warnings };
 }
 
 export function renderInvoiceSvg(input: InvoiceRenderInput): RenderedSvg {
   const painter = new SvgPainter(PAGE.w, PAGE.h);
-  const warnings = paintInvoice(input, painter);
+  const warnings = (input.layout === 1 ? paintInvoice : paintInvoiceBranded)(input, painter);
   return { svg: painter.build(), warnings };
 }
 

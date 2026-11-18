@@ -81,6 +81,11 @@ export type InvoiceDocumentData = {
 };
 
 export type InvoiceRenderInput = {
+  /**
+   * Which page design. 2 is the branded layout and is what every new invoice is issued with; 1 is the original
+   * plain layout, kept so an invoice issued under it is still previewed as it was drawn. Absent means 2.
+   */
+  layout?: 1 | 2;
   data: InvoiceDocumentData;
   identity: BusinessIdentity;
   terms: InvoiceTerms;

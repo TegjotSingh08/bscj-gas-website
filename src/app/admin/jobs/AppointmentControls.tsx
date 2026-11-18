@@ -127,8 +127,9 @@ export function AppointmentControls({
         Arrange or change the appointment
       </h2>
       <p className="mt-1 text-sm text-navy-700">
-        For a tenant who cannot or will not book themselves. The same available
-        times, 30-minute hold and daily limit apply as for a tenant.
+        For a tenant who cannot or will not book themselves, or a job whose access
+        was arranged without a tenant. The same available times, 30-minute hold
+        and daily limit apply as for a tenant.
       </p>
 
       {booked && (
@@ -136,9 +137,9 @@ export function AppointmentControls({
           role="status"
           className="mt-3 rounded-xl border-2 border-trust-500 bg-trust-50 px-4 py-3 text-sm font-semibold text-navy-900"
         >
-          Appointment confirmed and written to the calendar. If the tenant has no
-          email address, tell them the time yourself. No engineer is allocated
-          yet.
+          Appointment confirmed and written to the calendar. Where there is no
+          tenant, or the tenant has no email address, nothing is sent: tell
+          whoever needs to know the time yourself. No engineer is allocated yet.
         </p>
       )}
 

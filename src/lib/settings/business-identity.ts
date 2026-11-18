@@ -294,6 +294,11 @@ export function invoiceTotals(
  * `invoice.identity_snapshot`.
  */
 export type IdentitySnapshot = {
+  /**
+   * The page design the invoice was issued with (2 = branded). Absent on an invoice issued before layouts were
+   * versioned, which is read as the original layout (1) and never redrawn in the new one.
+   */
+  layout?: 1 | 2;
   identity: BusinessIdentity;
   vat: VatPosition;
   terms: InvoiceTerms;
@@ -305,6 +310,7 @@ export function buildIdentitySnapshot(
   vat: VatPosition,
   terms: InvoiceTerms,
   capturedAt: Date = new Date(),
+  layout: 1 | 2 = 2,
 ): IdentitySnapshot {
-  return { identity, vat, terms, capturedAt: capturedAt.toISOString() };
+  return { layout, identity, vat, terms, capturedAt: capturedAt.toISOString() };
 }

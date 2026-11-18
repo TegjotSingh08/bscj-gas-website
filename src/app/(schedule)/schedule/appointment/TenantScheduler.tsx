@@ -535,7 +535,7 @@ export function TenantScheduler({
       {reservation && !changingTime && (
         <div className="mt-6 rounded-2xl border-2 border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">
-            {office ? "Confirm this appointment for the tenant" : "Confirm your appointment"}
+            {office ? "Confirm this appointment" : "Confirm your appointment"}
           </h2>
           <p className="mt-2 text-sm text-navy-700">
             {longDate(reservation.dateIso)} at {reservation.label}. The engineer
