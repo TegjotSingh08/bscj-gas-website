@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { requireAdmin } from "@/lib/auth/session";
+import { AdminNav } from "@/app/admin/AdminNav";
 import { listOrganisationsForAdmin } from "@/lib/organisations/admin";
 import { NewOrganisationForm } from "./NewOrganisationForm";
 
@@ -19,10 +20,12 @@ export const dynamic = "force-dynamic";
  * page is the only way an agency comes into existence.
  */
 export default async function AdminOrganisationsPage() {
-  await requireAdmin();
+  const { user } = await requireAdmin();
   const organisations = await listOrganisationsForAdmin();
 
   return (
+    <>
+      <AdminNav userName={user.name} current="organisations" />
     <main className="mx-auto max-w-5xl px-4 py-10">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-2xl font-extrabold text-navy-900">Agencies</h1>
@@ -96,5 +99,6 @@ export default async function AdminOrganisationsPage() {
         <NewOrganisationForm />
       </section>
     </main>
+    </>
   );
 }

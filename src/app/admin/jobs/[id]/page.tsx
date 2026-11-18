@@ -119,6 +119,7 @@ export default async function AdminJobPage({
     priceSnapshot,
     engineerName,
     organisationName,
+    billedToName,
     risk,
     attention,
   } = found;
@@ -716,6 +717,9 @@ export default async function AdminJobPage({
               }
             />
             <Row label="Agency" value={organisationName ?? "None — private work"} />
+            {job.billingCustomerId && job.billingCustomerId !== job.customerId && (
+              <Row label="Invoice goes to" value={billedToName ?? "—"} />
+            )}
           </dl>
         </section>
 

@@ -220,7 +220,7 @@ export default async function AdminInvoicePage({
               <h2 className="text-sm font-extrabold text-navy-900">Record</h2>
               <dl className="mt-2">
                 <Row label="Payer" value={invoice.payerCompany ?? invoice.payerName} />
-                <Row label="Payer email" value={invoice.payerEmail} />
+                <Row label={invoice.issuedAt ? "Payer email today" : "Payer email"} value={invoice.payerEmail} />
                 <Row
                   label="Billing address"
                   value={

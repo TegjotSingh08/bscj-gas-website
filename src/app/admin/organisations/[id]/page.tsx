@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { requireAdmin } from "@/lib/auth/session";
+import { AdminNav } from "@/app/admin/AdminNav";
 import { getOrganisationForAdmin } from "@/lib/organisations/admin";
 import {
   clearImportProfileAction,
@@ -50,7 +51,7 @@ export default async function AdminOrganisationPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireAdmin();
+  const { user } = await requireAdmin();
   const { id } = await params;
 
   const found = await getOrganisationForAdmin(id);
@@ -60,6 +61,8 @@ export default async function AdminOrganisationPage({
   const { profile, configured } = await readProfile(organisation.id);
 
   return (
+    <>
+      <AdminNav userName={user.name} current="organisations" />
     <main className="mx-auto max-w-3xl px-4 py-10">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
@@ -118,7 +121,7 @@ export default async function AdminOrganisationPage({
           <p className="mt-1 text-sm text-navy-700">
             Currently: <strong>{organisation.invoicePayer === "agency" ? "this agency" : "the landlord on each property"}</strong>.
             This decides the payer of <strong>new</strong> jobs only. Existing jobs and issued invoices keep the payer they have, and no other agency changes.
-            The agency&apos;s own legal entity, billing address and VAT status must be right before an invoice is issued to it.
+            An invoice to this agency cannot be issued until a billing address is typed on the invoice itself, and what is issued is frozen on it.
           </p>
           <form action={setInvoicePayerAction} className="mt-3 flex flex-wrap items-center gap-3">
             <input type="hidden" name="organisationId" value={organisation.id} />
@@ -283,5 +286,6 @@ export default async function AdminOrganisationPage({
         />
       </section>
     </main>
+    </>
   );
 }

@@ -255,6 +255,30 @@ export function issuedPropertyLine(status: string, billingSnapshot: unknown): st
   return typeof line === "string" && line.trim() !== "" ? line : null;
 }
 
+/**
+ * The payer name and billing address frozen onto an issued invoice. The PDF has
+ * always been drawn from these; the screens now read the same, so editing the
+ * customer record afterwards cannot make an issued invoice look like a different
+ * document from the one that was sent. Absent on drafts and on invoices issued
+ * before the snapshot existed, which keep reading the live record as they always did.
+ */
+export function frozenPayer(
+  status: string,
+  billingSnapshot: unknown,
+): { name: string; addressLines: string[] } | null {
+  if (status === "draft") return null;
+  if (typeof billingSnapshot !== "object" || billingSnapshot === null) return null;
+  const { payerName, addressLines } = billingSnapshot as { payerName?: unknown; addressLines?: unknown };
+  if (typeof payerName !== "string" || payerName.trim() === "") return null;
+  const lines = Array.isArray(addressLines)
+    ? addressLines.filter((l): l is string => typeof l === "string" && l.trim() !== "")
+    : [];
+  return { name: payerName, addressLines: lines };
+}
+
+/** SQL twin of `frozenPayer(...).name`, for the lists: the frozen name once issued, else the live one. */
+const payerNameShown = sql<string | null>`coalesce(case when ${invoices.status} <> 'draft' then ${invoices.billingSnapshot}->>'payerName' end, ${customers.name})`;
+
 function addressOfProperty(row: {
   houseOrName: string | null;
   street: string | null;
@@ -349,6 +373,8 @@ export async function loadInvoice(
   }
   if (scope.kind === "assigned") return null;
 
+  const frozen = frozenPayer(status, row.billingSnapshot);
+
   const lines = await db
     .select({
       id: invoiceLines.id,
@@ -374,10 +400,13 @@ export async function loadInvoice(
     propertyLine: issuedPropertyLine(status, row.billingSnapshot) ?? addressOfProperty(row),
     propertyLineIsFrozen: issuedPropertyLine(status, row.billingSnapshot) !== null,
     payerId: row.payerId,
-    payerName: row.payerName ?? "",
-    payerCompany: row.payerCompany,
+    payerName: frozen?.name ?? row.payerName ?? "",
+    payerCompany: frozen ? null : row.payerCompany,
+    /* The live address is kept for where a reminder or receipt goes today; the screens label it as such. */
     payerEmail: row.payerEmail ?? "",
-    billingAddress: parseBillingAddress(row.billingLines, row.billingPostcode),
+    billingAddress: frozen
+      ? { lines: frozen.addressLines, postcode: null }
+      : parseBillingAddress(row.billingLines, row.billingPostcode),
     quotedTotalPence: row.quotedTotalPence,
     subtotalPence: row.subtotalPence,
     vatPence: row.vatPence,
@@ -446,7 +475,7 @@ export async function listInvoices(
       number: invoices.number,
       status: invoices.status,
       totalPence: invoices.totalPence,
-      payerName: customers.name,
+      payerName: payerNameShown,
       organisationName: agentOrganisations.name,
       jobReference: jobs.reference,
       issuedAt: invoices.issuedAt,
@@ -475,7 +504,7 @@ export async function listJobInvoices(jobId: string): Promise<InvoiceSummary[]> 
       number: invoices.number,
       status: invoices.status,
       totalPence: invoices.totalPence,
-      payerName: customers.name,
+      payerName: payerNameShown,
       organisationName: agentOrganisations.name,
       jobReference: jobs.reference,
       issuedAt: invoices.issuedAt,

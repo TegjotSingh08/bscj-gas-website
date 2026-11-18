@@ -1,0 +1,134 @@
+[
+  {
+    "file": "office-1-dashboard-desktop.png",
+    "title": "Office dashboard",
+    "caption": "desktop 1280px",
+    "phone": false
+  },
+  {
+    "file": "office-1-dashboard-phone.png",
+    "title": "Office dashboard",
+    "caption": "phone 390px",
+    "phone": true
+  },
+  {
+    "file": "office-2-jobs-desktop.png",
+    "title": "Office jobs",
+    "caption": "desktop 1280px",
+    "phone": false
+  },
+  {
+    "file": "office-2-jobs-phone.png",
+    "title": "Office jobs",
+    "caption": "phone 390px",
+    "phone": true
+  },
+  {
+    "file": "office-3-job-desktop.png",
+    "title": "Office job page",
+    "caption": "desktop 1280px",
+    "phone": false
+  },
+  {
+    "file": "office-3-job-phone.png",
+    "title": "Office job page",
+    "caption": "phone 390px",
+    "phone": true
+  },
+  {
+    "file": "office-4-invoices-desktop.png",
+    "title": "Office invoices",
+    "caption": "desktop 1280px",
+    "phone": false
+  },
+  {
+    "file": "office-4-invoices-phone.png",
+    "title": "Office invoices",
+    "caption": "phone 390px",
+    "phone": true
+  },
+  {
+    "file": "office-5-invoice-desktop.png",
+    "title": "Office invoice (issued, agency-paid)",
+    "caption": "desktop 1280px",
+    "phone": false
+  },
+  {
+    "file": "office-5-invoice-phone.png",
+    "title": "Office invoice (issued, agency-paid)",
+    "caption": "phone 390px",
+    "phone": true
+  },
+  {
+    "file": "office-6-agency-desktop.png",
+    "title": "Office agency page (who is invoiced)",
+    "caption": "desktop 1280px",
+    "phone": false
+  },
+  {
+    "file": "office-6-agency-phone.png",
+    "title": "Office agency page (who is invoiced)",
+    "caption": "phone 390px",
+    "phone": true
+  },
+  {
+    "file": "engineer-1-today-desktop.png",
+    "title": "Engineer: today",
+    "caption": "desktop 1280px",
+    "phone": false
+  },
+  {
+    "file": "engineer-1-today-phone.png",
+    "title": "Engineer: today",
+    "caption": "phone 390px",
+    "phone": true
+  },
+  {
+    "file": "engineer-2-job-desktop.png",
+    "title": "Engineer: job",
+    "caption": "desktop 1280px",
+    "phone": false
+  },
+  {
+    "file": "engineer-2-job-phone.png",
+    "title": "Engineer: job",
+    "caption": "phone 390px",
+    "phone": true
+  },
+  {
+    "file": "engineer-3-certificate-desktop.png",
+    "title": "Engineer: phone certificate",
+    "caption": "desktop 1280px",
+    "phone": false
+  },
+  {
+    "file": "engineer-3-certificate-phone.png",
+    "title": "Engineer: phone certificate",
+    "caption": "phone 390px",
+    "phone": true
+  },
+  {
+    "file": "tenant-1-lookup-desktop.png",
+    "title": "Tenant: find the appointment",
+    "caption": "desktop 1280px",
+    "phone": false
+  },
+  {
+    "file": "tenant-1-lookup-phone.png",
+    "title": "Tenant: find the appointment",
+    "caption": "phone 390px",
+    "phone": true
+  },
+  {
+    "file": "tenant-2-after-lookup-desktop.png",
+    "title": "Tenant: after lookup (demo has no calendar)",
+    "caption": "desktop 1280px",
+    "phone": false
+  },
+  {
+    "file": "tenant-2-after-lookup-phone.png",
+    "title": "Tenant: after lookup (demo has no calendar)",
+    "caption": "phone 390px",
+    "phone": true
+  }
+]

@@ -548,6 +548,11 @@ export async function getJob(scope: AccessScope, id: string) {
         SELECT "name" FROM "agent_organisation"
         WHERE "agent_organisation"."id" = ${jobs.agentOrganisationId}
       )`,
+      /* Who an invoice for this job is addressed to: the job's own billing customer, fixed at booking. */
+      billedToName: sql<string | null>`(
+        SELECT COALESCE("customer"."company", "customer"."name") FROM "customer"
+        WHERE "customer"."id" = ${jobs.billingCustomerId}
+      )`,
       messageFailed: sql<boolean>`EXISTS (
         SELECT 1 FROM "outbound_email"
         WHERE "outbound_email"."job_id" = ${jobs.id}

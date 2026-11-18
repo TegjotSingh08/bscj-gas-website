@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { requireAdmin } from "@/lib/auth/session";
+import { AdminNav } from "@/app/admin/AdminNav";
 import { readReconcileQueue } from "@/lib/ops/reconcile";
 import {
   LEASE_SECONDS,
@@ -48,7 +49,7 @@ export default async function ReconcilePage({
   */
   searchParams: Promise<{ afterIssuedAt?: string; afterCertificate?: string }>;
 }) {
-  await requireAdmin();
+  const { user } = await requireAdmin();
   const params = await searchParams;
   const after: RenewalCursor | null =
     params.afterIssuedAt && params.afterCertificate
@@ -124,6 +125,8 @@ export default async function ReconcilePage({
   });
 
   return (
+    <>
+      <AdminNav userName={user.name} current="reconcile" />
     <main className="mx-auto max-w-4xl px-4 py-10">
       <p className="text-xs font-bold uppercase tracking-wider text-flame-700">
         BSCJ Admin
@@ -229,6 +232,7 @@ export default async function ReconcilePage({
         </Link>
       </p>
     </main>
+    </>
   );
 }
 

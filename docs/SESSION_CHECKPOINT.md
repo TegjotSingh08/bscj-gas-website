@@ -139,6 +139,8 @@ Office summary: already implemented and committed (`db57175`). Release preparati
 steps, fresh restore branch). Stage B minimum proposal and cost uncertainties: `STAGE_B_PLAN.md` (top). Open decisions, split by what they block:
 `B2B_COMPLETION.md`. Nothing was run against the pilot; no code changed in this step.
 
+**18 November (second pass).** Payer verification closed in the browser (disposable data): agency booking, office invoice, typed billing address, issue, stored PDF byte-identical after a payer-setting change and edits to the payer record and property, agency list/page read the frozen payer, landlord-default jobs and invoices unchanged. Found and fixed: issued-invoice screens read the live payer (now frozen; tests added); office job page now shows "Invoice goes to"; Agencies, agency page and Reconciliation lacked the office navigation. Pilot read-only `db:status`: 16 applied, `0016` and `0017` NOT APPLIED (exactly the range). Screenshots: `docs/demo/design-review-2026-11-18/`. Nothing pushed, migrated, created or sent.
+
 ## Owner directions recorded 26 October 2026 (end of session; supersede the "decisions" wording below)
 
 - **Access secret:** use a dedicated `ACCESS_SECRET_KEY`, configured privately (Vercel Production) before the first key-safe record. Never print it; do not rotate it casually (rotation makes stored key-safes unreadable).
