@@ -26,7 +26,7 @@ export default async function AdminOrganisationsPage() {
     <main className="mx-auto max-w-5xl px-4 py-10">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-2xl font-extrabold text-navy-900">Agencies</h1>
-        <Link href="/admin" className="text-sm font-bold text-flame-600 underline">
+        <Link href="/admin" className="text-sm font-bold text-flame-700 underline">
           Back to dashboard
         </Link>
       </div>
@@ -57,7 +57,7 @@ export default async function AdminOrganisationsPage() {
                   <td className="px-4 py-3">
                     <Link
                       href={`/admin/organisations/${organisation.id}`}
-                      className="font-bold text-flame-600 underline"
+                      className="font-bold text-flame-700 underline"
                     >
                       {organisation.name}
                     </Link>
@@ -74,7 +74,7 @@ export default async function AdminOrganisationsPage() {
                       className={
                         organisation.isActive
                           ? "font-bold text-navy-900"
-                          : "font-bold text-flame-600"
+                          : "font-bold text-flame-700"
                       }
                     >
                       {organisation.isActive ? "Active" : "Suspended"}

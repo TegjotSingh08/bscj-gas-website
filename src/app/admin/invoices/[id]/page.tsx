@@ -232,7 +232,7 @@ export default async function AdminInvoicePage({
                         )}
                       </>
                     ) : (
-                      <span className="font-bold text-flame-600">
+                      <span className="font-bold text-flame-700">
                         Not on file — it has to be entered, not taken from the
                         property.
                       </span>
@@ -260,7 +260,7 @@ export default async function AdminInvoicePage({
                   <Row
                     label="Adjustment"
                     value={
-                      <span className="font-bold text-flame-600">
+                      <span className="font-bold text-flame-700">
                         {comparison.differencePence > 0 ? "+" : ""}
                         {formatPence(comparison.differencePence)} against the
                         quote. The job&rsquo;s own price is unchanged.
@@ -335,7 +335,7 @@ export default async function AdminInvoicePage({
                         {p.refundedPence > 0 && <> · refunded {formatPence(p.refundedPence)}</>}
                         {p.disputeState && <> · dispute {p.disputeState}</>}
                         {!p.appliesToInvoice && (
-                          <span className="block font-bold text-flame-600">
+                          <span className="block font-bold text-flame-700">
                             Did not settle this invoice ({(p.duplicateReason ?? "see billing").replace(/_/g, " ")}). Nothing
                             was refunded automatically.
                           </span>

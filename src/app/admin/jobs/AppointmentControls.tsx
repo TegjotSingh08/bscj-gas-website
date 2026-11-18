@@ -49,7 +49,7 @@ function Result({ state }: { state: CancelState }) {
         </p>
       )}
       {state.error && (
-        <p role="alert" className="mt-3 text-sm font-semibold text-flame-600">
+        <p role="alert" className="mt-3 text-sm font-semibold text-flame-700">
           {state.error}
         </p>
       )}
@@ -247,7 +247,7 @@ export function AppointmentControls({
       <div className="mt-5 border-t-2 border-navy-100 pt-4">
         <button
           type="button"
-          className="text-sm font-bold text-flame-600 underline"
+          className="text-sm font-bold text-flame-700 underline"
           aria-expanded={panel === "cancel_job"}
           onClick={() => toggle("cancel_job")}
         >

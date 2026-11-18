@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { currentSession } from "@/lib/auth/session";
 import { isAgentRole } from "@/lib/auth/roles";
 import { business } from "@/lib/business";
+import { Wordmark } from "@/components/ui/Wordmark";
 import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = {
@@ -48,11 +49,9 @@ export default async function AdminLoginPage({
   const { next } = await searchParams;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-12">
-      <div className="rounded-2xl border-2 border-navy-200 bg-white p-6 shadow-sm sm:p-8">
-        <p className="text-lg font-extrabold text-navy-900">
-          BSCJ <span className="text-flame-600">Gas &amp; Heating</span>
-        </p>
+    <main className="flex min-h-screen items-center justify-center bg-navy-900 px-4 py-12">
+      <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-card sm:p-9">
+        <Wordmark tone="dark" />
         <h1 className="mt-4 text-2xl font-extrabold text-navy-900">
           Staff sign in
         </h1>
@@ -68,7 +67,7 @@ export default async function AdminLoginPage({
           >
             You are signed in as an agency user. This area is for {business.name}{" "}
             staff.{" "}
-            <Link href="/portal" className="font-bold text-flame-600 underline">
+            <Link href="/portal" className="font-bold text-flame-700 underline">
               Go to your portal
             </Link>
             .
@@ -80,7 +79,7 @@ export default async function AdminLoginPage({
         <p className="mt-4 text-sm">
           <Link
             href="/account/forgot"
-            className="font-bold text-flame-600 underline"
+            className="font-bold text-flame-700 underline"
           >
             Forgotten your password?
           </Link>

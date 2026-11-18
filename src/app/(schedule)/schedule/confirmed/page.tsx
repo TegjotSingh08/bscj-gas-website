@@ -31,7 +31,7 @@ export default async function ConfirmedPage() {
     */
     <main className="mx-auto max-w-md px-4 py-6">
       <div className="rounded-2xl border-2 border-navy-200 bg-white p-5">
-        <p className="text-xs font-extrabold uppercase tracking-wider text-flame-600">
+        <p className="text-xs font-extrabold uppercase tracking-wider text-flame-700">
           Confirmed
         </p>
         <h1 className="mt-1 text-xl font-extrabold leading-tight text-navy-900">

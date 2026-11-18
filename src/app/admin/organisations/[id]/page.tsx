@@ -8,6 +8,7 @@ import {
   clearImportProfileAction,
   resendInvitationAction,
   revokeInvitationAction,
+  setInvoicePayerAction,
   setOrganisationActiveAction,
   setUserActiveAction,
 } from "../actions";
@@ -69,7 +70,7 @@ export default async function AdminOrganisationPage({
             {organisation.isActive ? (
               <span className="text-navy-700">Active</span>
             ) : (
-              <span className="text-flame-600">
+              <span className="text-flame-700">
                 Suspended — nobody at this agency can sign in
               </span>
             )}
@@ -77,7 +78,7 @@ export default async function AdminOrganisationPage({
         </div>
         <Link
           href="/admin/organisations"
-          className="text-sm font-bold text-flame-600 underline"
+          className="text-sm font-bold text-flame-700 underline"
         >
           Back to agencies
         </Link>
@@ -112,7 +113,26 @@ export default async function AdminOrganisationPage({
           <Row label="Internal notes" value={organisation.notes} />
         </dl>
 
-        <form action={setOrganisationActiveAction} className="mt-4">
+        <div className="mt-6 border-t border-navy-100 pt-5">
+          <h3 className="text-sm font-extrabold text-navy-900">Who is invoiced</h3>
+          <p className="mt-1 text-sm text-navy-700">
+            Currently: <strong>{organisation.invoicePayer === "agency" ? "this agency" : "the landlord on each property"}</strong>.
+            This decides the payer of <strong>new</strong> jobs only. Existing jobs and issued invoices keep the payer they have, and no other agency changes.
+            The agency&apos;s own legal entity, billing address and VAT status must be right before an invoice is issued to it.
+          </p>
+          <form action={setInvoicePayerAction} className="mt-3 flex flex-wrap items-center gap-3">
+            <input type="hidden" name="organisationId" value={organisation.id} />
+            <input type="hidden" name="invoicePayer" value={organisation.invoicePayer === "agency" ? "landlord" : "agency"} />
+            <button
+              type="submit"
+              className="min-h-11 rounded-xl border border-edge px-5 text-sm font-bold text-navy-900 hover:border-navy-600 hover:bg-navy-50"
+            >
+              {organisation.invoicePayer === "agency" ? "Invoice the landlord instead (new jobs)" : "Invoice this agency itself (new jobs)"}
+            </button>
+          </form>
+        </div>
+
+        <form action={setOrganisationActiveAction} className="mt-6">
           <input type="hidden" name="organisationId" value={organisation.id} />
           <input
             type="hidden"
@@ -161,7 +181,7 @@ export default async function AdminOrganisationPage({
                     to see it without opening a database.
                   */}
                   {!user.passwordSetAt && (
-                    <p className="mt-1 text-xs font-bold text-flame-600">
+                    <p className="mt-1 text-xs font-bold text-flame-700">
                       Invitation outstanding — no password set yet
                     </p>
                   )}

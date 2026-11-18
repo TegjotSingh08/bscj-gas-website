@@ -56,6 +56,8 @@ function StepHeading({ n, children, id, aside }: { n: number; children: React.Re
 export function BookWorkForm({
   propertyId,
   landlordName,
+  invoicePayer = "landlord",
+  agencyName = "",
   quotes,
   tenant,
   occupancy,
@@ -64,6 +66,9 @@ export function BookWorkForm({
   propertyId: string;
   /** Who the invoice will be addressed to: the landlord on the property. */
   landlordName: string;
+  /** Who BSCJ's office has set to be invoiced for this agency's new work. */
+  invoicePayer?: "landlord" | "agency";
+  agencyName?: string;
   quotes: Quote[];
   tenant: { name: string | null; phone: string | null; email: string | null } | null;
   /** The agency's own declaration for this property; `unconfirmed` until it makes one. */
@@ -290,8 +295,9 @@ export function BookWorkForm({
           Your account price, calculated by us. Payment is after completion.
         </p>
         <p className="mt-1 text-xs text-white/70">
-          The invoice is addressed to the landlord, {landlordName}, not to your
-          agency, unless BSCJ has agreed otherwise with you before it is issued.
+          {invoicePayer === "agency"
+            ? `The invoice is addressed to your agency, ${agencyName}, as agreed with BSCJ.`
+            : `The invoice is addressed to the landlord, ${landlordName}, not to your agency, unless BSCJ has agreed otherwise with you before it is issued.`}
         </p>
       </div>
 

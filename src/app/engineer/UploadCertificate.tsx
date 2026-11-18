@@ -64,7 +64,7 @@ export function UploadCertificate({
         <p className="mt-1 text-xs text-navy-600">Ready to upload: {chosen}</p>
       )}
       {tooBig && (
-        <p role="alert" className="mt-1 text-sm font-bold text-flame-600">
+        <p role="alert" className="mt-1 text-sm font-bold text-flame-700">
           {tooBig}
         </p>
       )}
@@ -97,7 +97,7 @@ export function UploadCertificate({
         </p>
       )}
       {state.error && (
-        <p role="alert" className="mt-3 text-sm font-bold text-flame-600">
+        <p role="alert" className="mt-3 text-sm font-bold text-flame-700">
           {state.error}
         </p>
       )}

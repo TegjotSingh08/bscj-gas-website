@@ -940,7 +940,7 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
    "not returned" afterwards and that nothing is rewritten.
    ========================================================================== */
 
-describe("upgrading the deployed pilot from 14 applied (0013) to 17 (0014, 0015 and 0016)", () => {
+describe("upgrading the deployed pilot from 14 applied (0013) to 18 (0014 to 0017)", () => {
   let seeded: { documentIds: string[]; jobId: string };
 
   test("the baseline is the owner's: 14 applied, newest is 0013's timestamp, no return columns", async () => {
@@ -983,7 +983,7 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 17 (0014, 0015 
     assert.equal(entry.idx, 14);
   });
 
-  test("npm run db:migrate applies 0014, 0015 and 0016 and nothing else, leaving every earlier row alone", async () => {
+  test("npm run db:migrate applies 0014 to 0017 and nothing else, leaving every earlier row alone", async () => {
     const before = await applied();
     const output = runOwnerMigrateCommand();
     assert.match(
@@ -993,17 +993,19 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 17 (0014, 0015 
     );
 
     const after = await applied();
-    assert.equal(after.length, before.length + 3, "exactly three migrations were applied");
+    assert.equal(after.length, before.length + 4, "exactly four migrations were applied");
     for (const [index, row] of before.entries()) {
       assert.equal(after[index].hash, row.hash, `row ${index} was not rewritten`);
       assert.equal(after[index].created_at, row.created_at);
     }
-    assert.equal(after[after.length - 3].hash, hashOf("0014_document_returned_for_correction"));
-    assert.equal(after[after.length - 2].hash, hashOf("0015_payments_and_billing_automation"));
-    assert.equal(after[after.length - 1].hash, hashOf("0016_vacant_property_access"));
-    assert.equal(Number(after[after.length - 3].created_at), JOURNAL.entries[14].when);
-    assert.equal(Number(after[after.length - 2].created_at), JOURNAL.entries[15].when);
-    assert.equal(Number(after[after.length - 1].created_at), JOURNAL.entries[16].when);
+    assert.equal(after[after.length - 4].hash, hashOf("0014_document_returned_for_correction"));
+    assert.equal(after[after.length - 3].hash, hashOf("0015_payments_and_billing_automation"));
+    assert.equal(after[after.length - 2].hash, hashOf("0016_vacant_property_access"));
+    assert.equal(after[after.length - 1].hash, hashOf("0017_invoice_payer_per_agency"));
+    assert.equal(Number(after[after.length - 4].created_at), JOURNAL.entries[14].when);
+    assert.equal(Number(after[after.length - 3].created_at), JOURNAL.entries[15].when);
+    assert.equal(Number(after[after.length - 2].created_at), JOURNAL.entries[16].when);
+    assert.equal(Number(after[after.length - 1].created_at), JOURNAL.entries[17].when);
     assert.deepEqual(await shape(), { tables: 32, enums: 24 }, "five tables (0015), one table (0016) and two enums (0016) were added");
   });
 
@@ -1236,8 +1238,8 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 17 (0014, 0015 
   });
 });
 
-describe("upgrading the pilot as it now stands: 16 applied (through 0015) to 17", () => {
-  test("only 0016 is applied; existing rows are untouched and read as 'unconfirmed'; an old-style insert still works", async () => {
+describe("upgrading the pilot as it now stands: 16 applied (through 0015) to 18 (0016 and 0017)", () => {
+  test("only 0016 and 0017 are applied; existing rows are untouched, read as 'unconfirmed' and bill the landlord; an old-style insert still works", async () => {
     await emptyTheDatabase();
     await migrate(conn.db as never, { migrationsFolder: stageFolder({ upTo: 16 }) });
     assert.equal((await applied()).length, 16);
@@ -1251,9 +1253,12 @@ describe("upgrading the pilot as it now stands: 16 applied (through 0015) to 17"
     const output = runOwnerMigrateCommand();
     assert.match(output, new RegExp(`Journal\\s+: ${ALL_COUNT} migrations, ordered, newest ${NEWEST.tag}`));
     const after = await applied();
-    assert.equal(after.length, 17, "exactly one migration was applied");
+    assert.equal(after.length, 18, "exactly two migrations were applied");
     for (const [index, row] of before.entries()) assert.equal(after[index].hash, row.hash);
     assert.equal(after[16].hash, hashOf("0016_vacant_property_access"));
+    assert.equal(after[17].hash, hashOf("0017_invoice_payer_per_agency"));
+    const payers = await conn.client.query(`select distinct invoice_payer from agent_organisation`);
+    assert.deepEqual(payers.rows, [{ invoice_payer: "landlord" }], "every existing agency reads as landlord-invoiced");
 
     const jobsAfter = JSON.stringify(await conn.client.query(`select id, lifecycle_status, scheduling_method from job order by id`).then((r) => r.rows));
     assert.equal(jobsAfter, jobsBefore, "no job row changed");
@@ -1275,5 +1280,23 @@ describe("upgrading the pilot as it now stands: 16 applied (through 0015) to 17"
     for (const old of ["draft", "scheduled", "in_progress", "completed", "cancelled"]) {
       assert.ok(statuses.rows.some((r) => r.s === old), `${old} still exists`);
     }
+  });
+});
+
+describe("reversing 0017", () => {
+  test("drops only the payer column; jobs and invoices are untouched", async () => {
+    await emptyTheDatabase();
+    await migrate(conn.db as never, { migrationsFolder: stageFolder({ upTo: ALL_COUNT }) });
+    const { seed } = await import("../support/fixtures");
+    await seed(conn);
+    await conn.client.query(`update agent_organisation set invoice_payer = 'agency'`);
+    const jobsBefore = JSON.stringify(await conn.client.query(`select id, billing_customer_id from job order by id`).then((r) => r.rows));
+
+    await conn.client.query(readFileSync("drizzle/down/0017_invoice_payer_per_agency.down.sql", "utf8"));
+    const columns = await conn.client.query(`select 1 from information_schema.columns where table_name = 'agent_organisation' and column_name = 'invoice_payer'`);
+    assert.equal(columns.rows.length, 0);
+    const jobsAfter = JSON.stringify(await conn.client.query(`select id, billing_customer_id from job order by id`).then((r) => r.rows));
+    assert.equal(jobsAfter, jobsBefore, "a job keeps the billing customer it was booked with");
+    await conn.client.query(readFileSync("drizzle/down/0017_invoice_payer_per_agency.down.sql", "utf8"));
   });
 });

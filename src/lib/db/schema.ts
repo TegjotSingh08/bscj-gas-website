@@ -356,6 +356,13 @@ export const agentOrganisations = pgTable(
     plan: organisationPlanEnum("plan").notNull().default("free_legacy"),
 
     /**
+     * Who is invoiced for work this agency books: `landlord` (the owner of the property, the long-standing
+     * default and what every existing agency has) or `agency` (the agency itself). Set by BSCJ's office per
+     * agency; it decides the payer of **new** jobs only, and never changes an existing job or invoice.
+     */
+    invoicePayer: text("invoice_payer").notNull().default("landlord"),
+
+    /**
      * What an engineer may put right without asking, in pence.
      *
      * Zero — nothing without asking — is the safe default and the one BSCJ
@@ -378,6 +385,7 @@ export const agentOrganisations = pgTable(
   (table) => [
     index("agent_organisation_name_idx").on(table.name),
     index("agent_organisation_active_idx").on(table.isActive),
+    check("agent_organisation_invoice_payer_valid", sql`${table.invoicePayer} in ('landlord', 'agency')`),
   ],
 );
 

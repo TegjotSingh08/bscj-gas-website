@@ -16,6 +16,7 @@ import {
 } from "@/lib/db/schema";
 import { validateAccess, type AccessInput, type ValidAccess } from "@/lib/access/model";
 import { accessRow } from "@/lib/access/service";
+import { billingCustomerForNewJob } from "@/lib/billing/invoice-payer";
 import { invitationRow } from "@/lib/notifications/kinds";
 import { generateJobReference } from "./reference";
 import { initialStatus } from "./lifecycle";
@@ -220,6 +221,7 @@ export async function createAgentJob(
     });
 
     // -- The job -----------------------------------------------------------
+    const billingCustomer = await billingCustomerForNewJob(db, organisationId, row.landlord.id);
     const jobId = randomUUID();
     const reference = generateJobReference();
     const token = createSchedulingToken();
@@ -239,9 +241,9 @@ export async function createAgentJob(
         reference,
         agentOrganisationId: organisationId,
         customerId: row.landlord.id,
-        // The landlord is billed for an agency job today. The columns are
-        // separate so central agency billing is a feature, not a migration.
-        billingCustomerId: row.landlord.id,
+        // The landlord, unless the office has set this agency to be invoiced itself. Decided here, once:
+        // the job keeps this payer whatever the setting becomes later.
+        billingCustomerId: billingCustomer,
         propertyId: row.property.id,
         tenancyId: tenancy?.id ?? null,
         productId: product.id,

@@ -178,7 +178,7 @@ function Attention({
             <li>
               <Link
                 href="/admin/jobs?view=attention"
-                className="font-bold text-flame-600 underline"
+                className="font-bold text-flame-700 underline"
               >
                 {totals.attention}{" "}
                 {totals.attention === 1 ? "job needs" : "jobs need"} somebody
@@ -191,7 +191,7 @@ function Attention({
             <li>
               <Link
                 href="/admin/jobs?view=certificate_review"
-                className="font-bold text-flame-600 underline"
+                className="font-bold text-flame-700 underline"
               >
                 {pendingCertificates}{" "}
                 {pendingCertificates === 1 ? "certificate" : "certificates"} to
@@ -207,7 +207,7 @@ function Attention({
             </li>
           )}
           {outbox.missingRecipient > 0 && (
-            <li className="font-bold text-flame-600">
+            <li className="font-bold text-flame-700">
               {outbox.missingRecipient} cannot be sent at all: no address is
               configured for that recipient.
             </li>
@@ -218,7 +218,7 @@ function Attention({
         Bookings that exist in the calendar but were never recorded here are
         not counted on this page — they live in the reservation store, and a
         failed read there must not show as a zero.{" "}
-        <Link href="/admin/reconcile" className="font-bold text-flame-600 underline">
+        <Link href="/admin/reconcile" className="font-bold text-flame-700 underline">
           Reconciliation
         </Link>{" "}
         reports them, and says so when it cannot.
@@ -269,7 +269,7 @@ function Split({ totals }: { totals: JobTotals }) {
           </p>
         </div>
         <p className="mt-3 text-sm">
-          <Link href="/admin/jobs" className="font-bold text-flame-600 underline">
+          <Link href="/admin/jobs" className="font-bold text-flame-700 underline">
             Every job recorded
           </Link>
         </p>
@@ -289,13 +289,13 @@ function Split({ totals }: { totals: JobTotals }) {
           <p className="mt-3 flex gap-3 text-sm">
             <Link
               href="/admin/jobs?client=private"
-              className="font-bold text-flame-600 underline"
+              className="font-bold text-flame-700 underline"
             >
               All
             </Link>
             <Link
               href="/admin/jobs?client=private&view=open"
-              className="font-bold text-flame-600 underline"
+              className="font-bold text-flame-700 underline"
             >
               Open
             </Link>
@@ -314,13 +314,13 @@ function Split({ totals }: { totals: JobTotals }) {
           <p className="mt-3 flex gap-3 text-sm">
             <Link
               href="/admin/jobs?client=agency"
-              className="font-bold text-flame-600 underline"
+              className="font-bold text-flame-700 underline"
             >
               All
             </Link>
             <Link
               href="/admin/jobs?client=agency&view=open"
-              className="font-bold text-flame-600 underline"
+              className="font-bold text-flame-700 underline"
             >
               Open
             </Link>
@@ -369,7 +369,7 @@ function Pipeline({ totals }: { totals: JobTotals }) {
         that they were a second, separately-derived pair.
       */}
       <p className="mt-4 text-sm text-navy-700">
-        <Link href="/admin/jobs?view=closed" className="font-bold text-flame-600 underline">
+        <Link href="/admin/jobs?view=closed" className="font-bold text-flame-700 underline">
           See closed jobs
         </Link>
       </p>

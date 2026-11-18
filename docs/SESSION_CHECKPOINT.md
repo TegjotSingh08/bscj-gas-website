@@ -66,6 +66,14 @@ recipient inbox, and explicit authorisation to create the five resources (Neon p
 Stripe sandbox webhook destination, branch `stage-b-acceptance`). Two updates to the plan: branch from current HEAD (it contains the guard), and
 the Stage B database will take **17** migrations, not 16. No prices, credentials or approvals are assumed from earlier.
 
+### 18 November 2026 — one product design, per-agency payer, completion matrix
+
+- State recovered: HEAD `2cadd2f` (demo pack, branded portal, accessibility pass, process comparison) plus this pass; deployed pilot still `f3d7c74`. **Kier's positive feedback is feedback only: no partnership, endorsement or branding permission.**
+- The portal design was already real, not demo-only (scoped `.portal-shell`). This pass extends the same layer to office, engineer, tenant scheduling, account setup and staff sign-in (`.app-shell`, navy bars, wordmark, warm surfaces) and darkens small orange text for contrast on those screens. Public site untouched.
+- New: per-agency invoice payer (migration `0017`, default landlord, office-only, new jobs only, audited; booking wording follows it). **Migration set pending on the pilot is now `0016` and `0017`.**
+- Completion matrix: `B2B_COMPLETION.md`. Stage B single approval request: top of `STAGE_B_PLAN.md`. Release handover updated for two migrations.
+- A stale orphaned dev server from 10 Nov (holding port 3210) was stopped; nothing else touched.
+
 ### Appliance policy, invoice PDF and Stage B proposal (5 November 2026)
 
 - **Invoice PDF, real:** a fictional invoice issued through the admin path stored a real PDF whose text shows the service address; after editing the property's street the stored PDF is byte-identical, and the admin and agency detail pages still show the issued address (frozen in `billing_snapshot.propertyLine`). A legacy invoice (key removed) shows "Property on file today … the address this invoice was issued for is on the original PDF" and a re-render omits the address. No migration; range still `0016` only.

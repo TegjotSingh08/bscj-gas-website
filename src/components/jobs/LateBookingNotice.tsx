@@ -32,7 +32,7 @@ export function LateBookingNotice({
 
   return (
     <section className="mt-4 rounded-2xl border-2 border-flame-500 bg-flame-400/10 p-5">
-      <p className="text-xs font-bold uppercase tracking-wider text-flame-600">
+      <p className="text-xs font-bold uppercase tracking-wider text-flame-700">
         Needs attention
       </p>
       <h2 className="mt-1 text-sm font-extrabold text-navy-900">

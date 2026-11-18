@@ -26,7 +26,7 @@ function Result({ state }: { state: BillingState }) {
         </p>
       )}
       {state.error && (
-        <p role="alert" className="mt-2 text-sm font-bold text-flame-600">
+        <p role="alert" className="mt-2 text-sm font-bold text-flame-700">
           {state.error}
         </p>
       )}

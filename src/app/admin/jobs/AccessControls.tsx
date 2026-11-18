@@ -134,7 +134,7 @@ export function SetAccess({
           </span>
         </label>
       )}
-      {state.needsConfirmation && <p role="alert" className="mt-2 text-sm font-semibold text-flame-600">{state.needsConfirmation}</p>}
+      {state.needsConfirmation && <p role="alert" className="mt-2 text-sm font-semibold text-flame-700">{state.needsConfirmation}</p>}
       <div className="mt-3 flex gap-3">
         <button type="submit" disabled={pending || choice === ""} className={button}>
           {pending ? "Saving…" : "Save access"}

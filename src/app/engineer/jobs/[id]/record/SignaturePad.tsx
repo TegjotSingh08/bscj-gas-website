@@ -151,7 +151,7 @@ export function SignaturePad({
           className="h-56 w-full touch-none rounded-xl border-2 border-dashed border-navy-400 bg-navy-50"
         />
         {error && (
-          <p role="alert" className="mt-2 text-sm font-semibold text-flame-600">
+          <p role="alert" className="mt-2 text-sm font-semibold text-flame-700">
             {error}
           </p>
         )}

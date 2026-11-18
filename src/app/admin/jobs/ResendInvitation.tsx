@@ -35,7 +35,7 @@ export function ResendInvitation({ jobId }: { jobId: string }) {
         </p>
       )}
       {state.error && (
-        <p role="alert" className="mt-2 text-sm font-semibold text-flame-600">
+        <p role="alert" className="mt-2 text-sm font-semibold text-flame-700">
           {state.error}
         </p>
       )}

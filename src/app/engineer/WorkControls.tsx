@@ -95,7 +95,7 @@ function Feedback({ state }: { state: WorkState }) {
         </p>
       )}
       {state.error && (
-        <p role="alert" className="mt-3 text-sm font-bold text-flame-600">
+        <p role="alert" className="mt-3 text-sm font-bold text-flame-700">
           {state.error}
         </p>
       )}

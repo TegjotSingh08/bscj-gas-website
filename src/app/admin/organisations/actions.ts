@@ -20,6 +20,7 @@ import { parseProfileForm } from "@/lib/portfolio/import/profile";
 import { clearProfile, writeProfile } from "@/lib/portfolio/import/profile-store";
 import { inviteUser } from "@/lib/auth/onboarding";
 import { revokeCredentials } from "@/lib/auth/credentials";
+import { parseInvoicePayer, setInvoicePayer } from "@/lib/billing/invoice-payer";
 
 /**
  * Agency account management.
@@ -311,4 +312,30 @@ export async function clearImportProfileAction(form: FormData): Promise<void> {
   }
 
   revalidatePath(`/admin/organisations/${organisationId}`);
+}
+
+/**
+ * Who is invoiced for this agency's new work. Office only. It changes nothing that already exists: jobs keep the
+ * payer they were booked with and issued invoices are never touched.
+ */
+export async function setInvoicePayerAction(form: FormData): Promise<void> {
+  const session = await requireAdmin();
+  requireCapability(session, "user:manage");
+
+  const id = String(form.get("organisationId") ?? "");
+  const payer = parseInvoicePayer(form.get("invoicePayer"));
+  if (!id || !payer) return;
+
+  const changed = await setInvoicePayer(id, payer);
+  if (changed && changed.from !== changed.to) {
+    await recordAudit({
+      actorUserId: session.user.id,
+      kind: "organisation.invoice_payer_set",
+      subjectType: "agent_organisation",
+      subjectId: id,
+      detail: { from: changed.from, to: changed.to },
+    });
+  }
+
+  revalidatePath(`/admin/organisations/${id}`);
 }

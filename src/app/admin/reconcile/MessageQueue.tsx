@@ -78,7 +78,7 @@ export function MessageQueue({ rows }: { rows: QueueRow[] }) {
         {needingAPerson > 0 && (
           <>
             {" "}
-            <span className="font-bold text-flame-600">
+            <span className="font-bold text-flame-700">
               {needingAPerson} need a person.
             </span>
           </>

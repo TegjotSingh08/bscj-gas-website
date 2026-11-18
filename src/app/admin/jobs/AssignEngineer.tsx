@@ -93,7 +93,7 @@ export function AssignEngineer({
       )}
 
       {engineers.length === 0 && canAssign && (
-        <p className="mt-2 text-sm font-semibold text-flame-600">
+        <p className="mt-2 text-sm font-semibold text-flame-700">
           There are no active engineer accounts to allocate this to.
         </p>
       )}
@@ -117,7 +117,7 @@ export function AssignEngineer({
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-2 text-sm font-semibold text-flame-600">
+        <p role="alert" className="mt-2 text-sm font-semibold text-flame-700">
           {error}
         </p>
       )}

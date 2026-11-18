@@ -114,7 +114,7 @@ export function CertificateHandoff({
           </a>
           <a
             href={`/engineer/certificate?job=${encodeURIComponent(jobId)}`}
-            className="mt-2 block text-center text-sm font-bold text-flame-600 underline"
+            className="mt-2 block text-center text-sm font-bold text-flame-700 underline"
           >
             Use the full A4 sheet instead
           </a>
@@ -139,7 +139,7 @@ export function CertificateHandoff({
                   href={`/api/documents/${doc.id}`}
                   target="_blank"
                   rel="noopener"
-                  className="font-bold text-flame-600 underline"
+                  className="font-bold text-flame-700 underline"
                 >
                   {doc.filename}
                 </a>
@@ -179,7 +179,7 @@ export function CertificateHandoff({
                       href={`/api/documents/${cert.documentId}`}
                       target="_blank"
                       rel="noopener"
-                      className="font-bold text-flame-600 underline"
+                      className="font-bold text-flame-700 underline"
                     >
                       open
                     </a>
@@ -210,7 +210,7 @@ export function CertificateHandoff({
       )}
 
       <p className="mt-4 text-xs leading-relaxed text-navy-600">
-        <Link href="/engineer" className="font-bold text-flame-600 underline">
+        <Link href="/engineer" className="font-bold text-flame-700 underline">
           Back to today
         </Link>
       </p>

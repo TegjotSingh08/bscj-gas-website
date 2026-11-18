@@ -65,7 +65,7 @@ function Field({
       {children}
       {hint && !error && <p className="mt-1 text-xs text-navy-600">{hint}</p>}
       {error && (
-        <p role="alert" className="mt-1 text-xs font-bold text-flame-600">
+        <p role="alert" className="mt-1 text-xs font-bold text-flame-700">
           {error}
         </p>
       )}
@@ -233,7 +233,7 @@ export function ReleaseCertificate({
         </p>
       )}
       {state.error && (
-        <p role="alert" className="mt-3 text-sm font-bold text-flame-600">
+        <p role="alert" className="mt-3 text-sm font-bold text-flame-700">
           {state.error}
         </p>
       )}
@@ -292,7 +292,7 @@ function StateLine({ state }: { state: RecipientState }) {
   }
   const explanation = state.lastError ? REVOKED[state.lastError] : null;
   return (
-    <span className="block text-xs font-bold text-flame-600">
+    <span className="block text-xs font-bold text-flame-700">
       {state.state === "failed" ? "Not sent" : "Stood down"}
       {explanation ? ` — ${explanation}` : state.lastError ? ` — ${state.lastError.replace(/_/g, " ")}` : ""}
     </span>
@@ -337,7 +337,7 @@ function RetryRecipient({
         </span>
       )}
       {state.error && (
-        <span role="alert" className="ml-2 text-xs font-bold text-flame-600">
+        <span role="alert" className="ml-2 text-xs font-bold text-flame-700">
           {state.error}
         </span>
       )}
@@ -491,7 +491,7 @@ export function SendCertificate({
                             {r.address}
                           </span>
                         ) : (
-                          <span className="block text-xs font-bold text-flame-600">
+                          <span className="block text-xs font-bold text-flame-700">
                             No email address on file — cannot be sent.
                           </span>
                         )}
@@ -499,7 +499,7 @@ export function SendCertificate({
                         {sent?.approvedAddress &&
                           r.address &&
                           sent.approvedAddress !== r.address && (
-                            <span className="block break-all text-xs font-bold text-flame-600">
+                            <span className="block break-all text-xs font-bold text-flame-700">
                               Approved for {sent.approvedAddress}, which is no
                               longer the address on file.
                             </span>
@@ -543,7 +543,7 @@ export function SendCertificate({
             </p>
           )}
           {state.error && (
-            <p role="alert" className="mt-2 text-sm font-bold text-flame-600">
+            <p role="alert" className="mt-2 text-sm font-bold text-flame-700">
               {state.error}
             </p>
           )}
@@ -623,7 +623,7 @@ export function ReturnForCorrection({
           </p>
         )}
         {state.error && (
-          <p role="alert" className="text-sm font-semibold text-flame-600">
+          <p role="alert" className="text-sm font-semibold text-flame-700">
             {state.error}
           </p>
         )}

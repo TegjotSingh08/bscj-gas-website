@@ -28,7 +28,7 @@ export function EngineerKeys({
         {pending ? "Saving…" : collected ? "Keys returned" : "Keys collected"}
       </button>
       {state.message && <p role="status" className="mt-2 text-sm font-semibold text-navy-900">{state.message}</p>}
-      {state.error && <p role="alert" className="mt-2 text-sm font-semibold text-flame-600">{state.error}</p>}
+      {state.error && <p role="alert" className="mt-2 text-sm font-semibold text-flame-700">{state.error}</p>}
     </form>
   );
 }

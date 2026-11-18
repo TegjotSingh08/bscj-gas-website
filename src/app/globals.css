@@ -82,27 +82,27 @@ body {
   pressed state; control edges that carry the 3:1 contrast requirement
   (`border-edge`) are deliberately untouched.
 */
-.portal-shell .border-navy-200 { border-color: var(--color-sand-200); }
-.portal-shell .border-navy-100 { border-color: #ebe7de; }
-.portal-shell .bg-navy-50 { background-color: #f4f1ea; }
-.portal-shell .divide-navy-100 > :not(:last-child) { border-color: #ebe7de; }
-.portal-shell button:not(:disabled):active,
-.portal-shell a[class*="rounded-xl"]:active { transform: translateY(1px); }
-.portal-shell button:disabled { cursor: not-allowed; opacity: 0.6; }
-.portal-shell button[type="submit"][aria-busy="true"] { opacity: 0.75; cursor: progress; }
+:is(:is(.portal-shell, .app-shell), .app-shell) .border-navy-200 { border-color: var(--color-sand-200); }
+:is(:is(.portal-shell, .app-shell), .app-shell) .border-navy-100 { border-color: #ebe7de; }
+:is(:is(.portal-shell, .app-shell), .app-shell) .bg-navy-50 { background-color: #f4f1ea; }
+:is(:is(.portal-shell, .app-shell), .app-shell) .divide-navy-100 > :not(:last-child) { border-color: #ebe7de; }
+:is(:is(.portal-shell, .app-shell), .app-shell) button:not(:disabled):active,
+:is(:is(.portal-shell, .app-shell), .app-shell) a[class*="rounded-xl"]:active { transform: translateY(1px); }
+:is(:is(.portal-shell, .app-shell), .app-shell) button:disabled { cursor: not-allowed; opacity: 0.6; }
+:is(:is(.portal-shell, .app-shell), .app-shell) button[type="submit"][aria-busy="true"] { opacity: 0.75; cursor: progress; }
 
 /* Form controls in the portal: a visible edge, a clear focus ring, and an explicit error state. */
-.portal-shell :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea) { border-color: var(--color-edge); }
-.portal-shell :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea):focus { border-color: var(--color-navy-900); box-shadow: 0 0 0 4px rgb(247 141 9 / 0.3); outline: none; }
-.portal-shell [aria-invalid="true"] { border-color: var(--color-flame-700); box-shadow: 0 0 0 3px rgb(166 85 0 / 0.18); }
-.portal-shell input[type="radio"], .portal-shell input[type="checkbox"] { accent-color: var(--color-navy-900); width: 1.15rem; height: 1.15rem; }
+:is(:is(.portal-shell, .app-shell), .app-shell) :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea) { border-color: var(--color-edge); }
+:is(:is(.portal-shell, .app-shell), .app-shell) :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea):focus { border-color: var(--color-navy-900); box-shadow: 0 0 0 4px rgb(247 141 9 / 0.3); outline: none; }
+:is(:is(.portal-shell, .app-shell), .app-shell) [aria-invalid="true"] { border-color: var(--color-flame-700); box-shadow: 0 0 0 3px rgb(166 85 0 / 0.18); }
+:is(:is(.portal-shell, .app-shell), .app-shell) input[type="radio"], :is(:is(.portal-shell, .app-shell), .app-shell) input[type="checkbox"] { accent-color: var(--color-navy-900); width: 1.15rem; height: 1.15rem; }
 /* The shared access section (also used by the office) is lifted to the portal's card style here only. */
-.portal-shell section[aria-labelledby="access-heading"], .portal-shell section[aria-labelledby="access-card-title"] { border: 0; border-radius: 1.5rem; box-shadow: var(--shadow-card); outline: 1px solid rgb(11 27 48 / 0.05); padding: 1.25rem; }
-@media (min-width: 640px) { .portal-shell section[aria-labelledby="access-heading"], .portal-shell section[aria-labelledby="access-card-title"] { padding: 1.75rem; } }
-.portal-shell #access-card-title { font-size: 1.125rem; letter-spacing: -0.01em; }
-.portal-shell section[aria-labelledby="access-heading"] label.cursor-pointer, .portal-shell section[aria-labelledby="access-heading"] .rounded-xl.border-2 { border-radius: 1rem; }
+:is(:is(.portal-shell, .app-shell), .app-shell) section[aria-labelledby="access-heading"], :is(:is(.portal-shell, .app-shell), .app-shell) section[aria-labelledby="access-card-title"] { border: 0; border-radius: 1.5rem; box-shadow: var(--shadow-card); outline: 1px solid rgb(11 27 48 / 0.05); padding: 1.25rem; }
+@media (min-width: 640px) { :is(:is(.portal-shell, .app-shell), .app-shell) section[aria-labelledby="access-heading"], :is(:is(.portal-shell, .app-shell), .app-shell) section[aria-labelledby="access-card-title"] { padding: 1.75rem; } }
+:is(:is(.portal-shell, .app-shell), .app-shell) #access-card-title { font-size: 1.125rem; letter-spacing: -0.01em; }
+:is(:is(.portal-shell, .app-shell), .app-shell) section[aria-labelledby="access-heading"] label.cursor-pointer, :is(:is(.portal-shell, .app-shell), .app-shell) section[aria-labelledby="access-heading"] .rounded-xl.border-2 { border-radius: 1rem; }
 
 /* Below the laptop breakpoint the portal has a sticky top bar and a fixed bottom bar; keep focused and scrolled-to elements clear of both. */
 @media (max-width: 1023px) {
-  html:has(.portal-shell) { scroll-padding-top: 5rem; scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+  html:has(:is(.portal-shell, .app-shell)) { scroll-padding-top: 5rem; scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 }

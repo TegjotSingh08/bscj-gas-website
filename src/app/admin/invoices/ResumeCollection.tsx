@@ -24,7 +24,7 @@ export function ResumeCollection({ invoiceId }: { invoiceId: string }) {
         </button>
       </div>
       {state.message && <p role="status" className="text-sm font-bold text-navy-900">{state.message}</p>}
-      {state.error && <p role="alert" className="text-sm font-bold text-flame-600">{state.error}</p>}
+      {state.error && <p role="alert" className="text-sm font-bold text-flame-700">{state.error}</p>}
     </form>
   );
 }

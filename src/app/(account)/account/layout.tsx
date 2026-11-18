@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { Wordmark } from "@/components/ui/Wordmark";
 import { business } from "@/lib/business";
 
 /**
@@ -24,15 +25,10 @@ export default function AccountLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-navy-50">
-      <header className="border-b-2 border-navy-200 bg-white">
+    <div className="app-shell min-h-screen bg-paper">
+      <header className="bg-navy-900">
         <div className="mx-auto max-w-md px-4 py-4">
-          <span className="block text-lg font-extrabold text-navy-900">
-            BSCJ <span className="text-flame-600">Gas &amp; Heating</span>
-          </span>
-          <span className="block text-xs text-navy-600">
-            Gas Safe registered engineer
-          </span>
+          <Wordmark />
         </div>
       </header>
       {children}

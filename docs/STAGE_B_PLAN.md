@@ -4,11 +4,22 @@ Prepared 23 October 2026. **Nothing here has been created, deployed or sent.** S
 already proven). It never touches the pilot, live Stripe, the real calendar or real customers. Live payment activation
 is Stage C and is separate.
 
+## THE ONE APPROVAL STILL NEEDED (18 November 2026) — nothing is created until you say yes to this exact text
+
+Reply with this sentence (edit it if anything is wrong): *"Approved: create the five Stage B resources listed below, with a maximum of 10 delivered emails and 20 send attempts, all to tegjotsingh@hotmail.com; I accept possible usage charges on the existing Vercel Pro team and Neon/Resend/Stripe accounts; delete everything at the end."*
+
+- **Resources:** Neon project `bscj-stage-b`; Vercel project `bscj-stage-b` + Blob store; Resend key `stage-b-acceptance`; Stripe sandbox webhook destination; branch `stage-b-acceptance` (you push it).
+- **Additional cost exposure:** no new fixed fee expected. Possible usage-based charges only: Vercel usage beyond the Pro credit, Neon beyond its plan allowances, Resend beyond its plan (the run sends 10 emails against 3,000/month on Free). Whether any Stripe sandbox charge exists is **not verified**.
+- **Email budget:** 10 delivered / 20 attempts including retries, one inbox; any other address is refused before a request leaves.
+- **Isolation and cleanup:** as in the section below; everything deleted on the day.
+- **Not covered by this approval:** the pilot, live Stripe, any deployment of the pilot branch, any other recipient.
+Ready locally already: the branch content, the fixture seed, the recipient guard and the `.env.stageb` loader. Waiting only on this approval and your private values (connection strings, keys) entered by you.
+
 ## Concrete approval proposal (5 November 2026) — NOTHING CREATED OR SENT; this is not approval
 
 **Recorded:** the sole test recipient is `tegjotsingh@hotmail.com` (owner-selected). It would be the only entry in `BSCJ_EMAIL_ALLOWED_RECIPIENTS` and the only deliverable address in the fixture. Scope and spend below still need explicit approval; a generic "yes" is not approval.
 
-**Create (all new, all deleted at the end):** Neon project `bscj-stage-b` (empty database, 17 migrations); Vercel project `bscj-stage-b` (Production branch `stage-b-acceptance`) with one Blob store; Resend API key `stage-b-acceptance` (sending only); one Stripe sandbox webhook destination; git branch `stage-b-acceptance` from current HEAD, pushed by the owner.
+**Create (all new, all deleted at the end):** Neon project `bscj-stage-b` (empty database, 18 migrations through `0017`); Vercel project `bscj-stage-b` (Production branch `stage-b-acceptance`) with one Blob store; Resend API key `stage-b-acceptance` (sending only); one Stripe sandbox webhook destination; git branch `stage-b-acceptance` from current HEAD, pushed by the owner.
 **Reuse (no new resource):** the existing Vercel team, Resend account and verified `bscj-solutions.com`, the Stripe sandbox and its card-only payment-method configuration. Nothing from the pilot (no connection string, no data, no Preview-environment variable) is reused.
 
 **What the run proves:** B1 invoice email delivered; B2 its link opens the correct sandbox Checkout; B3 one verified payment produces exactly one delivered receipt; B4 an unpaid invoice gets its reminder; B5 payment or a hold suppresses reminders; B6 the pay form works on the deployed build with and without JavaScript; B7 a non-listed recipient is refused with no provider request.
@@ -28,7 +39,7 @@ is Stage C and is separate.
 
 ## Update 4 November 2026 — minimum proposal (still nothing created)
 
-- **Branch from current HEAD** (it contains the recipient guard); the Stage B database therefore takes **17** migrations (through `0016`), not 16.
+- **Branch from current HEAD** (it contains the recipient guard); the Stage B database therefore takes **18** migrations (through `0017`), not 16 or 17.
   The fixture seed creates only fictional data and needs no access rows.
 - **Minimum set, five resources:** Neon project `bscj-stage-b` (empty); Vercel project `bscj-stage-b` (Production branch `stage-b-acceptance`) with a Blob
   store; a sending-only Resend key `stage-b-acceptance`; a Stripe **sandbox** webhook destination; branch `stage-b-acceptance` pushed by the owner.

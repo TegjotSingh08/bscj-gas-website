@@ -6,7 +6,7 @@ applied to any live database by the author.** Every step below is for the owner.
 
 ## 0a. Release of vacant-property access and the phone certificate editor (26 October 2026) — PROPOSAL, nothing executed
 
-Scope: migration `0016_vacant_property_access` and the application range `f3d7c74..HEAD`. Payments,
+Scope: migrations `0016_vacant_property_access` and `0017_invoice_payer_per_agency` and the application range `f3d7c74..HEAD`. Payments,
 automatic invoicing and reminders stay **off** (Stage A state unchanged; set nothing). Stage B
 (real-email acceptance) and Stage C remain separate and pending.
 
@@ -14,7 +14,7 @@ automatic invoicing and reminders stay **off** (Stage A state unchanged; set not
 the commits listed by `git log --oneline f3d7c74..HEAD`: records of Stage A (`3c845a8`, `cb41feb`,
 `8ecbd21`), Stage B preparation (`dc2fa94`: recipient allowlist, inert while the variable is unset),
 the agency renewals view (`8b7fd5e`), vacant access (`8f2259c`), the phone editor (`1d4fa83`) and the
-follow-up fixes in the final commit. **Exactly one migration is in the range: `0016`** (re-checked after the invoice service-address fix, which only adds a key to the existing `billing_snapshot` jsonb at issue: no schema change). Re-derive
+follow-up fixes in the final commit. **Exactly two migrations are in the range: `0016` and `0017`** (0017, 18 November, adds one defaulted column `agent_organisation.invoice_payer`, additive, down file provided; the invoice-address fix needs none). Earlier note, now superseded: "exactly one migration, `0016`" (re-checked after the invoice service-address fix, which only adds a key to the existing `billing_snapshot` jsonb at issue: no schema change). Re-derive
 before pushing: `git diff --name-only f3d7c74..HEAD -- drizzle`.
 
 **Migration 0016 against the deployed schema (16 applied).** Additive only: two new enums, one new
@@ -55,8 +55,8 @@ until the release is accepted.
 1. Neon: new branch as above; confirm Postgres version; Vercel: set `ACCESS_SECRET_KEY` (Production) or
    consciously decide to leave it unset; confirm the payment/Stripe variables above are still absent.
 2. `git fetch origin && git status -sb`: ahead only, clean; derive the range and the migration list again.
-3. `BSCJ_PILOT=1 npm run db:status`: expect 16 applied, `0016` NOT APPLIED, endpoint matches. Stop on any difference.
-4. `BSCJ_PILOT=1 npm run db:migrate`, then `db:status`: expect 17 applied, 32 tables, "Up to date".
+3. `BSCJ_PILOT=1 npm run db:status`: expect 16 applied, `0016` and `0017` NOT APPLIED, endpoint matches. Stop on any difference.
+4. `BSCJ_PILOT=1 npm run db:migrate`, then `db:status`: expect 18 applied, 32 tables, "Up to date"; every agency reads `invoice_payer = 'landlord'` (nothing changes until the office sets one).
 5. `git push origin v2-compliance-platform` (no force); wait for the Vercel build to be Ready.
 6. Smoke (read-only; see below). Only then may an agency be told the feature exists.
 

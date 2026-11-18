@@ -145,7 +145,7 @@ export function InvoiceEditor({
           ))}
         </select>
         {errors.payerId ? (
-          <p role="alert" className="mt-1 text-xs font-bold text-flame-600">
+          <p role="alert" className="mt-1 text-xs font-bold text-flame-700">
             {errors.payerId}
           </p>
         ) : (
@@ -172,7 +172,7 @@ export function InvoiceEditor({
               className={field}
             />
             {errors.billingAddress ? (
-              <p role="alert" className="mt-1 text-xs font-bold text-flame-600">
+              <p role="alert" className="mt-1 text-xs font-bold text-flame-700">
                 {errors.billingAddress}
               </p>
             ) : (
@@ -197,7 +197,7 @@ export function InvoiceEditor({
               className={field}
             />
             {errors.billingPostcode && (
-              <p role="alert" className="mt-1 text-xs font-bold text-flame-600">
+              <p role="alert" className="mt-1 text-xs font-bold text-flame-700">
                 {errors.billingPostcode}
               </p>
             )}
@@ -212,7 +212,7 @@ export function InvoiceEditor({
         </legend>
 
         {errors.lines && (
-          <p role="alert" className="mb-3 text-xs font-bold text-flame-600">
+          <p role="alert" className="mb-3 text-xs font-bold text-flame-700">
             {errors.lines}
           </p>
         )}
@@ -240,7 +240,7 @@ export function InvoiceEditor({
                     className={field}
                   />
                   {errors[`line-${index}-description`] && (
-                    <p role="alert" className="mt-1 text-xs font-bold text-flame-600">
+                    <p role="alert" className="mt-1 text-xs font-bold text-flame-700">
                       {errors[`line-${index}-description`]}
                     </p>
                   )}
@@ -262,7 +262,7 @@ export function InvoiceEditor({
                     className={field}
                   />
                   {errors[`line-${index}-quantity`] && (
-                    <p role="alert" className="mt-1 text-xs font-bold text-flame-600">
+                    <p role="alert" className="mt-1 text-xs font-bold text-flame-700">
                       {errors[`line-${index}-quantity`]}
                     </p>
                   )}
@@ -284,7 +284,7 @@ export function InvoiceEditor({
                     className={field}
                   />
                   {errors[`line-${index}-unitPrice`] && (
-                    <p role="alert" className="mt-1 text-xs font-bold text-flame-600">
+                    <p role="alert" className="mt-1 text-xs font-bold text-flame-700">
                       {errors[`line-${index}-unitPrice`]}
                     </p>
                   )}
@@ -302,7 +302,7 @@ export function InvoiceEditor({
                     onClick={() =>
                       setLines((current) => current.filter((_, i) => i !== index))
                     }
-                    className="mt-1 text-right text-xs font-bold text-flame-600 hover:underline"
+                    className="mt-1 text-right text-xs font-bold text-flame-700 hover:underline"
                   >
                     Remove
                   </button>
@@ -350,7 +350,7 @@ export function InvoiceEditor({
               </span>
               {difference !== null && difference !== 0 && (
                 <span
-                  className="font-bold text-flame-600"
+                  className="font-bold text-flame-700"
                   data-testid="quote-difference"
                 >
                   {difference > 0 ? "+" : ""}

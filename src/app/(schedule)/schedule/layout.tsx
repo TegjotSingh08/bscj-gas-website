@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { Wordmark } from "@/components/ui/Wordmark";
 import { business } from "@/lib/business";
 
 /**
@@ -30,7 +31,7 @@ export default function ScheduleLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-navy-50">
+    <div className="app-shell min-h-screen bg-paper">
       {/*
         A navy bar, matching the header on every email BSCJ sends. A tenant
         arrives here from a link in one of those, and the two looking like the
@@ -46,12 +47,7 @@ export default function ScheduleLayout({
             href="/schedule"
             className="inline-block rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-flame-400"
           >
-            <span className="block text-base font-extrabold leading-tight text-white">
-              BSCJ <span className="text-flame-400">Gas &amp; Heating</span>
-            </span>
-            <span className="block text-xs text-navy-200">
-              Gas Safe registered engineer
-            </span>
+            <Wordmark />
           </Link>
         </div>
       </header>

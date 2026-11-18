@@ -110,7 +110,7 @@ export function ImportProfileForm({
               className="block text-xs font-bold text-navy-900"
             >
               {column.header}
-              {column.required && <span className="text-flame-600"> *</span>}
+              {column.required && <span className="text-flame-700"> *</span>}
             </label>
             <input
               id={`column-${column.key}`}
@@ -121,7 +121,7 @@ export function ImportProfileForm({
               className={fieldClass}
             />
             {state.errors?.[`column-${column.key}`] && (
-              <p className="mt-1 text-xs font-semibold text-flame-600">
+              <p className="mt-1 text-xs font-semibold text-flame-700">
                 {state.errors[`column-${column.key}`]}
               </p>
             )}
@@ -177,7 +177,7 @@ export function ImportProfileForm({
           placeholder="Internal only. Never shown to the agency."
         />
         {state.errors?.notes && (
-          <p className="mt-1 text-xs font-semibold text-flame-600">
+          <p className="mt-1 text-xs font-semibold text-flame-700">
             {state.errors.notes}
           </p>
         )}

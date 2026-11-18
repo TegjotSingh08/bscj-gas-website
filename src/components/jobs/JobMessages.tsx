@@ -39,7 +39,7 @@ export function JobMessages({
               <p className="font-semibold text-navy-900">
                 {label(n.kind)} → {who(n.recipient)}
               </p>
-              <p className={n.state === "failed" ? "text-flame-600" : "text-navy-700"}>
+              <p className={n.state === "failed" ? "text-flame-700" : "text-navy-700"}>
                 {describe(n)}
               </p>
               {n.recipient === "tenant" &&

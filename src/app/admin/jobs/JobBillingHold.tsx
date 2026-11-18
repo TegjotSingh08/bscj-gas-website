@@ -34,7 +34,7 @@ export function JobBillingHold({
         <button type="submit" disabled={releasing} className="mt-2 rounded-lg border-2 border-navy-300 bg-white px-3 py-1 text-xs font-bold text-navy-900">
           Release the hold
         </button>
-        {released.error && <p role="alert" className="mt-1 text-xs font-bold text-flame-600">{released.error}</p>}
+        {released.error && <p role="alert" className="mt-1 text-xs font-bold text-flame-700">{released.error}</p>}
       </form>
     );
   }
@@ -62,7 +62,7 @@ export function JobBillingHold({
           </button>
         </div>
         {placed.message && <p role="status" className="text-sm font-bold text-navy-900">{placed.message}</p>}
-        {placed.error && <p role="alert" className="text-sm font-bold text-flame-600">{placed.error}</p>}
+        {placed.error && <p role="alert" className="text-sm font-bold text-flame-700">{placed.error}</p>}
       </form>
     </details>
   );

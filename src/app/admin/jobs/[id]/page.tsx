@@ -260,7 +260,7 @@ export default async function AdminJobPage({
           </div>
           <Link
             href="/admin/jobs"
-            className="text-sm font-bold text-flame-600 underline"
+            className="text-sm font-bold text-flame-700 underline"
           >
             Back to jobs
           </Link>
@@ -433,7 +433,7 @@ export default async function AdminJobPage({
 
           {pendingDocuments.length > 0 && (
             <div className="mt-3">
-              <p className="text-xs font-bold uppercase tracking-wide text-flame-600">
+              <p className="text-xs font-bold uppercase tracking-wide text-flame-700">
                 {pendingDocuments.length} waiting for review
               </p>
               <p className="mt-1 text-sm text-navy-700">
@@ -509,7 +509,7 @@ export default async function AdminJobPage({
                             href={`/api/documents/${doc.id}`}
                             target="_blank"
                             rel="noopener"
-                            className="font-bold text-flame-600 underline"
+                            className="font-bold text-flame-700 underline"
                           >
                             {doc.filename}
                           </a>
@@ -585,7 +585,7 @@ export default async function AdminJobPage({
                               href={`/api/documents/${cert.documentId}`}
                               target="_blank"
                               rel="noopener"
-                              className="font-bold text-flame-600 underline"
+                              className="font-bold text-flame-700 underline"
                             >
                               {cert.filename ?? "Open the PDF"}
                             </a>

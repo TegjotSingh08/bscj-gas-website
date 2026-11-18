@@ -95,7 +95,7 @@ function Text({
       )}
       {hint && <p className="mt-1 text-xs text-navy-600">{hint}</p>}
       {error && (
-        <p id={`${id}-error`} role="alert" className="mt-1 text-xs font-semibold text-flame-600">
+        <p id={`${id}-error`} role="alert" className="mt-1 text-xs font-semibold text-flame-700">
           {error}
         </p>
       )}
@@ -433,7 +433,7 @@ export function CertificateEditor({
       <div className="sticky top-0 z-30 -mx-4 border-b-2 border-navy-200 bg-white px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <Link href={`/engineer/jobs/${jobId}`} className="text-xs font-bold text-flame-600 underline">
+            <Link href={`/engineer/jobs/${jobId}`} className="text-xs font-bold text-flame-700 underline">
               ← Job {model.reference}
             </Link>
             <h1 className="truncate text-lg font-extrabold text-navy-900">Gas safety record</h1>
@@ -459,7 +459,7 @@ export function CertificateEditor({
                     }
                   >
                     {index + 1}. {s.label}
-                    {stepIssues > 0 && step !== s.id && <span className="ml-1 text-flame-600" aria-label={`${stepIssues} to fix`}>●</span>}
+                    {stepIssues > 0 && step !== s.id && <span className="ml-1 text-flame-700" aria-label={`${stepIssues} to fix`}>●</span>}
                   </button>
                 </li>
               );
@@ -657,7 +657,7 @@ export function CertificateEditor({
                 </>
               )}
             </div>
-            {signError && <p role="alert" className="mt-3 text-sm font-semibold text-flame-600">{signError}</p>}
+            {signError && <p role="alert" className="mt-3 text-sm font-semibold text-flame-700">{signError}</p>}
             <p className="mt-3 text-xs text-navy-600">Changing a reading or detail after signing removes the signature, because it was put against what the record said before.</p>
           </section>
         )}
@@ -682,7 +682,7 @@ export function CertificateEditor({
                           : "flex min-h-14 w-full items-start gap-3 rounded-2xl border-2 border-navy-200 bg-white p-3 text-left"
                       }
                     >
-                      <span aria-hidden className={issue.blocking ? "text-flame-600" : "text-navy-500"}>{issue.blocking ? "●" : "○"}</span>
+                      <span aria-hidden className={issue.blocking ? "text-flame-700" : "text-navy-500"}>{issue.blocking ? "●" : "○"}</span>
                       <span className="text-sm text-navy-900">
                         <strong>{issue.blocking ? "Must fix: " : "Check: "}</strong>
                         {issue.message}
@@ -751,7 +751,7 @@ export function CertificateEditor({
           </div>
           <div className="flex-1 overflow-auto bg-navy-50 p-2">
             {preview.loading && <p role="status" className="p-4 text-base font-bold text-navy-900">Drawing the certificate…</p>}
-            {preview.error && <p role="alert" className="p-4 text-base font-bold text-flame-600">{preview.error}</p>}
+            {preview.error && <p role="alert" className="p-4 text-base font-bold text-flame-700">{preview.error}</p>}
             {preview.image && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={preview.image} alt="The certificate as it will be filed" className={zoom ? "max-w-none" : "w-full"} style={zoom ? { width: "250%" } : undefined} />

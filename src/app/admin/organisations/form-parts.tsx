@@ -27,7 +27,7 @@ export function Field({
     <div>
       <label htmlFor={name} className="block text-sm font-bold text-navy-900">
         {label}
-        {required && <span className="text-flame-600"> *</span>}
+        {required && <span className="text-flame-700"> *</span>}
       </label>
       <input
         id={name}
@@ -40,7 +40,7 @@ export function Field({
         className={fieldClass}
       />
       {error && (
-        <p id={`${name}-error`} className="mt-1 text-xs font-semibold text-flame-600">
+        <p id={`${name}-error`} className="mt-1 text-xs font-semibold text-flame-700">
           {error}
         </p>
       )}

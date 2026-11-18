@@ -48,7 +48,7 @@ export default async function AdminInvoicesPage() {
           {awaiting > 0 && (
             <Link
               href="/admin/jobs?status=completed"
-              className="text-sm font-bold text-flame-600 hover:underline"
+              className="text-sm font-bold text-flame-700 hover:underline"
             >
               {awaiting} completed{" "}
               {awaiting === 1 ? "job has" : "jobs have"} no invoice

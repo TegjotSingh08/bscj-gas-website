@@ -125,7 +125,7 @@ export default async function ReconcilePage({
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-10">
-      <p className="text-xs font-bold uppercase tracking-wider text-flame-600">
+      <p className="text-xs font-bold uppercase tracking-wider text-flame-700">
         BSCJ Admin
       </p>
       <h1 className="mt-1 text-2xl font-extrabold text-navy-900 sm:text-3xl">
@@ -224,7 +224,7 @@ export default async function ReconcilePage({
       )}
 
       <p className="mt-8 text-sm">
-        <Link href="/admin" className="font-bold text-flame-600 underline">
+        <Link href="/admin" className="font-bold text-flame-700 underline">
           Back to the dashboard
         </Link>
       </p>
@@ -289,7 +289,7 @@ function OutstandingRenewals({
           <strong>not</strong> mean there is nothing outstanding.{" "}
           <Link
             href="/admin/reconcile"
-            className="font-bold text-flame-600 underline"
+            className="font-bold text-flame-700 underline"
           >
             Back to the start
           </Link>
@@ -347,7 +347,7 @@ function OutstandingRenewals({
             : `The search stopped after examining ${examined.toLocaleString("en-GB")} certificates, before reaching the end. There may be more repairs beyond this point — this section has not ruled them out.`}{" "}
           <Link
             href={continueHref}
-            className="font-bold text-flame-600 underline"
+            className="font-bold text-flame-700 underline"
           >
             Continue from here
           </Link>

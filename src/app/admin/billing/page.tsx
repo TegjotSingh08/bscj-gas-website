@@ -92,10 +92,10 @@ export default async function AdminBillingPage() {
                   {row.lastError && <p className="mt-1 text-xs text-navy-600">Last error: {row.lastError}</p>}
                   <p className="mt-2 flex flex-wrap items-center gap-3 text-xs">
                     {row.jobId && (
-                      <Link href={`/admin/jobs/${row.jobId}`} className="font-bold text-flame-600 underline">Open the job</Link>
+                      <Link href={`/admin/jobs/${row.jobId}`} className="font-bold text-flame-700 underline">Open the job</Link>
                     )}
                     {row.invoiceId && (
-                      <Link href={`/admin/invoices/${row.invoiceId}`} className="font-bold text-flame-600 underline">Open the invoice</Link>
+                      <Link href={`/admin/invoices/${row.invoiceId}`} className="font-bold text-flame-700 underline">Open the invoice</Link>
                     )}
                     {row.jobId && ["not_ready", "automation_failed"].includes(row.code) && <RetryButton jobId={row.jobId} />}
                     <ResolveButton id={row.id} />

@@ -105,7 +105,7 @@ export default async function AdminJobsPage({
               {isFiltered(filters) && (
                 <>
                   {" · "}
-                  <Link href="/admin/jobs" className="font-bold text-flame-600 underline">
+                  <Link href="/admin/jobs" className="font-bold text-flame-700 underline">
                     clear
                   </Link>
                 </>
@@ -333,7 +333,7 @@ function JobTable({ rows }: { rows: JobListRow[] }) {
               <td className="px-4 py-3">
                 <Link
                   href={`/admin/jobs/${job.id}`}
-                  className="font-bold text-flame-600 underline"
+                  className="font-bold text-flame-700 underline"
                 >
                   {job.reference}
                 </Link>

@@ -137,9 +137,9 @@ export function DeadlineNote({
 
   const tone =
     risk === "overdue"
-      ? "text-flame-600"
+      ? "text-flame-700"
       : risk === "urgent"
-        ? "text-flame-600"
+        ? "text-flame-700"
         : "text-navy-600";
 
   return (

@@ -195,7 +195,7 @@ export function SendInvoice({
       </p>
 
       {sendable.length === 0 ? (
-        <p className="mt-2 text-sm font-semibold text-flame-600">
+        <p className="mt-2 text-sm font-semibold text-flame-700">
           No email address is on file for anybody who could receive this.
         </p>
       ) : (
@@ -257,7 +257,7 @@ export function SendInvoice({
                       {latest.addressStale && (
                         <>
                           {" "}
-                          <strong className="text-flame-600">
+                          <strong className="text-flame-700">
                             Approved for an address that is no longer the one on
                             file.
                           </strong>
@@ -347,7 +347,7 @@ export function MarkPaid({ invoiceId }: { invoiceId: string }) {
           </label>
           <input id="paidOn" name="paidOn" type="date" className={field} />
           {state.errors?.paidOn && (
-            <p role="alert" className="mt-1 text-xs font-bold text-flame-600">
+            <p role="alert" className="mt-1 text-xs font-bold text-flame-700">
               {state.errors.paidOn}
             </p>
           )}
@@ -366,7 +366,7 @@ export function MarkPaid({ invoiceId }: { invoiceId: string }) {
             className={field}
           />
           {state.errors?.note && (
-            <p role="alert" className="mt-1 text-xs font-bold text-flame-600">
+            <p role="alert" className="mt-1 text-xs font-bold text-flame-700">
               {state.errors.note}
             </p>
           )}
@@ -409,7 +409,7 @@ export function VoidInvoice({ invoiceId }: { invoiceId: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-sm font-bold text-flame-600 hover:underline"
+        className="text-sm font-bold text-flame-700 hover:underline"
       >
         Void this invoice
       </button>
@@ -434,7 +434,7 @@ export function VoidInvoice({ invoiceId }: { invoiceId: string }) {
       </label>
       <textarea id="reason" name="reason" rows={2} className={field} />
       {state.errors?.reason && (
-        <p role="alert" className="mt-1 text-xs font-bold text-flame-600">
+        <p role="alert" className="mt-1 text-xs font-bold text-flame-700">
           {state.errors.reason}
         </p>
       )}
@@ -474,7 +474,7 @@ export function DiscardDraft({ invoiceId }: { invoiceId: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="text-sm font-bold text-flame-600 hover:underline disabled:opacity-60"
+        className="text-sm font-bold text-flame-700 hover:underline disabled:opacity-60"
       >
         {pending ? "Discarding…" : "Discard this draft"}
       </button>

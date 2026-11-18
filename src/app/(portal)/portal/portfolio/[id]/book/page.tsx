@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { requireAgent } from "@/lib/auth/session";
 import { getProperty } from "@/lib/portfolio/queries";
+import { invoicePayerFor } from "@/lib/billing/invoice-payer";
 import { quoteAgentJob } from "@/lib/jobs/create-agent-job";
 import { productList } from "@/lib/booking/products";
 import { MAX_APPLIANCES } from "@/lib/booking/pricing";
@@ -141,6 +142,8 @@ export default async function BookWorkPage({
         <BookWorkForm
           propertyId={property.id}
           landlordName={landlord.name}
+          invoicePayer={await invoicePayerFor(organisationId)}
+          agencyName={organisationName}
           quotes={quotes}
           tenant={
             current

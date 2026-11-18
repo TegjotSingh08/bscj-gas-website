@@ -94,7 +94,7 @@ export default async function EngineerDayPage({
                 Next up:{" "}
                 <Link
                   href={`/engineer?date=${isoDateInZone(next.appointmentStart, timeZone)}`}
-                  className="font-bold text-flame-600 underline"
+                  className="font-bold text-flame-700 underline"
                 >
                   {formatLongDate(
                     isoDateInZone(next.appointmentStart, timeZone),
@@ -160,7 +160,7 @@ function DayNav({
         ) : (
           <Link
             href="/engineer"
-            className="text-xs font-bold text-flame-600 underline"
+            className="text-xs font-bold text-flame-700 underline"
           >
             back to today
           </Link>
@@ -215,7 +215,7 @@ export function JobCard({
         <p className="text-base font-extrabold tracking-wide text-navy-900">
           {job.postcode}
         </p>
-        <p className="mt-2 pb-4 text-xs font-bold uppercase tracking-wide text-flame-600">
+        <p className="mt-2 pb-4 text-xs font-bold uppercase tracking-wide text-flame-700">
           {job.reference} · open the job →
         </p>
       </Link>
