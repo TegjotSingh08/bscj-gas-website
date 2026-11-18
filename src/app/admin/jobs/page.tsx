@@ -312,7 +312,8 @@ function JobTable({ rows }: { rows: JobListRow[] }) {
       : "—";
 
   return (
-    <div className="mt-4 overflow-x-auto rounded-2xl border-2 border-navy-200 bg-white">
+    <>
+    <div role="region" aria-label="Jobs. Scroll sideways for stage and appointment." tabIndex={0} className="mt-4 overflow-x-auto rounded-2xl border-2 border-navy-200 bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-flame-500/50">
       <table className="w-full min-w-[56rem] text-left text-sm">
         <thead className="bg-navy-50 text-xs uppercase tracking-wide text-navy-600">
           <tr>
@@ -381,6 +382,8 @@ function JobTable({ rows }: { rows: JobListRow[] }) {
         </tbody>
       </table>
     </div>
+    <p className="mt-2 text-xs text-navy-600 md:hidden">Scroll the table sideways for stage, appointment and engineer.</p>
+    </>
   );
 }
 

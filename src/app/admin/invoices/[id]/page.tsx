@@ -142,7 +142,7 @@ export default async function AdminInvoicePage({
           </p>
         )}
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_32rem]">
           {/* -- Left: the work ------------------------------------------ */}
           <div>
             {editable ? (
@@ -173,22 +173,22 @@ export default async function AdminInvoicePage({
                   <thead className="border-b-2 border-navy-200 text-xs font-bold uppercase tracking-wide text-navy-600">
                     <tr>
                       <th className="py-2">Description</th>
-                      <th className="py-2 text-right">Qty</th>
-                      <th className="py-2 text-right">Unit</th>
-                      <th className="py-2 text-right">Total</th>
+                      <th className="py-2 pl-3 text-right">Qty</th>
+                      <th className="py-2 pl-3 text-right">Unit</th>
+                      <th className="py-2 pl-3 text-right">Total</th>
                     </tr>
                   </thead>
                   <tbody>
                     {invoice.lines.map((line) => (
                       <tr key={line.id} className="border-b border-navy-100">
                         <td className="py-2 text-navy-900">{line.description}</td>
-                        <td className="py-2 text-right text-navy-700">
+                        <td className="py-2 pl-3 text-right text-navy-700">
                           {line.quantity}
                         </td>
-                        <td className="py-2 text-right text-navy-700">
+                        <td className="py-2 pl-3 text-right text-navy-700">
                           {formatPence(line.unitPricePence)}
                         </td>
-                        <td className="py-2 text-right font-bold text-navy-900">
+                        <td className="py-2 pl-3 text-right font-bold text-navy-900">
                           {formatPence(line.totalPence)}
                         </td>
                       </tr>
@@ -196,11 +196,11 @@ export default async function AdminInvoicePage({
                   </tbody>
                   <tfoot>
                     <tr>
-                      <td colSpan={3} className="py-2 text-right font-bold">
+                      <td colSpan={3} className="py-2 pr-3 text-right font-bold">
                         Total
                       </td>
                       <td
-                        className="py-2 text-right text-lg font-extrabold text-navy-900"
+                        className="py-2 pl-3 text-right text-lg font-extrabold text-navy-900"
                         data-testid="issued-total"
                       >
                         {formatPence(invoice.totalPence)}
@@ -369,7 +369,7 @@ export default async function AdminInvoicePage({
           </div>
 
           {/* -- Right: the document and the controls -------------------- */}
-          <div className="grid gap-4">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <section className="rounded-2xl border-2 border-navy-200 bg-white p-4">
               <h2 className="text-sm font-extrabold text-navy-900">
                 {issued ? "The issued document" : "Preview"}
@@ -389,11 +389,17 @@ export default async function AdminInvoicePage({
                       {preview.warnings.join(" ")}
                     </p>
                   )}
+                  {/* A4 does not fit a phone at a readable size: it scrolls sideways rather than being clipped, and the PDF opens in full. */}
                   <div
                     data-testid="invoice-preview"
-                    className="mt-3 overflow-hidden rounded-xl border-2 border-navy-200"
-                    dangerouslySetInnerHTML={{ __html: preview.svg }}
-                  />
+                    role="region"
+                    aria-label="Invoice document. Scroll sideways to read all of it."
+                    tabIndex={0}
+                    className="mt-3 overflow-x-auto rounded-xl border-2 border-navy-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-flame-500/50"
+                  >
+                    <div className="min-w-[29rem] [&_svg]:block [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: preview.svg }} />
+                  </div>
+                  <p className="mt-2 text-xs text-navy-600 md:hidden">Scroll sideways to read the whole page{invoice.documentId ? ", or open the PDF." : "."}</p>
                 </>
               )}
 
@@ -402,7 +408,7 @@ export default async function AdminInvoicePage({
                   href={`/api/documents/${invoice.documentId}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-3 inline-block rounded-xl border-2 border-navy-200 px-4 py-2 text-sm font-bold text-navy-900 hover:border-flame-500"
+                  className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border-2 border-navy-200 px-4 py-2 text-sm font-bold text-navy-900 hover:border-flame-500 sm:w-auto"
                 >
                   Open the stored PDF
                 </a>

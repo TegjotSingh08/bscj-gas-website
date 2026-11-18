@@ -15,6 +15,7 @@ import {
 } from "../actions";
 import { NewOwnerForm } from "./NewOwnerForm";
 import { ImportProfileForm } from "./ImportProfileForm";
+import { EditDetailsForm } from "./EditDetailsForm";
 import { readProfile } from "@/lib/portfolio/import/profile-store";
 
 export const metadata: Metadata = {
@@ -116,12 +117,23 @@ export default async function AdminOrganisationPage({
           <Row label="Internal notes" value={organisation.notes} />
         </dl>
 
+        <details className="mt-6 border-t border-navy-100 pt-5">
+          <summary className="min-h-11 cursor-pointer text-sm font-extrabold text-navy-900">Edit contact and billing details</summary>
+          <p className="mt-2 text-sm text-navy-700">
+            Saved once here, so nobody retypes the billing address on each invoice. When this agency is invoiced itself, its payer record is made from
+            these details the first time a job is booked on its account, and an invoice draft opens with them. Saving later carries each changed
+            detail to that record only where it still holds the old value; anything typed on an invoice on purpose is kept and reported.
+            Issued invoices, existing jobs and who is invoiced are never changed by this.
+          </p>
+          <EditDetailsForm organisation={organisation} />
+        </details>
+
         <div className="mt-6 border-t border-navy-100 pt-5">
           <h3 className="text-sm font-extrabold text-navy-900">Who is invoiced</h3>
           <p className="mt-1 text-sm text-navy-700">
             Currently: <strong>{organisation.invoicePayer === "agency" ? "this agency" : "the landlord on each property"}</strong>.
             This decides the payer of <strong>new</strong> jobs only. Existing jobs and issued invoices keep the payer they have, and no other agency changes.
-            An invoice to this agency cannot be issued until a billing address is typed on the invoice itself, and what is issued is frozen on it.
+            An invoice to this agency cannot be issued until it has a billing address, saved above or typed on the invoice, and what is issued is frozen on it.
           </p>
           <form action={setInvoicePayerAction} className="mt-3 flex flex-wrap items-center gap-3">
             <input type="hidden" name="organisationId" value={organisation.id} />

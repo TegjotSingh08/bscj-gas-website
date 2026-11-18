@@ -15,6 +15,7 @@ export function Field({
   required = false,
   autoComplete,
   error,
+  defaultValue,
 }: {
   name: string;
   label: string;
@@ -22,6 +23,7 @@ export function Field({
   required?: boolean;
   autoComplete?: string;
   error?: string;
+  defaultValue?: string | null;
 }) {
   return (
     <div>
@@ -34,6 +36,7 @@ export function Field({
         name={name}
         type={type}
         required={required}
+        defaultValue={defaultValue ?? undefined}
         autoComplete={autoComplete}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${name}-error` : undefined}

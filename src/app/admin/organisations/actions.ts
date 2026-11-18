@@ -21,6 +21,7 @@ import { clearProfile, writeProfile } from "@/lib/portfolio/import/profile-store
 import { inviteUser } from "@/lib/auth/onboarding";
 import { revokeCredentials } from "@/lib/auth/credentials";
 import { parseInvoicePayer, setInvoicePayer } from "@/lib/billing/invoice-payer";
+import { updateOrganisationDetails } from "@/lib/organisations/update-details";
 
 /**
  * Agency account management.
@@ -36,7 +37,17 @@ import { parseInvoicePayer, setInvoicePayer } from "@/lib/billing/invoice-payer"
  * these pages is a change to the matrix rather than a change to every action.
  */
 
-export type ActionState = { errors?: FieldErrors; message?: string };
+export type ActionState = {
+  errors?: FieldErrors;
+  message?: string;
+  /** What was typed, echoed back so a refused submission does not wipe the form (React resets uncontrolled fields after an action). */
+  values?: Record<string, string>;
+};
+
+const ECHOED = ["name", "email", "phone", "legalName", "companyNumber", "billingLine1", "billingLine2", "billingTown", "billingPostcode", "notes"];
+function echo(form: FormData): Record<string, string> {
+  return Object.fromEntries(ECHOED.map((key) => [key, typeof form.get(key) === "string" ? (form.get(key) as string) : ""]));
+}
 
 export async function createOrganisationAction(
   _previous: ActionState,
@@ -46,7 +57,7 @@ export async function createOrganisationAction(
   requireCapability(session, "user:manage");
 
   const parsed = parseOrganisation(form);
-  if (!parsed.ok) return { errors: parsed.errors };
+  if (!parsed.ok) return { errors: parsed.errors, values: echo(form) };
 
   const result = await createOrganisation(parsed.value);
 
@@ -338,4 +349,41 @@ export async function setInvoicePayerAction(form: FormData): Promise<void> {
   }
 
   revalidatePath(`/admin/organisations/${id}`);
+}
+
+/**
+ * Edit an agency's contact and billing details. Office only: there is no agency-side equivalent, so an agency
+ * can neither change its own billing details or responsibility nor anyone else's. Saved details flow to the agency's
+ * payer record only where that record still holds what the agency held before; see `update-details.ts`.
+ */
+export async function updateOrganisationDetailsAction(_previous: ActionState, form: FormData): Promise<ActionState> {
+  const session = await requireAdmin();
+  requireCapability(session, "user:manage");
+
+  const id = String(form.get("organisationId") ?? "");
+  const parsed = parseOrganisation(form);
+  if (!parsed.ok) return { errors: parsed.errors, values: echo(form) };
+
+  const result = await updateOrganisationDetails(id, parsed.value);
+  if (result.status === "not_found") return { message: "That agency no longer exists.", values: echo(form) };
+  if (result.status !== "updated") return { message: "The database is not configured.", values: echo(form) };
+
+  await recordAudit({
+    actorUserId: session.user.id,
+    kind: "organisation.details_updated",
+    subjectType: "agent_organisation",
+    subjectId: id,
+    // Which details were carried to the payer record, never their values.
+    detail: { synced: result.synced, kept: result.kept },
+  });
+
+  revalidatePath(`/admin/organisations/${id}`);
+  revalidatePath("/admin/organisations");
+
+  const parts = ["Saved."];
+  if (result.synced.length > 0) parts.push(`Carried to the agency's invoice payer record: ${result.synced.join(", ")}.`);
+  if (result.kept.length > 0) {
+    parts.push(`Kept as they were on the payer record, because they had been changed there on purpose: ${result.kept.join(", ")}.`);
+  }
+  return { message: parts.join(" "), values: echo(form) };
 }

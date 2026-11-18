@@ -36,6 +36,12 @@
     "phone": true
   },
   {
+    "file": "office-3-job-phone375.png",
+    "title": "Office job page",
+    "caption": "phone 375px",
+    "phone": true
+  },
+  {
     "file": "office-4-invoices-desktop.png",
     "title": "Office invoices",
     "caption": "desktop 1280px",
@@ -60,15 +66,45 @@
     "phone": true
   },
   {
+    "file": "office-5-invoice-phone375.png",
+    "title": "Office invoice (issued, agency-paid)",
+    "caption": "phone 375px",
+    "phone": true
+  },
+  {
     "file": "office-6-agency-desktop.png",
-    "title": "Office agency page (who is invoiced)",
+    "title": "Office agency page (edit details, who is invoiced)",
     "caption": "desktop 1280px",
     "phone": false
   },
   {
     "file": "office-6-agency-phone.png",
-    "title": "Office agency page (who is invoiced)",
+    "title": "Office agency page (edit details, who is invoiced)",
     "caption": "phone 390px",
+    "phone": true
+  },
+  {
+    "file": "office-6-agency-phone375.png",
+    "title": "Office agency page (edit details, who is invoiced)",
+    "caption": "phone 375px",
+    "phone": true
+  },
+  {
+    "file": "office-5b-draft-invoice-desktop.png",
+    "title": "Office invoice draft",
+    "caption": "desktop 1280px",
+    "phone": false
+  },
+  {
+    "file": "office-5b-draft-invoice-phone.png",
+    "title": "Office invoice draft",
+    "caption": "phone 390px",
+    "phone": true
+  },
+  {
+    "file": "office-5b-draft-invoice-phone375.png",
+    "title": "Office invoice draft",
+    "caption": "phone 375px",
     "phone": true
   },
   {
@@ -129,6 +165,12 @@
     "file": "tenant-2-after-lookup-phone.png",
     "title": "Tenant: after lookup (demo has no calendar)",
     "caption": "phone 390px",
+    "phone": true
+  },
+  {
+    "file": "tenant-2-after-lookup-phone375.png",
+    "title": "Tenant: after lookup (demo has no calendar)",
+    "caption": "phone 375px",
     "phone": true
   }
 ]

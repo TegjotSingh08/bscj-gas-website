@@ -31,40 +31,40 @@ export function NewOrganisationForm() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
-          name="name"
+          name="name" defaultValue={state.values?.name}
           label="Agency name"
           required
           error={state.errors?.name}
         />
         <Field
-          name="email"
+          name="email" defaultValue={state.values?.email}
           label="Contact email"
           type="email"
           required
           error={state.errors?.email}
         />
-        <Field name="phone" label="Phone" error={state.errors?.phone} />
+        <Field name="phone" defaultValue={state.values?.phone} label="Phone" error={state.errors?.phone} />
         <Field
-          name="legalName"
+          name="legalName" defaultValue={state.values?.legalName}
           label="Legal entity"
           error={state.errors?.legalName}
         />
         <Field
-          name="companyNumber"
+          name="companyNumber" defaultValue={state.values?.companyNumber}
           label="Company number"
           error={state.errors?.companyNumber}
         />
-        <Field name="billingLine1" label="Billing address line 1" />
-        <Field name="billingLine2" label="Billing address line 2" />
-        <Field name="billingTown" label="Town" />
-        <Field name="billingPostcode" label="Postcode" />
+        <Field name="billingLine1" defaultValue={state.values?.billingLine1} label="Billing address line 1" />
+        <Field name="billingLine2" defaultValue={state.values?.billingLine2} label="Billing address line 2" />
+        <Field name="billingTown" defaultValue={state.values?.billingTown} label="Town" />
+        <Field name="billingPostcode" defaultValue={state.values?.billingPostcode} label="Postcode" />
       </div>
 
       <div className="mt-4">
         <label htmlFor="notes" className="block text-sm font-bold text-navy-900">
           Internal notes
         </label>
-        <textarea id="notes" name="notes" rows={3} className={fieldClass} />
+        <textarea id="notes" name="notes" rows={3} defaultValue={state.values?.notes} className={fieldClass} />
         <p className="mt-1 text-xs text-navy-600">
           Never shown to the agency.
         </p>

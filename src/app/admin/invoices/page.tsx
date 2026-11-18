@@ -105,7 +105,7 @@ export default async function AdminInvoicesPage() {
             </Link>
           </div>
         ) : (
-          <div className="mt-6 overflow-x-auto rounded-2xl border-2 border-navy-200 bg-white">
+          <div role="region" aria-label="Invoices. Scroll sideways for status and total." tabIndex={0} className="mt-6 overflow-x-auto rounded-2xl border-2 border-navy-200 bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-flame-500/50">
             <table className="w-full min-w-[52rem] text-left text-sm">
               <thead className="border-b-2 border-navy-200 text-xs font-bold uppercase tracking-wide text-navy-600">
                 <tr>
@@ -157,6 +157,7 @@ export default async function AdminInvoicesPage() {
             </table>
           </div>
         )}
+        <p className="mt-2 text-xs text-navy-600 md:hidden">Scroll the table sideways for status, total and dates.</p>
       </main>
     </>
   );

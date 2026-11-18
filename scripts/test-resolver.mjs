@@ -32,6 +32,7 @@ const STUBS = {
   "next/server": path.resolve(process.cwd(), "scripts/next-server-stub.mjs"),
   "next/headers": path.resolve(process.cwd(), "scripts/next-headers-stub.mjs"),
   "next/cache": path.resolve(process.cwd(), "scripts/next-cache-stub.mjs"),
+  "next/navigation": path.resolve(process.cwd(), "scripts/next-navigation-stub.mjs"),
 };
 
 registerHooks({

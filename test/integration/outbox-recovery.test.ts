@@ -466,3 +466,53 @@ async function queueConfirmation(): Promise<string> {
   );
   return rows[0].id;
 }
+
+describe("a test deployment's send budget", () => {
+  const restore = () => {
+    delete process.env.BSCJ_EMAIL_MAX_SEND_ATTEMPTS;
+    delete process.env.BSCJ_EMAIL_MAX_DELIVERED;
+  };
+  beforeEach(restore);
+  after(restore);
+
+  test("once the attempts are spent nothing more is attempted, and nothing is marked failed", async () => {
+    process.env.BSCJ_EMAIL_MAX_SEND_ATTEMPTS = "1";
+    const id = await queueInvitation();
+    outcomes = ["rejected"];
+
+    assert.equal((await drainOutbox()).claimed, 1);
+    await expireLease(id);
+
+    const blocked = await drainOutbox();
+    assert.equal(blocked.claimed, 0, "the budget is spent, so no attempt is made");
+    assert.equal(call, 1, "the provider was not called again");
+    const stuck = await row(id);
+    assert.equal(stuck.state, "pending", "still queued, not failed");
+    assert.equal(stuck.attempts, 1);
+
+    // Raising the limit (a person's decision) lets the same message go out.
+    process.env.BSCJ_EMAIL_MAX_SEND_ATTEMPTS = "2";
+    assert.equal((await drainOutbox()).accepted, 1);
+    assert.equal(sent.length, 1);
+  });
+
+  test("a delivered cap of zero attempts nothing at all", async () => {
+    process.env.BSCJ_EMAIL_MAX_DELIVERED = "0";
+    const id = await queueInvitation();
+    assert.equal((await drainOutbox()).claimed, 0);
+    assert.equal(call, 0);
+    assert.equal((await row(id)).attempts, 0);
+  });
+
+  test("a value nobody can read fails closed", async () => {
+    process.env.BSCJ_EMAIL_MAX_SEND_ATTEMPTS = "twelve";
+    await queueInvitation();
+    assert.equal((await drainOutbox()).claimed, 0);
+    assert.equal(call, 0);
+  });
+
+  test("unset, the queue behaves exactly as before", async () => {
+    await queueInvitation();
+    assert.equal((await drainOutbox()).accepted, 1);
+  });
+});
