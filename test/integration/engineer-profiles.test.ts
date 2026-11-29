@@ -10,7 +10,7 @@ import {
   type Connection,
 } from "../support/disposable-postgres";
 import { setDbForTesting } from "../../src/lib/db/client";
-import { seed, type Fixture } from "../support/fixtures";
+import { seed, type Fixture, BOILER_ROW_1 } from "../support/fixtures";
 import { TEST_SIGNATURE_PNG } from "../support/signature";
 import {
   getEngineerWithProfile,
@@ -783,6 +783,7 @@ describe("editing a profile does not reach work already done", () => {
         sigDate: "02/10/2026",
         issuedPrintName: "A. Fixture-Engineer",
         app_1_location: "Kitchen",
+        ...BOILER_ROW_1,
         coFitted: "yes",
         coTested: "yes",
         chkEmergency: "yes",

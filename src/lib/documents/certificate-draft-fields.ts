@@ -105,21 +105,74 @@ export const APPLIANCE_CHECKS: readonly { key: string; label: string }[] = [
   { key: "safeToUse", label: "Appliance safe to use" },
 ];
 
-/**
- * What the owner has confirmed is mandatory for a boiler that was inspected: the
- * three high-combustion measurements. Heat input, operating pressure and the low
- * combustion readings are deliberately not on this list (not requested), which is
- * not a claim that they are never technically needed.
- */
+/*
+  The appliance rules below are **the owner's workflow rules** (29 November 2026). They decide what must be written
+  down before a record can be sent to the office. They are not a judgement that an appliance is safe, nor a claim that
+  a record meeting them satisfies any regulation: those remain the engineer's.
+*/
+
+/** The answers each check accepts. A blank is never an answer, and "N/A" counts only where it is listed. */
+export const APPLIANCE_ALLOWED_ANSWERS: Readonly<Record<string, readonly string[]>> = {
+  inspected: ["Yes", "No"],
+  // N/A was already offered and accepted for these two; whether it should be is an open question for the engineer.
+  safetyDevice: ["Yes", "No", "N/A"],
+  ventilation: ["Yes", "No", "N/A"],
+  visualFlue: ["Yes", "No", "N/A"],
+  fluePerformance: ["Yes", "No", "N/A"],
+  serviced: ["Yes", "No", "N/A"],
+  safeToUse: ["Yes", "No"],
+};
+
+/** Required for a boiler that was not marked "not inspected". Operating pressure and low readings stay optional. */
 export const BOILER_REQUIRED_READINGS: readonly { key: string; label: string }[] = [
+  { key: "heatInput", label: "Heat input (kW)" },
   { key: "highRatio", label: "High combustion ratio" },
   { key: "highCO", label: "High combustion CO (ppm)" },
   { key: "highCO2", label: "High combustion CO₂ (%)" },
 ];
 
-/** A boiler, by what the engineer typed as its type. Anything else keeps the earlier, lighter rules. */
+/** A boiler, by what the engineer typed as its type. */
 export function isBoilerType(type: string | undefined): boolean {
   return /\bboiler\b/i.test(type ?? "");
+}
+
+/** The flue-type code for a flueless appliance. */
+export const FLUELESS_CODE = "FL";
+
+/** Whether the flue-type **value is the code itself**. Words that merely mention it ("flueless", "FL boiler") are not. */
+export function isFlueless(flueType: string | undefined): boolean {
+  return (flueType ?? "").trim().toUpperCase() === FLUELESS_CODE;
+}
+
+/**
+ * The flueless rule, applied to a whole draft.
+ *
+ * - Flue type FL: the visual condition of flue and termination is N/A, supplied automatically.
+ * - Changed **away** from FL (compared with `previous`): that automatically supplied N/A is removed, so a fresh answer
+ *   has to be given. Any other answer is the engineer's and is kept.
+ * - Flue performance is never touched.
+ */
+export function applyFlueRules(fields: CertificateDraftFields, previous?: CertificateDraftFields): CertificateDraftFields {
+  let next = fields;
+  const set = (key: string, value: string) => {
+    if (next === fields) next = { ...fields };
+    next[key] = value;
+  };
+  for (let row = 1; row <= CERTIFICATE_DRAFT_APPLIANCE_ROWS; row += 1) {
+    const type = `app_${row}_flueType`;
+    const visual = `app_${row}_visualFlue`;
+    if (isFlueless(fields[type])) {
+      if (fields[visual] !== "N/A") set(visual, "N/A");
+    } else if (previous && isFlueless(previous[type]) && fields[visual] === "N/A") {
+      set(visual, "");
+    }
+  }
+  return next;
+}
+
+/** A written reason: something with at least one letter in it. Spaces and punctuation alone are not an explanation. */
+export function isWrittenReason(value: string | undefined): boolean {
+  return /\p{L}/u.test(value ?? "");
 }
 
 /**
@@ -234,7 +287,7 @@ export function describeIncompleteDraft(
     missing.push(`Safety outcome: ${OUTCOME_LABELS[id] ?? id}`);
   }
 
-  missing.push(...applianceRuleGaps(fields));
+  missing.push(...applianceGaps(fields).map((gap) => `${applianceName(fields, gap.row)}: ${gap.label}`));
 
   return missing;
 }
@@ -246,43 +299,58 @@ export function applianceName(fields: CertificateDraftFields, row: number): stri
   return named ? `Appliance ${row} (${named})` : `Appliance ${row}`;
 }
 
+export type ApplianceGap = {
+  row: number;
+  /** The column that fixes it. */
+  column: string;
+  /** What is missing, in the words the server reports. */
+  label: string;
+  /** What the engineer is asked to do. */
+  ask: string;
+};
+
 /**
- * The owner-confirmed appliance rules, and only those.
+ * The appliance rules: **one list**, used by the server to refuse a submission and by the editor to point at the field.
  *
- * - A boiler that was not marked "not inspected" needs all seven checks answered
- *   (any answer, including N/A or No: an explicit answer is required, a Yes is not)
- *   and the three high-combustion readings entered.
- * - "Inspected: No" needs a reason for that appliance. What else an uninspected
- *   boiler must still record is an open question for the engineer, so nothing more
- *   is required of it here.
- * - "Safe to use: No" needs the engineer's reason for that appliance, for any
- *   appliance. This is a record of their finding, never a judgement made here.
- *
- * Nothing infers one answer from another, and no blank is ever read as Yes or N/A.
- * Non-boilers keep the earlier rule: nothing beyond a row existing.
+ * Every appliance, whatever its type and whether or not it was inspected, needs an accepted answer to all seven checks.
+ * "Inspected: No" and "Safe to use: No" each need a written reason for that appliance (so "not inspected but safe" is
+ * accepted only with one). A boiler not marked "not inspected" also needs heat input and the high combustion readings;
+ * what an uninspected boiler must record beyond the above is not decided, so no reading is demanded of it. Nothing
+ * infers one answer from another, and nothing is filled in here.
  */
-function applianceRuleGaps(fields: CertificateDraftFields): string[] {
-  const gaps: string[] = [];
+export function applianceGaps(fields: CertificateDraftFields): ApplianceGap[] {
+  const gaps: ApplianceGap[] = [];
   const has = (id: string) => (fields[id] ?? "").trim() !== "";
   for (let row = 1; row <= CERTIFICATE_DRAFT_APPLIANCE_ROWS; row += 1) {
     const used = CERTIFICATE_DRAFT_APPLIANCE_COLUMNS.some((column) => has(`app_${row}_${column}`));
     if (!used) continue;
-    const name = applianceName(fields, row);
     const value = (column: string) => (fields[`app_${row}_${column}`] ?? "").trim();
+    const gap = (column: string, label: string, ask: string) => gaps.push({ row, column, label, ask });
     const notInspected = value("inspected") === "No";
 
-    if (notInspected) {
-      if (!has(`app_${row}_inspectedReason`)) gaps.push(`${name}: reason it was not inspected`);
-    } else if (isBoilerType(fields[`app_${row}_type`])) {
-      for (const check of APPLIANCE_CHECKS) {
-        if (!has(`app_${row}_${check.key}`)) gaps.push(`${name}: ${check.label}`);
+    for (const check of APPLIANCE_CHECKS) {
+      const allowed = APPLIANCE_ALLOWED_ANSWERS[check.key]!;
+      if (check.key === "visualFlue" && isFlueless(value("flueType"))) {
+        if (value("visualFlue") !== "N/A") {
+          gap("visualFlue", `${check.label} must be N/A for a flueless (FL) appliance`, "the visual flue condition must be N/A for a flueless (FL) appliance.");
+        }
+        continue;
       }
-      for (const reading of BOILER_REQUIRED_READINGS) {
-        if (!has(`app_${row}_${reading.key}`)) gaps.push(`${name}: ${reading.label}`);
+      if (!allowed.includes(value(check.key))) {
+        const choices = allowed.join(", ");
+        gap(check.key, `${check.label} (${choices})`, `answer “${check.label}” (${choices}).`);
       }
     }
-    if (value("safeToUse") === "No" && !has(`app_${row}_unsafeReason`)) {
-      gaps.push(`${name}: reason it is not safe to use`);
+    if (notInspected && !isWrittenReason(value("inspectedReason"))) {
+      gap("inspectedReason", "reason it was not inspected", "say why it was not inspected.");
+    }
+    if (value("safeToUse") === "No" && !isWrittenReason(value("unsafeReason"))) {
+      gap("unsafeReason", "reason it is not safe to use", "say why it is not safe to use.");
+    }
+    if (!notInspected && isBoilerType(fields[`app_${row}_type`])) {
+      for (const reading of BOILER_REQUIRED_READINGS) {
+        if (!value(reading.key)) gap(reading.key, reading.label, `enter ${reading.label}.`);
+      }
     }
   }
   return gaps;

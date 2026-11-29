@@ -1,8 +1,7 @@
 import {
-  APPLIANCE_CHECKS,
+  applianceGaps,
   applianceName,
-  BOILER_REQUIRED_READINGS,
-  isBoilerType,
+  applyFlueRules,
   CERTIFICATE_DRAFT_APPLIANCE_COLUMNS,
   CERTIFICATE_DRAFT_APPLIANCE_ROWS,
   CERTIFICATE_OUTCOME_FIELDS,
@@ -25,8 +24,9 @@ import {
  *  - **No result is assumed.** An appliance's checks, the six outcomes and every
  *    reading start blank. Nothing here fills a "Yes".
  *  - **Conditional questions never lose required information.** A question that
- *    is not applicable is answered "N/A" *by the engineer's choice* and shown as
- *    such, not silently hidden and left empty.
+ *    is not applicable is answered "N/A" and shown as such, not silently hidden
+ *    and left empty. "N/A" is the engineer's choice, with one owner rule: a
+ *    flueless (FL) appliance has N/A for the visual flue condition.
  *  - **The server's rule is the rule.** `reviewIssues` returns, with a
  *    `serverLabel`, exactly what `describeIncompleteDraft` would refuse; a test
  *    holds the two together. Extra items are advisory and never block.
@@ -54,7 +54,7 @@ export const APPLIANCE_CHOICES = {
   visualFlue: ["Yes", "No", "N/A"],
   fluePerformance: ["Yes", "No", "N/A"],
   serviced: ["Yes", "No", "N/A"],
-  safeToUse: ["Yes", "No", "N/A"],
+  safeToUse: ["Yes", "No"],
 } as const;
 
 /** The checks an appliance has to answer for its row to be complete. */
@@ -151,35 +151,12 @@ export function removeAppliance(fields: CertificateDraftFields, row: number): Ce
   return next;
 }
 
-/** Whether an appliance is marked as having no flue, by the engineer's own choice. */
-export function isUnflued(fields: CertificateDraftFields, row: number): boolean {
-  return (
-    (fields[key(row, "flueType")] ?? "").trim().toLowerCase() === "n/a" &&
-    (fields[key(row, "visualFlue")] ?? "") === "N/A" &&
-    (fields[key(row, "fluePerformance")] ?? "") === "N/A"
-  );
-}
-
 /**
- * "This appliance has no flue": the three flue answers become N/A, visibly and
- * by the engineer's tap, rather than being hidden and left empty.
+ * Sets an appliance's flue type, applying the flueless rule: FL supplies N/A for the visual condition of flue and
+ * termination; changing away from FL removes that supplied answer. Flue performance is never changed.
  */
-export function markUnflued(fields: CertificateDraftFields, row: number): CertificateDraftFields {
-  return {
-    ...fields,
-    [key(row, "flueType")]: "N/A",
-    [key(row, "visualFlue")]: "N/A",
-    [key(row, "fluePerformance")]: "N/A",
-  };
-}
-
-/** Undoes `markUnflued`: the three answers go back to blank (not assessed), never to a "Yes". */
-export function markFlued(fields: CertificateDraftFields, row: number): CertificateDraftFields {
-  const next = { ...fields };
-  if ((next[key(row, "flueType")] ?? "").trim().toLowerCase() === "n/a") next[key(row, "flueType")] = "";
-  if (next[key(row, "visualFlue")] === "N/A") next[key(row, "visualFlue")] = "";
-  if (next[key(row, "fluePerformance")] === "N/A") next[key(row, "fluePerformance")] = "";
-  return next;
+export function setFlueType(fields: CertificateDraftFields, row: number, value: string): CertificateDraftFields {
+  return applyFlueRules({ ...fields, [key(row, "flueType")]: value }, fields);
 }
 
 /** A short name for an appliance in a list: what the engineer typed, never a guess. */
@@ -257,7 +234,7 @@ export type SignatureState = { issued: boolean; received: boolean };
  *
  * Blocking items are exactly the server's completeness rule plus the engineer's
  * own signature (which the server also demands). Advisory items — a blank
- * landlord address, an appliance check left blank, a reading that is not a
+ * landlord address, a reading that is not a
  * number, whether anyone received the certificate — are shown but never stop a
  * submission the server would accept: the engineer remains the authority on
  * their own record.
@@ -291,31 +268,17 @@ export function reviewIssues(
     issues.push({ id: "sig-issued", message: "Sign the certificate (“Issued by”).", step: "sign", target: "sig:issued", blocking: true });
   }
 
-  // The owner-confirmed appliance rules (the same ones the server applies).
-  for (const row of usedApplianceRows(fields)) {
-    const label = applianceName(fields, row);
-    const value = (column: string) => (fields[key(row, column)] ?? "").trim();
-    const need = (column: string, message: string, serverLabel: string) => {
-      if (!value(column)) {
-        issues.push({
-          id: `app-${row}-${column}`,
-          message: `${label}: ${message}`,
-          step: "appliances",
-          target: key(row, column),
-          blocking: true,
-          serverLabel: `${label}: ${serverLabel}`,
-        });
-      }
-    };
-    if (value("inspected") === "No") {
-      need("inspectedReason", "say why it was not inspected.", "reason it was not inspected");
-    } else if (isBoilerType(fields[key(row, "type")])) {
-      for (const check of APPLIANCE_CHECKS) need(check.key, `answer “${check.label}”.`, check.label);
-      for (const reading of BOILER_REQUIRED_READINGS) need(reading.key, `enter ${reading.label}.`, reading.label);
-    }
-    if (value("safeToUse") === "No") {
-      need("unsafeReason", "say why it is not safe to use.", "reason it is not safe to use");
-    }
+  // The appliance rules: the same list the server applies.
+  for (const gap of applianceGaps(fields)) {
+    const label = applianceName(fields, gap.row);
+    issues.push({
+      id: `app-${gap.row}-${gap.column}`,
+      message: `${label}: ${gap.ask}`,
+      step: "appliances",
+      target: key(gap.row, gap.column),
+      blocking: true,
+      serverLabel: `${label}: ${gap.label}`,
+    });
   }
 
   // Advisory.
@@ -338,18 +301,6 @@ export function reviewIssues(
     }
     if (!(fields[key(row, "location")] ?? "").trim() || !(fields[key(row, "type")] ?? "").trim()) {
       issues.push({ id: `identity-${row}`, message: `${name}: add its location and type.`, step: "appliances", target: key(row, "location"), blocking: false });
-    }
-    // Checks a boiler must answer are blocking above; everywhere else a blank still prints blank.
-    const requiredHere = isBoilerType(fields[key(row, "type")]) && (fields[key(row, "inspected")] ?? "").trim() !== "No";
-    const blank = requiredHere ? [] : APPLIANCE_CHECK_KEYS.filter((check) => !(fields[key(row, check)] ?? "").trim());
-    if (blank.length > 0) {
-      issues.push({
-        id: `checks-${row}`,
-        message: `${name}: ${blank.length} check${blank.length === 1 ? " is" : "s are"} not answered. They print blank.`,
-        step: "appliances",
-        target: key(row, blank[0]),
-        blocking: false,
-      });
     }
   }
   if (!has("landlordAddress") || !has("landlordPostcode")) {

@@ -22,8 +22,18 @@ automatic invoicing and reminders stay **off** (Stage A state unchanged; set not
   company number `17513104`; address `Suite Ra01, 195–197 Wood Street` / `London` / `United Kingdom`; postcode `E17 3NU`;
   telephone and email as you want them printed; services line `Gas Safety Certificates (CP12)  |  Annual Boiler Service`;
   leave Gas Safe registration, tagline and qualifications empty unless confirmed; footer wording of your choice (required);
-  payment terms, days to pay and "how to pay" **only once confirmed** (issuing stays blocked until then). Do not enter the
-  approved master's old sole-trader account unless you confirm it is the company's.
+  payment terms and days to pay **only once confirmed** (issuing stays blocked until then); "how to pay" as below.
+- **Payment destination (owner decision, 29 November).** Temporarily the previously supplied account. Type the three
+  lines from `private/payment-details.local.md` (on the owner's computer, not in git) into *Business details → How to
+  pay*, exactly: the account holder name must not be changed to BSCJ SOLUTIONS LTD, and the account is not to be
+  described as company-owned or verified. Leave the per-category payment instructions on *Billing* empty, or they
+  override this. Check the numbers against the bank app and read a draft preview before the first issue.
+  **When the company Starling account exists,** replace the same three lines. Each invoice keeps the details frozen
+  at its issue (tested), so unpaid invoices already sent still ask for the old account: keep it open until they are
+  settled, or void and reissue them. No new deployment is needed to change it.
+- **Appliance rules change on release (29 November).** See `B2B_COMPLETION.md` "Appliance rules". Unsubmitted drafts
+  on the pilot will need any newly required answers before submission; submitted and released records are not
+  rewritten. Engineers should reload any open record page after the deployment.
 - **Not changed:** the engineer's certificate profile; certificates and invoices already issued.
 - `BSCJ_EMAIL_MAX_SEND_ATTEMPTS` and `BSCJ_EMAIL_MAX_ACCEPTED` stay unset on the pilot.
 

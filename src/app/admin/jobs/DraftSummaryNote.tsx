@@ -1,10 +1,11 @@
 import type { DraftSummary } from "@/lib/documents/draft-summary";
 
 /**
- * Beside the release control: what the engineer did not answer. Two lists, kept
- * apart. What the server would have refused is "required"; everything else is
- * "not answered", which is not an error and not a pass — the engineer is the one
- * who can say whether it applies. Nothing here blocks the release.
+ * Beside the release control: what the record does not say. Two lists, kept
+ * apart. What the server would refuse today is "missing under the current rules";
+ * other blanks are "not answered", which is not an error and not a pass — the
+ * engineer is the one who can say whether it applies. Nothing here blocks the
+ * release.
  */
 export function DraftSummaryNote({ summary, filename }: { summary: DraftSummary; filename: string }) {
   if (summary.empty) return null;
@@ -15,7 +16,8 @@ export function DraftSummaryNote({ summary, filename }: { summary: DraftSummary;
       <p className="text-xs font-bold uppercase tracking-wide text-navy-600">About {filename}</p>
       {summary.requiredForSubmission.length > 0 && (
         <div>
-          <p className="font-bold">Missing, and normally required before submission</p>
+          <p className="font-bold">Missing under the current rules</p>
+          <p className="mt-1 text-xs text-navy-700">A record submitted before a rule applied can show items here. Nothing on it has been changed.</p>
           <ul className="mt-1 list-disc pl-5">
             {summary.requiredForSubmission.map((m) => (
               <li key={m}>{m}</li>
@@ -33,6 +35,7 @@ export function DraftSummaryNote({ summary, filename }: { summary: DraftSummary;
               </p>
               {r.notInspected && <p>Not inspected: {r.notInspected}</p>}
               {r.unsafe && <p>Not safe to use: {r.unsafe}</p>}
+              {r.safeWithoutInspection && <p className="font-bold">Recorded as safe to use without being inspected.</p>}
             </div>
           ))}
           <p className="mt-1 text-xs text-navy-700">Read these with the defects and warning notice on the PDF. A note does not replace the engineer&apos;s unsafe-situation procedure.</p>
@@ -50,8 +53,7 @@ export function DraftSummaryNote({ summary, filename }: { summary: DraftSummary;
               <p className="font-semibold">
                 Appliance {a.row}: {a.title}
               </p>
-              {a.checks.length > 0 && <p>Checks: {a.checks.join("; ")}.</p>}
-              {a.readings.length > 0 && <p>Readings not entered: {a.readings.join(", ")}.</p>}
+              <p>Readings not entered: {a.readings.join(", ")}.</p>
             </div>
           ))}
           {landlord && (

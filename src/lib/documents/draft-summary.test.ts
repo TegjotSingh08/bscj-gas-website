@@ -8,6 +8,8 @@ const complete = {
   certNo: "N-1", instEngineer: "E", jobAddress: "1 St", sigDate: "01/01/2027", issuedPrintName: "E",
   coFitted: "yes", coTested: "yes", chkEmergency: "yes", chkTightness: "yes", chkPipework: "yes", chkBonding: "yes",
   app_1_location: "Kitchen", app_1_type: "Hob",
+  app_1_inspected: "Yes", app_1_safetyDevice: "Yes", app_1_ventilation: "Yes", app_1_visualFlue: "N/A",
+  app_1_fluePerformance: "N/A", app_1_serviced: "N/A", app_1_safeToUse: "Yes",
 };
 
 describe("the office's summary of unanswered fields", () => {
@@ -17,23 +19,25 @@ describe("the office's summary of unanswered fields", () => {
     }
   });
 
-  test("a submittable record with blanks lists them as unanswered, not as missing requirements", () => {
-    const s = summariseDraft({ ...complete, app_1_inspected: "Yes" });
+  test("a submittable record with optional blanks lists them as unanswered, not as missing requirements", () => {
+    const s = summariseDraft(complete);
     assert.deepEqual(s.requiredForSubmission, []);
     assert.equal(s.empty, false);
     assert.equal(s.unanswered.appliances.length, 1);
-    assert.ok(s.unanswered.appliances[0].checks.includes("Flue performance test"));
-    assert.ok(!s.unanswered.appliances[0].checks.includes("Appliance inspected"), "an answered check is not listed");
-    assert.ok(s.unanswered.appliances[0].readings.includes("Heat input"));
+    assert.ok(s.unanswered.appliances[0].readings.includes("Heat input"), "optional for a hob");
     assert.equal(s.unanswered.landlordAddress, true);
     assert.equal(s.unanswered.receivedByName, true);
   });
 
-  test("an explicit N/A counts as an answer; a blank is never treated as one", () => {
-    const s = summariseDraft({ ...complete, app_1_visualFlue: "N/A", app_1_fluePerformance: "N/A", app_1_serviced: "" });
-    const checks = s.unanswered.appliances[0].checks;
-    assert.ok(!checks.includes("Flue performance test") && !checks.includes("Visual condition of flue and termination"));
-    assert.ok(checks.includes("Appliance serviced"));
+  test("a blank check is required, and an explicit N/A answers it", () => {
+    const s = summariseDraft({ ...complete, app_1_serviced: "" });
+    assert.deepEqual(s.requiredForSubmission, ["Appliance 1 (Kitchen Hob): Appliance serviced (Yes, No, N/A)"]);
+  });
+
+  test("a reading required of a boiler is reported once, as required", () => {
+    const s = summariseDraft({ ...complete, app_1_type: "Boiler" });
+    assert.ok(s.requiredForSubmission.some((m) => m.includes("Heat input (kW)")));
+    assert.deepEqual(s.unanswered.appliances[0].readings, ["Operating pressure"]);
   });
 
   test("a fully answered record has nothing to say", () => {

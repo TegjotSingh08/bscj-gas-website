@@ -539,6 +539,7 @@
 
   <div class="section-title">Appliance Details &amp; Inspection Details</div>
   <div id="applianceTableWrap"></div>
+  <div class="flue-rule" style="font-size:9px;margin:2px 0 0;">Flue type FL (flueless): visual condition of flue and termination is recorded as N/A.</div>
   <div id="applianceNotesWrap"></div>
 
   <div class="mid-row">
@@ -876,50 +877,40 @@ const APPLIANCE_COLS = [
   {key:'visualFlue', label:'Visual condition of flue and termination satisfactory', w:'4.5%', type:'select', options:['','Yes','No','N/A']},
   {key:'fluePerformance', label:'Flue Performance test', w:'4.2%', type:'select', options:['','Yes','No','N/A']},
   {key:'serviced', label:'Appliance Serviced', w:'4.2%', type:'select', options:['','Yes','No','N/A']},
-  {key:'safeToUse', label:'Appliance safe to use', w:'4.5%', type:'select', options:['','Yes','No','N/A']},
+  {key:'safeToUse', label:'Appliance safe to use', w:'4.5%', type:'select', options:['','Yes','No']},
 ];
 const APPLIANCE_ROWS = 6;
 
-/* Per-row defaults, applied ONLY once a row has both Location and Appliance
-   Type filled in — empty rows stay completely blank so the certificate looks
-   clean. Row 1 gets full Yes across the board (flue included) except
-   Serviced=No. Rows 2-6 get Yes everywhere except flue-related fields (N/A)
-   and Serviced (No) — matching the real-world pattern where only the primary
-   appliance has a flue tested. Clearing Location or Type empties the row's
-   dropdowns again. Everything stays freely editable. */
-const ROW_SELECT_KEYS = ['landlordsAppliance','inspected','safetyDevice','ventilation','visualFlue','fluePerformance','serviced','safeToUse'];
-function rowDefaults(r){
-  return {
-    landlordsAppliance:'Landlord',
-    inspected:'Yes',
-    safetyDevice:'Yes',
-    ventilation:'Yes',
-    visualFlue: r===1 ? 'Yes' : 'N/A',
-    fluePerformance: r===1 ? 'Yes' : 'N/A',
-    serviced:'No',
-    safeToUse:'Yes'
-  };
-}
-function updateRowDefaults(r){
-  const loc = (qs(`app_${r}_location`).value || '').trim();
-  const typ = (qs(`app_${r}_type`).value || '').trim();
-  if(loc && typ){
-    const defs = rowDefaults(r);
-    ROW_SELECT_KEYS.forEach(k=>{
-      const el = qs(`app_${r}_${k}`);
-      if(el && !el.value) el.value = defs[k];   // fill blanks only — never overwrite a manual choice
-    });
-  } else {
-    ROW_SELECT_KEYS.forEach(k=>{
-      const el = qs(`app_${r}_${k}`);
-      if(el) el.selectedIndex = 0;
-    });
+/*
+  No row is ever pre-answered. Earlier versions filled "Yes" across a row once
+  a location and type were typed; that put safety conclusions on the record that
+  nobody had given (removed 29 November 2026 on the owner's instruction).
+
+  The one automatic answer is the owner's flueless rule: flue type exactly "FL"
+  records N/A for the visual condition of flue and termination. Changing away
+  from FL removes that supplied N/A so a fresh answer is given. Flue performance
+  is never touched. The server applies the same rule when the draft is saved.
+*/
+const FLUELESS = new Set();
+function isFlueless(value){ return String(value || '').trim().toUpperCase() === 'FL'; }
+function applyFlueRule(r){
+  const type = document.getElementById(`app_${r}_flueType`);
+  const visual = document.getElementById(`app_${r}_visualFlue`);
+  if(!type || !visual) return;
+  if(isFlueless(type.value)){
+    visual.value = 'N/A';
+    FLUELESS.add(r);
+  } else if(FLUELESS.has(r)){
+    FLUELESS.delete(r);
+    if(visual.value === 'N/A') visual.value = '';
   }
 }
-document.addEventListener('input', (e)=>{
-  const m = /^app_(\d+)_(location|type)$/.exec(e.target.id || '');
-  if(m) updateRowDefaults(parseInt(m[1]));
-});
+/* For a sheet that has just been filled from a saved record: nothing supplied for an earlier record carries over. */
+function applyFlueRules(){ FLUELESS.clear(); for(let r=1;r<=APPLIANCE_ROWS;r++) applyFlueRule(r); }
+['input','change'].forEach(name => document.addEventListener(name, (e)=>{
+  const m = /^app_(\d+)_(flueType|visualFlue)$/.exec((e.target && e.target.id) || '');
+  if(m) applyFlueRule(parseInt(m[1], 10));
+}));
 
 function buildApplianceTable(){
   const wrap = document.getElementById('applianceTableWrap');
@@ -1220,6 +1211,7 @@ function newCertificate(skipConfirm){
   if(!skipConfirm && !confirm('Start a new blank certificate? Any unsaved changes to the current one will be lost.')) return;
   document.querySelectorAll('#sheet input[type=text], #sheet textarea').forEach(el=>el.value='');
   document.querySelectorAll('#sheet select').forEach(el=>el.selectedIndex=0);
+  FLUELESS.clear();
   applyEngineerDefaults();
   /*
     Every outcome starts unassessed. The original set all six to
@@ -1900,6 +1892,7 @@ function loadDraft(){
       }
       else el.value = data[id];
     });
+    applyFlueRules();
     return true;
   }catch(e){ return false; }
 }
@@ -2742,6 +2735,7 @@ async function connectedBootInner(){
       if(!el) return;
       el.value = fields[id];
     });
+    applyFlueRules();
     refreshOutcomeStates();
   }
 

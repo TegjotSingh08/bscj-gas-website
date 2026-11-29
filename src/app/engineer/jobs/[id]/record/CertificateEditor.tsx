@@ -15,10 +15,8 @@ import {
   applianceTitle,
   blockingIssues,
   inputModeFor,
-  isUnflued,
   isoToUk,
-  markFlued,
-  markUnflued,
+  setFlueType,
   nextFreeRow,
   readingIssue,
   removeAppliance,
@@ -28,7 +26,8 @@ import {
   type Issue,
   type StepId,
 } from "@/lib/documents/certificate-editor";
-import { CERTIFICATE_OUTCOME_FIELDS, isBoilerType } from "@/lib/documents/certificate-draft-fields";
+import { CERTIFICATE_OUTCOME_FIELDS, isBoilerType, isFlueless } from "@/lib/documents/certificate-draft-fields";
+import { summariseDraft } from "@/lib/documents/draft-summary";
 import { drawCertificate } from "./draw";
 import { SignaturePad } from "./SignaturePad";
 import { useCertificateDraft, type SaveState } from "./useCertificateDraft";
@@ -39,8 +38,8 @@ import { useCertificateDraft, type SaveState } from "./useCertificateDraft";
  * This edits the same server draft the A4 sheet does and files through the same
  * submission route; the A4 layout is the *output* (preview and PDF), drawn by the
  * generator. Nothing here assumes a result: appliance checks and the six outcomes
- * begin blank, "no flue" is an explicit N/A the engineer taps, and a signature is
- * only ever drawn by the person signing.
+ * begin blank, the one automatic answer is the stated rule that a flueless (FL) appliance has N/A for visual flue
+ * condition, and a signature is only ever drawn by the person signing.
  */
 
 const input =
@@ -226,6 +225,7 @@ export function CertificateEditor({
 
   const signed = useMemo(() => ({ issued: Boolean(model.signatures.issued), received: Boolean(model.signatures.received) }), [model.signatures]);
   const allIssues = useMemo(() => reviewIssues(f, signed), [f, signed]);
+  const recorded = useMemo(() => summariseDraft(f).recorded, [f]);
   // Choosing "Nobody was present" answers the recipient note; it is not persisted
   // (no field carries it), so after a reload the note simply returns.
   const issues = useMemo(() => allIssues.filter((i) => !(i.id === "received" && received === "absent")), [allIssues, received]);
@@ -696,6 +696,21 @@ export function CertificateEditor({
               </ul>
             )}
 
+            {recorded.length > 0 && (
+              <div className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-4 text-sm text-navy-900" aria-label="Explanations on this record">
+                <p className="font-extrabold">Explanations on this record</p>
+                {recorded.map((r) => (
+                  <div key={r.row} className="mt-2 break-words">
+                    <p className="font-bold">Appliance {r.row}: {r.title}</p>
+                    {r.notInspected && <p>Not inspected: {r.notInspected}</p>}
+                    {r.safeWithoutInspection && <p className="font-semibold">Recorded as safe to use without being inspected.</p>}
+                    {r.unsafe && <p>Not safe to use: {r.unsafe}</p>}
+                  </div>
+                ))}
+                <p className="mt-2 text-xs text-navy-700">These print under “Appliance notes” on the certificate and are shown to the office.</p>
+              </div>
+            )}
+
             <button type="button" onClick={() => void openPreview()} className={`${bigButton} mt-5 w-full border-2 border-navy-900 text-navy-900`}>
               Preview the certificate
             </button>
@@ -825,20 +840,27 @@ function ApplianceEditor({
 }) {
   const get = (column: string) => fields[key(row, column)] ?? "";
   const set = (column: string) => (value: string) => onField(key(row, column), value);
-  const unflued = isUnflued(fields, row);
+  const flueless = isFlueless(get("flueType"));
+  // "Another flue type" chosen but not typed yet.
+  const [otherFlue, setOtherFlue] = useState(false);
   const hasLow = ["lowRatio", "lowCO", "lowCO2"].some((c) => get(c).trim() !== "");
   const boiler = isBoilerType(get("type"));
   const notInspected = get("inspected") === "No";
-  // A boiler that was inspected must answer every check and give the three high combustion readings.
-  const mustAnswer = boiler && !notInspected;
-  const requiredHint = mustAnswer ? "Required for a boiler. Choose Yes, No or N/A: any explicit answer." : undefined;
+  // A boiler that was inspected must also give heat input and the three high combustion readings.
+  const boilerReadings = boiler && !notInspected;
+  const answerHint = "An explicit answer is required. N/A is an answer; a blank is not.";
+  // A draft carrying FL from before this rule is brought into line when the appliance is opened.
+  const stale = flueless && get("visualFlue") !== "N/A";
+  useEffect(() => {
+    if (stale) onField(key(row, "visualFlue"), "N/A");
+  }, [stale, row, onField]);
   const [showLow, setShowLow] = useState(hasLow);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const reading = (column: string, label: string, unit?: string, required = false) => (
     <Text
       id={key(row, column)}
-      label={`${unit ? `${label} (${unit})` : label}${required && mustAnswer ? " — required" : ""}`}
+      label={`${unit ? `${label} (${unit})` : label}${required && boilerReadings ? " — required" : ""}`}
       value={get(column)}
       onChange={set(column)}
       error={readingIssue(get(column))}
@@ -856,45 +878,63 @@ function ApplianceEditor({
       <Text id={key(row, "make")} label="Make" value={get("make")} onChange={set("make")} />
       <Text id={key(row, "model")} label="Model" value={get("model")} onChange={set("model")} />
       <Segmented id={key(row, "landlordsAppliance")} label="Whose appliance is it?" options={APPLIANCE_CHOICES.landlordsAppliance.map((v) => ({ value: v, label: v }))} value={get("landlordsAppliance")} onChange={set("landlordsAppliance")} />
-      <Segmented id={key(row, "inspected")} label="Inspected?" options={yn} value={get("inspected")} onChange={set("inspected")} hint={requiredHint} />
+      <Segmented id={key(row, "inspected")} label="Inspected?" options={yn} value={get("inspected")} onChange={set("inspected")} />
       {notInspected && (
-        <Text
-          id={key(row, "inspectedReason")}
-          label="Why it was not inspected (required)"
-          area
-          value={get("inspectedReason")}
-          onChange={set("inspectedReason")}
-          hint="Specific to this appliance. What else an uninspected appliance must record is for your own judgement."
-        />
+        <>
+          <Text
+            id={key(row, "inspectedReason")}
+            label="Why it was not inspected (required)"
+            area
+            value={get("inspectedReason")}
+            onChange={set("inspectedReason")}
+            hint="Specific to this appliance. The assessment is your judgement for this situation."
+          />
+          <p className="mt-3 rounded-xl border-2 border-flame-500 bg-flame-400/10 p-3 text-sm text-navy-900">
+            Every check below still needs an answer you can stand behind. Do not guess and do not mark an unperformed check
+            satisfactory. If you cannot determine a required answer, there is no agreed rule for that yet: keep this as a
+            draft and speak to the office.
+          </p>
+        </>
       )}
 
       <h3 className="mt-7 text-sm font-extrabold uppercase tracking-wide text-navy-600">Flue</h3>
       <Segmented
         id={`flue-${row}`}
-        label="Does it have a flue?"
-        options={[{ value: "flued", label: "Has a flue" }, { value: "none", label: "No flue" }]}
-        value={unflued ? "none" : get("flueType").trim() || get("visualFlue") || get("fluePerformance") ? "flued" : ""}
+        label="Flue type"
+        options={[{ value: "FL", label: "FL (flueless)" }, { value: "other", label: "Another flue type" }]}
+        value={flueless ? "FL" : get("flueType").trim() || otherFlue ? "other" : ""}
         onChange={(v) => {
-          if (v === "none") onReplace(markUnflued(fields, row));
-          else if (v === "flued") onReplace(markFlued(fields, row));
-          else onReplace(markFlued(fields, row));
+          setOtherFlue(v === "other");
+          if (v === "FL") onReplace(setFlueType(fields, row, "FL"));
+          else if (flueless || v === "") onReplace(setFlueType(fields, row, ""));
         }}
-        hint="“No flue” records N/A for the three flue answers. It is your statement, shown on the record."
       />
-      {unflued ? (
-        <p className="mt-3 rounded-xl bg-navy-50 p-3 text-sm text-navy-800">Flue type, visual condition and flue performance are recorded as N/A.</p>
-      ) : (
-        <>
-          <Text id={key(row, "flueType")} label="Flue type" value={get("flueType")} onChange={set("flueType")} />
-          <Segmented id={key(row, "visualFlue")} label="Visual condition of flue and termination satisfactory" options={ynna} value={get("visualFlue")} onChange={set("visualFlue")} hint={requiredHint} />
-          <Segmented id={key(row, "fluePerformance")} label="Flue performance test" options={ynna} value={get("fluePerformance")} onChange={set("fluePerformance")} hint={requiredHint} />
-        </>
+      {(otherFlue || (!flueless && get("flueType").trim() !== "")) && (
+        // Stays open while typing, so a word that passes through "Fl" does not take the box away.
+        <Text
+          id={key(row, "flueType")}
+          label="Which flue type"
+          value={get("flueType")}
+          onChange={(v) => {
+            setOtherFlue(true);
+            onReplace(setFlueType(fields, row, v));
+          }}
+        />
       )}
+      {flueless ? (
+        <p id={key(row, "visualFlue")} tabIndex={-1} className="mt-3 rounded-xl bg-navy-50 p-3 text-sm text-navy-800">
+          <strong>Visual condition of flue and termination: N/A.</strong> Set automatically because the flue type is FL
+          (flueless). Change the flue type to answer it yourself. The flue performance test is yours to answer below.
+        </p>
+      ) : (
+        <Segmented id={key(row, "visualFlue")} label="Visual condition of flue and termination satisfactory" options={ynna} value={get("visualFlue")} onChange={set("visualFlue")} hint={answerHint} />
+      )}
+      <Segmented id={key(row, "fluePerformance")} label="Flue performance test" options={ynna} value={get("fluePerformance")} onChange={set("fluePerformance")} hint={answerHint} />
 
       <h3 className="mt-7 text-sm font-extrabold uppercase tracking-wide text-navy-600">Readings</h3>
       <p className="text-sm text-navy-700">Type what you measured. Nothing is filled in or judged.</p>
       {reading("operatingPressure", "Operating pressure", "mbar")}
-      {reading("heatInput", "Heat input", "kW")}
+      {reading("heatInput", "Heat input", "kW", true)}
       <p className="mt-5 text-sm font-bold text-navy-900">High combustion reading</p>
       {reading("highRatio", "Ratio", undefined, true)}
       {reading("highCO", "CO", "ppm", true)}
@@ -913,10 +953,15 @@ function ApplianceEditor({
       )}
 
       <h3 className="mt-7 text-sm font-extrabold uppercase tracking-wide text-navy-600">Checks</h3>
-      <Segmented id={key(row, "safetyDevice")} label="Safety device(s) correct operation" options={ynna} value={get("safetyDevice")} onChange={set("safetyDevice")} hint={requiredHint} />
-      <Segmented id={key(row, "ventilation")} label="Ventilation provision satisfactory" options={ynna} value={get("ventilation")} onChange={set("ventilation")} hint={requiredHint} />
-      <Segmented id={key(row, "serviced")} label="Appliance serviced" options={ynna} value={get("serviced")} onChange={set("serviced")} hint={requiredHint} />
-      <Segmented id={key(row, "safeToUse")} label="Appliance safe to use" options={ynna} value={get("safeToUse")} onChange={set("safeToUse")} hint={requiredHint} />
+      <Segmented id={key(row, "safetyDevice")} label="Safety device(s) correct operation" options={ynna} value={get("safetyDevice")} onChange={set("safetyDevice")} hint={answerHint} />
+      <Segmented id={key(row, "ventilation")} label="Ventilation provision satisfactory" options={ynna} value={get("ventilation")} onChange={set("ventilation")} hint={answerHint} />
+      <Segmented id={key(row, "serviced")} label="Appliance serviced" options={ynna} value={get("serviced")} onChange={set("serviced")} hint={answerHint} />
+      <Segmented id={key(row, "safeToUse")} label="Appliance safe to use" options={yn} value={get("safeToUse")} onChange={set("safeToUse")} hint="Yes or No." />
+      {notInspected && get("safeToUse") === "Yes" && (
+        <p className="mt-3 rounded-xl bg-navy-50 p-3 text-sm text-navy-800">
+          Recorded as safe to use without being inspected. Your reason above is printed on the record and shown to the office.
+        </p>
+      )}
       {get("safeToUse") === "No" && (
         <Text
           id={key(row, "unsafeReason")}

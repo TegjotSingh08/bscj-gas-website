@@ -8,8 +8,11 @@
 - Registered office: Suite Ra01, 195–197 Wood Street, London, United Kingdom, E17 3NU
 - Incorporated: 12 October 2026
 - Source: Companies House record supplied by the owner (screenshot), recorded 29 November 2026
-- NOT yet confirmed for this company: VAT status, bank account, payment terms, insurance in the company's name,
-  Gas Safe registration, ICO registration, SIC code. Do not infer any of these from incorporation.
+- NOT yet confirmed for this company: VAT status, a company bank account, payment terms, insurance in the company's
+  name, Gas Safe registration, ICO registration, SIC code. Do not infer any of these from incorporation.
+- Invoice payment destination (29 November 2026): temporary, the previously supplied account in a sole-trader name,
+  not a company-owned or verified company account. Exact values are held outside git
+  (`private/payment-details.local.md`) and entered on Business details. A company Starling account is intended.
 - Domain:www.bscj-solutions.com 
 - Public telephone: 07494949648
 - WhatsApp number: 07494949648

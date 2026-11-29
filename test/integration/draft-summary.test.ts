@@ -35,7 +35,7 @@ describe("the office summary describes the submitted document, not a later edit"
     );
     const bound = await draftSummaryForOffice(fx.jobId);
     assert.equal(bound?.documentId, fx.documentIds[0]);
-    assert.ok(bound?.summary.unanswered.appliances[0].checks.includes("Flue performance test"));
+    assert.ok(bound?.summary.requiredForSubmission.some((m) => m.includes("Flue performance test")));
 
     // The office returns it: the link is cleared and the engineer edits the same draft.
     await conn.client.query(

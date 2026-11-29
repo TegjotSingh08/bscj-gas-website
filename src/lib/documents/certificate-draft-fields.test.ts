@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
+  APPLIANCE_CHECKS,
   CERTIFICATE_DRAFT_APPLIANCE_COLUMNS,
   CERTIFICATE_DRAFT_APPLIANCE_ROWS,
   CERTIFICATE_DRAFT_FIELDS,
@@ -224,6 +225,13 @@ describe("whether a record is finished", () => {
     sigDate: "20/09/2026",
     issuedPrintName: "Fixture Engineer",
     app_1_location: "Kitchen",
+    app_1_inspected: "Yes",
+    app_1_safetyDevice: "Yes",
+    app_1_ventilation: "Yes",
+    app_1_visualFlue: "Yes",
+    app_1_fluePerformance: "N/A",
+    app_1_serviced: "No",
+    app_1_safeToUse: "Yes",
     coFitted: "yes",
     coTested: "yes",
     chkEmergency: "yes",
@@ -250,7 +258,8 @@ describe("whether a record is finished", () => {
   });
 
   test("a record with no appliance row at all is not finished", () => {
-    const withoutAppliance = { ...complete, app_1_location: "" };
+    const withoutAppliance: Record<string, string> = { ...complete, app_1_location: "" };
+    for (const check of APPLIANCE_CHECKS) withoutAppliance[`app_1_${check.key}`] = "";
     assert.ok(
       describeIncompleteDraft(withoutAppliance).includes(
         "At least one appliance row",
@@ -259,8 +268,12 @@ describe("whether a record is finished", () => {
   });
 
   test("any one appliance column counts as a row", () => {
-    const rest = { ...complete, app_1_location: "" };
-    assert.deepEqual(describeIncompleteDraft({ ...rest, app_4_make: "Fixture" }), []);
+    const rest: Record<string, string> = { ...complete, app_1_location: "" };
+    for (const check of APPLIANCE_CHECKS) rest[`app_1_${check.key}`] = "";
+    const missing = describeIncompleteDraft({ ...rest, app_4_make: "Fixture" });
+    assert.ok(!missing.includes("At least one appliance row"));
+    assert.equal(missing.length, APPLIANCE_CHECKS.length, "and that row is held to the same checks");
+    assert.ok(missing.every((m) => m.startsWith("Appliance 4: ")));
   });
 
   test("the administrative essentials are each named when absent", () => {

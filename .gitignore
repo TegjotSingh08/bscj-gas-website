@@ -57,3 +57,6 @@ docs/demo/fallback/*.png
 docs/demo/fallback/manifest.json
 docs/demo/fallback/1*-sample-*.pdf
 docs/demo/fallback/p5-menu.png
+
+# Owner-only local notes (for example the payment destination to type into the live settings). Never committed.
+/private/

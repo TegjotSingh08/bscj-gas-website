@@ -1,25 +1,24 @@
-import { describeIncompleteDraft, type CertificateDraftFields } from "./certificate-draft-fields";
-import { APPLIANCE_CHECK_KEYS, applianceTitle, usedApplianceRows } from "./certificate-editor";
+import { applianceGaps, describeIncompleteDraft, type CertificateDraftFields } from "./certificate-draft-fields";
+import { applianceTitle, usedApplianceRows } from "./certificate-editor";
 
 /**
  * What a record left unanswered, for the person about to release it.
  *
  * Two kinds of fact, kept apart on purpose:
  *
- * - **`requiredForSubmission`** — what the server refuses to accept. A submitted
- *   record normally has none; if one shows, the record got in by another route and
- *   deserves a second look.
- * - **`unanswered`** — answers nobody has been *required* to give. They are neither
- *   invalid nor passes: no rule yet says which checks or readings apply to which
- *   appliance (that is an engineer's decision, pending), so a blank here is a
- *   question for the engineer, never an assumption and never turned into N/A.
+ * - **`requiredForSubmission`** — what the server refuses to accept **today**. A record
+ *   submitted before a rule existed can show items here; it is not rewritten or
+ *   re-judged, and the reviewer decides what to do.
+ * - **`unanswered`** — what the record leaves blank that today's rules do **not**
+ *   require: optional readings, the landlord's address, the recipient's name. A
+ *   blank is neither invalid nor a pass: it is never assumed or turned into N/A.
  *
  * Informational only. Nothing here blocks or changes a release.
  */
 export type DraftSummary = {
   requiredForSubmission: string[];
   unanswered: {
-    appliances: { row: number; title: string; checks: string[]; readings: string[] }[];
+    appliances: { row: number; title: string; readings: string[] }[];
     landlordAddress: boolean;
     landlordPostcode: boolean;
     receivedByName: boolean;
@@ -28,27 +27,17 @@ export type DraftSummary = {
    * What the engineer wrote about an appliance that was not inspected or is not safe to use.
    * Shown so the reviewer reads it beside the PDF; it never replaces the defects and warning notice.
    */
-  recorded: { row: number; title: string; notInspected: string | null; unsafe: string | null }[];
+  recorded: { row: number; title: string; notInspected: string | null; unsafe: string | null; safeWithoutInspection: boolean }[];
   /** The landlord's name or address is blank: release needs the reviewer's confirmation. */
   landlordDetailsMissing: boolean;
   /** True when there is nothing to tell the reviewer. */
   empty: boolean;
 };
 
-const CHECK_LABELS: Record<(typeof APPLIANCE_CHECK_KEYS)[number], string> = {
-  inspected: "Appliance inspected",
-  safetyDevice: "Safety device(s) correct operation",
-  ventilation: "Ventilation provision satisfactory",
-  visualFlue: "Visual condition of flue and termination",
-  fluePerformance: "Flue performance test",
-  serviced: "Appliance serviced",
-  safeToUse: "Appliance safe to use",
-};
-
 /*
-  The five everyday readings. The low-combustion readings are left out: many
-  appliances have none, and listing them everywhere would bury the rest. Whether
-  any reading is mandatory is a pending technical decision, not a rule here.
+  The five everyday readings. The low-combustion readings are left out: they are
+  optional, and listing them everywhere would bury the rest. A reading today's
+  rules require of that appliance is reported as required, not repeated here.
 */
 const READING_LABELS: Record<string, string> = {
   operatingPressure: "Operating pressure",
@@ -67,16 +56,16 @@ export function summariseDraft(fields: unknown): DraftSummary {
   }
   const blank = (id: string) => (bag[id] ?? "").trim() === "";
 
+  const required = applianceGaps(bag);
   const appliances = usedApplianceRows(bag)
     .map((row) => ({
       row,
       title: applianceTitle(bag, row),
-      checks: APPLIANCE_CHECK_KEYS.filter((k) => blank(`app_${row}_${k}`)).map((k) => CHECK_LABELS[k]),
       readings: Object.entries(READING_LABELS)
-        .filter(([k]) => blank(`app_${row}_${k}`))
+        .filter(([k]) => blank(`app_${row}_${k}`) && !required.some((gap) => gap.row === row && gap.column === k))
         .map(([, label]) => label),
     }))
-    .filter((a) => a.checks.length > 0 || a.readings.length > 0);
+    .filter((a) => a.readings.length > 0);
 
   const recorded = usedApplianceRows(bag)
     .map((row) => ({
@@ -84,6 +73,8 @@ export function summariseDraft(fields: unknown): DraftSummary {
       title: applianceTitle(bag, row),
       notInspected: !blank(`app_${row}_inspectedReason`) ? bag[`app_${row}_inspectedReason`].trim() : null,
       unsafe: !blank(`app_${row}_unsafeReason`) ? bag[`app_${row}_unsafeReason`].trim() : null,
+      safeWithoutInspection:
+        (bag[`app_${row}_inspected`] ?? "").trim() === "No" && (bag[`app_${row}_safeToUse`] ?? "").trim() === "Yes",
     }))
     .filter((r) => r.notInspected || r.unsafe);
 

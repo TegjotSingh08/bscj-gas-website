@@ -183,8 +183,8 @@ async function one(
 }
 
 /**
- * A boiler row that meets the confirmed submission rules (all seven checks answered, the three
- * high combustion readings entered). Fictional values; not anybody's measurements.
+ * A boiler row that meets the owner's submission rules (all seven checks answered, heat input
+ * and the three high combustion readings entered). Fictional values; not anybody's measurements.
  */
 export const BOILER_ROW_1 = {
   app_1_inspected: "Yes",
@@ -194,6 +194,7 @@ export const BOILER_ROW_1 = {
   app_1_fluePerformance: "Yes",
   app_1_serviced: "No",
   app_1_safeToUse: "Yes",
+  app_1_heatInput: "24",
   app_1_highRatio: "0.0004",
   app_1_highCO: "12",
   app_1_highCO2: "9.1",

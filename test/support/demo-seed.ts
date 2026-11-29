@@ -289,6 +289,7 @@ export async function seedDemo(connection: Connection): Promise<DemoSeedResult> 
       app_1_fluePerformance: "Yes",
       app_1_serviced: "No",
       app_1_safeToUse: "Yes",
+      app_1_heatInput: "24",
       app_1_highRatio: "0.0004",
       app_1_highCO: "12",
       app_1_highCO2: "9.1",

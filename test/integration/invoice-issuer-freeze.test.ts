@@ -34,7 +34,10 @@ beforeEach(async () => {
 const admin = () =>
   ({ user: { id: fx.adminUserId, email: "admin@fixture.example.invalid", role: "admin" }, scope: { kind: "all" } }) as never;
 
-async function configure(name: string, extra: Record<string, unknown> = {}) {
+const FIRST_BANK = "Account holder: First Fictional Payee trading as Fixture\nSort code: 00-00-00\nAccount number: 00000000";
+const SECOND_BANK = "Account holder: SECOND FICTIONAL PAYEE LTD\nSort code: 11-11-11\nAccount number: 11111111";
+
+async function configure(name: string, extra: Record<string, unknown> = {}, paymentInstructions = "Fictional instructions. Pay nobody.") {
   const rows: [string, unknown][] = [
     [
       "business.identity",
@@ -50,7 +53,7 @@ async function configure(name: string, extra: Record<string, unknown> = {}) {
         ...extra,
       },
     ],
-    ["invoice.terms", { paymentTerms: "Fictional terms", paymentDueDays: 14, paymentInstructions: "Fictional instructions. Pay nobody." }],
+    ["invoice.terms", { paymentTerms: "Fictional terms", paymentDueDays: 14, paymentInstructions }],
   ];
   for (const [key, value] of rows) {
     await conn.client.query(
@@ -203,6 +206,35 @@ describe("the issuer is frozen onto an invoice at issue", () => {
     assert.match(text, /FROZEN ISSUER LTD/);
     assert.doesNotMatch(text, /CHANGED ISSUER/);
     assert.match(text, /VOID/);
+  });
+
+  test("replacing the bank account later rewrites no issued invoice; only drafts and new issues use the new one", async () => {
+    await configure("FROZEN ISSUER LTD", {}, FIRST_BANK);
+    const first = await issueOne();
+    const pdfBefore = await storedPdf(first);
+    const snapshot = async (id: string) =>
+      (await conn.client.query<{ identity_snapshot: { terms: { paymentInstructions: string } } }>(
+        `select identity_snapshot from invoice where id = $1`,
+        [id],
+      )).rows[0].identity_snapshot.terms.paymentInstructions;
+    assert.equal(await snapshot(first), FIRST_BANK, "the exact wording is what was frozen");
+
+    await configure("FROZEN ISSUER LTD", {}, SECOND_BANK);
+
+    const { text } = await previewText(first);
+    for (const words of ["First Fictional Payee trading as Fixture", "00-00-00", "00000000"]) assert.ok(text.includes(words), words);
+    assert.doesNotMatch(text, /SECOND FICTIONAL|11-11-11|11111111/);
+    assert.equal(await snapshot(first), FIRST_BANK);
+    assert.deepEqual(await storedPdf(first), pdfBefore, "the stored PDF is the same bytes");
+
+    const voided = await invoicesLib.voidInvoice({ session: admin(), invoiceId: first, reason: "Raised in error (test)" });
+    assert.ok(voided.ok, JSON.stringify(voided));
+    assert.match((await previewText(first)).text, /00-00-00/, "voiding does not move it to the new account");
+
+    const second = await issueOne();
+    assert.equal(await snapshot(second), SECOND_BANK);
+    assert.match((await previewText(second)).text, /SECOND FICTIONAL PAYEE LTD/);
+    assert.match((await previewText(second)).text, /FROZEN ISSUER LTD/, "the issuer and the payee are separate settings");
   });
 
   test("an invoice issued before the issuer was recorded keeps the original layout and gets NO issuer details invented from today's settings", async () => {

@@ -2,6 +2,15 @@
 
 > **Update 26 October 2026.** Added vacant-property access (commit `8f2259c`, migration `0016`, unapplied on the pilot) and the phone certificate editor (no migration). See `docs/B2B_COMPLETION.md`. Stage B real-email acceptance is still pending the owner's approvals. Nothing pushed or deployed; deployed pilot remains `f3d7c74`.
 
+## 29 November 2026 — payment destination and refined appliance rules (local only)
+
+Owner-supplied rules implemented and documented in `B2B_COMPLETION.md` ("Appliance rules") and `RELEASE_HANDOVER.md`
+§0a. Temporary payment destination typed into the **disposable demo** through Business details and seen on a
+demonstration-stamped draft preview (`private/`, git-ignored); the demo seed keeps non-actionable payment text; a
+freeze test covers replacing the account. Gates: lint 0 errors (1 old warning), typecheck, unit 2638/2638, production
+build, integration 557/557. Nothing pushed, deployed, migrated, sent or issued for real; pilot settings untouched.
+Open: Q1 to Q3 (appliances), payment terms, VAT.
+
 ## 10 November 2026 — accessibility and interaction check (portal)
 
 Measured (441 text colour combinations across 12 portal pages at 1280/375, the More sheet and the sign-in page): fixed the sign-in button (white on orange, 2.4:1, now navy; the shared form also serves `/admin/login`), the overdue status pill (now `flame-800`) and placeholder text (now 75% navy). Added a "Skip to content" link and `scroll-padding` so focus never lands under the phone bars; a refused booking now moves focus to the first problem field (values already survived). Verified: Escape/backdrop/Close/link close the sheet and focus returns to More; no unnamed controls (AX tree). Office pages still have pre-existing orange-text contrast failures (flame-600), untouched. Not testable here: a real on-screen keyboard and screen readers.

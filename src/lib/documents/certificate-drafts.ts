@@ -12,6 +12,7 @@ import { canUploadCertificate, uploadRefusal } from "./release";
 import { uploadCertificate } from "./certificates";
 import { derivedDocumentKey } from "@/lib/storage/documents";
 import {
+  applyFlueRules,
   describeIncompleteDraft,
   sanitiseDraftFields,
   type CertificateDraftFields,
@@ -347,7 +348,14 @@ export async function saveCertificateDraft(input: {
   const job = await authorisedJob(session, jobId);
   if (!job) return { ok: false, error: NOT_FOUND };
 
-  const fields = sanitiseDraftFields(input.fields);
+  /*
+    The flueless rule is the server's too: an editor that did not apply it cannot
+    save a contradiction. Only the supplying half happens here. Withdrawing the
+    N/A when the flue type changes away from FL is done where the change is made:
+    one save can carry both that change and a fresh N/A the engineer then chose,
+    and the server cannot tell it from the old one.
+  */
+  const fields = applyFlueRules(sanitiseDraftFields(input.fields));
 
   /*
     A draft is working state and may be saved at any point in the visit —

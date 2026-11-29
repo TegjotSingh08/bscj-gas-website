@@ -60,8 +60,23 @@ Three edits, all removals. Each is commented in place at the point of change.
    generic branches underneath already produce the same folder from the book
    entry's own label, so nothing was lost.
 
-Nothing else was touched: no behaviour, no layout, no PDF code, and no change
-to the appliance table or the renewal arithmetic.
+Nothing else was touched **at vendoring time**: no behaviour, no layout, no PDF
+code, and no change to the appliance table or the renewal arithmetic. Changes
+made since are in the git history of this file; those that affect appliance
+answers are listed below.
+
+## Appliance rules (29 November 2026)
+
+The owner's workflow rules, held in
+`src/lib/documents/certificate-draft-fields.ts` and enforced by the server at
+submission. In this sheet:
+
+- A new appliance row is **no longer prefilled**. Typing a location used to set
+  the safety answers to "Yes".
+- "Appliance safe to use" offers Yes or No only.
+- Flue type `FL` (that exact value) sets the visual flue condition to N/A, and
+  changing away from `FL` clears that answer. Flue performance is not set.
+- A note under the table states the `FL` rule.
 
 ## What it still contains
 
