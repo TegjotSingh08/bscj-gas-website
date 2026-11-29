@@ -9,7 +9,8 @@ Owner-supplied rules implemented and documented in `B2B_COMPLETION.md` ("Applian
 demonstration-stamped draft preview (`private/`, git-ignored); the demo seed keeps non-actionable payment text; a
 freeze test covers replacing the account. Gates: lint 0 errors (1 old warning), typecheck, unit 2638/2638, production
 build, integration 557/557. Nothing pushed, deployed, migrated, sent or issued for real; pilot settings untouched.
-Open: Q1 to Q3 (appliances), payment terms, VAT.
+Later the same day the owner confirmed that an uninspected boiler needs no heat input or reading (current
+behaviour). Open: Q1 and Q3 (appliances), payment terms, VAT.
 
 ## 10 November 2026 — accessibility and interaction check (portal)
 

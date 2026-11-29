@@ -15,7 +15,7 @@ Design: the branded visual layer (deep-navy navigation, flame/wordmark, warm-whi
 | Renewal visibility and work requests | Due-work tests, dashboard/Renewals, booking validation retention | Renewal interval and reminder policy undecided | Owner decision |
 | Occupied coordination; vacant access and key collection | **18 November: full UI journeys on the current code, occupied (tenant schedules) and vacant (key safe, office schedules), through assignment, completion, certificate review, release and agency retrieval**, with simulated Google, Redis and email; 30 vacant-access tests | Live Google/Redis unverified; vacant-key policy undecided | Separate test approval; owner |
 | Office scheduling, assignment, engineer access | Same journeys; engineer sees key-safe details only while the job is open (the office keeps seeing them, as the existing policy) | None known in the app; live calendar unverified | Separate test approval |
-| Phone certificate: draft, validation, signing, submission, correction, release | Same journeys, including return for correction, re-sign, resubmit and release; real PDF inspected. The refusal to release a record missing the landlord address was read from the screen in that run, not submitted; the server rule has integration tests | Owner's appliance rules implemented (below); three narrow cases open (Q1 to Q3) | Owner |
+| Phone certificate: draft, validation, signing, submission, correction, release | Same journeys, including return for correction, re-sign, resubmit and release; real PDF inspected. The refusal to release a record missing the landlord address was read from the screen in that run, not submitted; the server rule has integration tests | Owner's appliance rules implemented (below); two narrow cases open (Q1 and Q3) | Owner |
 | Agency document availability and intended delivery | Agency sees only its own released documents; certificate email is queued by the office, never automatic | Certificate email **delivery** unproven | Stage B |
 | Invoice: creation, payer selection, issue, download, payment recording, reminders | **29 November: branded invoice (approved master) issued through the app, agency-paid, landlord-paid and two-page**; stored PDFs inspected and byte-identical after later edits to business, agency, payer and property records; office and agency screens show the frozen record, older invoices say the PDF is the record; void keeps the document | Temporary payment destination supplied (entered in the local demo only, not on the pilot); payment terms and VAT unconfirmed, so real issuing stays blocked until terms are entered; first agency paying itself provisional; email **delivery** unproven | Owner; Stage B |
 | Error recovery, permissions, agency isolation | Isolation tests (access, invoices, renewals, payer), outbox failure/retry, refused-submit retention | None known | — |
@@ -38,7 +38,6 @@ Implemented this pass: office, engineer, tenant and account screens now use the 
 | # | To | Question | Blocks | Behaviour today |
 | --- | --- | --- | --- | --- |
 | Q1 | Owner / engineer | May "safety devices operating correctly" and "ventilation satisfactory" be answered N/A? | Narrowing or confirming those two choices | N/A is offered and accepted, as it was before; nothing new was added |
-| Q2 | Owner / engineer | For a boiler marked "Inspected: No", is heat input or any combustion reading mandatory? | A rule for uninspected boilers | No reading is demanded; the reason and the seven checks are |
 | Q3 | Owner / engineer | An appliance was not inspected and the engineer cannot determine a required answer (for example safe to use, Yes or No). What should the record say? | Submitting such a visit | It cannot be submitted: nothing is defaulted; the editor says keep the draft and speak to the office |
 | O2 | Owner | What payment terms wording and number of days to pay? | Any real invoice; due dates; reminders | None configured |
 | O3 | Owner | Is BSCJ SOLUTIONS LTD VAT registered, and if so with what number and from what date? | VAT on invoices | Treated as not registered: no VAT line or wording |
@@ -90,12 +89,13 @@ Workflow rules for what must be written down before a record can be sent to the 
 | Inspected: No | That appliance's written reason (at least one letter; software cannot judge meaning). Safe to use: Yes is allowed with it |
 | Safe to use: No | That appliance's written reason; advisory to complete defects and warning notice |
 | Boiler not marked "Inspected: No" (type contains the word "boiler") | Heat input (kW), high ratio, high CO, high CO₂. Low readings and operating pressure optional |
+| Boiler marked "Inspected: No" | No heat input or combustion reading is required (owner decision, 29 November). The reason and the seven checks still are |
 | Explanations | Phone review step, office note beside release, "Appliance notes" on the PDF (existing reason fields) |
 | A4 sheet | No longer prefills "Yes" safety answers on a new row; safe to use offers Yes/No; a footnote states the `FL` rule on every record |
 
 **Existing editable drafts** are kept as written and cannot be submitted until the gaps are answered. A stored safe-to-use "N/A" is no longer accepted (the A4 sheet shows it blank). Earlier "No flue" taps stay as typed and are not treated as `FL`. Opening an appliance whose flue type is exactly `FL` with another visual answer sets N/A, which saves and removes the signature.
 **Submitted and released records and their PDFs are not rewritten or re-validated;** the office note lists what would be missing today. The landlord-details release rule is unchanged: a generated record without the landlord's (or an identified agent's) name and address cannot be released.
-Open: Q1 to Q3. Evidence: `certificate-editor.test.ts`, `draft-summary.test.ts`, `test/integration/appliance-rules.test.ts`; phone editor, A4 sheet and a submitted fictional PDF checked on screen 29 November.
+Open: Q1 and Q3. Evidence: `certificate-editor.test.ts`, `draft-summary.test.ts`, `test/integration/appliance-rules.test.ts`; phone editor, A4 sheet and a submitted fictional PDF checked on screen 29 November.
 
 **Commercial preference (pending confirmation for that agency):** the first agency itself paying. No global billing default, existing invoice, VAT position or price has changed.
 
@@ -104,10 +104,10 @@ Open: Q1 to Q3. Evidence: `certificate-editor.test.ts`, `draft-summary.test.ts`,
 Complete locally, not released: vacant access, the phone editor, the agency portal, one design across roles, frozen
 invoice details, per-agency payer, agency details editing, the branded invoice, the company identity update.
 
-1. **Implementation gaps:** none known that block onboarding. The three cases in Q1 to Q3 wait for an answer. SMS and
+1. **Implementation gaps:** none known that block onboarding. The two cases in Q1 and Q3 wait for an answer. SMS and
    WhatsApp are a planned follow-on (`FOLLOW_ON_TENANT_MESSAGING.md`), not implemented.
 2. **Owner:** questions O2 to O8 above; opening the company bank account and replacing the temporary one.
-3. **Owner / engineer:** questions Q1 to Q3 above.
+3. **Owner / engineer:** questions Q1 and Q3 above.
 4. **External acceptance:** Stage B (real email, sandbox payment) is proposed in `STAGE_B_PLAN.md`, not approved; real
    Google Calendar and Redis need a separate small test.
 5. **Deployment:** `RELEASE_HANDOVER.md` §0a: restore branch, private `ACCESS_SECRET_KEY`, migrations `0016` and `0017`
@@ -149,7 +149,7 @@ engineer identity, appointment lengths, same-day messaging).
 1. The one approved recipient inbox, and authorisation to create the Stage B resources.
 
 *Block real certificate use (not a demonstration):*
-2. Appliance rules supplied 29 November; only Q1 to Q3 remain.
+2. Appliance rules supplied 29 November; only Q1 and Q3 remain.
 3. Whether a record may be submitted without a landlord address, and who supplies it.
 
 *Block onboarding a real agency:*

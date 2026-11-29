@@ -315,8 +315,8 @@ export type ApplianceGap = {
  * Every appliance, whatever its type and whether or not it was inspected, needs an accepted answer to all seven checks.
  * "Inspected: No" and "Safe to use: No" each need a written reason for that appliance (so "not inspected but safe" is
  * accepted only with one). A boiler not marked "not inspected" also needs heat input and the high combustion readings;
- * what an uninspected boiler must record beyond the above is not decided, so no reading is demanded of it. Nothing
- * infers one answer from another, and nothing is filled in here.
+ * a boiler marked "not inspected" needs neither (owner decision, 29 November 2026). Nothing infers one answer from
+ * another, and nothing is filled in here.
  */
 export function applianceGaps(fields: CertificateDraftFields): ApplianceGap[] {
   const gaps: ApplianceGap[] = [];
