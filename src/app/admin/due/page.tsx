@@ -297,7 +297,7 @@ function DueRow({ row }: { row: DueWorkRow }) {
           </p>
         </div>
 
-        <div className="text-right">
+        <div className="sm:text-right">
           <span className="inline-block rounded-lg border-2 border-current px-2 py-0.5 text-xs font-bold text-navy-900">
             {BUCKET_LABEL[row.bucket]}
           </span>

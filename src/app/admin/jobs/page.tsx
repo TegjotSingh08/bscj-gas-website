@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { ScrollCue } from "@/components/ui/ScrollCue";
 import { requireAdmin } from "@/lib/auth/session";
 import { listJobs, listEngineers, type JobListRow } from "@/lib/jobs/queries";
 import { productFor } from "@/lib/booking/products";
@@ -148,7 +149,8 @@ const VIEW_LABELS: Readonly<Record<JobView, string>> = {
 /** The questions somebody opens this page with. Links, so each is a URL. */
 function Views({ filters }: { filters: JobFilters }) {
   return (
-    <nav className="mt-4 -mx-4 overflow-x-auto px-4" aria-label="Views">
+    <nav className="mt-4 -mx-4" aria-label="Views">
+      <ScrollCue label="views" currentKey={filters.view}>
       <ul className="flex gap-2">
         {JOB_VIEWS.map((view) => (
           <li key={view}>
@@ -166,6 +168,7 @@ function Views({ filters }: { filters: JobFilters }) {
           </li>
         ))}
       </ul>
+      </ScrollCue>
     </nav>
   );
 }

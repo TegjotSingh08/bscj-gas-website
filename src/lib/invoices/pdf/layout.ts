@@ -76,6 +76,8 @@ export type InvoiceDocumentData = {
   totalPence: number;
   /** A draft watermark, so a preview cannot be mistaken for an invoice. */
   draft: boolean;
+  /** A disposable demonstration environment: every page is stamped so the document cannot pass for a real one. */
+  demonstration?: boolean;
   /** Printed under the total when the invoice has been voided. */
   voided: boolean;
 };

@@ -60,7 +60,13 @@ async function configure(name: string, extra: Record<string, unknown> = {}) {
   }
 }
 
+/** The shared fixture job is still in progress; an invoice is only raised for completed work (fixture setup only). */
+async function completeFixtureJob() {
+  await conn.client.query(`update job set lifecycle_status = 'completed', completed_at = now() where id = $1`, [fx.jobId]);
+}
+
 async function issueOne() {
+  await completeFixtureJob();
   await conn.client.query(
     `update customer set billing_address_lines = '["1 Landlord Way","Wolverhampton"]'::jsonb, billing_postcode = 'WV1 1AA' where id = $1`,
     [fx.landlordId],
@@ -115,6 +121,78 @@ describe("the issuer is frozen onto an invoice at issue", () => {
     assert.match(pdfBefore.toString("latin1"), /FontFile2/);
   });
 
+  test("editing the payer, the agency's own details or the property afterwards changes no screen and not one byte of the PDF", async () => {
+    await configure("FROZEN ISSUER LTD");
+    const id = await issueOne();
+    const scope = { kind: "organisation", organisationId: fx.organisationId } as never;
+    const before = await invoicesLib.loadInvoice(scope, id);
+    const listedBefore = (await invoicesLib.listInvoices(scope)).find((row) => row.id === id);
+    const pdfBefore = await storedPdf(id);
+    const previewBefore = (await previewText(id)).text;
+
+    await conn.client.query(
+      `update customer set name = 'CHANGED Payer', company = 'CHANGED Co', email = 'changed@fixture.example.invalid',
+              billing_address_lines = '["Changed Street"]'::jsonb, billing_postcode = 'ZZ9 9ZZ' where id = $1`,
+      [fx.landlordId],
+    );
+    await conn.client.query(
+      `update agent_organisation set name = 'CHANGED Agency', billing_line1 = 'Changed Agency Road', billing_postcode = 'ZZ8 8ZZ' where id = $1`,
+      [fx.organisationId],
+    );
+    await conn.client.query(
+      `update property set street = 'CHANGED Road', postcode = 'ZZ7 7ZZ' where id = (select property_id from job where id = $1)`,
+      [fx.jobId],
+    );
+    await configure("CHANGED ISSUER LTD");
+
+    for (const reader of [scope, { kind: "all" } as never]) {
+      const after = await invoicesLib.loadInvoice(reader, id);
+      assert.equal(after?.payerName, before?.payerName);
+      assert.deepEqual(after?.billingAddress, before?.billingAddress);
+      assert.equal(after?.propertyLine, before?.propertyLine);
+      assert.equal(after?.payerIsFrozen, true);
+      assert.equal(after?.propertyLineIsFrozen, true);
+      assert.equal(after?.totalPence, before?.totalPence);
+    }
+    assert.equal((await invoicesLib.listInvoices(scope)).find((row) => row.id === id)?.payerName, listedBefore?.payerName);
+    assert.equal((await previewText(id)).text, previewBefore, "the office preview is word for word what it was");
+    assert.deepEqual(await storedPdf(id), pdfBefore);
+  });
+
+  test("voiding keeps the issued document, number and frozen details; it is stamped on screen and never re-written", async () => {
+    await configure("FROZEN ISSUER LTD");
+    const id = await issueOne();
+    const row = async () =>
+      (await conn.client.query(
+        `select number, status, document_id, identity_snapshot, billing_snapshot, issued_at, due_date, total_pence, void_reason from invoice where id = $1`,
+        [id],
+      )).rows[0] as Record<string, unknown>;
+    const before = await row();
+    const pdfBefore = await storedPdf(id);
+
+    const voided = await invoicesLib.voidInvoice({ session: admin(), invoiceId: id, reason: "Raised in error (test)" });
+    assert.ok(voided.ok, JSON.stringify(voided));
+
+    const after = await row();
+    assert.equal(after.status, "void");
+    assert.equal(after.void_reason, "Raised in error (test)");
+    for (const key of ["number", "document_id", "identity_snapshot", "billing_snapshot", "issued_at", "due_date", "total_pence"]) {
+      assert.deepEqual(after[key], before[key], key);
+    }
+    assert.deepEqual(await storedPdf(id), pdfBefore, "the stored PDF is the document that was issued, unstamped");
+    assert.equal(
+      await invoicesLib.loadInvoice({ kind: "organisation", organisationId: fx.organisationId } as never, id),
+      null,
+      "an agency does not see a voided invoice",
+    );
+
+    // A replacement is a new invoice with a new number; the voided one is untouched.
+    const replacement = await issueOne();
+    const [next] = (await conn.client.query<{ number: string }>(`select number from invoice where id = $1`, [replacement])).rows;
+    assert.notEqual(next.number, before.number);
+    assert.deepEqual(await storedPdf(id), pdfBefore);
+  });
+
   test("a voided invoice is still drawn from what was frozen, not from today's settings", async () => {
     await configure("FROZEN ISSUER LTD");
     const id = await issueOne();
@@ -134,6 +212,8 @@ describe("the issuer is frozen onto an invoice at issue", () => {
     await conn.client.query(`update invoice set identity_snapshot = null where id = $1`, [id]);
     const { preview, text } = await previewText(id);
     assert.equal(preview.legacyIssuer, true);
+    await conn.client.query(`update invoice set billing_snapshot = null where id = $1`, [id]);
+    assert.equal((await invoicesLib.loadInvoice({ kind: "all" } as never, id))?.payerIsFrozen, false, "labelled as today's record on screen");
     assert.doesNotMatch(text, /TODAYS COMPANY/);
     assert.doesNotMatch(text, /BILL TO/, "the original layout, not the branded one");
     assert.match(text, /Invoice no:/);
@@ -151,6 +231,7 @@ describe("the issuer is frozen onto an invoice at issue", () => {
 
   test("a draft is previewed in the branded layout from today's settings", async () => {
     await configure("TODAYS COMPANY LTD");
+    await completeFixtureJob();
     await conn.client.query(
       `update customer set billing_address_lines = '["1 Landlord Way","Wolverhampton"]'::jsonb, billing_postcode = 'WV1 1AA' where id = $1`,
       [fx.landlordId],

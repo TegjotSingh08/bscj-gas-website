@@ -4,21 +4,22 @@ One checklist. Detail lives in `READINESS_MATRIX.md` (evidence per capability), 
 `AGENCY_MEETING_CHECKLIST.md` (meeting questions **and** the first-agency onboarding sequence, §7), `DEMO_SCRIPT.md` (the
 fictional-data demonstration) and `STAGE_B_PLAN.md` (real-email acceptance).
 
-## Completion matrix (18 November 2026) — one current view
+## Completion matrix (29 November 2026) — one current view
 
 Design: the branded visual layer (deep-navy navigation, flame/wordmark, warm-white surfaces) is the real product's, not a demo's: it is scoped CSS in `globals.css` (`.portal-shell` for the agency, `.app-shell` for office, engineer, tenant scheduling and account setup) and ships in every deployment; the demo-only parts are the "Demonstration" chip (`BSCJ_DISPOSABLE_DB=1`), the `npm run demo` harness and fictional seed, and the DEMO watermark (certificate numbers starting `DEMO-NOT-VALID`). The public marketing site is deliberately untouched.
 
 | Journey | Existing evidence | Concrete remaining gap | Action / owner |
 | --- | --- | --- | --- |
-| Agency account, invitation, sign-in, password recovery | Onboarding/credential tests (migration 0007), staff and agency sign-in verified in the browser, demo; **office-only editing of an agency's contact and billing details (18 Nov, 9 integration tests)** | Invitation and reset **email delivery** unproven | Stage B (owner approval) |
+| Agency account, invitation, sign-in, password recovery | Onboarding/credential tests, browser sign-in, office-only editing of agency contact and billing details (integration tests); every email path under the recipient restriction and send budget | Invitation and reset **delivery** unproven | Stage B |
 | Portfolio entry/import, landlord and tenant changes | Import tests (preview/held rows/no write until confirm), browser runs at 375/430/desktop, tenancy history kept | None known | — |
 | Renewal visibility and work requests | Due-work tests, dashboard/Renewals, booking validation retention | Renewal interval and reminder policy undecided | Owner decision |
-| Occupied coordination; vacant access and key collection | 30 vacant-access tests, full UI journey (refusal → occupancy → resubmit), tenant scheduling screens | Tenant invitation **email** unproven; demo cannot list slots (no calendar); vacant-key policy undecided | Stage B; owner |
-| Office scheduling, assignment, engineer access | Office-appointment and scope tests, engineer unassigned = 404 | None known | — |
-| Phone certificate: draft, validation, signing, submission, correction, release | Editor/server equivalence tests, real PDFs inspected, return/resubmit, release gate (known landlord gap cannot be released) | Jagjeet's N/A and uninspected-boiler rules **unresolved** | Jagjeet |
+| Occupied coordination; vacant access and key collection | **18 November: full UI journeys on the current code, occupied (tenant schedules) and vacant (key safe, office schedules), through assignment, completion, certificate review, release and agency retrieval**, with simulated Google, Redis and email; 30 vacant-access tests | Live Google/Redis unverified; vacant-key policy undecided | Separate test approval; owner |
+| Office scheduling, assignment, engineer access | Same journeys; engineer sees key-safe details only while the job is open (the office keeps seeing them, as the existing policy) | None known in the app; live calendar unverified | Separate test approval |
+| Phone certificate: draft, validation, signing, submission, correction, release | Same journeys, including return for correction, re-sign, resubmit and release; real PDF inspected. The refusal to release a record missing the landlord address was read from the screen in that run, not submitted; the server rule has integration tests | Jagjeet's N/A and uninspected-boiler rules **unresolved** | Jagjeet |
 | Agency document availability and intended delivery | Agency sees only its own released documents; certificate email is queued by the office, never automatic | Certificate email **delivery** unproven | Stage B |
-| Invoice: creation, payer selection, issue, download, payment recording, reminders | Real issued PDF checked; frozen service address **and (18 Nov) frozen payer name and billing address on every screen**; saved agency billing details prefill the draft (no retyping), per-agency payer (migration 0017, default landlord) run end to end in the browser with fictional data: agency booking → office raises → billing address typed → issued → PDF (byte-identical after later edits) → agency list and page; sandbox payments | Issuing entity, VAT, bank details, terms, agency pricing; first agency paying is a **provisional preference, pending that agency's confirmation**; reminder/receipt **delivery** unproven | Owner; Stage B |
+| Invoice: creation, payer selection, issue, download, payment recording, reminders | **29 November: branded invoice (approved master) issued through the app, agency-paid, landlord-paid and two-page**; stored PDFs inspected and byte-identical after later edits to business, agency, payer and property records; office and agency screens show the frozen record, older invoices say the PDF is the record; void keeps the document | Bank details, payment terms, VAT unconfirmed (real invoices cannot be configured honestly yet); first agency paying itself provisional; email **delivery** unproven | Owner; Stage B |
 | Error recovery, permissions, agency isolation | Isolation tests (access, invoices, renewals, payer), outbox failure/retry, refused-submit retention | None known | — |
+| Company identity | BSCJ SOLUTIONS LTD, 17513104 and registered office on the site's legal text, structured data, emails and invoices; no register number or business registration attributed to the company; historical records and the engineer's profile untouched | Gas Safe/insurance position of the new company; ICO registration; live Business details not yet entered | Owner; release step |
 
 Implemented this pass: office, engineer, tenant and account screens now use the same visual layer (the Agencies list, agency page and Reconciliation had no office navigation or sign-out and now have it); per-agency invoice payer (office-only control on the agency page, wording on the agency's booking form, new jobs only, existing jobs/invoices/other agencies untouched, audited; the office job page says "Invoice goes to" when it is not the landlord). **Defect found and fixed during verification (18 Nov):** after issue, editing the payer's record changed the payer name/address shown on the office invoice page and the agency's invoice list and page, although the stored PDF was unchanged; issued invoices now read the frozen payer (invoices issued before the snapshot, and drafts, read the live record as before). Tests: `test/integration/invoice-service-address.test.ts`. Not implemented because it is not a gap: live card payments (Stage C is separate; invoices are paid by the printed details until agreed and verified).
 
@@ -30,22 +31,26 @@ Implemented this pass: office, engineer, tenant and account screens now use the 
 - The first agency paying itself remains **provisional**, pending that agency's confirmation. The global default (the landlord) is unchanged.
 - The test inbox is tegjotsingh@hotmail.com.
 
-## Questions (one compact questionnaire; nothing below has been invented or assumed)
+## Questions (one compact questionnaire, 29 November 2026; answered items are not repeated)
 
 | # | To | Question | Blocks | Behaviour today |
 | --- | --- | --- | --- | --- |
-| J1 | Jagjeet | For which appliance and flue arrangements may "visual condition of flue" and "flue performance test" be **N/A**? | Whether submission may refuse an N/A where it is not allowed | Any explicit answer, including N/A, is accepted; a blank is refused |
-| J2 | Jagjeet | When an appliance is "Inspected: No", what else must still be recorded besides the reason (any checks, any readings)? | Submission rules for uninspected appliances | Only the reason is required; the rest is optional |
-| J3 | Jagjeet | Is heat input (kW) mandatory for every boiler? | A mandatory-field rule | Optional |
-| J4 | Jagjeet | Which of the seven boiler checks may be N/A, and must hob, fire and other non-boiler checks have an explicit answer? | Rules for non-boiler appliances and N/A | Boiler: all seven answered (any answer); non-boiler: optional |
-| J5 | Jagjeet | Is "Inspected: No" together with "Safe to use: Yes" ever acceptable? | A cross-field refusal | Not refused (the combination is possible); "Safe: No" needs a reason |
-| O1 | Owner | What are the issuing legal entity, VAT status (number if registered), bank details for "how to pay", and payment due days? | Issuing any real invoice, and turning on automatic invoicing | Empty configuration; the demo uses fictional values; issuing without them is blocked |
-| O2 | Owner | Is any agency priced differently from £45 / £60 / £90 (+£15 per extra appliance)? | Agency price lists | List prices for everyone, shown as "(list)" |
-| O3 | Owner | What is the CP12 renewal interval, and should the system send renewal reminders to agencies, landlords or tenants? | Renewal due dates and any reminder emails | Due dates come only from a reviewed certificate's expiry; no interval is assumed; no reminders are sent |
-| O4 | Owner | For a tenant with no email, what is the rule: office books on their behalf, text/phone only, or hold? | A tenant-contact policy | No invitation is sent; the job says so; the office can book, or the tenant can use reference + postcode |
-| O5 | Owner | Vacant keys: does BSCJ hold an agency's keys, for how long, who confirms collection and return, and how long is a key-safe code kept? | Key-holding rules and code retention | Requests and confirmations are tracked; a code is sealed and removed when the job completes; no holding period is enforced |
+| J1 | Jagjeet | For which appliance and flue arrangements may "visual condition of flue and termination" and "flue performance test" be N/A? | Refusing an N/A where it is not allowed | Any explicit answer, N/A included, is accepted; blank is refused |
+| J2 | Jagjeet | When an appliance is "Inspected: No", which checks and readings, if any, must still be recorded besides the reason? | Rules for uninspected appliances | Only the reason is required |
+| J3 | Jagjeet | Is heat input (kW) mandatory for every inspected boiler? | A mandatory-field rule | Optional |
+| J4 | Jagjeet | Which of a boiler's seven checks may be N/A, and which checks must a hob, fire or other non-boiler appliance answer? | N/A and non-boiler rules | Boiler: all seven need an explicit answer; non-boiler: optional |
+| J5 | Jagjeet | May a record say "Inspected: No" and "Safe to use: Yes" for the same appliance? | A cross-field refusal | Not refused |
+| O1 | Owner | Which bank account (account name, sort code, number) should BSCJ SOLUTIONS LTD invoices ask to be paid into? The approved master shows a sole-trader account, which has not been used | Any real invoice | No payment details configured; samples say they are to be confirmed |
+| O2 | Owner | What payment terms wording and number of days to pay? | Any real invoice; due dates; reminders | None configured |
+| O3 | Owner | Is BSCJ SOLUTIONS LTD VAT registered, and if so with what number and from what date? | VAT on invoices | Treated as not registered: no VAT line or wording |
+| O4 | Owner | Under which business, and which Gas Safe registration, is gas work carried out now, and is insurance in the company's name? | Any register number or business-registration claim; certificate company details; the site's "fully insured" wording | Public copy says "a Gas Safe registered engineer" with no number; "insured" wording is unchanged and needs your confirmation; certificates keep the engineer's profile |
+| O5 | Owner | Is any agency priced differently from £45 / £60 / £90 (+£15 per extra appliance)? | Agency price lists | List prices |
+| O6 | Owner | What CP12 renewal interval applies, and should renewal reminders be sent, and to whom? | Renewal dates and reminders | Dates only from a reviewed certificate; no reminders |
+| O7 | Owner | For a tenant with no email: office books for them, phone only, or hold? | A contact rule | Nothing sent; office can book; reference and postcode work |
+| O8 | Owner | Vacant keys: may BSCJ hold agency keys, for how long, who confirms collection and return, and should the office keep seeing a key-safe code after a job is complete? | Key-holding rules and retention | Tracked per job; the engineer loses sight of the code at completion; the office keeps it |
 
-Also pending, not questions: the first agency's confirmation that it pays itself; a private `ACCESS_SECRET_KEY` before the first key-safe record.
+Also pending, not questions: the first agency's confirmation that it pays itself; a private `ACCESS_SECRET_KEY` before the
+first key-safe record; the company's ICO registration number for the privacy page.
 
 ## Scheduling acceptance (18 November 2026)
 
@@ -56,7 +61,8 @@ Also pending, not questions: the first agency's confirmation that it pays itself
 **Existing evidence, by what it proves**
 - *Real code, faked network (local, free):* `BSCJ_STUB_PROVIDERS=1 npm run browser:session` runs the real Google client, hold and lock logic against an in-process stand-in for Google, Upstash and Resend. Operated earlier in the browser: tenant self-scheduling (375px and desktop, wrong postcode, double-confirm gives one booking, no tenant on file) and the office's book/move/cancel controls. This predates the vacant-access feature and the one-design pass.
 - *Integration, mocked calendar:* `journey.test.ts` (agency request, assignment, start, completion, upload, release moves the renewal), `office-appointments.test.ts` (booking through the same rules, vacant/arranged-access booking and cancel, move, duplicate click), `vacant-access.test.ts` (30 tests: key safe, keys, requested window, engineer visibility), `release-to-renewal.test.ts`, `release-landlord-details.test.ts`, certificate editor and return tests.
-- *Not proved anywhere:* behaviour against a **real Google Calendar** in this build (live-only), and a single recorded run of occupied and vacant journeys through scheduling, assignment, completion and certificate release **in one session on the current code**.
+- *Done 18 November 2026:* both journeys (occupied and vacant) were run through the screens on the current code against the faked network, through release and agency retrieval, with another agency refused (404). Simulated providers only.
+- *Still not proved:* behaviour against a **real Google Calendar and Redis**.
 
 **Smallest arrangement to close it, in two tiers**
 1. **Local, £0, no external resource (can be run without approval): ** re-run `BSCJ_STUB_PROVIDERS=1 npm run browser:session` (or the demo's data) on the current code and record, with real screens: *occupied* (agency books, tenant invited, tenant chooses a time at /schedule, office assigns the engineer, engineer starts and completes, engineer submits the certificate, office reviews and releases, agency sees it) and *vacant* (agency books with keys or key safe, office books the appointment, assignment, completion, certificate, release). Direct database completion is **not** used for this run. It proves the application's logic, not Google.
@@ -81,15 +87,20 @@ Existing evidence is reused where it is valid; fixture completion is used only f
 **Unresolved, behaviour unchanged (Jagjeet):** which appliance and flue arrangements permit N/A for visual flue and flue performance; what else an uninspected boiler must record; whether heat input is mandatory too; which boiler checks permit N/A; whether non-boiler checks need explicit answers. Inspected No with Safe Yes remains possible; the professional basis is unresolved. Technical validation is NOT complete.
 **Commercial preference (pending confirmation for that agency):** the first agency itself paying. No global billing default, existing invoice, entity, VAT, bank detail, term or price has changed.
 
-## Remaining blockers (18 November 2026; every item is PENDING; the product is not finished)
+## Remaining blockers (29 November 2026; every item is PENDING; the product is not finished)
 
-Complete locally, not released: vacant access, the phone editor, the office "not answered" summary, the agency portal restyle, the one design across roles, the frozen invoice service address and payer, per-agency payer. Visual completion is not launch readiness.
+Complete locally, not released: vacant access, the phone editor, the agency portal, one design across roles, frozen
+invoice details, per-agency payer, agency details editing, the branded invoice, the company identity update.
 
-1. **Implementation gaps:** none known that block onboarding. Submission-time validation of the N/A and uninspected-boiler rules is implemented only once item 3 is answered. None. (The two earlier gaps, agency details not editable after creation and the clipped phone invoice preview, are closed; the preview now scrolls sideways at phone width with the PDF one tap away.)
-2. **Owner decisions:** agency pricing; whether the first agency pays itself (provisional, pending that agency); issuing legal entity, payment terms, "how to pay", bank details, VAT status; CP12 renewal interval and the policy for tenants with no email; whether a record may go without a landlord address and who supplies it; the vacant-key policy (hold agency keys, how long, who confirms collection, key-safe retention); a dedicated `ACCESS_SECRET_KEY` set privately before the first key-safe record.
-3. **Jagjeet's decisions:** which appliance and flue arrangements permit N/A; what an uninspected boiler must record; whether heat input is mandatory; which boiler checks permit N/A; whether non-boiler checks need explicit answers.
-4. **External acceptance (Stage B):** real delivery of invitation, reset, tenant invitation, certificate, invoice, receipt and reminder emails to one approved inbox, using isolated resources; the proposal is in `STAGE_B_PLAN.md` and is not approved.
-5. **Deployment approval:** `RELEASE_HANDOVER.md` §0a: fresh Neon restore branch, private `ACCESS_SECRET_KEY`, migrate **`0016` and `0017`** (read-only `BSCJ_PILOT=1 npm run db:status` on 18 Nov: 16 applied, exactly those two NOT APPLIED, 31 tables), push, read-only smoke. Stage C (live Stripe) is separate and needs a reviewed code change.
+1. **Implementation gaps:** none known that block onboarding. N/A and uninspected-appliance rules wait for item 3. SMS and
+   WhatsApp are a planned follow-on (`FOLLOW_ON_TENANT_MESSAGING.md`), not implemented.
+2. **Owner:** questions O1 to O8 above.
+3. **Jagjeet:** questions J1 to J5 above.
+4. **External acceptance:** Stage B (real email, sandbox payment) is proposed in `STAGE_B_PLAN.md`, not approved; real
+   Google Calendar and Redis need a separate small test.
+5. **Deployment:** `RELEASE_HANDOVER.md` §0a: restore branch, private `ACCESS_SECRET_KEY`, migrations `0016` and `0017`
+   (read-only check 29 November: 16 applied, exactly those two pending, no invoice issued yet), push, Business details,
+   smoke checks.
 
 ## Status
 

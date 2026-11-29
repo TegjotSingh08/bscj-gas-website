@@ -408,6 +408,9 @@ against the job and exposed to the agent.
 
 ## 13. The invoice generator
 
+*(Update, 29 November 2026: the approved generator is now branded BSCJ Solutions LTD, and BSCJ SOLUTIONS LTD is
+the company; the description below is the September 2026 state.)*
+
 Also already exists: `~/Invoice Generator/`, branded **Supreme Gas Ltd**
 (the legal company behind BSCJ Gas & Heating), drawing text at measured
 coordinates onto a blank template PDF, numbering a single running `D-<n>`

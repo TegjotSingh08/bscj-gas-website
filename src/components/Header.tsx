@@ -150,7 +150,7 @@ export function Header() {
             than simply not saying it.
           */}
           <span className="text-[11px] font-medium text-navy-600 sm:text-xs">
-            Gas Safe Registered
+            Gas Safe registered engineer
             <span className="hidden min-[380px]:inline"> · Wolverhampton</span>
           </span>
         </Link>

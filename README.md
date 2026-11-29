@@ -1,6 +1,6 @@
 # BSCJ Gas & Heating — CP12 booking website
 
-Fast-launch marketing and booking site for BSCJ Gas & Heating (Supreme Gas Ltd),
+Fast-launch marketing and booking site for BSCJ Gas & Heating (BSCJ SOLUTIONS LTD),
 targeting fixed-price gas safety certificates (CP12) in Wolverhampton and the
 surrounding area.
 

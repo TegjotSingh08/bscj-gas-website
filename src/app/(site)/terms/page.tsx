@@ -169,7 +169,8 @@ export default function TermsPage() {
         . This is our registered office, not a shop — we come to you.
       </P>
       <P>
-        Gas Safe Register number {business.gasSafeNumber}. You can check it at{" "}
+        Gas work is carried out by a Gas Safe registered engineer. You can check
+        an engineer&rsquo;s ID card at{" "}
         <a
           href="https://www.gassaferegister.co.uk"
           target="_blank"

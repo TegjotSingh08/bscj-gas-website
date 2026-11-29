@@ -220,6 +220,8 @@ export type LoadedInvoice = {
   payerId: string;
   payerName: string;
   payerCompany: string | null;
+  /** False for an invoice issued before the payer was recorded: the name and address shown are today's record. */
+  payerIsFrozen: boolean;
   payerEmail: string;
   billingAddress: BillingAddress;
   quotedTotalPence: number | null;
@@ -405,6 +407,7 @@ export async function loadInvoice(
     payerId: row.payerId,
     payerName: frozen?.name ?? row.payerName ?? "",
     payerCompany: frozen ? null : row.payerCompany,
+    payerIsFrozen: frozen !== null,
     /* The live address is kept for where a reminder or receipt goes today; the screens label it as such. */
     payerEmail: row.payerEmail ?? "",
     billingAddress: frozen
@@ -1018,6 +1021,9 @@ export async function discardInvoiceDraft(input: {
 // Rendering
 // ---------------------------------------------------------------------------
 
+/** Only the throwaway demonstration and test database sets this; no deployment does (see `lib/db/disposable.ts`). */
+const isDemonstration = () => process.env.BSCJ_DISPOSABLE_DB === "1";
+
 type RenderSource = {
   invoice: LoadedInvoice;
   identity: BusinessIdentity;
@@ -1096,6 +1102,7 @@ function renderInputFor(source: RenderSource) {
       totalPence: invoice.totalPence,
       draft: !issued && invoice.status !== "void",
       voided: invoice.status === "void",
+      demonstration: isDemonstration(),
     },
   };
 }
@@ -1322,6 +1329,7 @@ export async function issueInvoiceAs(
       totalPence: invoice.totalPence,
       draft: false,
       voided: false,
+      demonstration: isDemonstration(),
     },
   });
 

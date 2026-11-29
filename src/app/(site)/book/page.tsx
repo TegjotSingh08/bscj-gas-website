@@ -48,7 +48,7 @@ export default function BookPage() {
 
           {/* The reassurance a phone needs, in one line. */}
           <p className="mt-1.5 text-sm text-navy-100 sm:hidden">
-            Gas Safe registered · {business.yearsExperience} years&rsquo;
+            Gas Safe registered engineer · {business.yearsExperience} years&rsquo;
             experience · nothing to pay now
           </p>
 

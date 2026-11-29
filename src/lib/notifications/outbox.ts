@@ -50,7 +50,6 @@ import { getDocument } from "@/lib/storage/documents";
 import { createSchedulingToken } from "@/lib/scheduling/token";
 import { resolveAppOrigin } from "@/lib/config/origin";
 import { retryOutlook } from "./queue-state";
-import { budgetAllows, sendBudget } from "@/lib/email/send-budget";
 import { issueCredential } from "@/lib/auth/credentials";
 import { CREDENTIAL_LIFETIME_HOURS } from "@/lib/auth/credential-token";
 import {
@@ -327,15 +326,6 @@ export async function drainOutbox(
         a worker that read the same row before this one cannot claim it, and a
         worker that arrives after cannot even see it.
       */
-      /*
-        A test deployment may cap what it sends in total (`send-budget.ts`). Checked before the attempt is spent, from
-        rows already in the database, so the cap holds across restarts and instances. Over budget, the row simply
-        stays queued; nothing is attempted and nothing is marked failed.
-      */
-      if (!(await withinSendBudget(db))) {
-        report.stillQueued += 1;
-        continue;
-      }
       if (!(await claim(db, row))) continue;
       report.claimed += 1;
 
@@ -349,18 +339,6 @@ export async function drainOutbox(
   }
 
   return report;
-}
-
-async function withinSendBudget(db: NonNullable<ReturnType<typeof getDb>>): Promise<boolean> {
-  const budget = sendBudget();
-  if (budget.maxAttempts === null && budget.maxDelivered === null) return true;
-  const [spent] = await db
-    .select({
-      attempts: sql<number>`coalesce(sum(${outboundEmails.attempts}), 0)::int`,
-      delivered: sql<number>`count(*) filter (where ${outboundEmails.state} = 'sent')::int`,
-    })
-    .from(outboundEmails);
-  return budgetAllows(budget, { attempts: spent?.attempts ?? 0, delivered: spent?.delivered ?? 0 });
 }
 
 /**
@@ -1602,6 +1580,8 @@ async function finish(
     reason === "idempotency_conflict" ||
     // A restricted deployment will never send to this address; retrying changes nothing.
     reason === "recipient_not_allowed" ||
+    // The test deployment's limit is spent. Stop here: no repeated retries, and nothing goes out later by itself.
+    reason === "budget_exhausted" ||
     row.attempts >= MAX_ATTEMPTS;
 
   await db

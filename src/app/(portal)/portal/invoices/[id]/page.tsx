@@ -101,12 +101,12 @@ export default async function PortalInvoicePage({
             {invoice.payerName && (
               <div className="sm:col-span-2">
                 <dt className="text-xs font-bold uppercase tracking-wide text-navy-700">
-                  Billed to
+                  {invoice.payerIsFrozen ? "Billed to" : "Payer on file today"}
                 </dt>
                 <dd className="text-navy-900">
                   {invoice.payerName}
                   <span className="block text-xs text-navy-700">
-                    This invoice is addressed to them. You can see it because
+                    {invoice.payerIsFrozen ? "This invoice is addressed to them." : "This is an older invoice: who it was addressed to is on the original PDF."} You can see it because
                     the work was booked through {organisationName}.
                   </span>
                 </dd>

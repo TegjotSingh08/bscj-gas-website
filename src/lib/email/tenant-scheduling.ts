@@ -7,8 +7,7 @@ import {
   heading,
   note,
   paragraph,
-  shell,
-} from "./theme";
+  shell, LEGAL_LINE } from "./theme";
 import type { RenderedEmail } from "./booking-confirmation";
 import { business } from "@/lib/business";
 import { formatLongDate } from "@/lib/booking/time";
@@ -124,6 +123,8 @@ export function renderTenantInvitationEmail(
       facts.timeZone,
     )}.`,
     `Reference ${facts.reference}. To book by phone, call or WhatsApp ${business.phoneDisplay}.`,
+    "",
+    LEGAL_LINE,
   ].join("\n");
 
   return { subject, preheader, html: shell({ preheader, body, footer }), text };
@@ -200,6 +201,8 @@ export function renderTenantAppointmentEmail(
     "There is nothing for you to pay.",
     "",
     `Reference ${facts.reference}. Need to change it? Call or WhatsApp ${business.phoneDisplay} and quote the reference.`,
+    "",
+    LEGAL_LINE,
   ].join("\n");
 
   return { subject, preheader, html: shell({ preheader, body, footer }), text };

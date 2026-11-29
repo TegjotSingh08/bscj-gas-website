@@ -38,7 +38,7 @@ export default function HomePage() {
       <section className="bg-gradient-to-b from-navy-900 to-navy-800 pb-8 pt-5 sm:pb-16 sm:pt-16">
         <div className="mx-auto max-w-6xl px-4">
           <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-flame-400 sm:px-4 sm:py-1.5 sm:text-xs">
-            Gas Safe Registered
+            Gas Safe registered engineer
           </p>
 
           {/*

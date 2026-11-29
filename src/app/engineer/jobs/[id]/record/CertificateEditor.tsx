@@ -1,5 +1,6 @@
 "use client";
 
+import { ScrollCue } from "@/components/ui/ScrollCue";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -442,7 +443,8 @@ export function CertificateEditor({
             {pill.text}
           </p>
         </div>
-        <nav aria-label="Steps" className="-mx-4 mt-2 overflow-x-auto px-4">
+        <nav aria-label="Steps" className="-mx-4 mt-2">
+          <ScrollCue label="steps" currentKey={step}>
           <ol className="flex gap-2">
             {EDITOR_STEPS.map((s, index) => {
               const stepIssues = blocking.filter((i) => i.step === s.id).length;
@@ -465,6 +467,7 @@ export function CertificateEditor({
               );
             })}
           </ol>
+          </ScrollCue>
         </nav>
       </div>
 

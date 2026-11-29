@@ -17,7 +17,8 @@ facts) and `LAUNCH_CHECKLIST.md` (what stands between here and launch).
 ## 1. Project purpose
 
 A fixed-price **Gas Safety Certificate (CP12)** booking website for **BSCJ Gas
-& Heating**, a trading name of **Supreme Gas Ltd**, operating in and around
+& Heating**, a trading name of **BSCJ SOLUTIONS LTD** (company 17513104, since 29 November 2026; previously
+Supreme Gas Ltd), operating in and around
 Wolverhampton.
 
 **Version 1 objective:** be the easiest credible way for someone who needs a

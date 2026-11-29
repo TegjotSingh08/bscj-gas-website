@@ -172,23 +172,23 @@ export default async function AdminInvoicePage({
                 <table className="mt-3 w-full text-left text-sm">
                   <thead className="border-b-2 border-navy-200 text-xs font-bold uppercase tracking-wide text-navy-600">
                     <tr>
-                      <th className="py-2">Description</th>
-                      <th className="py-2 pl-3 text-right">Qty</th>
-                      <th className="py-2 pl-3 text-right">Unit</th>
-                      <th className="py-2 pl-3 text-right">Total</th>
+                      <th className="w-full py-2">Description</th>
+                      <th className="py-2 whitespace-nowrap pl-2 text-right">Qty</th>
+                      <th className="py-2 whitespace-nowrap pl-2 text-right">Unit</th>
+                      <th className="py-2 whitespace-nowrap pl-2 text-right">Total</th>
                     </tr>
                   </thead>
                   <tbody>
                     {invoice.lines.map((line) => (
                       <tr key={line.id} className="border-b border-navy-100">
                         <td className="py-2 text-navy-900">{line.description}</td>
-                        <td className="py-2 pl-3 text-right text-navy-700">
+                        <td className="py-2 whitespace-nowrap pl-2 text-right text-navy-700">
                           {line.quantity}
                         </td>
-                        <td className="py-2 pl-3 text-right text-navy-700">
+                        <td className="py-2 whitespace-nowrap pl-2 text-right text-navy-700">
                           {formatPence(line.unitPricePence)}
                         </td>
-                        <td className="py-2 pl-3 text-right font-bold text-navy-900">
+                        <td className="py-2 whitespace-nowrap pl-2 text-right font-bold text-navy-900">
                           {formatPence(line.totalPence)}
                         </td>
                       </tr>
@@ -200,7 +200,7 @@ export default async function AdminInvoicePage({
                         Total
                       </td>
                       <td
-                        className="py-2 pl-3 text-right text-lg font-extrabold text-navy-900"
+                        className="py-2 whitespace-nowrap pl-2 text-right text-lg font-extrabold text-navy-900"
                         data-testid="issued-total"
                       >
                         {formatPence(invoice.totalPence)}
@@ -219,10 +219,10 @@ export default async function AdminInvoicePage({
             <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
               <h2 className="text-sm font-extrabold text-navy-900">Record</h2>
               <dl className="mt-2">
-                <Row label="Payer" value={invoice.payerCompany ?? invoice.payerName} />
+                <Row label={invoice.issuedAt && !invoice.payerIsFrozen ? "Payer on file today" : "Payer"} value={invoice.payerCompany ?? invoice.payerName} />
                 <Row label={invoice.issuedAt ? "Payer email today" : "Payer email"} value={invoice.payerEmail} />
                 <Row
-                  label="Billing address"
+                  label={invoice.issuedAt && !invoice.payerIsFrozen ? "Billing address on file today" : "Billing address"}
                   value={
                     invoice.billingAddress.lines.length > 0 ? (
                       <>
@@ -372,14 +372,24 @@ export default async function AdminInvoicePage({
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <section className="rounded-2xl border-2 border-navy-200 bg-white p-4">
               <h2 className="text-sm font-extrabold text-navy-900">
-                {issued ? "The issued document" : "Preview"}
+                {editable ? "Preview" : "The issued document"}
               </h2>
-              <p className="mt-1 text-xs text-navy-600">
-                Drawn from the same instructions as the PDF, so this is the page
-                that is issued.
-              </p>
+              {preview?.legacyIssuer ? (
+                <p role="note" className="mt-2 rounded-xl border-2 border-edge bg-navy-50 px-3 py-2 text-sm text-navy-900">
+                  <strong>Older invoice: the stored PDF is the record.</strong> It was issued before the issuer&rsquo;s details
+                  were saved with the invoice, so it is not redrawn here and nothing is filled in from today&rsquo;s settings.
+                </p>
+              ) : (
+                <p className="mt-1 text-xs text-navy-600">
+                  {editable
+                    ? "Drawn from the same instructions as the PDF, so this is the page that would be issued."
+                    : invoice.status === "void"
+                      ? "Drawn from what was frozen at issue and stamped VOID. The stored PDF is the document as it was issued."
+                      : "Drawn from what was frozen at issue. The stored PDF is the document that was issued."}
+                </p>
+              )}
 
-              {preview && (
+              {preview && !preview.legacyIssuer && (
                 <>
                   {preview.warnings.length > 0 && (
                     <p

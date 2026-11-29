@@ -140,7 +140,7 @@ function buildHtml(input: BookingEmailInput, preheader: string): string {
         BSCJ <span style="color:${FLAME_400};">Gas &amp; Heating</span>
       </p>
       <p style="margin:4px 0 0;font-family:${FONT_STACK};font-size:13px;color:${NAVY_100};">
-        Gas Safe Registered &middot; Wolverhampton
+        Gas Safe registered engineer &middot; Wolverhampton
       </p>
     </td>
   </tr>`);
@@ -374,7 +374,6 @@ function buildHtml(input: BookingEmailInput, preheader: string): string {
                 : ""
             }.<br />
             ${legal.registeredAddress ? `${escapeHtml(legal.registeredAddress)}<br />` : ""}
-            Gas Safe Register No. ${escapeHtml(business.gasSafeNumber)}<br />
             ${escapeHtml(business.phoneDisplay)} &middot; <a href="mailto:${business.emailGeneral}" style="color:${NAVY_600};">${business.emailGeneral}</a> &middot; <a href="${business.url}" style="color:${NAVY_600};">${escapeHtml(business.domain)}</a><br /><br />
             You are receiving this because you booked an appointment with us.
           </td>
@@ -449,7 +448,7 @@ ${rows.join("\n")}
 function buildText(input: BookingEmailInput): string {
   return [
     "BSCJ GAS & HEATING",
-    "Gas Safe Registered · Wolverhampton",
+    "Gas Safe registered engineer · Wolverhampton",
     "",
     "YOU'RE BOOKED",
     `Your ${input.productName} appointment has been confirmed.`,
@@ -537,7 +536,6 @@ function buildText(input: BookingEmailInput): string {
         : ""
     }.`,
     legal.registeredAddress ?? "",
-    `Gas Safe Register No. ${business.gasSafeNumber}`,
     `${business.phoneDisplay} · ${business.emailGeneral} · ${business.domain}`,
     "",
     "You are receiving this because you booked an appointment with us.",

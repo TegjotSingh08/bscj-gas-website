@@ -3,18 +3,21 @@
 ## Brand
 
 - Public business name: BSCJ Gas & Heating
-- Legal company name: Supreme Gas Ltd
-- Companies House number: 12212412
-- Registered office: Marshall Industrial Estate, Unit 11b, Sedgley Street, Wolverhampton, England, WV2 3AJ
-- Incorporated: 17 September 2019
-- SIC code: 43220 - Plumbing, heat and air-conditioning installation
-- Company status: Active
-- Source: Companies House record, verified 19 August 2026
+- Legal company name: BSCJ SOLUTIONS LTD
+- Companies House number: 17513104
+- Registered office: Suite Ra01, 195–197 Wood Street, London, United Kingdom, E17 3NU
+- Incorporated: 12 October 2026
+- Source: Companies House record supplied by the owner (screenshot), recorded 29 November 2026
+- NOT yet confirmed for this company: VAT status, bank account, payment terms, insurance in the company's name,
+  Gas Safe registration, ICO registration, SIC code. Do not infer any of these from incorporation.
 - Domain:www.bscj-solutions.com 
 - Public telephone: 07494949648
 - WhatsApp number: 07494949648
 - Public email: hello@bscj-solutions.com
-- Gas Safe registration number:632741
+- Gas Safe registration number on record: 632741. Recorded under the previous trading arrangement (below). It is
+  NOT confirmed as BSCJ SOLUTIONS LTD's registration: never attribute it to the company, and publish no register
+  number until the company's own position is confirmed (29 November 2026). Public copy says the work is carried
+  out by a Gas Safe registered engineer.
 - Engineer identity: maintained privately outside this repository.
   Decided 22 August 2026, and tightened on 24 August 2026 to remove the name
   from the repository altogether. The engineer's personal name must not appear
@@ -25,6 +28,14 @@
   the name, so it is not held in `src/lib/business.ts`, not in configuration
   and not in an environment variable.
 - Verified years of experience: 10 Years in the industry
+
+## Previous trading arrangement (historical record, not published)
+
+- Supreme Gas Ltd, company number 12212412, registered office Marshall Industrial Estate, Unit 11b, Sedgley Street,
+  Wolverhampton, WV2 3AJ, incorporated 17 September 2019, SIC 43220. This was the legal business named on the site
+  until 29 November 2026.
+- It remains the company on the inspecting engineer's certificate profile, which is the engineer's own professional
+  identity and is not changed by BSCJ's incorporation. Certificates and invoices already issued keep what they say.
 
 ## CP12 Service
 
@@ -310,7 +321,7 @@ first, then in `business.ts`, then bump `TERMS_VERSION`.
 ## Verified Trust Information
 
 - Gas Safe registered: Yes
-- Gas Safe number: 632741
+- Gas Safe number on record: 632741 (see the note under Brand: not attributed to BSCJ SOLUTIONS LTD, not published)
 - Fully insured: Yes
 - Years of experience: 10 Years in Gas industry 
 - Family-run business: Yes

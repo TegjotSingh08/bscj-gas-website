@@ -1,3 +1,4 @@
+import { LEGAL_LINE } from "./theme";
 import { escapeHtml } from "./escape";
 import type { RenderedEmail } from "./booking-confirmation";
 import { business } from "@/lib/business";
@@ -28,10 +29,10 @@ function shell(
     ...paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`),
     `<p><a href="${escapeHtml(action.href)}" style="display:inline-block;background:#e2680f;color:#ffffff;padding:14px 24px;border-radius:12px;font-weight:bold;text-decoration:none">${escapeHtml(action.label)}</a></p>`,
     `<p style="font-size:12px;color:#55607a">If the button does not work, copy this into your browser:<br>${escapeHtml(action.href)}</p>`,
-    ...footer.map((p) => `<p style="font-size:12px;color:#55607a">${escapeHtml(p)}</p>`),
+    ...[...footer, LEGAL_LINE].map((p) => `<p style="font-size:12px;color:#55607a">${escapeHtml(p)}</p>`),
   ].join("");
 
-  const text = [...paragraphs, "", action.href, "", ...footer].join("\n");
+  const text = [...paragraphs, "", action.href, "", ...footer, "", LEGAL_LINE].join("\n");
 
   return { html, text };
 }

@@ -17,6 +17,7 @@ import type { RenderedEmail } from "./booking-confirmation";
  */
 
 import { isRecipientAllowed } from "./recipient-guard";
+import { isLimited, sendBudget, type SendOutcome } from "./send-budget";
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
@@ -53,6 +54,10 @@ export type EmailFailureReason =
    * address is not on the list. Refused before any request to the provider; terminal.
    */
   | "recipient_not_allowed"
+  /** A test deployment's send limit is used up (`send-budget.ts`). No request was made; terminal for a queued row. */
+  | "budget_exhausted"
+  /** A limit is set but its counter could not be read, so nothing was sent. Transient. */
+  | "budget_unavailable"
   /**
    * Another request with this key is still in flight at the provider.
    *
@@ -175,6 +180,47 @@ async function deliver({
   const credentials = readCredentials();
   if (!credentials) return { status: "not_configured" };
 
+  const message = { kind, to, email, reference, replyToAddress, attachments, credentials };
+  const budget = sendBudget();
+  // Unlimited (the pilot and ordinary deployments): nothing is counted and no database is touched.
+  if (!isLimited(budget)) return (await transmit(message)).result;
+
+  // Loaded only when a limit is set. Capacity is reserved before the request leaves.
+  const { reserveSend, settleSend } = await import("./send-budget-store");
+  const reservation = await reserveSend(budget);
+  if (reservation !== "granted") {
+    const reason = reservation === "exhausted" ? "budget_exhausted" : "budget_unavailable";
+    reportFailure(kind, reason, reference);
+    return { status: "failed", reason };
+  }
+  const { result, outcome } = await transmit(message);
+  await settleSend(outcome);
+  return result;
+}
+
+/** The one request to the provider, and how certain its answer is. */
+async function transmit({
+  kind,
+  to,
+  email,
+  reference,
+  replyToAddress,
+  attachments,
+  credentials,
+}: {
+  kind: EmailKind;
+  to: string;
+  email: RenderedEmail;
+  reference: string;
+  replyToAddress: string;
+  attachments?: EmailAttachment[];
+  credentials: Credentials;
+}): Promise<{ result: EmailResult; outcome: SendOutcome }> {
+  const failed = (reason: EmailFailureReason, outcome: SendOutcome) => {
+    reportFailure(kind, reason, reference);
+    return { result: { status: "failed" as const, reason }, outcome };
+  };
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
@@ -221,14 +267,8 @@ async function deliver({
       cache: "no-store",
     });
 
-    if (response.status === 401 || response.status === 403) {
-      reportFailure(kind, "unauthorised", reference);
-      return { status: "failed", reason: "unauthorised" };
-    }
-    if (response.status === 429) {
-      reportFailure(kind, "rate_limited", reference);
-      return { status: "failed", reason: "rate_limited" };
-    }
+    if (response.status === 401 || response.status === 403) return failed("unauthorised", "refused");
+    if (response.status === 429) return failed("rate_limited", "refused");
 
     /*
       Resend answers 409 for two different things, and treating them alike is
@@ -237,34 +277,26 @@ async function deliver({
     */
     if (response.status === 409) {
       const name = await errorName(response);
-      const reason: EmailFailureReason =
-        name === "concurrent_idempotent_requests" ? "in_flight" : "idempotency_conflict";
-      reportFailure(kind, reason, reference);
-      return { status: "failed", reason };
+      // Another request with this key may still succeed; a conflicting payload definitely did not.
+      return name === "concurrent_idempotent_requests"
+        ? failed("in_flight", "uncertain")
+        : failed("idempotency_conflict", "refused");
     }
 
-    if (!response.ok) {
-      reportFailure(kind, "rejected", reference);
-      return { status: "failed", reason: "rejected" };
-    }
+    // A 5xx may come after the provider took the message; a 4xx is a definite refusal.
+    if (!response.ok) return failed("rejected", response.status >= 500 ? "uncertain" : "refused");
 
     try {
       const data = (await response.json()) as { id?: string };
-      return { status: "sent", id: data.id ?? null };
+      return { result: { status: "sent", id: data.id ?? null }, outcome: "accepted" };
     } catch {
       // Accepted but unreadable. The message is very likely on its way, so
       // this is reported as a failure only for the customer-facing warning —
       // it never affects the booking.
-      reportFailure(kind, "malformed_response", reference);
-      return { status: "failed", reason: "malformed_response" };
+      return failed("malformed_response", "uncertain");
     }
   } catch (error) {
-    const reason: EmailFailureReason =
-      error instanceof Error && error.name === "AbortError"
-        ? "timeout"
-        : "network";
-    reportFailure(kind, reason, reference);
-    return { status: "failed", reason };
+    return failed(error instanceof Error && error.name === "AbortError" ? "timeout" : "network", "uncertain");
   } finally {
     clearTimeout(timer);
   }

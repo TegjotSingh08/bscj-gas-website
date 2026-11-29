@@ -340,23 +340,26 @@ export async function seedDemo(connection: Connection): Promise<DemoSeedResult> 
 
   // Fictional business details, so an invoice can be issued. Clearly not real.
   const settings: [string, unknown][] = [
+    // The confirmed company identity, so the demonstration shows the real invoice design. Nothing here can be paid:
+    // the payment lines say so, the footer says so, and every page is stamped DEMONSTRATION.
     ["business.identity", {
-      displayName: "DEMO Gas Services (NOT REAL)",
-      tradingName: null,
-      legalName: "DEMO Gas Services Ltd (NOT REAL)",
-      companyNumber: "00000000",
-      addressLines: ["1 Demonstration Way", "Wolverhampton"],
-      postcode: "WV1 1AA",
+      displayName: "BSCJ SOLUTIONS LTD",
+      tradingName: "BSCJ Gas & Heating",
+      legalName: "BSCJ SOLUTIONS LTD",
+      companyNumber: "17513104",
+      addressLines: ["Suite Ra01, 195–197 Wood Street", "London", "United Kingdom"],
+      postcode: "E17 3NU",
       phone: "00000 000000",
       email: "demo@demo.example.invalid",
       website: null,
-      gasSafeNumber: "0000000",
+      gasSafeNumber: null,
+      serviceLines: ["Gas Safety Certificates (CP12)  |  Annual Boiler Service"],
       footerText: "DEMONSTRATION INVOICE. Fictional data. Nothing is payable.",
     }],
     ["invoice.terms", {
-      paymentTerms: "Demonstration only",
+      paymentTerms: "Demonstration only. Payment terms are not yet confirmed.",
       paymentDueDays: 14,
-      paymentInstructions: "Demonstration only. This invoice is fictional. Do not pay.",
+      paymentInstructions: "DEMONSTRATION ONLY. Do not pay.\nBank details are not yet confirmed.",
     }],
   ];
   for (const [k, value] of settings) {

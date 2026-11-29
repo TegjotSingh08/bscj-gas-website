@@ -21,7 +21,7 @@ export default function OpengraphImage() {
         }}
       >
         <div style={{ display: "flex", fontSize: 30, color: "#ffab2e", fontWeight: 700 }}>
-          GAS SAFE REGISTERED · WOLVERHAMPTON
+          GAS SAFE REGISTERED ENGINEER · WOLVERHAMPTON
         </div>
         <div
           style={{

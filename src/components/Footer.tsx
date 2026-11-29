@@ -1,10 +1,5 @@
 import Link from "next/link";
-import {
-  availability,
-  business,
-  serviceAreaCopy,
-  serviceAreas,
-} from "@/lib/business";
+import { availability, business, serviceAreaCopy, serviceAreas, legal } from "@/lib/business";
 
 export function Footer() {
   return (
@@ -15,11 +10,11 @@ export function Footer() {
             BSCJ <span className="text-flame-400">Gas &amp; Heating</span>
           </p>
           <p className="mt-3 text-sm leading-relaxed text-navy-200">
-            Family-run, Gas Safe registered gas engineers serving Wolverhampton
-            and the surrounding area.
+            A family-run business serving Wolverhampton and the surrounding
+            area, with a Gas Safe registered engineer.
           </p>
           <p className="mt-4 text-sm text-navy-200">
-            <span className="font-bold text-white">Gas Safe Registered</span>
+            <span className="font-bold text-white">Gas Safe registered engineer</span>
             <br />
             <a
               href="https://www.gassaferegister.co.uk"
@@ -27,7 +22,7 @@ export function Footer() {
               rel="noopener noreferrer"
               className="underline underline-offset-4 hover:text-flame-400"
             >
-              Verify us on the Gas Safe Register
+              Check an ID card on the Gas Safe Register
             </a>
           </p>
         </div>
@@ -114,8 +109,8 @@ export function Footer() {
       <div className="border-t border-navy-800">
         <div className="mx-auto max-w-6xl px-4 py-6 text-xs leading-relaxed text-navy-200">
           <p>
-            {business.name} is a trading name of {business.legalName}. Gas Safe
-            Register No. {business.gasSafeNumber}.
+            {business.name} is a trading name of {business.legalName}, company number{" "}
+            {legal.companyNumber}. Registered office: {legal.registeredAddress}.
           </p>
           <p className="mt-2">
             © {new Date().getFullYear()} {business.legalName}. All rights reserved.

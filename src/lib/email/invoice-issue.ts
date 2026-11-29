@@ -1,3 +1,4 @@
+import { LEGAL_LINE } from "./theme";
 import { escapeHtml } from "./escape";
 import type { RenderedEmail } from "./booking-confirmation";
 import { business } from "@/lib/business";
@@ -63,6 +64,7 @@ ${rows
   .join("")}
 </table>
 ${footer.map((f) => `<p style="margin:12px 0 0;font-size:12px;line-height:1.5;color:#1c3a63;">${f}</p>`).join("")}
+<p style="margin:16px 0 0;font-size:11px;line-height:1.5;color:#1c3a63;">${escapeHtml(LEGAL_LINE)}</p>
 </div></body></html>`;
 
   const text = [
@@ -73,6 +75,8 @@ ${footer.map((f) => `<p style="margin:12px 0 0;font-size:12px;line-height:1.5;co
     ...rows.map(([label, value]) => `${label}: ${value}`),
     "",
     ...footer.map((f) => f.replace(/<[^>]+>/g, "")),
+    "",
+    LEGAL_LINE,
   ].join("\n");
 
   return { html, text };

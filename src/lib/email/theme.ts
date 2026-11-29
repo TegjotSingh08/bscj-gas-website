@@ -25,6 +25,9 @@
  * the more aggressive ones inverting a brand panel into something muddy.
  */
 
+import { escapeHtml } from "./escape";
+import { business, legal } from "@/lib/business";
+
 export const NAVY_900 = "#0b1b30";
 export const NAVY_800 = "#112643";
 export const NAVY_700 = "#16304f";
@@ -57,6 +60,9 @@ export function header(): string {
 <p style="margin:4px 0 0;font-family:${FONT_STACK};font-size:12px;color:${NAVY_200};">Gas Safe registered engineer</p>
 </td></tr>`;
 }
+
+/** The legal business behind the trading name, for the foot of every message. Plain text; escape it for HTML. */
+export const LEGAL_LINE = `${business.name} is a trading name of ${business.legalName}, company number ${legal.companyNumber}. Registered office: ${legal.registeredAddress}.`;
 
 /** A heading. One per message — the thing it is about. */
 export function heading(text: string): string {
@@ -151,7 +157,7 @@ export function shell(input: {
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:${CONTENT_WIDTH}px;background-color:${WHITE};border-radius:16px;overflow:hidden;">
 ${header()}
 <tr><td style="padding:24px;">${input.body}</td></tr>
-<tr><td style="background-color:${NAVY_50};padding:16px 24px;border-top:2px solid ${NAVY_100};">${input.footer}</td></tr>
+<tr><td style="background-color:${NAVY_50};padding:16px 24px;border-top:2px solid ${NAVY_100};">${input.footer}<p style="margin:10px 0 0;font-family:${FONT_STACK};font-size:11px;line-height:1.5;color:${NAVY_600};">${escapeHtml(LEGAL_LINE)}</p></td></tr>
 </table>
 </td></tr></table>
 </body></html>`;

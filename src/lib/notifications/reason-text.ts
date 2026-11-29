@@ -13,6 +13,12 @@ export function reason(code: string | null): string {
       return "the email provider is not configured";
     case "superseded_by_appointment_change":
       return "the appointment changed";
+    case "budget_exhausted":
+      return "the test deployment's email limit is used up, so nothing was sent; retry it by hand if the limit is raised";
+    case "budget_unavailable":
+      return "the test deployment's email limit could not be checked, so nothing was sent";
+    case "recipient_not_allowed":
+      return "this deployment is not allowed to send to that address";
     case "job_cancelled":
       return "the job was cancelled";
     case "job_not_schedulable":

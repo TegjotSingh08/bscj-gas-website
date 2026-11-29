@@ -16,6 +16,13 @@ Related documents:
 
 ---
 
+## Follow-on milestone (planned, 29 November 2026)
+
+Tenant SMS and WhatsApp notifications alongside email: **planned, not implemented or approved**. Proposal:
+`FOLLOW_ON_TENANT_MESSAGING.md`.
+
+---
+
 ## Version 1 — Launch now
 
 **Primary objective:** make BSCJ the easiest credible local CP12 service to

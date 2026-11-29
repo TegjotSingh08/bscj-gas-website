@@ -826,3 +826,13 @@ The deployed pilot is still `f3d7c74` (no Renewals tab yet — that ships with t
 kept until the owner confirms release acceptance. **Next:** Stage B inbox and approvals from the owner.
 
 **18 November (third pass).** From HEAD `944361f`: office-only agency contact/billing editing (one billing record: the payer `customer` row is kept in step only where it still holds the old value; deliberate invoice-draft edits are kept and reported; issued invoices, jobs, preference and other agencies untouched; 9 integration tests); phone invoice screen fixed (grid overflow, scrollable focusable preview, table spacing, PDF one tap away, 32rem desktop column); sideways-scroll hints and focusable regions on the office jobs and invoices tables; refused agency forms no longer wipe what was typed; all captured phone screens reviewed end to end (`docs/demo/design-review/`, 375 and 390, no page-level overflow, focus order checked). Stage B: a send budget is now enforced in code (`BSCJ_EMAIL_MAX_SEND_ATTEMPTS`, `BSCJ_EMAIL_MAX_DELIVERED`, counted from the database, fail-closed), approval text rewritten with spend limits stated honestly, journeys B1-B12, user-only setup batch. Scheduling: dependency (Google Calendar + Upstash) documented, tiers proposed, nothing connected. Questionnaire consolidated in `B2B_COMPLETION.md`. Nothing pushed, migrated, created or sent.
+
+**29 November 2026.** From WIP `60a9bae`: the five invoice-test failures were one cause (the test never marked the fixture
+job completed); freeze and void guarantees extended and passing; legacy-invoice notices; branded invoice finished
+(stamps behind content with margin banners, blank sample, qualifications line); agency-paid, landlord-paid and two-page
+invoices issued through the app and re-verified after edits (`docs/demo/invoice-review/`); company identity updated
+(register number not attributed to the company); email budget now an atomic database reservation in the one transport,
+counting accepted sends, fail-closed; overflow cues on certificate steps and job views; screens re-captured
+(`docs/demo/design-review/`); SMS/WhatsApp recorded as a planned follow-on; Stage B approval rewritten (command-line
+deploy, no push, thresholds not caps). Pilot read-only: 16 applied, `0016`/`0017` pending. Nothing pushed, deployed,
+migrated, created or sent. Next: owner and Jagjeet questions, then Stage B approval.

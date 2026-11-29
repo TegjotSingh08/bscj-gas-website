@@ -6,8 +6,8 @@ import { business, cp12 } from "@/lib/business";
  */
 const trustPoints = [
   {
-    title: "Gas Safe Registered",
-    detail: "Qualified gas engineer",
+    title: "Gas Safe registered engineer",
+    detail: "Ask to see the ID card",
   },
   {
     title: `${business.yearsExperience} Years' Experience`,

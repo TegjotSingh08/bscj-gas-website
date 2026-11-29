@@ -35,7 +35,7 @@ let sent: Sent[] = [];
 /** Keys the fake provider currently remembers, with the payload they carried. */
 let remembered = new Map<string, { body: string; at: number }>();
 /** Forced outcomes, by the number of the call. */
-let outcomes: ("ok" | "timeout" | "rejected" | "recipient_not_allowed")[] = [];
+let outcomes: ("ok" | "timeout" | "rejected" | "recipient_not_allowed" | "budget_exhausted")[] = [];
 let call = 0;
 let clock = Date.now();
 
@@ -88,6 +88,9 @@ mock.module("@/lib/email/send", {
       }
       if (forced === "recipient_not_allowed") {
         return { status: "failed", reason: "recipient_not_allowed" };
+      }
+      if (forced === "budget_exhausted") {
+        return { status: "failed", reason: "budget_exhausted" };
       }
 
       remembered.set(key, { body, at: clock });
@@ -467,52 +470,20 @@ async function queueConfirmation(): Promise<string> {
   return rows[0].id;
 }
 
-describe("a test deployment's send budget", () => {
-  const restore = () => {
-    delete process.env.BSCJ_EMAIL_MAX_SEND_ATTEMPTS;
-    delete process.env.BSCJ_EMAIL_MAX_DELIVERED;
-  };
-  beforeEach(restore);
-  after(restore);
-
-  test("once the attempts are spent nothing more is attempted, and nothing is marked failed", async () => {
-    process.env.BSCJ_EMAIL_MAX_SEND_ATTEMPTS = "1";
+describe("a send limit that is used up", () => {
+  test("stops the queued message at once, says why, and sends nothing later by itself", async () => {
     const id = await queueInvitation();
-    outcomes = ["rejected"];
+    outcomes = ["budget_exhausted"];
 
-    assert.equal((await drainOutbox()).claimed, 1);
+    const first = await drainOutbox();
+    assert.equal(first.failed, 1);
+    const after = await row(id);
+    assert.equal(after.state, "failed");
+    assert.equal(after.last_error, "budget_exhausted");
+    assert.equal(after.attempts, 1);
+
     await expireLease(id);
-
-    const blocked = await drainOutbox();
-    assert.equal(blocked.claimed, 0, "the budget is spent, so no attempt is made");
-    assert.equal(call, 1, "the provider was not called again");
-    const stuck = await row(id);
-    assert.equal(stuck.state, "pending", "still queued, not failed");
-    assert.equal(stuck.attempts, 1);
-
-    // Raising the limit (a person's decision) lets the same message go out.
-    process.env.BSCJ_EMAIL_MAX_SEND_ATTEMPTS = "2";
-    assert.equal((await drainOutbox()).accepted, 1);
-    assert.equal(sent.length, 1);
-  });
-
-  test("a delivered cap of zero attempts nothing at all", async () => {
-    process.env.BSCJ_EMAIL_MAX_DELIVERED = "0";
-    const id = await queueInvitation();
-    assert.equal((await drainOutbox()).claimed, 0);
-    assert.equal(call, 0);
-    assert.equal((await row(id)).attempts, 0);
-  });
-
-  test("a value nobody can read fails closed", async () => {
-    process.env.BSCJ_EMAIL_MAX_SEND_ATTEMPTS = "twelve";
-    await queueInvitation();
-    assert.equal((await drainOutbox()).claimed, 0);
-    assert.equal(call, 0);
-  });
-
-  test("unset, the queue behaves exactly as before", async () => {
-    await queueInvitation();
-    assert.equal((await drainOutbox()).accepted, 1);
+    assert.equal((await drainOutbox()).considered, 0, "no retry, noisy or otherwise");
+    assert.equal(call, 1);
   });
 });

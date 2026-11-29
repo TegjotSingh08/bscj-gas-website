@@ -86,7 +86,12 @@ export function paintInvoiceBranded(input: InvoiceRenderInput, p: Painter): stri
     };
   });
 
-  const hasBand = identity.serviceLines.length > 0;
+  // The service band holds only what is configured: up to two services lines, then the qualifications line.
+  const bandRows = [
+    ...identity.serviceLines.slice(0, 2).map((text, i) => ({ text, size: i === 0 ? 13 : 11, label: `services line ${i + 1}` })),
+    ...(identity.qualifications ? [{ text: identity.qualifications, size: 10, label: "qualifications line" }] : []),
+  ];
+  const hasBand = bandRows.length > 0;
   const tagline = identity.tagline ?? (identity.tradingName ? `Trading as ${identity.tradingName}` : null);
 
   // Payment lines: as configured, one per line.
@@ -129,8 +134,7 @@ export function paintInvoiceBranded(input: InvoiceRenderInput, p: Painter): stri
 
   // -- Page one's fixed top section ---------------------------------------------------------------------------------
   const bandTop = 729;
-  const bandLines = Math.min(identity.serviceLines.length, 2);
-  const bandBottom = bandTop - (bandLines >= 2 ? 46 : 32);
+  const bandBottom = bandTop - (32 + Math.max(0, bandRows.length - 1) * 14);
   const cardTop = hasBand ? bandBottom - 20 : 720;
 
   /*
@@ -204,14 +208,38 @@ export function paintInvoiceBranded(input: InvoiceRenderInput, p: Painter): stri
   const pageCount = pages.length;
 
   // -- Drawing helpers ----------------------------------------------------------------------------------------------
+  const status = data.draft ? "DRAFT" : data.voided ? "VOID" : null;
+  const big = (word: string, y: number) => {
+    p.color("#f7dccb");
+    p.text("display", 54, PAGE.w / 2 - textWidth("display", word, 54) / 2, y, word);
+  };
+  /** Solid banners in the page margins: always visible, on every page, covering nothing. */
+  const banners = () => {
+    const words = [
+      status === "DRAFT" ? "DRAFT: NOT AN INVOICE" : status === "VOID" ? "VOID: DO NOT PAY" : null,
+      data.demonstration ? "DEMONSTRATION: FICTIONAL, DO NOT PAY" : null,
+    ].filter((w): w is string => w !== null);
+    if (words.length === 0) return;
+    const line = words.join("  |  ");
+    for (const y of [826, 14]) {
+      p.color(DEEP_ORANGE);
+      p.rect(28, y, 539.5, 14);
+      p.color(WHITE);
+      p.textCentre("display", 9, PAGE.w / 2, y + 4, line);
+    }
+  };
   const background = () => {
     p.color(PAPER);
     p.rect(0, 0, PAGE.w, PAGE.h);
     p.color(WHITE);
     p.rect(28, 40, 539.5, 784);
+    // A large faint mark **under** the content, so it can never make a charge unreadable.
+    if (status) big(status, 400);
+    if (data.demonstration) big("DEMONSTRATION", 190);
   };
 
   const footer = (n: number) => {
+    banners();
     hline(p, X0, 66, W, BORDER, 0.5);
     p.color(SLATE);
     allFooter.forEach((ln, i) => p.textCentre("reg", 8, PAGE.w / 2, 56 - i * 9.5, ln));
@@ -296,10 +324,10 @@ export function paintInvoiceBranded(input: InvoiceRenderInput, p: Painter): stri
     p.color(ORANGE);
     p.rect(X0, bandBottom - 4, W, 5);
     p.color(NAVY);
-    identity.serviceLines.slice(0, 2).forEach((line, i) => {
-      const fit = fitOrOverflow("bold", line, i === 0 ? 13 : 11, 480, 8);
-      if (fit.overflows) warn.push(`Services line ${i + 1} is too long for the page. Shorten it.`);
-      p.textCentre("bold", fit.size, PAGE.w / 2 - 0.5, bandTop - (i === 0 ? 20 : 35), line);
+    bandRows.forEach((row, i) => {
+      const fit = fitOrOverflow("bold", row.text, row.size, 480, 8);
+      if (fit.overflows) warn.push(`The ${row.label} is too long for the page. Shorten it.`);
+      p.textCentre("bold", fit.size, PAGE.w / 2 - 0.5, bandTop - (20 + i * 14), row.text);
     });
     if (identity.serviceLines.length > 2) warn.push("Only the first two services lines are printed.");
   }
@@ -371,7 +399,8 @@ export function paintInvoiceBranded(input: InvoiceRenderInput, p: Painter): stri
   });
 
   // -- Totals and payment, on the last page -------------------------------------------------------------------------
-  let y = lastY;
+  // With no lines (the blank), the table keeps an open body, as the master does.
+  let y = rows.length > 0 ? lastY : lastY - 150;
   if (vatOn) {
     p.color(NAVY);
     p.textRight("bold", 10, COL.unitR, y - 16, "Subtotal (£):");
@@ -384,7 +413,8 @@ export function paintInvoiceBranded(input: InvoiceRenderInput, p: Painter): stri
   p.rect(X0, y - 40, W, 40);
   p.color(WHITE);
   p.text("display", 15, 330, y - 26, "Total (£):");
-  const total = poundsFromPence(data.totalPence);
+  // A blank (no lines at all) shows an empty total, never a "£0.00" nobody charged.
+  const total = data.lines.length > 0 ? poundsFromPence(data.totalPence) : "";
   const totalFit = fitOrOverflow("display", total, 20, 150, 10);
   if (totalFit.overflows) warn.push("The total is too wide for the total bar.");
   p.textRight("display", totalFit.size, COL.amountR, y - 27, total);
@@ -413,14 +443,6 @@ export function paintInvoiceBranded(input: InvoiceRenderInput, p: Painter): stri
       p.text("bold", fit.size, 58, y - 28 - 17 - i * 17 + 3, ln);
     });
     y -= panelH;
-  }
-
-  // -- Stamps (a light tint, over the body) -------------------------------------------------------------------------
-  const stamp = data.draft ? "DRAFT" : data.voided ? "VOID" : null;
-  if (stamp) {
-    p.color("#f1c8a8");
-    const w = textWidth("display", stamp, 64);
-    p.text("display", 64, PAGE.w / 2 - w / 2, 430, stamp);
   }
 
   footer(pageCount);

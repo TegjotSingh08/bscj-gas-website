@@ -106,7 +106,8 @@ export async function invoiceRecipientAddresses(
   if (row.payerName) {
     out.push({
       recipient: "customer",
-      label: `Payer — ${row.payerCompany ?? row.payerName}`,
+      // Where it would go **today**: an issued invoice's own payer name is frozen and may differ.
+      label: `Payer, on file today — ${row.payerCompany ?? row.payerName}`,
       address: row.payerEmail ?? null,
     });
   }

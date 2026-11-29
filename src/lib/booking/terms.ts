@@ -31,8 +31,12 @@ import { getPartsInZone, zonedTimeToUtc } from "./time";
  * never been in force publicly, so there is no earlier wording under that
  * version for a customer to have accepted. The version that goes live is the
  * one that describes all three services.
+ *
+ * Bumped to 2026-11-29 because the contracting company changed: the terms now
+ * name BSCJ SOLUTIONS LTD (company number 17513104) and its registered office,
+ * and describe the engineer, not the company, as Gas Safe registered.
  */
-export const TERMS_VERSION = "2026-08-31";
+export const TERMS_VERSION = "2026-11-29";
 
 /** Shape check only — the current version is the single source of truth. */
 const VERSION_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

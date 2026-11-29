@@ -2,11 +2,10 @@
  * Who the business says it is, on a document.
  *
  * Every field here is **configuration, not code**, for one concrete reason:
- * the legal entity behind BSCJ is changing. Supreme Gas Ltd is the current
- * arrangement and BSCJ Solutions is intended to be incorporated around
- * 4–5 October 2026. An application that prints a company name from a constant
- * would need a release on that day — and would retrospectively re-attribute
- * every invoice already issued.
+ * the legal entity behind BSCJ changed (BSCJ SOLUTIONS LTD was incorporated on
+ * 12 October 2026). An application that prints a company name from a constant
+ * would need a release for such a change — and would retrospectively
+ * re-attribute every invoice already issued.
  *
  * So identity is a row, it is snapshotted onto each invoice when the invoice is
  * issued, and nothing in this file invents a value. An unset field reads as

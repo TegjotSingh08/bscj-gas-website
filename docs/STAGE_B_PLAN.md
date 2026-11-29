@@ -4,44 +4,70 @@ Prepared 23 October 2026. **Nothing here has been created, deployed or sent.** S
 already proven). It never touches the pilot, live Stripe, the real calendar or real customers. Live payment activation
 is Stage C and is separate.
 
-## THE ONE APPROVAL STILL NEEDED (revised 18 November 2026, after the agency-details, phone-invoice and scheduling work) — nothing is created until you say yes to this exact text
+## THE ONE APPROVAL STILL NEEDED (revised 29 November 2026) — nothing is created until you say yes to this exact text
 
-Reply with this sentence, edited if anything is wrong: *"Approved: create the five Stage B resources listed in STAGE_B_PLAN.md, with at most 12 delivered emails and 24 send attempts, all to tegjotsingh@hotmail.com; I accept possible small usage charges on my existing Vercel, Neon, Resend and Stripe accounts, up to a ceiling of £5 in total, and I have set the spend limits listed there; delete everything at the end."* (Change the ceiling if you prefer. It is a **stop-and-delete threshold**, not a guarantee; see "What can and cannot be capped".)
+Reply with this sentence, edited if anything is wrong: *"Approved: create the Stage B resources in STAGE_B_PLAN.md (Neon project, Vercel project with Blob store, Resend sending key, Stripe sandbox webhook), at most 24 email send attempts and 12 accepted sends, all to tegjotsingh@hotmail.com; stop and delete if any console shows more than £2 of new usage, with £5 as the figure at which I want to be told at once, understanding that these are checks and not guaranteed ceilings."*
 
-**Resources (all new, all deleted at the end)**
+**Resources (new, deleted the same day)**
 
-| Resource | Why it is needed |
+| Resource | Why |
 | --- | --- |
-| Neon project `bscj-stage-b` | An empty database filled only with fictional data, so nothing real or from the pilot can be touched; takes all 18 migrations |
-| Vercel project `bscj-stage-b` + Blob store | The deployed build (email links, webhooks and the 15-minute cron only run on a deployed production build) and somewhere to keep issued PDFs |
-| Resend key `stage-b-acceptance` (sending only) | Real delivery to the one inbox; revoked at the end |
-| Stripe sandbox webhook destination | Real sandbox payment, receipt and reminder suppression |
-| Git branch `stage-b-acceptance` | What the Stage B project deploys; you push it, the pilot branch is not moved |
+| Neon project `bscj-stage-b` | Empty database for fictional data only; takes all 18 migrations |
+| Vercel project `bscj-stage-b` + Blob store | Email links, webhooks and the 15-minute cron need a deployed production build; the store holds issued PDFs |
+| Resend key `stage-b-acceptance` (sending only) | Real sending; revoked afterwards |
+| Stripe **sandbox** webhook destination | Sandbox payment, receipt and reminder suppression |
 
-**Costs: "no new subscription" is not the same as "no additional usage charges".** Nothing here needs a new plan or seat, and I expect no new fixed fee. Usage charges are still possible on the plans you already have: Vercel usage beyond the Pro credit, Neon compute and storage if the account is on a paid plan, Resend only beyond its quota. For a database and site used for a few hours with a dozen emails, I expect **pennies, not pounds** — but I cannot see your plans or usage, so that is an expectation, not a fact. Stripe sandbox: I could not verify from official pages whether any charge applies. Nothing recurring remains after cleanup.
+**No git push is needed.** The build is deployed from this computer with the Vercel command line into the new project only.
+That replaces the earlier branch push, so the pilot project never builds anything and **nothing in the pilot's
+configuration has to change**. (The concrete risk with a pushed branch was this: if the pilot project builds previews for
+new branches *and* its Preview scope holds the pilot database or email variables, a preview of the new code could reach
+them. I have not seen those settings; deploying by command line avoids the question.)
 
-**Account information that must be checked before anything is created (you, in each console; none is a secret)**
-1. Vercel: your plan, how much of the monthly credit is already used, and whether **Spend Management** is on for the team with a budget and the "pause projects at the limit" option.
-2. Neon: whether the account is on Free or a paid plan (a paid plan meters compute and storage); and for the new project, scale-to-zero left on and the autoscaling maximum at the smallest size.
-3. Resend: Free or Pro, and the current daily and monthly quota.
-4. Stripe: that the sandbox's webhook-destination count is below its limit.
+**Costs: "no new subscription" is not "no extra charges".** No new plan or seat is intended. Usage charges are possible on
+existing accounts (Vercel usage beyond the plan's credit, Neon on a paid plan, Resend beyond its quota). For a few hours of
+use I expect pennies; I cannot see the plans or current usage, so that is an expectation. Stripe sandbox charges: none
+found, not verified.
 
-**What can and cannot be capped (no £0 hard cap is promised)**
-- *Enforced in code, tested:* at most **24 provider send attempts** and **12 accepted deliveries** (`BSCJ_EMAIL_MAX_SEND_ATTEMPTS=24`, `BSCJ_EMAIL_MAX_DELIVERED=12`; counted from the database before each attempt, so they hold across restarts and instances; unreadable values fail closed to zero; over budget, a message stays queued and nothing is attempted); and **one permitted recipient** (below).
-- *Enforced by the provider, if the plan is a free one:* Resend's own quota; Neon Free's own limits. A paid plan has no such stop.
-- *Soft only:* Vercel Spend Management (a team-wide budget with an optional pause; it reacts to usage that has already happened, and is not per project) and Neon paid-plan usage. I cannot enforce these from code. The protection is a tiny footprint, a same-day run, and the ceiling above as a stop-and-delete rule: if any console shows more than £2 of new usage, I stop and delete.
-- **Deleting a resource stops future use. It does not erase charges already incurred**, and a usage line may appear on the next invoice after deletion.
+**What is enforced, what is only watched**
+- *Enforced by the application, tested:* one permitted recipient; at most **24 requests to the email provider** and **12
+  accepted sends** (`BSCJ_EMAIL_MAX_SEND_ATTEMPTS=24`, `BSCJ_EMAIL_MAX_ACCEPTED=12`), reserved atomically in the database
+  before each request, so concurrent workers cannot exceed them.
+- *Enforced by a provider only if the account is on a free plan:* its own quotas. A paid plan has no such stop.
+- *Watched, not capped:* money. £2 of new usage is the stop-and-delete threshold and £5 the tell-me-at-once threshold,
+  read from each console before, during and after. **Neither is a ceiling.** Usage reporting can lag by hours, Vercel Spend
+  Management (if you enable it) is team-wide and acts after usage has happened, and charges **can exceed** both figures.
+- Deleting resources stops future use. It does not remove charges already incurred, which may appear on a later invoice.
 
-**How the recipient restriction and the send budget are enforced**
-- Every email, whatever its kind and whether first send or retry, passes the one transport function (`deliver` in `src/lib/email/send.ts`). With `BSCJ_EMAIL_ALLOWED_RECIPIENTS=tegjotsingh@hotmail.com` (exact match; unset allows all, set-but-empty allows none), any other recipient is refused before any request is made and is not retried. Unit, wiring and outbox integration tests cover it. B7 re-proves it on the deployment.
-- The attempt and delivery budgets sit in the outbox's claim step (`src/lib/notifications/outbox.ts` with `src/lib/email/send-budget.ts`), before an attempt is spent. Tests: unit (`send-budget.test.ts`) and four integration cases in `outbox-recovery.test.ts` (spent budget stops attempts without failing the row; raising it releases the row; zero and unreadable values attempt nothing; unset behaves as before).
-- Data: the database holds only fictional records, and the fixture seed refuses unless the inbox is the only allowlist entry. Provider: the sending-only key is revoked afterwards.
+**Check before creating anything (you, in each console; no secrets)**: Vercel plan, credit used and whether Spend
+Management is on; Neon plan, with scale-to-zero and the smallest autoscaling for the new project; Resend plan and quota;
+Stripe sandbox webhook-destination count.
 
-**Calendar dependency.** Not needed for the email, invoice and payment journeys below, and the Stage B project sets no Google or Redis variable. A tenant's invitation email is delivered, but its link opens the "cannot load available times" error state there, so **Stage B does not prove scheduling**. Scheduling acceptance is a separate arrangement (see `B2B_COMPLETION.md`, "Scheduling acceptance"); a real calendar is not connected in this approval.
+**Accepted is not delivered.** The application counts an *accepted send* when the provider's API answers success. For each
+journey I also record the provider's delivery event from its log, and **you confirm receipt in your inbox**. The three are
+reported separately.
+
+**How counting treats trouble**
+- A definite provider refusal (4xx) spends an attempt and releases the accepted-send place.
+- A timeout, lost connection, 5xx or unreadable answer is **uncertain**: it keeps holding an accepted-send place, because
+  the message may have gone.
+- A process that dies mid-send leaves its place held. Retries are new requests and are counted.
+- A recipient that is not permitted makes no request and spends nothing.
+- When a limit is used up, the message is marked failed with that reason at once: no repeated retries, and nothing goes
+  out later unless a person presses retry after raising the limit. A counter that cannot be read refuses to send.
+- Limits are off unless set (the pilot sets none); a value that cannot be read counts as zero.
+- Every email kind (booking confirmation and alert, invitations, password reset, tenant, certificate, invoice, receipt,
+  reminder) goes through the one function that applies both rules; tests call each of them.
+
+**Real Google Calendar and Redis are still unverified.** The application workflow, occupied and vacant, was verified on
+18 November with **simulated** Google, Redis and email providers; that evidence stands for the application's logic and
+says nothing about the live integrations. Stage B sets no Google or Redis variable, so it proves no scheduling. The
+smallest test before claiming production readiness is a separate, later approval: a dedicated empty test calendar, a new
+service account limited to free/busy and events, one free Redis database, and one occupied and one vacant booking run
+through book, move and cancel, checking the calendar entries and the 30-minute holds, then deleting all of it.
 
 **Acceptance journeys (exact; every email goes to the one inbox)**
 
-| # | Journey | Emails |
+| # | Journey | Accepted sends |
 | --- | --- | --- |
 | B1 | Landlord-paid invoice A (agency on the default) issued from the office, queued to the payer, delivered | 1 |
 | B8 | Agency-paid invoice B: office saves the agency's billing details once, sets "invoice this agency itself", agency books a job, office raises the invoice (draft already carries the saved address), issues it, queues it to the payer record; the delivered PDF names the agency and its address | 1 |
@@ -56,22 +82,25 @@ Reply with this sentence, edited if anything is wrong: *"Approved: create the fi
 | B11 | A tenant scheduling invitation (job booked by the agency for a tenant whose email is the inbox) is delivered; its link is opened and the missing-calendar state is observed, not counted as scheduling | 1 |
 | B12 | A fictional certificate PDF (the existing TEST-NOT-VALID document) is uploaded, reviewed, released and emailed to the chosen recipient | 1 |
 
-Expected: **8 delivered**, 4 spare for a re-run, 12 maximum; 24 attempts allow retries and the one refused B7 attempt. Completing the fixture jobs directly in the database is fixture setup for the invoice tests and is not evidence that completion, assignment or scheduling work.
+Expected: **8 accepted sends**, 4 spare for a re-run, 12 maximum, within at most 24 requests to the provider (the refused B7 message makes no request). Completing the fixture jobs directly in the database is fixture setup for the invoice tests and is not evidence that completion, assignment or scheduling work.
 
-**Isolation.** Stage B has its own empty database, project, Blob store, key and webhook. The pilot's database, project, Preview variables, branch, customers and the real booking are never touched; no live Stripe, Google, Redis or `BSCJ_PILOT*` value is set; live payments are off.
+**Isolation.** Own database, project, store, key and webhook. No pilot database, project, variables or customers; no
+real booking; no live Stripe, Google, Redis or `BSCJ_PILOT*` value; live payments off.
 
-**Cleanup (same day) and what remains afterwards.** Delete the Vercel project and Blob store, the Neon project, the Stripe webhook destination and the git branch; revoke the Resend key; confirm in each console that nothing remains. Remaining afterwards: any usage already billed, Resend's sent-message log for 12 emails at most, and Stripe sandbox event history. No resource, subscription or key.
+**Cleanup (same day).** Delete the Vercel project and Blob store, the Neon project and the webhook destination; revoke the
+Resend key; confirm in each console. Remaining afterwards: usage already billed, Resend's log of at most 24 requests, and
+Stripe sandbox event history.
 
-**Your steps, in one batch (never paste a secret into chat; enter each in the provider's own screen or in the git-ignored `.env.stageb`)**
-1. Check the four account items above and set Vercel Spend Management and Neon's smallest autoscaling.
-2. Create the Neon project `bscj-stage-b` (empty). Put its two connection strings in `.env.stageb`.
-3. Create the Vercel project `bscj-stage-b` (Production branch `stage-b-acceptance`), attach a Blob store, and set the variables listed in "Exact commit and environment variable names" plus `BSCJ_EMAIL_MAX_SEND_ATTEMPTS=24` and `BSCJ_EMAIL_MAX_DELIVERED=12`.
-4. Create the Resend key `stage-b-acceptance` (sending only) and the Stripe sandbox webhook destination; paste each secret only into Vercel.
-5. Confirm the pilot project's Preview environment has no database or email variable, then push `stage-b-acceptance`.
-6. Run `admin:create` for the Stage B admin yourself (password entered privately).
-I then do the migration, fixture and acceptance, with you signing in where a password is needed.
+**Who does what**
+- *Only you (one batch; never paste a secret into chat):* the four account checks; sign in to Vercel on this computer
+  (`vercel login`); create the Neon project and put its two connection strings in the git-ignored `.env.stageb`; create the
+  Resend key, the Stripe sandbox webhook and enter every secret in the Vercel project's settings or `.env.stageb`; create
+  the Stage B admin password (`admin:create`); sign in when a journey needs a password; confirm what arrives in your inbox.
+- *I can do after approval:* create the Vercel project and Blob store and deploy by command line (using your signed-in
+  session), run the migration and fixture against the Stage B database only, run the journeys, record the evidence and the
+  usage figures you read out, and delete what I created. Creating the Neon, Resend and Stripe items stays with you.
 
-## Concrete approval proposal (5 November 2026) — SUPERSEDED by the revised approval above; NOTHING CREATED OR SENT; this is not approval
+## Historical notes below (October and 5 November 2026) — superseded where they differ from the section above (budget variable names, branch push, "delivered" counts); nothing here is approval
 
 **Recorded:** the sole test recipient is `tegjotsingh@hotmail.com` (owner-selected). It would be the only entry in `BSCJ_EMAIL_ALLOWED_RECIPIENTS` and the only deliverable address in the fixture. Scope and spend below still need explicit approval; a generic "yes" is not approval.
 
@@ -169,7 +198,7 @@ message; Stage B is not deployed from `f3d7c74`, which lacks the guard).
 
 Set: `DATABASE_URL`, `DATABASE_URL_UNPOOLED` (Stage B Neon), `AUTH_SECRET`, `SCHEDULING_TOKEN_SECRET`, `CRON_SECRET`, `BSCJ_APP_ORIGIN`
 (`https://bscj-stage-b.vercel.app`), `RESEND_API_KEY`, `BOOKING_EMAIL_FROM`, `BOOKING_EMAIL_REPLY_TO`, `BSCJ_EMAIL_ALLOWED_RECIPIENTS`
-(exactly the approved address), `BSCJ_EMAIL_MAX_SEND_ATTEMPTS` (24), `BSCJ_EMAIL_MAX_DELIVERED` (12), `BLOB_READ_WRITE_TOKEN` (injected when the Blob store is attached), `BSCJ_PAYMENTS_ENABLED=1`,
+(exactly the approved address), `BSCJ_EMAIL_MAX_SEND_ATTEMPTS` (24), `BSCJ_EMAIL_MAX_ACCEPTED` (12), `BLOB_READ_WRITE_TOKEN` (injected when the Blob store is attached), `BSCJ_PAYMENTS_ENABLED=1`,
 `STRIPE_SECRET_KEY` (**test** key), `STRIPE_WEBHOOK_SECRET` (from the Stage B destination), `STRIPE_PAYMENT_METHOD_CONFIGURATION`
 (`pmc_1UTBjkHs00eddlWaZfp7Oj09`, not a secret), `BSCJ_PAYMENT_LINK_SECRET` (32+ random characters). `.env.stageb` (git-ignored, for
 the sealed migrate/seed/admin commands) holds `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `BSCJ_PILOT_ENDPOINT`.

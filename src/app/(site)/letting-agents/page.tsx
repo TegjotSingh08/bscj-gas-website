@@ -85,7 +85,7 @@ const STEPS = [
   },
   {
     heading: "The engineer attends and the certificate is reviewed",
-    body: `A Gas Safe registered engineer carries out the work — register number ${business.gasSafeNumber}. The certificate is checked by us before it is released, so what reaches you is a document somebody has read rather than a file that finished uploading.`,
+    body: `A Gas Safe registered engineer carries out the work. The certificate is checked by us before it is released, so what reaches you is a document somebody has read rather than a file that finished uploading.`,
   },
   {
     heading: "Certificate, invoice and the next renewal, in one place",

@@ -10,6 +10,23 @@ Scope: migrations `0016_vacant_property_access` and `0017_invoice_payer_per_agen
 automatic invoicing and reminders stay **off** (Stage A state unchanged; set nothing). Stage B
 (real-email acceptance) and Stage C remain separate and pending.
 
+**Also in this range (added 29 November 2026; owner to be aware before approving).**
+- **Public legal identity changes on release:** the site, structured data and emails name BSCJ SOLUTIONS LTD (17513104,
+  London registered office); the Gas Safe register number and business-level "registered" claims are removed in favour of
+  "a Gas Safe registered engineer"; structured data no longer publishes an address. The terms version becomes
+  `2026-11-29` and the privacy page's date changes. Confirm questions O4 (registration and insurance) first.
+- **Invoices** are issued in the branded layout from then on. No invoice has been issued on the pilot, so none is
+  redrawn. No new migration: the layout version lives inside the existing issuer snapshot.
+- **Configuration step, after the build is live, before the first real invoice (owner, Admin → Business details):**
+  trading name `BSCJ SOLUTIONS LTD`; other trading name `BSCJ Gas & Heating`; legal entity `BSCJ SOLUTIONS LTD`;
+  company number `17513104`; address `Suite Ra01, 195–197 Wood Street` / `London` / `United Kingdom`; postcode `E17 3NU`;
+  telephone and email as you want them printed; services line `Gas Safety Certificates (CP12)  |  Annual Boiler Service`;
+  leave Gas Safe registration, tagline and qualifications empty unless confirmed; footer wording of your choice (required);
+  payment terms, days to pay and "how to pay" **only once confirmed** (issuing stays blocked until then). Do not enter the
+  approved master's old sole-trader account unless you confirm it is the company's.
+- **Not changed:** the engineer's certificate profile; certificates and invoices already issued.
+- `BSCJ_EMAIL_MAX_SEND_ATTEMPTS` and `BSCJ_EMAIL_MAX_ACCEPTED` stay unset on the pilot.
+
 **Range.** Deployed pilot is `f3d7c74` (= `origin/v2-compliance-platform`). Local branch is ahead by
 the commits listed by `git log --oneline f3d7c74..HEAD`: records of Stage A (`3c845a8`, `cb41feb`,
 `8ecbd21`), Stage B preparation (`dc2fa94`: recipient allowlist, inert while the variable is unset),

@@ -10,6 +10,7 @@ import {
   inspectionScope,
   serviceAreas,
   serviceRadiusMiles,
+  legal,
 } from "./business";
 import { faqs } from "./faqs";
 import { calculatePrice } from "./booking/pricing";
@@ -193,7 +194,7 @@ describe("no engineer identity is published", () => {
 
   test("work is still attributed, at business level", () => {
     // Removing a name must not remove the trust signal it sat next to.
-    assert.ok(schemaSource.includes("Gas Safe Register"));
+    assert.ok(schemaSource.includes("Gas Safe registered engineer"));
     assert.ok(schemaSource.includes("business.name"));
   });
 });
@@ -219,10 +220,10 @@ describe("the advertised service area matches the booking rule", () => {
     assert.equal(areaServedBlocks?.length, 2);
   });
 
-  test("no premises are claimed outside the registered office", () => {
-    // areaServed says where work is done; exactly one address is published.
-    assert.equal(schemaSource.match(/"@type": "PostalAddress"/g)?.length, 1);
-    assert.ok(schemaSource.includes("registeredOffice.streetAddress"));
+  test("no premises are claimed: structured data publishes no address", () => {
+    // areaServed says where work is done. The registered office is in London and is not premises, so it is not
+    // published as the business's address; no trading premises has been confirmed.
+    assert.equal(schemaSource.includes("PostalAddress"), false);
   });
 
   test("the areas answer points at the postcode check, not at a town name", () => {
@@ -972,5 +973,21 @@ describe("both prices are stated up front", () => {
       ]),
       [],
     );
+  });
+});
+
+describe("the company identity", () => {
+  test("is BSCJ SOLUTIONS LTD with its confirmed number and registered office", () => {
+    assert.equal(business.legalName, "BSCJ SOLUTIONS LTD");
+    assert.equal(legal.companyNumber, "17513104");
+    assert.equal(legal.registeredAddress, "Suite Ra01, 195–197 Wood Street, London, United Kingdom, E17 3NU");
+  });
+
+  test("no published file names the previous company, or attributes a register number or a business registration", () => {
+    const offenders = [...copy]
+      .filter(([file]) => !file.includes("/admin/") && !file.includes("/engineer/"))
+      .filter(([, contents]) => /Supreme Gas|12212412|632741|Gas Safe Register No|register number is|hasCredential:|gas engineering business/i.test(contents))
+      .map(([file]) => file);
+    assert.deepEqual(offenders, []);
   });
 });

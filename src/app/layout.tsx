@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     siteName: business.name,
     url: business.url,
     title: `Gas Safety Certificate Wolverhampton ${cp12.priceDisplay} | ${business.name}`,
-    description: `Fixed-price ${cp12.priceDisplay} CP12 gas safety certificates in Wolverhampton. Gas Safe registered. Book online in under a minute.`,
+    description: `Fixed-price ${cp12.priceDisplay} CP12 gas safety certificates in Wolverhampton by a Gas Safe registered engineer. Book online in under a minute.`,
   },
   robots: { index: true, follow: true },
   alternates: { canonical: "/" },

@@ -70,6 +70,11 @@ describe("the branded invoice (layout 2)", () => {
     assert.equal(t.includes("9 Service Street") && t.slice(0, service).includes("SERVICE ADDRESS"), true);
   });
 
+  test("a configured qualifications line is printed, never silently dropped", () => {
+    const t = text(input({ identity: { ...identity, serviceLines: ["Services one"], qualifications: "Configured qualification wording" } }));
+    assert.match(t, /Services one.*Configured qualification wording/);
+  });
+
   test("not VAT registered: no VAT wording at all; registered: subtotal, VAT and the number appear", () => {
     assert.doesNotMatch(text(input()), /VAT/);
     const registered = text(

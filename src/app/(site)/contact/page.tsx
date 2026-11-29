@@ -135,7 +135,8 @@ export default function ContactPage() {
             Registered office: {legal.registeredAddress}
           </p>
           <p className="mt-2">
-            Gas Safe Register No. {business.gasSafeNumber} — verify at{" "}
+            Gas work is carried out by a Gas Safe registered engineer. Ask to
+            see their ID card, and check it at{" "}
             <a
               href="https://www.gassaferegister.co.uk"
               target="_blank"

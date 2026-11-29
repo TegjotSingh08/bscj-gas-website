@@ -49,7 +49,7 @@ const withTotal = (lines: ReturnType<typeof line>[], over: Partial<InvoiceDocume
 };
 
 const samples: Record<string, InvoiceRenderInput> = {
-  "blank-branded": { identity, terms, vat: NOT_VAT_REGISTERED, data: { ...empty, draft: true } },
+  "blank-branded": { identity, terms, vat: NOT_VAT_REGISTERED, data: empty },
   "landlord-paid": {
     identity, terms, vat: NOT_VAT_REGISTERED,
     data: withTotal([line("Gas Safety Certificate (CP12)", 1, 4500)], {
@@ -84,7 +84,9 @@ const samples: Record<string, InvoiceRenderInput> = {
 for (const [name, input] of Object.entries(samples)) {
   const { bytes, warnings } = renderInvoicePdf(input);
   writeFileSync(path.join(OUT, `${name}.pdf`), bytes);
-  const { svg } = renderInvoiceSvg(input);
-  writeFileSync(path.join(OUT, `${name}.svg.html`), `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#888">${svg}`);
+  // Optional: every page of the preview as one HTML file, for a screenshot of pages a PDF thumbnailer does not draw.
+  if (process.env.SAMPLE_HTML_DIR) {
+    writeFileSync(path.join(process.env.SAMPLE_HTML_DIR, `${name}.html`), `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#888">${renderInvoiceSvg(input).svg}`);
+  }
   console.log(name, `${bytes.length} bytes`, warnings.length ? `WARNINGS: ${warnings.join(" | ")}` : "no warnings");
 }
