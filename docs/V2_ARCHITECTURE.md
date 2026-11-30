@@ -446,9 +446,9 @@ on a document is a claim this code is not entitled to make.
 
 `business_setting` holds facts a person must supply, empty until they do:
 
-- VAT status, and the number if registered. Note `business-details.md` records
-  that the £45 is VAT-inclusive **internally** and that no VAT wording may
-  appear publicly.
+- VAT registration, if it ever changes. BSCJ SOLUTIONS LTD is not registered
+  (confirmed 30 November 2026): no `business.vat` row is needed, and no VAT
+  wording may appear publicly.
 - Bank details or payment method to print on an invoice
 - Payment terms
 - Any required legal footer wording

@@ -572,6 +572,26 @@ describe("VAT stays switched off and unmentioned", () => {
     assert.equal(/VAT/i.test(svg), false, "the page mentions VAT");
   });
 
+  test("not registered is not zero-rated: no rate, no nil amount, in either layout", () => {
+    // Even a stored row carrying a zero rate and a number reads as not registered while `registered` is false.
+    const stored = parseVatPosition({ registered: false, number: "GB000000000", ratePercentBasisPoints: 0 });
+    assert.deepEqual(stored, NOT_VAT_REGISTERED);
+    assert.deepEqual(invoiceTotals(4500, stored), {
+      subtotalPence: 4500,
+      vatPence: 0,
+      totalPence: 4500,
+      vatRegistered: false,
+      vatNumber: null,
+    });
+
+    for (const layout of [1, 2] as const) {
+      const words = renderInvoiceSvg({ layout, data: documentData(), identity: FIXTURE_IDENTITY, terms: FIXTURE_TERMS, vat: stored })
+        .svg.replace(/<[^>]+>/g, " ");
+      assert.doesNotMatch(words, /VAT|zero.?rated|\b0 ?%|£0\.00/i, `layout ${layout}`);
+      assert.match(words, /£45\.00/, `layout ${layout}`);
+    }
+  });
+
   test("registering is a setting and a rate, not a redesign", () => {
     const totals = invoiceTotals(10000, REGISTERED_VAT);
     assert.equal(totals.vatPence, 2000);

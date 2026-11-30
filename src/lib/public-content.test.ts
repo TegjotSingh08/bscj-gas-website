@@ -855,9 +855,9 @@ describe("no invented facts reach the public site", () => {
 
   test("no VAT wording appears anywhere customer-facing", () => {
     /*
-      The price is VAT-inclusive internally, which is recorded in
-      docs/business-details.md and marked INTERNAL ONLY. It is presented
-      publicly as a plain fixed total, with no VAT wording at all.
+      BSCJ SOLUTIONS LTD is not VAT registered (docs/business-details.md), and
+      the price is presented publicly as a plain fixed total, with no VAT
+      wording at all.
 
       The V2 invoicing modules are excluded because they are not
       customer-facing: BSCJ's VAT registration status is a fact an invoice has

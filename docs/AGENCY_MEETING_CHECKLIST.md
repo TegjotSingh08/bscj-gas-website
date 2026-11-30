@@ -58,7 +58,8 @@ The agency cannot change these; they see them on every preview.
 ## 6. Commercial details the owner must agree before real use
 None of these exist in the code; the product refuses to invent them.
 - [ ] Agency pricing (the £45 CP12 is the public price; agent pricing is not agreed).
-- [ ] VAT status (confirmed not registered on 16 Sept 2026 for the entity then trading; it is a stored setting, and the entity that issues invoices must confirm its own status before the first one) · bank details · payment terms · invoice wording.
+- [x] VAT status: BSCJ SOLUTIONS LTD is not VAT registered (confirmed 30 November 2026). Do not call it zero-rated.
+- [ ] Bank details (temporary destination supplied; company account intended) · payment terms (monthly agency terms proposed, `MONTHLY_AGENCY_BILLING.md`; not built) · invoice wording.
 - [ ] CP12 renewal interval used for reminders.
 - [ ] Whether the public `/letting-agents` page is switched on (separate from
       whether an existing agency can use the portal).

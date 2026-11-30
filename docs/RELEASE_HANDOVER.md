@@ -23,8 +23,16 @@ automatic invoicing and reminders stay **off** (Stage A state unchanged; set not
   telephone and email as you want them printed; services line `Gas Safety Certificates (CP12)  |  Annual Boiler Service`;
   leave Gas Safe registration, tagline and qualifications empty unless confirmed; footer wording of your choice (required);
   payment terms and days to pay **only once confirmed** (issuing stays blocked until then); "how to pay" as below.
+- **VAT (owner confirmed 30 November).** BSCJ SOLUTIONS LTD is not VAT registered. There is nothing to type: *Business
+  details* shows "Not registered" when no `business.vat` setting exists, and no screen writes one. If it shows
+  "Registered", stop and correct the stored setting before issuing. Do not describe prices as zero-rated.
+- **Monthly agency billing is not in this release** (proposed, `MONTHLY_AGENCY_BILLING.md`). Do not enter its 14 days
+  as the *Billing* agency-category terms: that category also covers landlord-paid jobs booked by agencies. Leave
+  automatic agency invoicing off, since it bills one job at a time.
+- **Open appliance questions** at release: Q1 (N/A for safety devices and ventilation) and Q3 (checks that cannot be
+  assessed on an uninspected appliance). Current acceptance of N/A is not a confirmed permission.
 - **Payment destination (owner decision, 29 November).** Temporarily the previously supplied account. Type the three
-  lines from `private/payment-details.local.md` (on the owner's computer, not in git) into *Business details → How to
+  lines from `~/Projects/bscj-gas-website/private/payment-details.local.md` (on the owner's Mac, not in git) into *Business details → How to
   pay*, exactly: the account holder name must not be changed to BSCJ SOLUTIONS LTD, and the account is not to be
   described as company-owned or verified. Leave the per-category payment instructions on *Billing* empty, or they
   override this. Check the numbers against the bank app and read a draft preview before the first issue.
@@ -201,8 +209,8 @@ redirected to Stripe; before the fix the same native POST gave the 500. Regressi
 ### Stage C — live Stripe activation: separate, explicit, later
 
 Only on the owner's written go-ahead, after `docs/PAYMENTS_SETUP.md` §7: incorporated company details
-on *Business details*; VAT status, bank details/payment terms and invoice wording supplied by BSCJ
-(none is assumed here); Stripe business verification completed by the company; separate live key,
+on *Business details*; the VAT position re-confirmed (not registered as at 30 November 2026), and bank
+details, payment terms and invoice wording supplied by BSCJ; Stripe business verification completed by the company; separate live key,
 live webhook destination and live signing secret; a **reviewed commit** removing the live-key refusal;
 then one small real payment, refunded and reconciled by hand. **None of that is started or implied by
 this release.**

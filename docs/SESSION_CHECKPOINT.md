@@ -2,6 +2,16 @@
 
 > **Update 26 October 2026.** Added vacant-property access (commit `8f2259c`, migration `0016`, unapplied on the pilot) and the phone certificate editor (no migration). See `docs/B2B_COMPLETION.md`. Stage B real-email acceptance is still pending the owner's approvals. Nothing pushed or deployed; deployed pilot remains `f3d7c74`.
 
+## 30 November 2026 — VAT confirmed; monthly agency billing requested (local only)
+
+- BSCJ SOLUTIONS LTD is **not VAT registered**. Behaviour already matched; added a test that not registered prints no
+  VAT, nil rate or zero-rated wording in either layout, and replaced the superseded "VAT inclusive" notes.
+- Monthly agency billing: invoice model inspected, smallest implementation written in `MONTHLY_AGENCY_BILLING.md`.
+  **Not built.** No billing code, setting or migration changed.
+- Appliance questions Q1 (N/A for safety devices and ventilation) and Q3 (unassessable checks) stay open.
+- Payment details: `~/Projects/bscj-gas-website/private/payment-details.local.md`, present, git-ignored. It exists
+  only on that computer, so keep a copy in the password manager; `git clean -x` would delete it.
+
 ## 29 November 2026 — payment destination and refined appliance rules (local only)
 
 Owner-supplied rules implemented and documented in `B2B_COMPLETION.md` ("Appliance rules") and `RELEASE_HANDOVER.md`
@@ -10,7 +20,7 @@ demonstration-stamped draft preview (`private/`, git-ignored); the demo seed kee
 freeze test covers replacing the account. Gates: lint 0 errors (1 old warning), typecheck, unit 2638/2638, production
 build, integration 557/557. Nothing pushed, deployed, migrated, sent or issued for real; pilot settings untouched.
 Later the same day the owner confirmed that an uninspected boiler needs no heat input or reading (current
-behaviour). Open: Q1 and Q3 (appliances), payment terms, VAT.
+behaviour). Open then: Q1 and Q3 (appliances), payment terms, VAT (answered 30 November).
 
 ## 10 November 2026 — accessibility and interaction check (portal)
 

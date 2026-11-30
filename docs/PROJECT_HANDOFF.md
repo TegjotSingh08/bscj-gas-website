@@ -345,10 +345,9 @@ From `business-details.md` via `lib/business.ts`:
 
 - **CP12: £45 total.** Covers one boiler plus two appliances.
 - **Each additional appliance: £15.** So 4 appliances is £60, 5 is £75.
-- Presented publicly as **"£45 total"**. **No VAT wording anywhere** — the
-  price is VAT-inclusive internally, but that is marked INTERNAL ONLY in
-  `business-details.md` and must not be published without an explicit
-  instruction.
+- Presented publicly as **"£45 total"**. **No VAT wording anywhere** public
+  without an explicit instruction. BSCJ SOLUTIONS LTD is not VAT registered
+  (confirmed 30 November 2026), so no VAT is charged or included.
 - **Pay after completion.** No deposit, no card details at booking.
 - Appointments are 45 minutes with a 15-minute buffer, 12 hours' minimum
   notice, up to 30 days ahead, maximum 8 per day.

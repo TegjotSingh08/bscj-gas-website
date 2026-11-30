@@ -8,7 +8,11 @@
 - Registered office: Suite Ra01, 195–197 Wood Street, London, United Kingdom, E17 3NU
 - Incorporated: 12 October 2026
 - Source: Companies House record supplied by the owner (screenshot), recorded 29 November 2026
-- NOT yet confirmed for this company: VAT status, a company bank account, payment terms, insurance in the company's
+- VAT: BSCJ SOLUTIONS LTD is NOT VAT registered (owner confirmed 30 November 2026). Charge no VAT and show no VAT
+  line, rate, number or wording. This is not zero-rating: never describe a price as "zero-rated" or "0% VAT".
+- Requested billing direction (30 November 2026, proposed, not built): monthly invoicing for agency-paid accounts.
+  See `MONTHLY_AGENCY_BILLING.md`.
+- NOT yet confirmed for this company: a company bank account, payment terms (other than the proposal above), insurance in the company's
   name, Gas Safe registration, ICO registration, SIC code. Do not infer any of these from incorporation.
 - Invoice payment destination (29 November 2026): temporary, the previously supplied account in a sole-trader name,
   not a company-owned or verified company account. Exact values are held outside git
@@ -45,7 +49,7 @@
 - CP12 price: £45
 - Appliances included in £45: 	One Boiler and two appliances
 - Additional appliance price: £15/appliance
-- VAT (INTERNAL ONLY, do not publish): the £45 is VAT inclusive. Decided 19 August 2026 that the website must present the price simply as "£45 total" and must not use VAT wording anywhere public. Do not add VAT wording back without an explicit instruction.
+- VAT: none is charged or included (the company is not registered, see Brand). This supersedes the internal note of 19 August 2026 that described the £45 as VAT inclusive. The public rule from that date stands: present the price simply as "£45 total", with no VAT wording anywhere public unless explicitly instructed.
 - Typical appointment duration: 45 minutes
 - Certificate delivery time: Physical Certificate completed at property - digital certificate emailed same day free of charge
 - Payment method: Pay after completion

@@ -78,9 +78,11 @@ export const EMPTY_BUSINESS_IDENTITY: BusinessIdentity = {
 /**
  * The VAT position.
  *
- * **BSCJ is not currently VAT registered** (confirmed 16 September 2026), so
- * `registered` is false, the rate is unused and no VAT line or wording may be
- * rendered anywhere. The shape exists in full from the start so registering
+ * **BSCJ SOLUTIONS LTD is not VAT registered** (owner confirmed 30 November
+ * 2026), so `registered` is false, the rate is unused and no VAT line or
+ * wording may appear on any document. Not registered is **not** zero-rated: a
+ * zero rate is a rate a registered business charges, so nothing may print
+ * "0%", "£0.00 VAT" or "zero-rated". The shape exists in full so registering
  * later is a settings change and a rate, not a redesign of the invoice system
  * and a migration of issued documents.
  *

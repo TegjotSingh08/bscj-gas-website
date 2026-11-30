@@ -44,25 +44,15 @@ Four columns, kept apart on purpose.
 | Public `/letting-agents` page | ✔ (flagged off) | — | — | Owner decision; **separate** from the portal, which works without it |
 | Migrations: 15 through `0014` | ✔ | ✔ chain applied on the disposable DB; **14 → 15 upgraded with the owner's `npm run db:migrate`** and reversed with the down file | 14 applied through `0013` owner-reported (15 on disk here) | **`0014` is not applied to the pilot** (owner, before deploying) |
 
-## VAT: historical confirmation, current configuration, what is still an owner decision
+## VAT: confirmed position (30 November 2026)
 
-- **Historical confirmation.** `src/lib/settings/business-identity.ts` and
-  `docs/V2_CURRENT_STATE.md` record that BSCJ is **not VAT registered**,
-  confirmed 16 September 2026, and that the website's £45 is presented as a
-  simple total with no VAT wording (decided 19 August 2026,
-  `docs/business-details.md`).
-- **Current configuration.** The VAT position is a modelled setting, not a
-  hard-coded assumption: `NOT_VAT_REGISTERED` is the stored default, the whole
-  registered shape (number, rate in basis points, effective date) exists, and
-  the invoice snapshots whatever was true when it was issued. The admin screen
-  states the position and says changing it is a deliberate act needing a rate
-  and a date. Nothing in this pass touched tax treatment, rates or any issued
-  invoice.
-- **Still an owner decision.** None about today's treatment. The only thing to
-  keep in view is the legal-entity change recorded in the same file (Supreme
-  Gas Ltd now; BSCJ Solutions intended around 4–5 October 2026): VAT status
-  belongs to the entity that issues the invoice, so whoever issues invoices
-  after that change should confirm the entity's status before the first one.
+- **BSCJ SOLUTIONS LTD is not VAT registered** (owner confirmed 30 November 2026). This closes the question left by the
+  change of legal entity. The earlier confirmation of 16 September 2026 concerned the entity then trading.
+- **Configuration.** Not registered is the default when no `business.vat` setting exists, and no screen writes one. No
+  VAT is added, and invoices carry no VAT line, rate, number or wording. This is not zero-rating.
+- **Public wording** is unchanged: a plain total, with no VAT wording.
+- Registering later would be a deliberate change needing a number, a rate and a date; issued invoices keep the position
+  frozen at their issue.
 
 ## Stub boundary
 

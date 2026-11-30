@@ -21,8 +21,8 @@ import { putSetting } from "@/lib/settings/store";
  * in on somebody's behalf. A guessed company name or a guessed set of bank
  * details on a document is a claim this code is not entitled to make.
  *
- * **VAT is deliberately not editable here.** BSCJ is not registered
- * (confirmed 16 September 2026), the setting is modelled in full and switched
+ * **VAT is deliberately not editable here.** BSCJ SOLUTIONS LTD is not
+ * registered (owner confirmed 30 November 2026), the setting is modelled in full and switched
  * off, and turning it on is a decision with consequences for every document
  * issued afterwards — it belongs to a deliberate change with a rate and a
  * date, not to a checkbox on a form beside the telephone number.
