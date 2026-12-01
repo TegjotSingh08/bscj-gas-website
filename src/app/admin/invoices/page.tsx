@@ -9,6 +9,7 @@ import {
 } from "@/lib/invoices/invoices";
 import { formatPence } from "@/lib/invoices/model";
 import { AdminNav } from "../AdminNav";
+import { monthLabel } from "@/lib/invoices/monthly-model";
 import { InvoiceStatusPill } from "./StatusPill";
 
 export const metadata: Metadata = {
@@ -45,6 +46,9 @@ export default async function AdminInvoicesPage() {
       <main className="mx-auto max-w-6xl px-4 py-8">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h1 className="text-2xl font-extrabold text-navy-900">Invoices</h1>
+          <Link href="/admin/invoices/monthly" className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline">
+            Monthly billing
+          </Link>
           {awaiting > 0 && (
             <Link
               href="/admin/jobs?status=completed"
@@ -67,7 +71,8 @@ export default async function AdminInvoicesPage() {
             <p className="mt-1 text-sm text-navy-800">
               Nothing about the business is invented by this application. These
               are still empty: <strong>{config.missing.join(", ")}</strong>.
-              Drafts can be prepared in the meantime.
+              Drafts can be prepared in the meantime. Monthly agency invoices
+              carry their own 14-day payment terms and need the other details.
             </p>
             <Link
               href="/admin/settings"
@@ -140,7 +145,7 @@ export default async function AdminInvoicesPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-navy-700">
-                      {invoice.jobReference ?? "—"}
+                      {invoice.periodStart ? `Monthly · ${monthLabel(invoice.periodStart)}` : (invoice.jobReference ?? "—")}
                     </td>
                     <td className="px-4 py-3">
                       <InvoiceStatusPill status={invoice.status} />

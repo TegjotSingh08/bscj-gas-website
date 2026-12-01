@@ -1,95 +1,79 @@
 # Monthly agency billing
 
-**Status: requested direction, proposed terms. Not implemented, not tested, not approved for release** (30 November
-2026). Written from a reading of the current code. Nothing here has been run.
+**Status: implemented and tested locally (1 December 2026). Not deployed, not applied to the pilot, not used with a
+real agency.** Nothing was issued or sent for real.
 
-## Proposed terms (owner)
+## What it does
 
-- Group eligible completed, unbilled jobs for each agency-paid account by calendar month.
-- The office reviews and issues the monthly invoice after month-end.
-- Payment is due 14 calendar days after the actual issue date, with the exact due date shown.
-- Each item identifies the property, service, completion date and job reference.
-
-## What the invoice model already supports
-
-| Need | Existing support |
+| Rule | How it works |
 | --- | --- |
-| Many jobs on one invoice | `invoice_line` has its own `job_id`; `invoice.primary_job_id` may be null |
-| A billing period | `invoice.period_start` and `period_end` exist and are unused |
-| Agency-paid jobs | `job.billing_customer_id` is fixed at booking to the agency's payer record (a `letting_agent` customer) |
-| Property, completion date, reference | `job.property_snapshot`, `job.completed_at`, `job.reference`; the price from `job.price_snapshot` |
-| Item text | A line description holds 400 characters and wraps over several lines; the branded PDF paginates |
-| Exact due date | Issue computes it from the configured days, freezes it and prints it |
-| Frozen record | Lines, payer, issuer, terms and PDF are fixed at issue |
+| Who is billed monthly | An agency the office has switched to monthly (agency page), for jobs **the agency itself pays for**. Switching on needs the agency to be the invoiced party and a tick that it agreed the terms. Audited |
+| What goes on an invoice | That agency's completed jobs of one calendar month (Europe/London completion date) that no live invoice holds |
+| Each item | Property address, service (with any additional appliances), completion date, job reference, and the price agreed when the job was taken. Address and price come from the job's own record, not today's property or price list |
+| Preparing | Invoices → Monthly billing → one button per agency and finished month. A month still running, or with nothing to bill, creates nothing. Pressing again opens the same draft |
+| Held back | Billing hold, no agreed price, price record disagreeing with the job, incomplete address, or already on a single-job draft. Listed with the reason |
+| Review | Items are read-only: take a job off, or discard and rebuild. The billing address can be typed. Issuing needs a ticked review of **exactly** the draft shown (any change unticks it) and the typed word ISSUE |
+| Re-check at issue | Month ended, agency still monthly, every job still completed, same payer, same address and price, no hold, on no other invoice, totals correct |
+| Terms | "Payment due within 14 days of the invoice date.", with the exact due date: 14 calendar days after the London date of issue. Configured days do not apply. Payment instructions come from Business details |
+| VAT | None. Not registered: no VAT line, rate, number or wording, and nothing described as zero-rated |
+| PDF | Branded layout; "Billing period" in place of a service address; continues over pages with one total and the payment panel on the last |
+| Agency | Sees its own invoice in the portal once issued, and downloads the PDF. Drafts and voided invoices are not shown |
+| Corrections | Void with a reason and prepare again. The number is kept and never reused; the jobs are released |
+| Left out of a month | Offered again under **its own** completion month, as a further invoice |
+| Sending | Nothing is issued, emailed or reminded automatically. The app refuses to queue a monthly invoice by email: send the PDF yourself, or the agency downloads it. Payment is recorded by hand |
 
-## What stops it today
+The suggested answers to the earlier decisions M1 to M4 were built as the owner instructed: the wording above, own-month
+for left-out jobs, no single-job invoice for a monthly job, and no email or reminders from the app.
 
-1. **Double billing.** The only database guard is "one live invoice per `primary_job_id`". A monthly invoice has no
-   primary job, so the same job could be billed again on it or after it.
-2. **"Already billed?" checks** (awaiting-invoice count, automatic invoicing, its retry sweep, the older-jobs list, the
-   office booking check, the job page's invoice list) all read `primary_job_id` only.
-3. **Automatic invoicing** is per job and its "agency" category includes agency-paid jobs.
-4. **The draft editor** is built for one job: it keeps 12 lines (anything beyond is dropped on save) and re-attaches
-   lines to the primary job, so saving a monthly draft would lose its job links.
-5. **Terms** are set per category (direct or agency). The agency category also covers landlord-paid agency jobs.
-6. **Dates** use the UTC day: an issue between midnight and 1 am in summer time is dated the previous day.
-7. **Email and reminders** require a single job; a monthly invoice would be refused for email and skipped by reminders.
-8. **Agency PDF access** requires the document's job to belong to the agency. An invoice document with no job is
-   refused to the agency (the office can open it).
+## Not billing twice
 
-## Smallest implementation
+- New table `invoice_job`: one row per job on a live invoice, keyed by job, so the database refuses a second one.
+  Written in the same transaction as the draft; removed when a job is taken off or the invoice voided or discarded.
+- Existing invoices are backfilled into it by the migration; their rows are not altered. A job linked only by an older
+  invoice (for example one raised between migrating and releasing) still counts as billed.
+- A monthly-billed job cannot be raised on its own. Automatic invoicing, its retry sweep and the older-jobs list skip
+  it. A job already invoiced individually never appears on a monthly invoice.
 
-Treat "the job's payer is its agency's own payer record" as the monthly account. No new per-agency setting, and no
-change to how the payer is chosen or stored.
+## Also changed, affecting single-job invoices
 
-1. **One additive migration:** a table `invoice_job` (`job_id` primary key, `invoice_id`). A row means "this job is on a
-   live invoice", so the database itself refuses a second one. Backfill from existing non-void invoices; no invoice
-   row is altered. Per-job and monthly drafts insert it in the same transaction as the draft; voiding removes it;
-   discarding a draft cascades. If the transaction hits a taken job, no draft is created.
-2. **Eligibility** for one account and month: completed (Europe/London date of `completed_at`), payer is that agency's
-   payer record, no `invoice_job` row, no billing hold, price snapshot agreeing with the job's price. Anything left out
-   is listed with its reason. A job with an existing draft or issued invoice is never included.
-3. **Draft:** one line per charge from the stored price snapshot, each naming service, property, completion date and job
-   reference; period saved on the invoice. Lines are read-only. To correct one, the office removes the whole job or
-   discards and rebuilds the draft.
-4. **Issue:** the existing issue path, plus: refused until the month has ended; 14 days and the wording held in a
-   monthly-only setting (the category terms stay as they are); issue date taken in Europe/London; the period printed
-   in the invoice details box.
-5. **Stop the per-job route for monthly accounts:** manual "raise invoice" explains the job is billed monthly, and
-   automatic invoicing skips it. The "already billed?" checks above read `invoice_job`.
-6. **Screens:** one office list (account, month, jobs, total, create draft), the existing invoice page showing the
-   items, and the job page linking to the monthly invoice. Payment is recorded by hand as now.
-7. **Agency access:** for an issued invoice with no single job, check the organisation on the invoice and its document
-   instead of the job's, so the agency can open the PDF in its portal. Other agencies and engineers stay refused.
+These close races found while building; the ordinary landlord-paid and direct workflow is otherwise unchanged.
 
-**Second step, only if wanted:** emailing the monthly invoice and reminding about it from the app (the outbox needs an
-invoice message that has no single job). Until then the office sends the PDF itself or the agency downloads it.
+- An issue now fails, with nothing written, if the draft changed or was issued while it was being rendered. Before,
+  two issues at once could both report success and leave a second, unlinked document.
+- A draft edit or discard that arrives after the issue can no longer alter the issued invoice.
+- A draft line can no longer be pointed at a different job.
+- The job page, the awaiting-invoice count and the office cancel warning also see jobs billed on a monthly invoice.
 
-## Not changed
+## Data and release
 
-Landlord-paid and direct jobs keep one invoice per job, with their own terms. Issued invoices, their PDFs, numbers and
-frozen payer and issuer details are not touched. Existing per-job invoices for agency-paid jobs remain valid and keep
-those jobs off any monthly invoice. Changing who pays for an agency still affects new jobs only.
+Migration `0018_monthly_agency_billing` (additive): `agent_organisation.billing_cycle` (default `per_job`),
+`invoice.revision`, table `invoice_job`, one open monthly draft per agency and month, and a rule that a monthly
+invoice has a period and no single job. Down file provided. **Apply before the new build serves.** Do not reverse it
+once a monthly invoice exists: the previous build cannot see what that invoice charged. See `RELEASE_HANDOVER.md` §0a.
 
-## A statement is not this
+## Verified locally
 
-A statement would **list invoices already issued** and what is outstanding. It creates no charge, takes no invoice
-number and changes no due date. It must not be titled or worded as an invoice, and it is not part of this proposal. A
-monthly invoice **is** a new invoice, and charges only jobs that are on no other live invoice.
+- Unit tests: month boundaries and both clock changes, line contents and prices, held-back reasons, 14-day due dates.
+- Integration tests (`test/integration/monthly-billing.test.ts`, real PostgreSQL, two connections for the races):
+  totals with extras and agreed prices; empty and unfinished months; repeated and simultaneous preparation; per-job
+  against monthly in both orders; simultaneous issues; removal during issue; issued invoice unchanged byte for byte
+  after property, job, price, agency, payer, settings and billing-setup edits; agency isolation for list, page and PDF;
+  nothing automatic; 45 jobs over several pages; due dates including an issue just after midnight in summer.
+- The safeguards for the draft guard, agency PDF access, job claims and review were each removed in turn and tests failed.
+- Migration tests: upgrade from the pilot's 16 applied, backfill over existing invoices, reversal.
+- On screen with fictional data: agency switch, monthly list, draft, removing a job, review and issue, the stored
+  three-page PDF, the agency portal at phone width with PDF download, another agency refused, the job page notice.
 
-## Tests needed before release
+## Not verified, and outstanding
 
-The same job cannot reach two live invoices (including two drafts created at once, and per-job against monthly); void
-and rebuild; the owning agency opens the monthly PDF and no other agency or engineer can; month boundaries in both clock seasons; issue refused before month-end; due date exactly 14 days after the
-London issue date; more than 12 jobs and multi-page output; landlord-paid and direct behaviour unchanged; backfill and
-down migration; frozen content after later property, payer and settings edits. Apply the migration before the new code
-serves, and raise no invoice between the two.
-
-## Decisions still needed
-
-| # | Question | Suggested |
-| --- | --- | --- |
-| M1 | Exact terms wording to print | "Payment due within 14 days of the invoice date." |
-| M2 | A job left out of its month (completed late in the records, held, removed from a draft, or older than this feature): further invoice for its own month, or carried into the next? | Its own month, so the printed period stays true |
-| M3 | May the office still raise a single-job invoice for a monthly account when asked? | No, until a real need appears |
-| M4 | Is email and reminding from the app needed for the first month? | No: portal download, sent by the office |
+| Item | State |
+| --- | --- |
+| Neon and Vercel Blob | Not run. The guards rely on a Neon batch being one transaction, as other code here already does |
+| Very large portfolios | Tested to 45 jobs; hundreds not timed |
+| Office screens on a phone | Not checked |
+| First agency | Its agreement to paying itself, monthly, is still to be confirmed |
+| Payment instructions on the pilot | Must be entered before any invoice can be issued |
+| Emailing and reminders | Not built (decided for now) |
+| Card payments | Off. If ever enabled, a monthly invoice gets no automatic receipt: build that first |
+| Issue date on single-job invoices | Unchanged: still the UTC day, so an issue between midnight and 1 am in summer is dated the day before |
+| Statement of outstanding invoices | Not built. It would list existing invoices and is not a monthly invoice |

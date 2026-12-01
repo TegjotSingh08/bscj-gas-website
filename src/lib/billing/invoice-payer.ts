@@ -95,3 +95,40 @@ export async function setInvoicePayer(organisationId: string, payer: InvoicePaye
     .returning({ id: agentOrganisations.id });
   return updated.length > 0 ? { from, to: payer } : null;
 }
+
+/**
+ * How the work an agency pays for is invoiced: one invoice per job (the default), or once a month where the agency has
+ * agreed to it. Landlord-paid work is invoiced per job whatever this says.
+ */
+export type BillingCycle = "per_job" | "monthly";
+
+export function parseBillingCycle(value: unknown): BillingCycle | null {
+  return value === "per_job" || value === "monthly" ? value : null;
+}
+
+export type SetBillingCycleResult =
+  | { status: "set"; from: BillingCycle; to: BillingCycle }
+  | { status: "not_found" }
+  /** Monthly billing starts only for an agency that is invoiced itself. */
+  | { status: "agency_not_payer" };
+
+/**
+ * Sets the agency's billing cycle. No invoice is changed: an existing draft or issued invoice keeps its jobs, and
+ * the new setting decides how jobs that no invoice holds are billed from now on.
+ */
+export async function setBillingCycle(organisationId: string, cycle: BillingCycle): Promise<SetBillingCycleResult> {
+  const db = getDb();
+  if (!db) return { status: "not_found" };
+  const [org] = await db
+    .select({ cycle: agentOrganisations.billingCycle, payer: agentOrganisations.invoicePayer })
+    .from(agentOrganisations)
+    .where(eq(agentOrganisations.id, organisationId))
+    .limit(1);
+  if (!org) return { status: "not_found" };
+  if (cycle === "monthly" && org.payer !== "agency") return { status: "agency_not_payer" };
+  await db
+    .update(agentOrganisations)
+    .set({ billingCycle: cycle, updatedAt: new Date() })
+    .where(eq(agentOrganisations.id, organisationId));
+  return { status: "set", from: parseBillingCycle(org.cycle) ?? "per_job", to: cycle };
+}

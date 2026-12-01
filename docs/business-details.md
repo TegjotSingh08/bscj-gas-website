@@ -10,9 +10,10 @@
 - Source: Companies House record supplied by the owner (screenshot), recorded 29 November 2026
 - VAT: BSCJ SOLUTIONS LTD is NOT VAT registered (owner confirmed 30 November 2026). Charge no VAT and show no VAT
   line, rate, number or wording. This is not zero-rating: never describe a price as "zero-rated" or "0% VAT".
-- Requested billing direction (30 November 2026, proposed, not built): monthly invoicing for agency-paid accounts.
-  See `MONTHLY_AGENCY_BILLING.md`.
-- NOT yet confirmed for this company: a company bank account, payment terms (other than the proposal above), insurance in the company's
+- Agency billing (owner, 1 December 2026): monthly consolidated invoices for agencies on agreed monthly terms, issued
+  by the office after month-end, due 14 calendar days after the issue date. Built locally, not released. See
+  `MONTHLY_AGENCY_BILLING.md`.
+- NOT yet confirmed for this company: a company bank account, payment terms for single-job invoices (monthly agency terms are above), insurance in the company's
   name, Gas Safe registration, ICO registration, SIC code. Do not infer any of these from incorporation.
 - Invoice payment destination (29 November 2026): temporary, the previously supplied account in a sole-trader name,
   not a company-owned or verified company account. Exact values are held outside git

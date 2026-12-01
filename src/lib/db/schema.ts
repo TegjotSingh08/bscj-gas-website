@@ -361,6 +361,11 @@ export const agentOrganisations = pgTable(
      * agency; it decides the payer of **new** jobs only, and never changes an existing job or invoice.
      */
     invoicePayer: text("invoice_payer").notNull().default("landlord"),
+    /**
+     * `per_job` (one invoice per job, the default) or `monthly`: this agency has agreed that the work **it pays
+     * for** is invoiced once a month. Set by BSCJ's office. Never affects jobs a landlord pays for.
+     */
+    billingCycle: text("billing_cycle").notNull().default("per_job"),
 
     /**
      * What an engineer may put right without asking, in pence.
@@ -386,6 +391,7 @@ export const agentOrganisations = pgTable(
     index("agent_organisation_name_idx").on(table.name),
     index("agent_organisation_active_idx").on(table.isActive),
     check("agent_organisation_invoice_payer_valid", sql`${table.invoicePayer} in ('landlord', 'agency')`),
+    check("agent_organisation_billing_cycle_valid", sql`${table.billingCycle} in ('per_job', 'monthly')`),
   ],
 );
 
@@ -1365,6 +1371,8 @@ export const invoices = pgTable(
      */
     number: text("number"),
     status: invoiceStatusEnum("status").notNull().default("draft"),
+    /** Bumped on every change to a draft's content, so an issue can refuse a draft that moved under it. */
+    revision: integer("revision").notNull().default(0),
 
     /**
      * The job this invoice is for, when it is for exactly one.
@@ -1471,6 +1479,15 @@ export const invoices = pgTable(
     index("invoice_billing_customer_idx").on(table.billingCustomerId),
     index("invoice_status_idx").on(table.status),
     index("invoice_primary_job_idx").on(table.primaryJobId),
+    /* One open monthly draft per account and period, so two presses of the button cannot make two. */
+    uniqueIndex("invoice_monthly_draft_key")
+      .on(table.billingCustomerId, table.periodStart)
+      .where(sql`${table.status} = 'draft' and ${table.periodStart} is not null`),
+    /* A monthly invoice belongs to an agency and a whole period, never to a single job. */
+    check(
+      "invoice_monthly_shape",
+      sql`${table.periodStart} is null or (${table.periodEnd} is not null and ${table.primaryJobId} is null and ${table.agentOrganisationId} is not null)`,
+    ),
     /*
       One live invoice per job.
 
@@ -1484,6 +1501,27 @@ export const invoices = pgTable(
       application can recognise the violation it throws.
     */
   ],
+);
+
+/**
+ * Which live invoice a job is on.
+ *
+ * The primary key is the whole point: a job can appear at most once, so no two live invoices, per-job or monthly,
+ * can charge it. A row is written in the same transaction as the draft, removed when the invoice is voided or the
+ * job is taken off a draft, and goes with a discarded draft.
+ */
+export const invoiceJobs = pgTable(
+  "invoice_job",
+  {
+    jobId: uuid("job_id")
+      .primaryKey()
+      .references(() => jobs.id, { onDelete: "restrict" }),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("invoice_job_invoice_idx").on(table.invoiceId)],
 );
 
 /** The partial unique index declared in `0006`, by name. */

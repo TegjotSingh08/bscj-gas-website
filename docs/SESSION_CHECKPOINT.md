@@ -2,6 +2,15 @@
 
 > **Update 26 October 2026.** Added vacant-property access (commit `8f2259c`, migration `0016`, unapplied on the pilot) and the phone certificate editor (no migration). See `docs/B2B_COMPLETION.md`. Stage B real-email acceptance is still pending the owner's approvals. Nothing pushed or deployed; deployed pilot remains `f3d7c74`.
 
+## 1 December 2026 — monthly agency billing implemented (local only)
+
+Built per the owner's terms: `MONTHLY_AGENCY_BILLING.md` (behaviour, evidence, outstanding). Migration `0018`
+(unapplied anywhere but disposable databases). Also closed single-job races found on the way (double issue, late draft
+edit, line re-pointing). Gates: typecheck, lint 0 errors (1 old warning), unit 2653/2653, integration 591/591,
+production build. Screens and the stored PDF checked in the demo with fictional data (`private/demo-monthly-*`).
+Appliance Q1 and Q3 stay open; VAT not registered. Nothing pushed, deployed, migrated on the pilot, sent or issued
+for real.
+
 ## 30 November 2026 — VAT confirmed; monthly agency billing requested (local only)
 
 - BSCJ SOLUTIONS LTD is **not VAT registered**. Behaviour already matched; added a test that not registered prints no

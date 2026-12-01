@@ -42,6 +42,8 @@ import {
 import { renewalIsOutstanding } from "@/lib/compliance/outstanding";
 import { storageStatus } from "@/lib/storage/documents";
 import { listJobInvoices } from "@/lib/invoices/invoices";
+import { monthlyBillingFor } from "@/lib/invoices/monthly";
+import { monthLabel, monthOfInstant } from "@/lib/invoices/monthly-model";
 import { formatPence } from "@/lib/invoices/model";
 import { RaiseInvoice } from "../RaiseInvoice";
 import { JobBillingHold } from "../JobBillingHold";
@@ -143,6 +145,7 @@ export default async function AdminJobPage({
     draftSummary,
     returnedDocuments,
     openReturn,
+    monthlyBilling,
   ] = await Promise.all([
       listEngineers(scope),
       jobTimeline(scope, job.id),
@@ -154,6 +157,7 @@ export default async function AdminJobPage({
       draftSummaryForOffice(job.id),
       listReturnedDocuments(job.id),
       latestOpenReturn(job.id),
+      monthlyBillingFor(job.id),
     ]);
 
   /*
@@ -671,7 +675,9 @@ export default async function AdminJobPage({
                       {invoice.number ?? "Draft"}
                     </Link>
                     <span className="ml-3 text-navy-700">
-                      {formatPence(invoice.totalPence)}
+                      {invoice.periodStart
+                        ? `Monthly, ${monthLabel(invoice.periodStart)} (all jobs): ${formatPence(invoice.totalPence)}`
+                        : formatPence(invoice.totalPence)}
                     </span>
                   </span>
                   <InvoiceStatusPill status={invoice.status} />
@@ -680,14 +686,27 @@ export default async function AdminJobPage({
             </ul>
           )}
 
-          {status === "completed" && liveInvoice === null && (
+          {status === "completed" && liveInvoice === null && !monthlyBilling && (
             <RaiseInvoice jobId={job.id} />
+          )}
+
+          {liveInvoice === null && monthlyBilling && status !== "cancelled" && (
+            <p data-testid="billed-monthly" className="mt-2 text-sm text-navy-800">
+              Billed monthly to {monthlyBilling.organisationName}.{" "}
+              {job.completedAt
+                ? `It will be offered for a ${monthLabel(monthOfInstant(job.completedAt))} invoice. `
+                : "It will be offered for the month it is completed. "}
+              <Link href="/admin/invoices/monthly" className="font-bold underline">
+                Monthly billing
+              </Link>
+            </p>
           )}
 
           {liveInvoice !== null && (
             <p className="mt-2 text-xs text-navy-600">
-              This job has a live invoice. Void it before raising another —
-              which keeps its number and the reason it was withdrawn.
+              {liveInvoice.periodStart
+                ? "This job is on a monthly invoice. It cannot be billed again while that invoice stands."
+                : "This job has a live invoice. Void it before raising another — which keeps its number and the reason it was withdrawn."}
             </p>
           )}
 

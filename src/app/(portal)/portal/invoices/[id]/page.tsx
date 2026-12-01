@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { requireAgent } from "@/lib/auth/session";
 import { loadInvoice } from "@/lib/invoices/invoices";
 import { formatPence } from "@/lib/invoices/model";
+import { periodLabel } from "@/lib/invoices/monthly-model";
 import { shortDate } from "@/lib/portal/dashboard";
 import { PortalNav } from "../../PortalNav";
 
@@ -56,6 +57,12 @@ export default async function PortalInvoicePage({
         <h1 className="mt-2 text-3xl font-black tracking-tight text-navy-900 sm:text-4xl">
           {invoice.number}
         </h1>
+        {invoice.periodStart && invoice.periodEnd && (
+          <p className="mt-1 text-sm text-navy-700">
+            Monthly invoice for {periodLabel(invoice.periodStart, invoice.periodEnd)} · {invoice.lines.length}{" "}
+            {invoice.lines.length === 1 ? "job" : "jobs"}
+          </p>
+        )}
         {invoice.propertyLine && (
           <p className="mt-1 text-sm text-navy-700">
             {invoice.propertyLineIsFrozen ? <>For work at {invoice.propertyLine}</> : <>Property on file today: {invoice.propertyLine}. The service address for this invoice is on the original PDF.</>}
@@ -75,7 +82,7 @@ export default async function PortalInvoicePage({
             <tbody>
               {invoice.lines.map((line) => (
                 <tr key={line.id} className="border-b border-navy-100 align-top">
-                  <td className="break-words py-2 pr-3 text-navy-900">{line.description}</td>
+                  <td className="whitespace-pre-line break-words py-2 pr-3 text-navy-900">{line.description}</td>
                   <td className="py-2 text-right text-navy-700">
                     {line.quantity}
                   </td>

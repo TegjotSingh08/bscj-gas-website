@@ -6,7 +6,8 @@ applied to any live database by the author.** Every step below is for the owner.
 
 ## 0a. Release of vacant-property access and the phone certificate editor (26 October 2026) — PROPOSAL, nothing executed
 
-Scope: migrations `0016_vacant_property_access` and `0017_invoice_payer_per_agency` and the application range `f3d7c74..HEAD`. Payments,
+Scope (updated 1 December 2026): migrations `0016_vacant_property_access`, `0017_invoice_payer_per_agency` and
+`0018_monthly_agency_billing`, and the application range `f3d7c74..HEAD`. Payments,
 automatic invoicing and reminders stay **off** (Stage A state unchanged; set nothing). Stage B
 (real-email acceptance) and Stage C remain separate and pending.
 
@@ -16,7 +17,7 @@ automatic invoicing and reminders stay **off** (Stage A state unchanged; set not
   "a Gas Safe registered engineer"; structured data no longer publishes an address. The terms version becomes
   `2026-11-29` and the privacy page's date changes. Confirm questions O4 (registration and insurance) first.
 - **Invoices** are issued in the branded layout from then on. No invoice has been issued on the pilot, so none is
-  redrawn. No new migration: the layout version lives inside the existing issuer snapshot.
+  redrawn. The layout itself needs no migration: its version lives inside the existing issuer snapshot.
 - **Configuration step, after the build is live, before the first real invoice (owner, Admin → Business details):**
   trading name `BSCJ SOLUTIONS LTD`; other trading name `BSCJ Gas & Heating`; legal entity `BSCJ SOLUTIONS LTD`;
   company number `17513104`; address `Suite Ra01, 195–197 Wood Street` / `London` / `United Kingdom`; postcode `E17 3NU`;
@@ -26,9 +27,13 @@ automatic invoicing and reminders stay **off** (Stage A state unchanged; set not
 - **VAT (owner confirmed 30 November).** BSCJ SOLUTIONS LTD is not VAT registered. There is nothing to type: *Business
   details* shows "Not registered" when no `business.vat` setting exists, and no screen writes one. If it shows
   "Registered", stop and correct the stored setting before issuing. Do not describe prices as zero-rated.
-- **Monthly agency billing is not in this release** (proposed, `MONTHLY_AGENCY_BILLING.md`). Do not enter its 14 days
-  as the *Billing* agency-category terms: that category also covers landlord-paid jobs booked by agencies. Leave
-  automatic agency invoicing off, since it bills one job at a time.
+- **Monthly agency billing is in this release** (added 1 December, `MONTHLY_AGENCY_BILLING.md`). Every agency starts
+  on one invoice per job, so nothing changes until the office switches one on the agency page (which needs the agency
+  to be the invoiced party and its agreement to 14-day terms). Do **not** enter 14 days as the *Billing* agency
+  category terms: monthly invoices carry their own, and that category also covers landlord-paid jobs. *Billing →
+  automatic invoicing* stays off. Before the first monthly invoice: payment instructions on *Business details*, the
+  agency's billing address, and a read of the draft preview. Raise no invoice between migrating and the new build
+  going live. After the release, send each monthly PDF yourself or tell the agency it is in the portal.
 - **Open appliance questions** at release: Q1 (N/A for safety devices and ventilation) and Q3 (checks that cannot be
   assessed on an uninspected appliance). Current acceptance of N/A is not a confirmed permission.
 - **Payment destination (owner decision, 29 November).** Temporarily the previously supplied account. Type the three
@@ -49,8 +54,15 @@ automatic invoicing and reminders stay **off** (Stage A state unchanged; set not
 the commits listed by `git log --oneline f3d7c74..HEAD`: records of Stage A (`3c845a8`, `cb41feb`,
 `8ecbd21`), Stage B preparation (`dc2fa94`: recipient allowlist, inert while the variable is unset),
 the agency renewals view (`8b7fd5e`), vacant access (`8f2259c`), the phone editor (`1d4fa83`) and the
-follow-up fixes in the final commit. **Exactly two migrations are in the range: `0016` and `0017`** (0017, 18 November, adds one defaulted column `agent_organisation.invoice_payer`, additive, down file provided; the invoice-address fix needs none). Earlier note, now superseded: "exactly one migration, `0016`" (re-checked after the invoice service-address fix, which only adds a key to the existing `billing_snapshot` jsonb at issue: no schema change). Re-derive
-before pushing: `git diff --name-only f3d7c74..HEAD -- drizzle`.
+follow-up fixes in the final commit. **Exactly three migrations are in the range: `0016`, `0017` and `0018`** (0017 adds one defaulted column
+`agent_organisation.invoice_payer`; 0018 adds two defaulted columns, the table `invoice_job` with a backfill from
+existing invoices, one index and two checks; both additive with down files). Re-derive before pushing:
+`git diff --name-only f3d7c74..HEAD -- drizzle`.
+
+**Migration 0018.** Old build on the migrated schema: safe, it names none of the new objects. New build on the
+unmigrated schema: **not safe**. The backfill writes only to the new table. These records mention one unissued draft on
+the pilot, which would receive one row there; confirm by looking. Once a monthly invoice exists, do
+not roll back to a build without `0018` support or run its down file.
 
 **Migration 0016 against the deployed schema (16 applied).** Additive only: two new enums, one new
 table (`job_access`), three nullable-or-defaulted columns on `property`
@@ -90,8 +102,8 @@ until the release is accepted.
 1. Neon: new branch as above; confirm Postgres version; Vercel: set `ACCESS_SECRET_KEY` (Production) or
    consciously decide to leave it unset; confirm the payment/Stripe variables above are still absent.
 2. `git fetch origin && git status -sb`: ahead only, clean; derive the range and the migration list again.
-3. `BSCJ_PILOT=1 npm run db:status`: expect 16 applied, `0016` and `0017` NOT APPLIED, endpoint matches. Stop on any difference.
-4. `BSCJ_PILOT=1 npm run db:migrate`, then `db:status`: expect 18 applied, 32 tables, "Up to date"; every agency reads `invoice_payer = 'landlord'` (nothing changes until the office sets one).
+3. `BSCJ_PILOT=1 npm run db:status`: expect 16 applied, `0016`, `0017` and `0018` NOT APPLIED, endpoint matches. Stop on any difference.
+4. `BSCJ_PILOT=1 npm run db:migrate`, then `db:status`: expect 19 applied, 33 tables, "Up to date"; every agency reads `invoice_payer = 'landlord'` and `billing_cycle = 'per_job'` (nothing changes until the office sets one).
 5. `git push origin v2-compliance-platform` (no force); wait for the Vercel build to be Ready.
 6. Smoke (read-only; see below). Only then may an agency be told the feature exists.
 

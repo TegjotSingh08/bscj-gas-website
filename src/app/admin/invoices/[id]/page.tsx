@@ -14,10 +14,13 @@ import {
 } from "@/lib/invoices/delivery";
 import {
   compareWithQuote,
+  formatInvoiceDate,
   formatPence,
   isEditable,
   isIssued,
 } from "@/lib/invoices/model";
+import { monthLabel, periodLabel } from "@/lib/invoices/monthly-model";
+import { MonthlyAddress, RemoveMonthlyJob } from "../MonthlyControls";
 import { AdminNav } from "../../AdminNav";
 import { InvoiceEditor } from "../InvoiceEditor";
 import {
@@ -98,7 +101,9 @@ export default async function AdminInvoicePage({
   const payLink = await paymentLinkIfCollectable({ id: invoice.id, status: invoice.status });
   const editable = isEditable(invoice.status);
   const issued = isIssued(invoice.status);
-  const comparison = compareWithQuote(invoice.quotedTotalPence, invoice.totalPence);
+  const monthly = invoice.periodStart !== null;
+  // A monthly invoice has no single quote to differ from.
+  const comparison = monthly ? null : compareWithQuote(invoice.quotedTotalPence, invoice.totalPence);
 
   return (
     <>
@@ -118,6 +123,16 @@ export default async function AdminInvoicePage({
           </h1>
           <InvoiceStatusPill status={invoice.status} />
         </div>
+
+        {invoice.periodStart && (
+          <p className="mt-1 text-sm text-navy-700">
+            Monthly invoice for <strong>{monthLabel(invoice.periodStart)}</strong> ·{" "}
+            {invoice.lines.length} {invoice.lines.length === 1 ? "job" : "jobs"} · {invoice.organisationName} ·{" "}
+            <Link href="/admin/invoices/monthly" className="font-bold hover:underline">
+              Monthly billing
+            </Link>
+          </p>
+        )}
 
         {invoice.jobReference && invoice.primaryJobId && (
           <p className="mt-1 text-sm text-navy-700">
@@ -145,7 +160,48 @@ export default async function AdminInvoicePage({
         <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_32rem]">
           {/* -- Left: the work ------------------------------------------ */}
           <div>
-            {editable ? (
+            {editable && monthly ? (
+              <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
+                <h2 className="text-sm font-extrabold text-navy-900">Check this draft</h2>
+                <p className="mt-1 text-sm text-navy-700">
+                  Each item is one completed job at the price agreed when it was booked. Items are not edited: take a
+                  job off, or discard the draft and prepare it again.
+                </p>
+                <ul data-testid="monthly-items" className="mt-3 divide-y divide-navy-100">
+                  {invoice.lines.map((line) => (
+                    <li key={line.id} className="py-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="min-w-0 whitespace-pre-line break-words text-sm text-navy-900">{line.description}</p>
+                        <p className="shrink-0 text-sm font-bold tabular-nums text-navy-900">{formatPence(line.totalPence)}</p>
+                      </div>
+                      {line.jobId && (
+                        <div className="flex flex-wrap items-center gap-x-4">
+                          <Link href={`/admin/jobs/${line.jobId}`} className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline">
+                            Open job
+                          </Link>
+                          {invoice.lines.length > 1 && (
+                            <RemoveMonthlyJob
+                              invoiceId={invoice.id}
+                              jobId={line.jobId}
+                              reference={line.description.split(" · Job ").pop() ?? "job"}
+                            />
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <p className="flex justify-between border-t-2 border-navy-200 pt-3 text-lg font-extrabold text-navy-900">
+                  <span>Total</span>
+                  <span data-testid="monthly-total" className="tabular-nums">{formatPence(invoice.totalPence)}</span>
+                </p>
+                <MonthlyAddress
+                  invoiceId={invoice.id}
+                  address={invoice.billingAddress.lines.join("\n")}
+                  postcode={invoice.billingAddress.postcode ?? ""}
+                />
+              </section>
+            ) : editable ? (
               <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
                 <h2 className="text-sm font-extrabold text-navy-900">
                   Edit this draft
@@ -181,7 +237,7 @@ export default async function AdminInvoicePage({
                   <tbody>
                     {invoice.lines.map((line) => (
                       <tr key={line.id} className="border-b border-navy-100">
-                        <td className="py-2 text-navy-900">{line.description}</td>
+                        <td className="whitespace-pre-line py-2 text-navy-900">{line.description}</td>
                         <td className="py-2 whitespace-nowrap pl-2 text-right text-navy-700">
                           {line.quantity}
                         </td>
@@ -239,23 +295,29 @@ export default async function AdminInvoicePage({
                     )
                   }
                 />
-                <Row
-                  label={invoice.issuedAt && !invoice.propertyLineIsFrozen ? "Property on file today" : "Service address"}
-                  value={
-                    invoice.issuedAt && !invoice.propertyLineIsFrozen
-                      ? invoice.propertyLine ? `${invoice.propertyLine} — the address this invoice was issued for is on the original PDF` : null
-                      : invoice.propertyLine
-                  }
-                />
+                {invoice.periodStart && invoice.periodEnd ? (
+                  <Row label="Billing period" value={periodLabel(invoice.periodStart, invoice.periodEnd)} />
+                ) : (
+                  <Row
+                    label={invoice.issuedAt && !invoice.propertyLineIsFrozen ? "Property on file today" : "Service address"}
+                    value={
+                      invoice.issuedAt && !invoice.propertyLineIsFrozen
+                        ? invoice.propertyLine ? `${invoice.propertyLine} — the address this invoice was issued for is on the original PDF` : null
+                        : invoice.propertyLine
+                    }
+                  />
+                )}
                 <Row label="Agency" value={invoice.organisationName} />
-                <Row
-                  label="Job was quoted"
-                  value={
-                    invoice.quotedTotalPence === null
-                      ? null
-                      : formatPence(invoice.quotedTotalPence)
-                  }
-                />
+                {!monthly && (
+                  <Row
+                    label="Job was quoted"
+                    value={
+                      invoice.quotedTotalPence === null
+                        ? null
+                        : formatPence(invoice.quotedTotalPence)
+                    }
+                  />
+                )}
                 {comparison?.adjusted && (
                   <Row
                     label="Adjustment"
@@ -278,7 +340,7 @@ export default async function AdminInvoicePage({
                       : null
                   }
                 />
-                <Row label="Due" value={invoice.dueDate} />
+                <Row label="Due" value={monthly && invoice.dueDate ? formatInvoiceDate(invoice.dueDate) : invoice.dueDate} />
                 <Row
                   label="Payment recorded"
                   value={
@@ -430,10 +492,21 @@ export default async function AdminInvoicePage({
                 invoiceId={invoice.id}
                 blockers={preview.blockers}
                 warnings={preview.warnings}
+                reviewToken={preview.reviewToken}
               />
             )}
 
-            {issued && (
+            {issued && monthly && (
+              <div className="rounded-2xl border-2 border-navy-200 p-4">
+                <h3 className="text-sm font-extrabold text-navy-900">Sending it</h3>
+                <p className="mt-1 text-sm text-navy-700">
+                  Monthly invoices are not emailed or reminded from the app. Open the stored PDF and send it yourself;
+                  the agency can also open it in its portal.
+                </p>
+              </div>
+            )}
+
+            {issued && !monthly && (
               <SendInvoice
                 invoiceId={invoice.id}
                 recipients={recipients}

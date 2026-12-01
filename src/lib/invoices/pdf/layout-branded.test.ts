@@ -146,6 +146,13 @@ describe("the branded invoice (layout 2)", () => {
     assert.match(pdf, /\(Gas Safety Certificate \\\(CP12\\\) unit 1\) Tj/, "text is real text, so it is selectable");
   });
 
+  test("a monthly invoice shows its billing period in place of a single service address", () => {
+    const t = text(input({}, { billingPeriod: "November 2026 (01/11/2026 to 30/11/2026)", propertyLine: null }));
+    assert.match(t, /BILLING PERIOD.*November 2026 \(01\/11\/2026 to 30\/11\/2026\)/);
+    assert.doesNotMatch(t, /SERVICE ADDRESS/);
+    assert.doesNotMatch(text(input()), /BILLING PERIOD/);
+  });
+
   test("draft and void are stamped in a light tint and the original layout is still available", () => {
     assert.match(text(input({}, { draft: true })), /DRAFT/);
     assert.match(text(input({}, { voided: true })), /VOID/);

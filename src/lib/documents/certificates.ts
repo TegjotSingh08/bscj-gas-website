@@ -1546,6 +1546,8 @@ export async function readDocumentFor(
       certificateStatus: certificates.status,
       invoiceId: invoices.id,
       invoiceStatus: invoices.status,
+      invoiceOrganisationId: invoices.agentOrganisationId,
+      invoicePeriodStart: invoices.periodStart,
     })
     .from(documents)
     .leftJoin(jobs, eq(jobs.id, documents.jobId))
@@ -1595,11 +1597,17 @@ export async function readDocumentFor(
         access check never has to join, and the job is checked too so a
         mismatch between them fails closed rather than open.
       */
+      /*
+        A monthly invoice covers many jobs, so its document names none. Its second witness is the invoice itself,
+        which must be a monthly one belonging to the same organisation; every other document still needs its job.
+      */
       permitted =
         released &&
         row.agentOrganisationId !== null &&
         row.agentOrganisationId === scope.organisationId &&
-        row.jobOrganisationId === scope.organisationId;
+        (row.jobId === null
+          ? isInvoice && row.invoicePeriodStart !== null && row.invoiceOrganisationId === scope.organisationId
+          : row.jobOrganisationId === scope.organisationId);
       break;
   }
 

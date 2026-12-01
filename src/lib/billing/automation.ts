@@ -19,7 +19,9 @@ import {
   SYSTEM_ACTOR,
   type Actor,
 } from "@/lib/invoices/invoices";
+import { jobBilledMonthly, jobOnLiveInvoice, liveInvoicesForJobs } from "@/lib/invoices/claims";
 import { hasBillingAddress, parseBillingAddress } from "@/lib/invoices/model";
+import { monthlyBillingFor } from "@/lib/invoices/monthly";
 import { invoiceRows, OUTBOX_KINDS } from "@/lib/notifications/kinds";
 import { getBillingAutomation } from "@/lib/settings/store";
 import {
@@ -48,6 +50,9 @@ import { categoryOf, type BillingAutomation, type BillingCategory } from "./sett
  * on does not touch history. Older jobs are invoiced only by the deliberate
  * action below, one selection at a time.
  *
+ * **It never touches monthly billing.** A job billed monthly to its agency is
+ * skipped: that invoice is prepared, reviewed and issued by a person.
+ *
  * **It never decides anything commercial.** It does not choose who pays (the
  * job's own billing customer is used), does not set a price (the job's agreed
  * price is what is invoiced, and any difference stops it), and does not invent
@@ -71,6 +76,7 @@ export type AutoInvoiceOutcome =
         | "before_enabled"
         | "not_completed"
         | "held"
+        | "billed_monthly"
         | "already_invoiced";
     }
   | { status: "attention"; code: string; detail: string };
@@ -182,6 +188,17 @@ export async function autoInvoiceJob(
       ATTENTION_CODES.draftExists,
       "A draft invoice for this job was started by a person. Automatic invoicing has not touched it — finish or discard it.",
     );
+  }
+
+  // Billed once a month, by a person. Nothing is drafted, issued or queued here, and no warning is left open.
+  if (await monthlyBillingFor(job.id)) {
+    await resolveJobAttention(job.id);
+    return { status: "skipped", reason: "billed_monthly" };
+  }
+  // Charged as one item of another invoice (a monthly one, from before the agency changed): it is billed already.
+  if (!live && (await liveInvoicesForJobs(db, [job.id])).length > 0) {
+    await resolveJobAttention(job.id);
+    return { status: "skipped", reason: "already_invoiced" };
   }
 
   // -- Is everything it needs present? -------------------------------------
@@ -470,12 +487,12 @@ export async function runBillingSweep(limit = 25): Promise<BillingSweepReport> {
           gte(jobs.completedAt, since),
           category === "agency" ? sql`${jobs.agentOrganisationId} is not null` : isNull(jobs.agentOrganisationId),
           or(
-            // No live invoice at all…
-            sql`not exists (select 1 from ${invoices} where ${invoices.primaryJobId} = ${jobs.id} and ${invoices.status} <> 'void')`,
+            // No live invoice at all, and not left for a monthly one…
+            sql`not ${jobOnLiveInvoice()} and not ${jobBilledMonthly()}`,
             // …or one this automation started and did not finish: a draft, or
             // an issued invoice whose email was never queued.
             sql`exists (select 1 from ${invoices} where ${invoices.primaryJobId} = ${jobs.id} and ${invoices.createdBy} is null and (
-                  ${invoices.status} = 'draft'
+                  (${invoices.status} = 'draft' and not ${jobBilledMonthly()})
                   or (${invoices.status} in ('issued', 'sent') and not exists (
                         select 1 from ${outboundEmails}
                          where ${outboundEmails.kind} = ${OUTBOX_KINDS.invoice}
@@ -549,7 +566,7 @@ export async function listOlderJobs(limit = 50): Promise<OlderJob[]> {
           eq(jobs.lifecycleStatus, "completed"),
           lt(jobs.completedAt, new Date(settings.enabledSince)),
           category === "agency" ? sql`${jobs.agentOrganisationId} is not null` : isNull(jobs.agentOrganisationId),
-          sql`not exists (select 1 from ${invoices} where ${invoices.primaryJobId} = ${jobs.id} and ${invoices.status} <> 'void')`,
+          sql`not ${jobOnLiveInvoice()} and not ${jobBilledMonthly()}`,
         ),
       )
       .orderBy(desc(jobs.completedAt))

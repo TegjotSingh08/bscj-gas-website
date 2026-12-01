@@ -192,10 +192,15 @@ type InvoiceForSending = {
   status: InvoiceStatus;
   number: string | null;
   primaryJobId: string | null;
+  periodStart: string | null;
   agentOrganisationId: string | null;
   documentId: string | null;
   reference: string | null;
 };
+
+/** The outbox sends about one job. A monthly invoice covers many, so the office sends it itself. */
+export const MONTHLY_NOT_EMAILED =
+  "Monthly invoices are not emailed from the app. Open the PDF and send it yourself; the agency can also open it in its portal. Nothing was queued.";
 
 async function loadForSending(
   db: NonNullable<ReturnType<typeof getDb>>,
@@ -207,6 +212,7 @@ async function loadForSending(
       status: invoices.status,
       number: invoices.number,
       primaryJobId: invoices.primaryJobId,
+      periodStart: invoices.periodStart,
       agentOrganisationId: invoices.agentOrganisationId,
       documentId: invoices.documentId,
       reference: jobs.reference,
@@ -256,6 +262,8 @@ export async function queueInvoiceEmail(input: {
       error: "Only an issued invoice can be emailed. Issue it first.",
     };
   }
+  if (invoice.periodStart) return { ok: false, error: MONTHLY_NOT_EMAILED };
+
   if (!invoice.documentId || !invoice.primaryJobId) {
     return {
       ok: false,
@@ -370,6 +378,8 @@ export async function requeueInvoiceEmail(input: {
   if (!isIssued(invoice.status)) {
     return { ok: false, error: "Only an issued invoice can be emailed." };
   }
+  if (invoice.periodStart) return { ok: false, error: MONTHLY_NOT_EMAILED };
+
   if (!invoice.documentId || !invoice.primaryJobId) {
     return { ok: false, error: "That invoice has no stored document." };
   }

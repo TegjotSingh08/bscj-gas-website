@@ -1,6 +1,8 @@
 import "server-only";
 
-import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
+
+import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { getBillingAutomation } from "@/lib/settings/store";
@@ -16,12 +18,15 @@ import {
   appUsers,
   customers,
   documents,
+  invoiceJobs,
   invoiceLines,
   invoices,
   jobs,
   properties,
 } from "@/lib/db/schema";
+import { bookingConfig } from "@/lib/booking/config";
 import { productFor, isProductId } from "@/lib/booking/products";
+import { isoDateInZone } from "@/lib/booking/time";
 import { parsePriceSnapshot } from "@/lib/pricing/snapshot";
 import {
   buildIdentitySnapshot,
@@ -45,6 +50,9 @@ import {
   storageStatus,
 } from "@/lib/storage/documents";
 import { allocateInvoiceNumber } from "./allocate";
+import { jobOnLiveInvoice, liveInvoicesForJobs, lockInvoice, requireInvoiceState } from "./claims";
+import { monthlyBillingFor, monthlyDraftProblems } from "./monthly";
+import { MONTHLY_DUE_DAYS, MONTHLY_PAYMENT_TERMS, periodLabel } from "./monthly-model";
 import {
   billingAddressLines,
   compareWithQuote,
@@ -88,6 +96,8 @@ import { renderInvoicePdf, renderInvoiceSvg } from "./pdf/render";
  *   makes retrying safe rather than a way to burn the series.
  * - **An issued invoice is frozen.** Identity, payer, lines, totals and PDF.
  *   The only way back is to void it, with a reason, keeping the number.
+ * - **A job is on one live invoice at most**, per-job or monthly: every draft
+ *   claims its jobs in `invoice_job`, in the same transaction.
  * - **Permission is re-derived here, from the row.** Every function takes a
  *   session, checks the capability and checks the scope. The screen that
  *   called it is not evidence of anything, and an engineer carries no
@@ -187,6 +197,24 @@ export async function invoiceConfiguration(
   };
 }
 
+/**
+ * The configuration one invoice is issued with. A monthly agency invoice carries the monthly terms (14 days from the
+ * day it is issued) in place of the configured wording and days; how to pay is the agency category's, as before.
+ */
+export async function configurationFor(invoice: {
+  agentOrganisationId: string | null;
+  periodStart: string | null;
+}): Promise<InvoiceConfiguration> {
+  const base = await invoiceConfiguration(categoryOf(invoice));
+  if (!invoice.periodStart) return base;
+  const terms: InvoiceTerms = {
+    paymentTerms: MONTHLY_PAYMENT_TERMS,
+    paymentDueDays: MONTHLY_DUE_DAYS,
+    paymentInstructions: base.terms.paymentInstructions,
+  };
+  return { ...base, terms, missing: missingInvoiceIdentityFields(base.identity, terms) };
+}
+
 // ---------------------------------------------------------------------------
 // Loading
 // ---------------------------------------------------------------------------
@@ -209,6 +237,10 @@ export type LoadedInvoice = {
   organisationName: string | null;
   primaryJobId: string | null;
   jobReference: string | null;
+  /** Both set on a monthly invoice, both null on a single-job one. */
+  periodStart: string | null;
+  periodEnd: string | null;
+  revision: number;
   /** The service address. Never the billing address. */
   propertyLine: string | null;
   /**
@@ -325,6 +357,9 @@ export async function loadInvoice(
       organisationName: agentOrganisations.name,
       primaryJobId: invoices.primaryJobId,
       jobReference: jobs.reference,
+      periodStart: invoices.periodStart,
+      periodEnd: invoices.periodEnd,
+      revision: invoices.revision,
       houseOrName: properties.houseOrName,
       street: properties.street,
       town: properties.town,
@@ -392,7 +427,7 @@ export async function loadInvoice(
     })
     .from(invoiceLines)
     .where(eq(invoiceLines.invoiceId, invoiceId))
-    .orderBy(invoiceLines.sortOrder);
+    .orderBy(invoiceLines.sortOrder, invoiceLines.id);
 
   return {
     id: row.id,
@@ -402,6 +437,9 @@ export async function loadInvoice(
     organisationName: row.organisationName,
     primaryJobId: row.primaryJobId,
     jobReference: row.jobReference,
+    periodStart: row.periodStart,
+    periodEnd: row.periodEnd,
+    revision: row.revision,
     propertyLine: issuedPropertyLine(status, row.billingSnapshot) ?? addressOfProperty(row),
     propertyLineIsFrozen: issuedPropertyLine(status, row.billingSnapshot) !== null,
     payerId: row.payerId,
@@ -446,6 +484,8 @@ export type InvoiceSummary = {
   payerName: string | null;
   organisationName: string | null;
   jobReference: string | null;
+  /** Set on a monthly invoice. */
+  periodStart: string | null;
   issuedAt: Date | null;
   dueDate: string | null;
   paidOn: string | null;
@@ -484,6 +524,7 @@ export async function listInvoices(
       payerName: payerNameShown,
       organisationName: agentOrganisations.name,
       jobReference: jobs.reference,
+      periodStart: invoices.periodStart,
       issuedAt: invoices.issuedAt,
       dueDate: invoices.dueDate,
       paidOn: invoices.paidOn,
@@ -513,6 +554,7 @@ export async function listJobInvoices(jobId: string): Promise<InvoiceSummary[]> 
       payerName: payerNameShown,
       organisationName: agentOrganisations.name,
       jobReference: jobs.reference,
+      periodStart: invoices.periodStart,
       issuedAt: invoices.issuedAt,
       dueDate: invoices.dueDate,
       paidOn: invoices.paidOn,
@@ -523,7 +565,12 @@ export async function listJobInvoices(jobId: string): Promise<InvoiceSummary[]> 
     .leftJoin(customers, eq(customers.id, invoices.billingCustomerId))
     .leftJoin(agentOrganisations, eq(agentOrganisations.id, invoices.agentOrganisationId))
     .leftJoin(jobs, eq(jobs.id, invoices.primaryJobId))
-    .where(eq(invoices.primaryJobId, jobId))
+    .where(
+      or(
+        eq(invoices.primaryJobId, jobId),
+        sql`exists (select 1 from invoice_line jl where jl.invoice_id = "invoice"."id" and jl.job_id = ${jobId})`,
+      ),
+    )
     .orderBy(desc(invoices.createdAt)) as Promise<InvoiceSummary[]>;
 }
 
@@ -685,6 +732,20 @@ export async function createInvoiceDraftAs(
     };
   }
 
+  const monthly = await monthlyBillingFor(job.id);
+  if (monthly) {
+    return {
+      ok: false,
+      error: `This job is billed monthly to ${monthly.organisationName}. It goes on that agency's invoice for the month it was completed.`,
+    };
+  }
+
+  const alreadyBilled =
+    "This job already has an invoice that has not been voided. Open that one instead of raising a second.";
+  if ((await liveInvoicesForJobs(db, [job.id])).length > 0) {
+    return { ok: false, error: alreadyBilled };
+  }
+
   const lines = draftLinesFor(job);
   const subtotalPence = subtotalOf(lines);
 
@@ -716,6 +777,8 @@ export async function createInvoiceDraftAs(
         vatNumber: totals.vatNumber,
         createdBy: actor.userId,
       }),
+      // The claim: refused by its primary key if another live invoice took this job a moment ago.
+      db.insert(invoiceJobs).values({ jobId: job.id, invoiceId }),
       db.insert(invoiceLines).values(
         lines.map((line) => ({
           invoiceId,
@@ -737,12 +800,8 @@ export async function createInvoiceDraftAs(
       }),
     ] as unknown as Parameters<typeof db.batch>[0]);
   } catch (error) {
-    if (isDuplicateActiveInvoice(error)) {
-      return {
-        ok: false,
-        error:
-          "This job already has an invoice that has not been voided. Open that one instead of raising a second.",
-      };
+    if (isDuplicateActiveInvoice(error) || (await liveInvoicesForJobs(db, [job.id])).length > 0) {
+      return { ok: false, error: alreadyBilled };
     }
     return {
       ok: false,
@@ -859,12 +918,20 @@ export async function updateInvoiceDraft(input: {
       billingCustomerId: invoices.billingCustomerId,
       agentOrganisationId: invoices.agentOrganisationId,
       quotedTotalPence: invoices.quotedTotalPence,
+      periodStart: invoices.periodStart,
     })
     .from(invoices)
     .where(eq(invoices.id, invoiceId))
     .limit(1);
 
   if (!existing) return { ok: false, error: NOT_FOUND };
+  if (existing.periodStart) {
+    return {
+      ok: false,
+      error:
+        "The items on a monthly invoice come from its jobs and are not edited. Take a job off, or discard the draft and prepare it again.",
+    };
+  }
   if (!isEditable(existing.status as InvoiceStatus)) {
     return {
       ok: false,
@@ -909,11 +976,15 @@ export async function updateInvoiceDraft(input: {
 
   try {
     await db.batch([
+      // Still a draft when the write lands, or none of it lands: lines and billing address included.
+      lockInvoice(db, invoiceId),
+      requireInvoiceState(db, invoiceId, { status: "draft" }),
       db.delete(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId)),
       db.insert(invoiceLines).values(
         validated.lines.map((line) => ({
           invoiceId,
-          jobId: line.jobId ?? existing.primaryJobId,
+          // Never the form's claim: a single-job invoice's lines are about its job.
+          jobId: existing.primaryJobId,
           description: line.description,
           quantity: line.quantity,
           unitPricePence: line.unitPricePence,
@@ -930,10 +1001,10 @@ export async function updateInvoiceDraft(input: {
           totalPence: totals.totalPence,
           vatRegistered: totals.vatRegistered,
           vatNumber: totals.vatNumber,
+          revision: sql`${invoices.revision} + 1`,
           updatedAt: new Date(),
         })
-        // Still a draft when the write lands, or it does not land.
-        .where(and(eq(invoices.id, invoiceId), eq(invoices.status, "draft"))),
+        .where(eq(invoices.id, invoiceId)),
       db
         .update(customers)
         .set({
@@ -1003,8 +1074,17 @@ export async function discardInvoiceDraft(input: {
     };
   }
 
-  await db.delete(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId));
-  await db.delete(invoices).where(and(eq(invoices.id, invoiceId), eq(invoices.status, "draft")));
+  /*
+    One statement, on the draft as it is now. Its lines and its hold on its jobs go with it by cascade, so an issue
+    that landed in the meantime keeps everything.
+  */
+  const removed = await db
+    .delete(invoices)
+    .where(and(eq(invoices.id, invoiceId), eq(invoices.status, "draft"), sql`${invoices.number} IS NULL`))
+    .returning({ id: invoices.id });
+  if (removed.length === 0) {
+    return { ok: false, error: "That draft changed a moment ago. Reload the page." };
+  }
 
   await recordAudit({
     actorUserId: session.user.id,
@@ -1076,6 +1156,11 @@ function renderInputFor(source: RenderSource) {
   */
   const legacyIssuer = frozen && !snapshot?.identity;
 
+  /* A monthly draft previews the date it would be due if it were issued on the day shown. */
+  const dueDate =
+    invoice.dueDate ??
+    (!frozen && invoice.periodStart && source.issuedOn ? dueDateFrom(source.issuedOn, source.terms.paymentDueDays) : null);
+
   return {
     layout: (snapshot?.layout ?? (frozen ? 1 : 2)) as 1 | 2,
     legacyIssuer,
@@ -1085,7 +1170,9 @@ function renderInputFor(source: RenderSource) {
     data: {
       number: invoice.number,
       date: source.issuedOn ? formatInvoiceDate(source.issuedOn) : null,
-      dueDate: invoice.dueDate ? formatInvoiceDate(invoice.dueDate) : null,
+      dueDate: dueDate ? formatInvoiceDate(dueDate) : null,
+      billingPeriod:
+        invoice.periodStart && invoice.periodEnd ? periodLabel(invoice.periodStart, invoice.periodEnd) : null,
       payerName: billing?.payerName ?? invoice.payerCompany ?? invoice.payerName,
       billingAddressLines:
         billing?.addressLines ?? billingAddressLines(invoice.billingAddress),
@@ -1113,7 +1200,47 @@ export type InvoicePreview = {
   legacyIssuer: boolean;
   warnings: string[];
   blockers: IssueBlocker[];
+  /**
+   * For a monthly draft: a fingerprint of exactly what this preview shows. Issuing requires it back, so what is
+   * issued is what somebody looked at. Null for every other invoice.
+   */
+  reviewToken: string | null;
 };
+
+/** Everything a person reviews on a monthly draft. The dates are left out: they follow the day it is issued. */
+function reviewTokenFor(invoice: LoadedInvoice, config: InvoiceConfiguration): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        invoice.id,
+        invoice.revision,
+        invoice.periodStart,
+        invoice.periodEnd,
+        invoice.lines.map((l) => [l.jobId, l.description, l.quantity, l.unitPricePence, l.totalPence]),
+        [invoice.subtotalPence, invoice.vatPence, invoice.totalPence],
+        [invoice.payerCompany ?? invoice.payerName, billingAddressLines(invoice.billingAddress)],
+        [config.identity, config.terms, config.vat],
+      ]),
+    )
+    .digest("hex");
+}
+
+/** What stops this draft being issued, from the row and, for a monthly one, from its jobs as they are now. */
+async function blockersFor(invoice: LoadedInvoice, config: InvoiceConfiguration, now: Date): Promise<IssueBlocker[]> {
+  const blockers = issueBlockers({
+    status: invoice.status,
+    lineCount: invoice.lines.length,
+    totalPence: invoice.totalPence,
+    billingAddress: invoice.billingAddress,
+    missingSettings: config.missing,
+    storageReady: config.storageReady,
+  });
+  if (invoice.periodStart && invoice.status === "draft") {
+    const problems = await monthlyDraftProblems({ ...invoice, periodStart: invoice.periodStart }, now);
+    if (problems.length > 0) blockers.push({ code: "monthly", message: problems.join(" ") });
+  }
+  return blockers;
+}
 
 /**
  * The preview, rendered from the same instructions as the PDF.
@@ -1133,11 +1260,10 @@ export async function previewInvoice(input: {
   const invoice = await loadInvoice(session.scope, invoiceId);
   if (!invoice) return null;
 
-  const config = await invoiceConfiguration(categoryOf(invoice));
+  const config = await configurationFor(invoice);
 
-  const issuedOn =
-    invoice.issuedAt?.toISOString().slice(0, 10) ??
-    new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const issuedOn = issueDateFor(invoice, invoice.issuedAt ?? now);
 
   const renderInput = renderInputFor({
     invoice,
@@ -1152,15 +1278,17 @@ export async function previewInvoice(input: {
     svg,
     legacyIssuer: renderInput.legacyIssuer,
     warnings,
-    blockers: issueBlockers({
-      status: invoice.status,
-      lineCount: invoice.lines.length,
-      totalPence: invoice.totalPence,
-      billingAddress: invoice.billingAddress,
-      missingSettings: config.missing,
-      storageReady: config.storageReady,
-    }),
+    blockers: await blockersFor(invoice, config, now),
+    reviewToken: invoice.periodStart && invoice.status === "draft" ? reviewTokenFor(invoice, config) : null,
   };
+}
+
+/**
+ * The calendar date printed on an invoice issued at `at`. A monthly invoice's terms count from the day in
+ * Europe/London; a single-job invoice keeps the UTC day it has always used.
+ */
+function issueDateFor(invoice: { periodStart: string | null }, at: Date): string {
+  return invoice.periodStart ? isoDateInZone(at, bookingConfig.timeZone) : at.toISOString().slice(0, 10);
 }
 
 // ---------------------------------------------------------------------------
@@ -1195,16 +1323,19 @@ export async function previewInvoice(input: {
 export async function issueInvoice(input: {
   session: Session;
   invoiceId: string;
+  /** Required for a monthly invoice: the `reviewToken` of the preview the person checked. */
+  reviewed?: unknown;
 }): Promise<InvoiceResult> {
   const { session, invoiceId } = input;
   assertCan(session.user.role, "invoice:write");
   if (session.scope.kind !== "all") return { ok: false, error: NOT_FOUND };
-  return issueInvoiceAs(actorOf(session), invoiceId);
+  return issueInvoiceAs(actorOf(session), invoiceId, input.reviewed);
 }
 
 export async function issueInvoiceAs(
   actor: Actor,
   invoiceId: string,
+  reviewed?: unknown,
 ): Promise<InvoiceResult> {
   const db = getDb();
   if (!db) return { ok: false, error: NO_DATABASE };
@@ -1213,16 +1344,15 @@ export async function issueInvoiceAs(
   const invoice = await loadInvoice(SYSTEM_SCOPE, invoiceId);
   if (!invoice) return { ok: false, error: NOT_FOUND };
 
-  const config = await invoiceConfiguration(categoryOf(invoice));
+  // Never by the system: a monthly invoice is issued by a person who has just reviewed it.
+  if (invoice.periodStart && !actor.userId) {
+    return { ok: false, error: "A monthly invoice is only issued by the office, after review." };
+  }
 
-  const blockers = issueBlockers({
-    status: invoice.status,
-    lineCount: invoice.lines.length,
-    totalPence: invoice.totalPence,
-    billingAddress: invoice.billingAddress,
-    missingSettings: config.missing,
-    storageReady: config.storageReady,
-  });
+  const config = await configurationFor(invoice);
+  const issuedAt = new Date();
+
+  const blockers = await blockersFor(invoice, config, issuedAt);
 
   if (blockers.length > 0) {
     return {
@@ -1230,6 +1360,14 @@ export async function issueInvoiceAs(
       error: blockers.map((b) => b.message).join(" "),
       errors: Object.fromEntries(blockers.map((b) => [b.code, b.message])),
     };
+  }
+
+  if (invoice.periodStart && reviewed !== reviewTokenFor(invoice, config)) {
+    const message =
+      typeof reviewed === "string" && reviewed !== ""
+        ? "This draft has changed since you reviewed it. Check it again, then issue. Nothing was issued."
+        : "Review the draft and tick that you have checked it. Nothing was issued.";
+    return { ok: false, error: message, errors: { reviewed: message } };
   }
 
   // -- The number, once ---------------------------------------------------
@@ -1282,8 +1420,7 @@ export async function issueInvoiceAs(
   }
 
   // -- The document -------------------------------------------------------
-  const issuedAt = new Date();
-  const issuedOn = issuedAt.toISOString().slice(0, 10);
+  const issuedOn = issueDateFor(invoice, issuedAt);
   const dueDate = dueDateFrom(issuedOn, config.terms.paymentDueDays);
   const identitySnapshot = buildIdentitySnapshot(
     config.identity,
@@ -1315,6 +1452,8 @@ export async function issueInvoiceAs(
       number,
       date: formatInvoiceDate(issuedOn),
       dueDate: dueDate ? formatInvoiceDate(dueDate) : null,
+      billingPeriod:
+        invoice.periodStart && invoice.periodEnd ? periodLabel(invoice.periodStart, invoice.periodEnd) : null,
       payerName: billingSnapshot.payerName,
       billingAddressLines: billingSnapshot.addressLines,
       propertyLine: invoice.propertyLine,
@@ -1358,6 +1497,12 @@ export async function issueInvoiceAs(
 
   try {
     await db.batch([
+      /*
+        Still the same draft that was just rendered, or nothing lands. Two clicks racing, or a job taken off between
+        the preview and here, produce one refusal and never a document that disagrees with its invoice.
+      */
+      lockInvoice(db, invoiceId),
+      requireInvoiceState(db, invoiceId, { status: "draft", revision: invoice.revision }),
       db.insert(documents).values({
         id: documentId,
         jobId: invoice.primaryJobId,
@@ -1382,26 +1527,24 @@ export async function issueInvoiceAs(
           documentId,
           updatedAt: issuedAt,
         })
-        /*
-          Still a draft when this lands, or it does not land. Two clicks
-          racing produce one issue and one "reload the page", not two
-          documents.
-        */
-        .where(and(eq(invoices.id, invoiceId), eq(invoices.status, "draft"))),
-      db.insert(activities).values({
-        jobId: invoice.primaryJobId,
-        agentOrganisationId: invoice.agentOrganisationId,
-        kind: "invoice.issued",
-        actor: timelineActor(actor),
-        detail: { number, totalPence: invoice.totalPence },
-      }),
+        .where(eq(invoices.id, invoiceId)),
+      // One timeline entry per job charged: one for a single-job invoice.
+      db.insert(activities).values(
+        (invoice.periodStart ? invoice.lines.map((line) => line.jobId) : [invoice.primaryJobId]).map((jobId) => ({
+          jobId,
+          agentOrganisationId: invoice.agentOrganisationId,
+          kind: "invoice.issued",
+          actor: timelineActor(actor),
+          detail: { number, totalPence: invoice.totalPence },
+        })),
+      ),
     ] as unknown as Parameters<typeof db.batch>[0]);
   } catch {
     await cleanUpStoredInvoice(stored.key, actor, invoiceId);
     return {
       ok: false,
       error:
-        "The invoice could not be recorded. Its number is held — reload the page and try again.",
+        "The invoice could not be recorded, or it changed or was issued a moment ago. Reload the page; any number drawn is held for it.",
     };
   }
 
@@ -1630,29 +1773,51 @@ export async function voidInvoice(input: {
     };
   }
 
-  const updated = await db
-    .update(invoices)
-    .set({
-      status: "void",
-      voidedAt: new Date(),
-      voidedBy: session.user.id,
-      voidReason: reason,
-      updatedAt: new Date(),
-    })
-    .where(and(eq(invoices.id, invoiceId), ne(invoices.status, "void")))
-    .returning({ id: invoices.id, number: invoices.number, jobId: invoices.primaryJobId });
+  // Voided and its jobs released together, so a withdrawn invoice never keeps a job from being billed again.
+  const [[updated]] = (await db.batch([
+    db
+      .update(invoices)
+      .set({
+        status: "void",
+        voidedAt: new Date(),
+        voidedBy: session.user.id,
+        voidReason: reason,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(invoices.id, invoiceId), ne(invoices.status, "void")))
+      .returning({ id: invoices.id, number: invoices.number, jobId: invoices.primaryJobId }),
+    db
+      .delete(invoiceJobs)
+      .where(
+        and(
+          eq(invoiceJobs.invoiceId, invoiceId),
+          sql`exists (select 1 from invoice vi where vi.id = ${invoiceId} and vi.status = 'void')`,
+        ),
+      ),
+  ] as unknown as Parameters<typeof db.batch>[0])) as unknown as [
+    { id: string; number: string | null; jobId: string | null }[],
+    unknown,
+  ];
 
-  if (updated.length === 0) {
+  if (!updated) {
     return { ok: false, error: "That invoice is already void." };
   }
 
   try {
-    await db.insert(activities).values({
-      jobId: updated[0]!.jobId,
-      kind: "invoice.voided",
-      actor: `user:${session.user.id}`,
-      detail: { number: updated[0]!.number, reason },
-    });
+    // On a monthly invoice, every job it charged hears that it was withdrawn.
+    const charged = updated.jobId
+      ? [updated.jobId]
+      : (await db.select({ jobId: invoiceLines.jobId }).from(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId))).map(
+          (line) => line.jobId,
+        );
+    await db.insert(activities).values(
+      charged.map((jobId) => ({
+        jobId,
+        kind: "invoice.voided",
+        actor: `user:${session.user.id}`,
+        detail: { number: updated.number, reason },
+      })),
+    );
   } catch {
     /* ignored */
   }
@@ -1663,7 +1828,7 @@ export async function voidInvoice(input: {
     kind: "invoice.voided",
     subjectType: "invoice",
     subjectId: invoiceId,
-    detail: { number: updated[0]!.number, reason },
+    detail: { number: updated.number, reason },
   });
 
   await cancelOpenAttempts(invoiceId);
@@ -1683,16 +1848,7 @@ export async function countJobsAwaitingInvoice(): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(jobs)
-    .where(
-      and(
-        eq(jobs.lifecycleStatus, "completed"),
-        sql`NOT EXISTS (
-          SELECT 1 FROM ${invoices}
-          WHERE ${invoices.primaryJobId} = ${jobs.id}
-            AND ${invoices.status} <> 'void'
-        )`,
-      ),
-    );
+    .where(and(eq(jobs.lifecycleStatus, "completed"), sql`not ${jobOnLiveInvoice()}`));
 
   return row?.count ?? 0;
 }

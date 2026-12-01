@@ -104,7 +104,7 @@ Stripe sandbox event history.
 
 **Recorded:** the sole test recipient is `tegjotsingh@hotmail.com` (owner-selected). It would be the only entry in `BSCJ_EMAIL_ALLOWED_RECIPIENTS` and the only deliverable address in the fixture. Scope and spend below still need explicit approval; a generic "yes" is not approval.
 
-**Create (all new, all deleted at the end):** Neon project `bscj-stage-b` (empty database, 18 migrations through `0017`); Vercel project `bscj-stage-b` (Production branch `stage-b-acceptance`) with one Blob store; Resend API key `stage-b-acceptance` (sending only); one Stripe sandbox webhook destination; git branch `stage-b-acceptance` from current HEAD, pushed by the owner.
+**Create (all new, all deleted at the end):** Neon project `bscj-stage-b` (empty database, 19 migrations through `0018`); Vercel project `bscj-stage-b` (Production branch `stage-b-acceptance`) with one Blob store; Resend API key `stage-b-acceptance` (sending only); one Stripe sandbox webhook destination; git branch `stage-b-acceptance` from current HEAD, pushed by the owner.
 **Reuse (no new resource):** the existing Vercel team, Resend account and verified `bscj-solutions.com`, the Stripe sandbox and its card-only payment-method configuration. Nothing from the pilot (no connection string, no data, no Preview-environment variable) is reused.
 
 **What the run proves:** B1 invoice email delivered; B2 its link opens the correct sandbox Checkout; B3 one verified payment produces exactly one delivered receipt; B4 an unpaid invoice gets its reminder; B5 payment or a hold suppresses reminders; B6 the pay form works on the deployed build with and without JavaScript; B7 a non-listed recipient is refused with no provider request; **B8 an agency-paid invoice** (payer is the fictional agency, frozen payer and billing address on the attached PDF) is delivered alongside a landlord-default one; **B9** an agency invitation, **B10** a password reset, **B11** a tenant scheduling invitation and **B12** a certificate email are each delivered once.
@@ -124,7 +124,7 @@ Stripe sandbox event history.
 
 ## Update 4 November 2026 — minimum proposal (still nothing created)
 
-- **Branch from current HEAD** (it contains the recipient guard); the Stage B database therefore takes **18** migrations (through `0017`), not 16 or 17.
+- **Branch from current HEAD** (it contains the recipient guard); the Stage B database therefore takes **19** migrations (through `0018`).
   The fixture seed creates only fictional data and needs no access rows.
 - **Minimum set, five resources:** Neon project `bscj-stage-b` (empty); Vercel project `bscj-stage-b` (Production branch `stage-b-acceptance`) with a Blob
   store; a sending-only Resend key `stage-b-acceptance`; a Stripe **sandbox** webhook destination; branch `stage-b-acceptance` pushed by the owner.

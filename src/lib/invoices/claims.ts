@@ -1,0 +1,112 @@
+import "server-only";
+
+import { and, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
+
+import type { getDb } from "@/lib/db/client";
+import { invoiceJobs, invoiceLines, invoices } from "@/lib/db/schema";
+
+/**
+ * "Has this job been billed?", answered in one place.
+ *
+ * `invoice_job` is the guarantee: its primary key stops two live invoices holding one job. The questions below also
+ * read the older links (an invoice's own job, and its lines), so an invoice written without a claim, by the previous
+ * build between a migration and a release, still counts.
+ *
+ * The SQL fragments name `"job"` literally and are for queries over the `job` table. A Drizzle column reference is
+ * written without its table in a select list, which inside a subquery would silently bind to the wrong table.
+ */
+
+type Db = NonNullable<ReturnType<typeof getDb>>;
+
+const LINKED = sql.raw(`(
+  ci.primary_job_id = "job"."id"
+  or exists (select 1 from invoice_line cl where cl.invoice_id = ci.id and cl.job_id = "job"."id")
+  or exists (select 1 from invoice_job cc where cc.invoice_id = ci.id and cc.job_id = "job"."id")
+)`);
+
+/** A draft, issued, sent or paid invoice charges this job. A voided one does not. */
+export function jobOnLiveInvoice(): SQL<boolean> {
+  return sql<boolean>`exists (select 1 from invoice ci where ci.status <> 'void' and ${LINKED})`;
+}
+
+/** An invoice that has actually been issued charges this job. */
+export function jobOnIssuedInvoice(): SQL<boolean> {
+  return sql<boolean>`exists (select 1 from invoice ci where ci.status in ('issued', 'sent', 'paid') and ${LINKED})`;
+}
+
+/**
+ * This job is invoiced monthly: its payer is its own agency's payer record, and the office has put that agency on
+ * monthly billing. A landlord-paid job never matches, whatever the agency's setting.
+ */
+export function jobBilledMonthly(): SQL<boolean> {
+  return sql<boolean>`exists (
+    select 1 from agent_organisation mo
+      join customer mc on mc.agent_organisation_id = mo.id
+     where mo.id = "job"."agent_organisation_id"
+       and mo.billing_cycle = 'monthly'
+       and mc.id = "job"."billing_customer_id"
+       and mc.type = 'letting_agent'
+  )`;
+}
+
+export type JobInvoiceLink = {
+  jobId: string;
+  invoiceId: string;
+  status: string;
+  periodStart: string | null;
+};
+
+/** Every live invoice that charges any of these jobs, by any of the three links. */
+export async function liveInvoicesForJobs(db: Db, jobIds: readonly string[]): Promise<JobInvoiceLink[]> {
+  if (jobIds.length === 0) return [];
+  const ids = [...jobIds];
+  const columns = { invoiceId: invoices.id, status: invoices.status, periodStart: invoices.periodStart };
+  const [claimed, primary, lined] = await Promise.all([
+    db
+      .select({ jobId: invoiceJobs.jobId, ...columns })
+      .from(invoiceJobs)
+      .innerJoin(invoices, eq(invoices.id, invoiceJobs.invoiceId))
+      .where(and(inArray(invoiceJobs.jobId, ids), ne(invoices.status, "void"))),
+    db
+      .select({ jobId: invoices.primaryJobId, ...columns })
+      .from(invoices)
+      .where(and(inArray(invoices.primaryJobId, ids), ne(invoices.status, "void"))),
+    db
+      .select({ jobId: invoiceLines.jobId, ...columns })
+      .from(invoiceLines)
+      .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
+      .where(and(inArray(invoiceLines.jobId, ids), ne(invoices.status, "void"))),
+  ]);
+  const found = new Map<string, JobInvoiceLink>();
+  for (const row of [...claimed, ...primary, ...lined]) {
+    if (row.jobId) found.set(`${row.jobId}:${row.invoiceId}`, { ...row, jobId: row.jobId });
+  }
+  return [...found.values()];
+}
+
+// ---------------------------------------------------------------------------
+// Writing to an invoice safely
+// ---------------------------------------------------------------------------
+
+/** First statement of a batch that changes an invoice: concurrent changes to the same one queue behind it. */
+export function lockInvoice(db: Db, invoiceId: string) {
+  return db.select({ id: invoices.id }).from(invoices).where(eq(invoices.id, invoiceId)).for("update");
+}
+
+/**
+ * Second statement: the batch goes no further unless the invoice is still as the caller saw it. A batch cannot branch,
+ * and an update that matches nothing does not stop the statements beside it, so this divides by the number of
+ * matching rows: none is an error, and the whole transaction is rolled back.
+ */
+export function requireInvoiceState(db: Db, invoiceId: string, expected: { status: "draft"; revision?: number }) {
+  return db
+    .select({ unchanged: sql<number>`1 / count(*)::int` })
+    .from(invoices)
+    .where(
+      and(
+        eq(invoices.id, invoiceId),
+        eq(invoices.status, expected.status),
+        expected.revision === undefined ? undefined : eq(invoices.revision, expected.revision),
+      ),
+    );
+}

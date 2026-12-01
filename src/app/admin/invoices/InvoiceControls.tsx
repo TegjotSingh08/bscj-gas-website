@@ -72,10 +72,13 @@ export function IssueInvoice({
   invoiceId,
   blockers,
   warnings,
+  reviewToken = null,
 }: {
   invoiceId: string;
   blockers: IssueBlocker[];
   warnings: string[];
+  /** Set on a monthly draft: the box that carries it has to be ticked. */
+  reviewToken?: string | null;
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(
     issueInvoiceAction,
@@ -127,6 +130,26 @@ export function IssueInvoice({
         >
           {warnings.join(" ")}
         </p>
+      )}
+
+      {reviewToken && (
+        <>
+          <label className="mt-3 flex min-h-11 items-start gap-3 rounded-xl bg-navy-50 p-3 text-sm font-bold text-navy-900">
+            <input
+              // A changed draft has a new fingerprint, so the box comes back unticked.
+              key={reviewToken}
+              type="checkbox"
+              name="reviewed"
+              value={reviewToken}
+              required
+              className="mt-0.5 size-5 shrink-0"
+            />
+            <span>I have checked every item, the total, the billing address and the payment details on this draft.</span>
+          </label>
+          <p className="mt-2 text-xs text-navy-700">
+            The due date is 14 days after the day you issue it. Issuing does not email anything.
+          </p>
+        </>
       )}
 
       <label
@@ -421,7 +444,7 @@ export function VoidInvoice({ invoiceId }: { invoiceId: string }) {
       <input type="hidden" name="invoiceId" value={invoiceId} />
       <h3 className="text-sm font-extrabold text-navy-900">Void this invoice</h3>
       <p className="mt-1 text-sm text-navy-700">
-        It keeps its number and its PDF and stops being owed. The job can then
+        It keeps its number and its PDF and stops being owed. Its work can then
         be invoiced again. This is how an issued invoice is corrected — it is
         never edited.
       </p>

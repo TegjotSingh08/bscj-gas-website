@@ -18,6 +18,11 @@ import {
   requeueInvoiceEmail,
 } from "@/lib/invoices/delivery";
 import { MAX_LINES, type LineInput } from "@/lib/invoices/model";
+import {
+  prepareMonthlyDraft,
+  removeJobFromMonthlyDraft,
+  saveMonthlyBillingAddress,
+} from "@/lib/invoices/monthly";
 
 /**
  * The invoice mutations, as server actions.
@@ -177,7 +182,8 @@ export async function issueInvoiceAction(
     };
   }
 
-  const result = await issueInvoice({ session, invoiceId });
+  // A monthly invoice also needs the fingerprint of the draft the person ticked as checked.
+  const result = await issueInvoice({ session, invoiceId, reviewed: form.get("reviewed") ?? undefined });
   refresh(invoiceId);
   return toState(result);
 }
@@ -262,6 +268,60 @@ export async function resendInvoiceAction(
     recipient: form.get("recipient"),
   });
 
+  refresh(invoiceId);
+  return toState(result);
+}
+
+/** Preparing one agency's invoice for one finished month. Creates a draft and nothing else: nothing is issued. */
+export async function prepareMonthlyAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const session = await requireAdmin();
+
+  const result = await prepareMonthlyDraft({
+    session,
+    organisationId: form.get("organisationId"),
+    payerId: form.get("payerId"),
+    month: form.get("month"),
+  });
+  if (!result.ok) return toState(result);
+
+  refresh();
+  revalidatePath("/admin/invoices/monthly");
+  redirect(`/admin/invoices/${result.invoiceId}`);
+}
+
+export async function removeMonthlyJobAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const session = await requireAdmin();
+
+  const invoiceId = String(form.get("invoiceId") ?? "");
+  if (!invoiceId) return { error: "No invoice was named." };
+
+  const result = await removeJobFromMonthlyDraft({ session, invoiceId, jobId: String(form.get("jobId") ?? "") });
+  refresh(invoiceId);
+  revalidatePath("/admin/invoices/monthly");
+  return toState(result);
+}
+
+export async function saveMonthlyAddressAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const session = await requireAdmin();
+
+  const invoiceId = String(form.get("invoiceId") ?? "");
+  if (!invoiceId) return { error: "No invoice was named." };
+
+  const result = await saveMonthlyBillingAddress({
+    session,
+    invoiceId,
+    billingAddressText: form.get("billingAddress"),
+    billingPostcode: form.get("billingPostcode"),
+  });
   refresh(invoiceId);
   return toState(result);
 }

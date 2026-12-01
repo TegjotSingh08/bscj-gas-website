@@ -20,7 +20,7 @@ import { parseProfileForm } from "@/lib/portfolio/import/profile";
 import { clearProfile, writeProfile } from "@/lib/portfolio/import/profile-store";
 import { inviteUser } from "@/lib/auth/onboarding";
 import { revokeCredentials } from "@/lib/auth/credentials";
-import { parseInvoicePayer, setInvoicePayer } from "@/lib/billing/invoice-payer";
+import { parseBillingCycle, parseInvoicePayer, setBillingCycle, setInvoicePayer } from "@/lib/billing/invoice-payer";
 import { updateOrganisationDetails } from "@/lib/organisations/update-details";
 
 /**
@@ -349,6 +349,34 @@ export async function setInvoicePayerAction(form: FormData): Promise<void> {
   }
 
   revalidatePath(`/admin/organisations/${id}`);
+}
+
+/**
+ * One invoice per job, or one a month, for the work this agency pays for. Office only. Switching to monthly needs the
+ * box saying the agency has agreed to those terms. No existing invoice is changed.
+ */
+export async function setBillingCycleAction(form: FormData): Promise<void> {
+  const session = await requireAdmin();
+  requireCapability(session, "user:manage");
+
+  const id = String(form.get("organisationId") ?? "");
+  const cycle = parseBillingCycle(form.get("billingCycle"));
+  if (!id || !cycle) return;
+  if (cycle === "monthly" && form.get("agreed") !== "yes") return;
+
+  const changed = await setBillingCycle(id, cycle);
+  if (changed.status === "set" && changed.from !== changed.to) {
+    await recordAudit({
+      actorUserId: session.user.id,
+      kind: "organisation.billing_cycle_set",
+      subjectType: "agent_organisation",
+      subjectId: id,
+      detail: { from: changed.from, to: changed.to, agreementConfirmed: cycle === "monthly" },
+    });
+  }
+
+  revalidatePath(`/admin/organisations/${id}`);
+  revalidatePath("/admin/invoices/monthly");
 }
 
 /**

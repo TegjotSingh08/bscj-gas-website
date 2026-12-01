@@ -364,7 +364,8 @@ export type IssueBlocker = {
     | "not_positive"
     | "no_billing_address"
     | "configuration"
-    | "no_storage";
+    | "no_storage"
+    | "monthly";
   message: string;
   /** For `configuration`: the settings fields still empty. */
   fields?: string[];

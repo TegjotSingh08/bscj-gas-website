@@ -70,6 +70,8 @@ export type InvoiceDocumentData = {
   billingAddressLines: string[];
   /** The service address, printed above the lines and underlined. */
   propertyLine: string | null;
+  /** Set on a monthly invoice, whose items each carry their own address. Drawn by the branded layout. */
+  billingPeriod?: string | null;
   lines: InvoiceLineView[];
   subtotalPence: number;
   vatPence: number;

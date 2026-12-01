@@ -9,6 +9,7 @@ import {
   clearImportProfileAction,
   resendInvitationAction,
   revokeInvitationAction,
+  setBillingCycleAction,
   setInvoicePayerAction,
   setOrganisationActiveAction,
   setUserActiveAction,
@@ -145,6 +146,48 @@ export default async function AdminOrganisationPage({
               {organisation.invoicePayer === "agency" ? "Invoice the landlord instead (new jobs)" : "Invoice this agency itself (new jobs)"}
             </button>
           </form>
+        </div>
+
+        <div className="mt-6 border-t border-navy-100 pt-5">
+          <h3 className="text-sm font-extrabold text-navy-900">How often this agency is invoiced</h3>
+          <p className="mt-1 text-sm text-navy-700">
+            Currently: <strong data-testid="billing-cycle">{organisation.billingCycle === "monthly" ? "monthly" : "one invoice per job"}</strong>.
+            Monthly billing puts the completed work <strong>this agency pays for</strong> on one invoice per calendar month, prepared and
+            issued by the office after the month ends, due 14 days after issue. Jobs a landlord pays for are invoiced per job either way.
+            Issued invoices and drafts already made are not changed.
+          </p>
+          {organisation.billingCycle === "monthly" ? (
+            <form action={setBillingCycleAction} className="mt-3">
+              <input type="hidden" name="organisationId" value={organisation.id} />
+              <input type="hidden" name="billingCycle" value="per_job" />
+              <button type="submit" className="min-h-11 rounded-xl border border-edge px-5 text-sm font-bold text-navy-900 hover:border-navy-600 hover:bg-navy-50">
+                Go back to one invoice per job
+              </button>
+              <p className="mt-2 text-xs text-navy-700">
+                Work not yet on an invoice would then be invoiced job by job.{" "}
+                <Link href="/admin/invoices/monthly" className="font-bold underline">Monthly billing</Link>
+              </p>
+            </form>
+          ) : organisation.invoicePayer === "agency" ? (
+            <form action={setBillingCycleAction} className="mt-3">
+              <input type="hidden" name="organisationId" value={organisation.id} />
+              <input type="hidden" name="billingCycle" value="monthly" />
+              <label className="flex min-h-11 items-start gap-3 text-sm text-navy-900">
+                <input type="checkbox" name="agreed" value="yes" required className="mt-0.5 size-5 shrink-0" />
+                <span>This agency has agreed to monthly invoicing, with payment due 14 days after the invoice date.</span>
+              </label>
+              <p className="mt-1 text-xs text-navy-700">
+                Completed work of theirs that is not yet on any invoice will be offered by the month it was completed.
+              </p>
+              <button type="submit" className="mt-3 min-h-11 rounded-xl border border-edge px-5 text-sm font-bold text-navy-900 hover:border-navy-600 hover:bg-navy-50">
+                Invoice this agency monthly
+              </button>
+            </form>
+          ) : (
+            <p className="mt-2 text-sm text-navy-700">
+              Monthly billing is available once this agency is the one invoiced (above).
+            </p>
+          )}
         </div>
 
         <form action={setOrganisationActiveAction} className="mt-6">

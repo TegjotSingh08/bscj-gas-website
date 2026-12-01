@@ -59,7 +59,7 @@ The agency cannot change these; they see them on every preview.
 None of these exist in the code; the product refuses to invent them.
 - [ ] Agency pricing (the £45 CP12 is the public price; agent pricing is not agreed).
 - [x] VAT status: BSCJ SOLUTIONS LTD is not VAT registered (confirmed 30 November 2026). Do not call it zero-rated.
-- [ ] Bank details (temporary destination supplied; company account intended) · payment terms (monthly agency terms proposed, `MONTHLY_AGENCY_BILLING.md`; not built) · invoice wording.
+- [ ] Bank details (temporary destination supplied; company account intended) · payment terms (single-job invoices still unset; monthly agency invoices: 14 days from issue, `MONTHLY_AGENCY_BILLING.md`; ask this agency to agree) · invoice wording.
 - [ ] CP12 renewal interval used for reminders.
 - [ ] Whether the public `/letting-agents` page is switched on (separate from
       whether an existing agency can use the portal).

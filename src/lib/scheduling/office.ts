@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { assertCan } from "@/lib/auth/roles";
@@ -8,13 +8,13 @@ import type { Session } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import {
   activities,
-  invoices,
   jobAccess,
   jobs,
   outboundEmails,
   schedulingTokens,
   tenancies,
 } from "@/lib/db/schema";
+import { jobOnIssuedInvoice } from "@/lib/invoices/claims";
 import { OUTBOX_KINDS, invitationRow } from "@/lib/notifications/kinds";
 import { cancelSupersededNotifications } from "@/lib/notifications/outbox";
 import { decideInvitationResend } from "@/lib/notifications/resend-guard";
@@ -86,14 +86,9 @@ export async function loadOfficeFacts(jobId: string): Promise<OfficeFacts | null
     : [];
 
   const [live] = await db
-    .select({ id: invoices.id })
-    .from(invoices)
-    .where(
-      and(
-        eq(invoices.primaryJobId, jobId),
-        inArray(invoices.status, ["issued", "sent", "paid"]),
-      ),
-    )
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(and(eq(jobs.id, jobId), jobOnIssuedInvoice()))
     .limit(1);
 
   const [pending] = await db

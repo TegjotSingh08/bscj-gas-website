@@ -17,7 +17,7 @@ Design: the branded visual layer (deep-navy navigation, flame/wordmark, warm-whi
 | Office scheduling, assignment, engineer access | Same journeys; engineer sees key-safe details only while the job is open (the office keeps seeing them, as the existing policy) | None known in the app; live calendar unverified | Separate test approval |
 | Phone certificate: draft, validation, signing, submission, correction, release | Same journeys, including return for correction, re-sign, resubmit and release; real PDF inspected. The refusal to release a record missing the landlord address was read from the screen in that run, not submitted; the server rule has integration tests | Owner's appliance rules implemented (below); two narrow cases open (Q1 and Q3) | Owner |
 | Agency document availability and intended delivery | Agency sees only its own released documents; certificate email is queued by the office, never automatic | Certificate email **delivery** unproven | Stage B |
-| Invoice: creation, payer selection, issue, download, payment recording, reminders | **29 November: branded invoice (approved master) issued through the app, agency-paid, landlord-paid and two-page**; stored PDFs inspected and byte-identical after later edits to business, agency, payer and property records; office and agency screens show the frozen record, older invoices say the PDF is the record; void keeps the document | Temporary payment destination supplied (entered in the local demo only, not on the pilot); not VAT registered (confirmed 30 November); payment terms not entered, so real issuing stays blocked; monthly agency billing requested but not built; first agency paying itself provisional; email **delivery** unproven | Owner; Stage B |
+| Invoice: creation, payer selection, issue, download, payment recording, reminders | **29 November: branded invoice (approved master) issued through the app, agency-paid, landlord-paid and two-page**; stored PDFs inspected and byte-identical after later edits to business, agency, payer and property records; office and agency screens show the frozen record, older invoices say the PDF is the record; void keeps the document | Temporary payment destination supplied (entered in the local demo only, not on the pilot); not VAT registered (confirmed 30 November); payment terms for single-job invoices not entered, so those stay blocked; **1 December: monthly agency invoicing built and tested locally** (14 days from issue, office review, portal retrieval; `MONTHLY_AGENCY_BILLING.md`); first agency paying itself provisional; email **delivery** unproven | Owner; Stage B |
 | Error recovery, permissions, agency isolation | Isolation tests (access, invoices, renewals, payer), outbox failure/retry, refused-submit retention | None known | — |
 | Company identity | BSCJ SOLUTIONS LTD, 17513104 and registered office on the site's legal text, structured data, emails and invoices; no register number or business registration attributed to the company; historical records and the engineer's profile untouched | Gas Safe/insurance position of the new company; ICO registration; live Business details not yet entered | Owner; release step |
 
@@ -34,11 +34,10 @@ Implemented this pass: office, engineer, tenant and account screens now use the 
 - **Appliance rules (29 November):** see "Appliance rules" below. An uninspected boiler needs no heat input or reading.
 - **VAT (30 November):** BSCJ SOLUTIONS LTD is **not VAT registered**. No VAT is charged and invoices carry no VAT line,
   rate, number or wording. Not registered is not zero-rated. This is the default when no `business.vat` setting exists.
-- **Billing direction (30 November, requested; terms proposed; not built):** monthly agency billing. Eligible completed,
-  unbilled jobs are grouped for each agency-paid account by calendar month; the office reviews and issues after
-  month-end; payment is due 14 calendar days after the actual issue date, with the exact date shown; each item
-  identifies the property, service, completion date and job reference. Design and remaining decisions:
-  `MONTHLY_AGENCY_BILLING.md`. Until it is built, invoices are one per job.
+- **Monthly agency billing (1 December, implemented locally, not released):** for agencies on agreed monthly terms,
+  completed jobs the agency pays for are consolidated by calendar month, reviewed by the office and issued after
+  month-end, due 14 calendar days after the issue date with that date shown. Nothing is issued or sent automatically.
+  Behaviour, evidence and what remains: `MONTHLY_AGENCY_BILLING.md`. Everyone else keeps one invoice per job.
 
 ## Questions (one compact questionnaire, 29 November 2026; answered items are not repeated)
 
@@ -46,7 +45,7 @@ Implemented this pass: office, engineer, tenant and account screens now use the 
 | --- | --- | --- | --- | --- |
 | Q1 | Owner / engineer | **Open.** Are "safety devices operating correctly" and "ventilation satisfactory" allowed to be N/A, and in what circumstances? | Confirming, narrowing or conditioning those two choices | The software still offers and accepts N/A for both, carried over from before the rules. **This is not a confirmed permission** |
 | Q3 | Owner / engineer | **Open.** How should an uninspected appliance record checks the engineer cannot assess? | Submitting such a visit; also what N/A may mean on an uninspected appliance | Every check needs one of its accepted answers and nothing is defaulted. Where none is truthful, the editor says keep the draft and speak to the office; no Yes or No should be chosen to get past it. There is no "not assessed" answer. N/A is selectable on five checks, but it is **not** agreed that it means "could not assess" |
-| O2 | Owner | What payment terms wording is printed, and how many days to pay for invoices other than monthly agency ones? For monthly agency invoices 14 days is proposed | Any real invoice; due dates; reminders | None configured |
+| O2 | Owner | What payment terms wording is printed, and how many days to pay, for single-job invoices? (Monthly agency invoices: 14 days, supplied) | Any real invoice; due dates; reminders | None configured |
 | O4 | Owner | Under which business, and which Gas Safe registration, is gas work carried out now, and is insurance in the company's name? | Any register number or business-registration claim; certificate company details; the site's "fully insured" wording | Public copy says "a Gas Safe registered engineer" with no number; "insured" wording is unchanged and needs your confirmation; certificates keep the engineer's profile |
 | O5 | Owner | Is any agency priced differently from £45 / £60 / £90 (+£15 per extra appliance)? | Agency price lists | List prices |
 | O6 | Owner | What CP12 renewal interval applies, and should renewal reminders be sent, and to whom? | Renewal dates and reminders | Dates only from a reviewed certificate; no reminders |
@@ -110,14 +109,14 @@ Open: Q1 and Q3. Evidence: `certificate-editor.test.ts`, `draft-summary.test.ts`
 Complete locally, not released: vacant access, the phone editor, the agency portal, one design across roles, frozen
 invoice details, per-agency payer, agency details editing, the branded invoice, the company identity update.
 
-1. **Implementation gaps:** monthly agency billing is requested and not built (`MONTHLY_AGENCY_BILLING.md`); it blocks
-   billing an agency on those terms. The two cases in Q1 and Q3 wait for an answer. SMS and
+1. **Implementation gaps:** none known that block onboarding. Monthly agency invoices are not emailed or reminded from
+   the app, by decision. The two cases in Q1 and Q3 wait for an answer. SMS and
    WhatsApp are a planned follow-on (`FOLLOW_ON_TENANT_MESSAGING.md`), not implemented.
-2. **Owner:** questions O2 and O4 to O8 above; the monthly billing decisions; opening the company bank account and replacing the temporary one.
+2. **Owner:** questions O2 and O4 to O8 above; the first agency's agreement to monthly terms; opening the company bank account and replacing the temporary one.
 3. **Owner / engineer:** questions Q1 and Q3 above.
 4. **External acceptance:** Stage B (real email, sandbox payment) is proposed in `STAGE_B_PLAN.md`, not approved; real
    Google Calendar and Redis need a separate small test.
-5. **Deployment:** `RELEASE_HANDOVER.md` §0a: restore branch, private `ACCESS_SECRET_KEY`, migrations `0016` and `0017`
+5. **Deployment:** `RELEASE_HANDOVER.md` §0a: restore branch, private `ACCESS_SECRET_KEY`, migrations `0016`, `0017` and `0018`
    (read-only check 29 November: 16 applied, exactly those two pending, no invoice issued yet), push, Business details,
    smoke checks.
 
@@ -162,7 +161,7 @@ engineer identity, appointment lengths, same-day messaging).
 *Block onboarding a real agency:*
 4. Agent pricing (account prices; `/letting-agents` stays off until then).
 5. Billing responsibility per agency: landlord (current default) or agency.
-6. Payment terms (issuer supplied; not VAT registered; temporary payment destination supplied, to be entered on the live settings at release), and monthly agency billing if that agency is to be billed monthly.
+6. Payment terms (issuer supplied; not VAT registered; temporary payment destination supplied, to be entered on the live settings at release), and that agency's agreement to monthly billing if it is to be billed monthly.
 7. CP12 renewal interval and reminder policy; policy for tenants with no email.
 8. Vacant access: whether BSCJ holds agency keys and for how long, who confirms a collection, key-safe retention after the job.
 9. Approval of the concrete 0016 release (fresh restore branch, private `ACCESS_SECRET_KEY`, migrate, push, smoke).

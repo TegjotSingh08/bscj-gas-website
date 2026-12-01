@@ -111,7 +111,8 @@ export default async function AdminBillingPage() {
           <p className="mt-1 text-sm text-navy-700">
             Off until you switch it on. When on, an invoice is issued and emailed (with a pay link if online
             payment is connected) when a job is marked complete — never because an appointment time passed, and
-            never for jobs completed before you switched it on.
+            never for jobs completed before you switched it on. Jobs an agency is billed for monthly are never
+            invoiced or reminded here: see Monthly billing under Invoices.
           </p>
           <AutomationForm automation={automation} />
         </section>

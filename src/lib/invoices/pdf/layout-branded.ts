@@ -162,8 +162,10 @@ export function paintInvoiceBranded(input: InvoiceRenderInput, p: Painter): stri
   const CARD_H = Math.max(104, 24 + 14 + textLines * 13 + 8);
   const cardBottom = cardTop - CARD_H;
 
-  // Service address strip.
-  const svcLines = data.propertyLine ? wrapText("bold", data.propertyLine, 11, 360) : [];
+  // The strip under the cards: the service address, or on a monthly invoice the period it covers.
+  const stripLabel = data.billingPeriod ? "BILLING PERIOD" : "SERVICE ADDRESS";
+  const stripText = data.billingPeriod ?? data.propertyLine;
+  const svcLines = stripText ? wrapText("bold", stripText, 11, 360) : [];
   if (svcLines.length > 2) {
     warn.push("The service address is longer than two lines and would run over the table.");
   }
@@ -373,7 +375,7 @@ export function paintInvoiceBranded(input: InvoiceRenderInput, p: Painter): stri
     p.color(ORANGE);
     p.rect(X0, stripBottom, 4, stripH);
     p.color(DEEP_ORANGE);
-    p.text("bold", 8, 58, stripTop - 15, "SERVICE ADDRESS");
+    p.text("bold", 8, 58, stripTop - 15, stripLabel);
     p.color(NAVY);
     svcShown.forEach((ln, i) => p.text("bold", 11, 156, stripTop - 15 - i * 13, ln));
   }
