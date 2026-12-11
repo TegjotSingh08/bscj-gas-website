@@ -445,7 +445,7 @@ export function VoidInvoice({ invoiceId }: { invoiceId: string }) {
       <h3 className="text-sm font-extrabold text-navy-900">Void this invoice</h3>
       <p className="mt-1 text-sm text-navy-700">
         It keeps its number and its PDF and stops being owed. Its work can then
-        be invoiced again. This is how an issued invoice is corrected — it is
+        be invoiced again, so it is only possible while no payment has been recorded. This is how an issued invoice is corrected — it is
         never edited.
       </p>
 

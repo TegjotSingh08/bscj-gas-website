@@ -20,6 +20,7 @@ import type {
   TenancyInput,
 } from "./validation";
 import { findDuplicateProperty, isId } from "./queries";
+import { businessDate } from "@/lib/invoices/dates";
 import { tidy } from "./validation";
 import { normalisePostcode } from "@/lib/address/format";
 
@@ -430,7 +431,7 @@ export async function replaceTenancy(
   propertyId: string,
   newTenancy: TenancyInput | null,
   actorUserId: string,
-  endedOn: string = new Date().toISOString().slice(0, 10),
+  endedOn: string = businessDate(new Date()),
 ): Promise<MutationResult> {
   const db = getDb();
   if (!db) return { status: "not_configured" };

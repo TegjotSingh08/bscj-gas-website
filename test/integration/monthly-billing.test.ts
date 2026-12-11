@@ -1159,3 +1159,136 @@ describe("what has happened to an issued invoice", () => {
   });
 });
 
+
+// ---------------------------------------------------------------------------
+// Paid invoices cannot make their jobs billable again
+// ---------------------------------------------------------------------------
+
+describe("an invoice with payment history cannot be voided", () => {
+  const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const refusal = /payment history/;
+  const pay = async (invoiceId: string) => {
+    const result = await invoicesLib.markInvoicePaid({ session: admin(), invoiceId, paidOn: today(), note: "bank transfer" });
+    assert.ok(result.ok, JSON.stringify(result));
+  };
+  const voided = (invoiceId: string) => invoicesLib.voidInvoice({ session: admin(), invoiceId, reason: "Started again" });
+  const cardPayment = (invoiceId: string, columns = "", values = "") =>
+    q(
+      `insert into payment (invoice_id, mode, payment_intent_id, amount_pence, currency, received_at${columns})
+       values ($1, 'test', 'pi_' || gen_random_uuid()::text, 4500, 'gbp', now()${values})`,
+      [invoiceId],
+    );
+
+  async function singleJobInvoice() {
+    await setting("invoice.terms", { paymentTerms: "Per job", paymentDueDays: 7, paymentInstructions: "Fictional." });
+    await payer.setBillingCycle(fx.organisationId, "per_job");
+    const billed = await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    const made = await invoicesLib.createInvoiceDraft({ session: admin(), jobId: billed.id });
+    assert.ok(made.ok && made.invoiceId, JSON.stringify(made));
+    await issued(made.invoiceId);
+    return { jobId: billed.id, invoiceId: made.invoiceId };
+  }
+
+  test("an unpaid invoice can still be voided, and its job is released", async () => {
+    const { jobId, invoiceId } = await singleJobInvoice();
+    assert.ok((await voided(invoiceId)).ok);
+    assert.equal(await count("invoice_job where job_id = $1", [jobId]), 0);
+    assert.ok((await invoicesLib.createInvoiceDraft({ session: admin(), jobId })).ok);
+  });
+
+  test("a single-job invoice marked paid keeps its job billed", async () => {
+    const { jobId, invoiceId } = await singleJobInvoice();
+    await pay(invoiceId);
+    const result = await voided(invoiceId);
+    assert.ok(!result.ok && refusal.test(result.error), JSON.stringify(result));
+    assert.deepEqual([(await load(invoiceId)).status, await count("invoice_job where job_id = $1", [jobId])], ["paid", 1]);
+    const again = await invoicesLib.createInvoiceDraft({ session: admin(), jobId });
+    assert.equal(again.ok, false, "the job cannot be raised a second time");
+    assert.equal(await invoicesLib.invoiceHasPaymentRecord(invoiceId), true);
+  });
+
+  test("a paid monthly invoice keeps every job on it, and the month offers nothing to bill again", async () => {
+    const a = await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    const b = await job({ completedAt: "2026-10-06T10:00:00Z", billedTo: payerId });
+    const id = await draftFor("2026-10");
+    await issued(id);
+    await pay(id);
+    const result = await voided(id);
+    assert.ok(!result.ok && refusal.test(result.error), JSON.stringify(result));
+    assert.deepEqual(await claimsOf(id), [a.id, b.id].sort());
+    const next = await prepare("2026-10");
+    assert.equal(next.ok, false, "nothing is left to bill");
+    assert.equal(await count("invoice where status <> 'void'"), 1);
+    assert.equal(await count("activity where kind = 'invoice.voided'"), 0, "a refused void leaves no trace of having happened");
+  });
+
+  test("card payment history blocks a void in every state it can leave an invoice in", async () => {
+    for (const [name, columns, values, resetToIssued] of [
+      ["settled by card", "", "", false],
+      ["refunded, back to issued", ", refunded_pence", ", 4500", true],
+      ["dispute lost, back to issued", ", dispute_state, disputed_pence", ", 'lost', 4500", true],
+      ["money that arrived after the invoice was settled", ", applies_to_invoice", ", false", true],
+    ] as const) {
+      await reset(conn);
+      fx = await seed(conn);
+      await configure();
+      payerId = await monthlyAgency(fx.organisationId);
+      const { jobId, invoiceId } = await singleJobInvoice();
+      await cardPayment(invoiceId, columns, values);
+      if (!resetToIssued) await q(`update invoice set status = 'paid', paid_via = 'stripe', paid_at = now(), paid_on = current_date where id = $1`, [invoiceId]);
+      const result = await voided(invoiceId);
+      assert.ok(!result.ok && refusal.test(result.error), `${name}: ${JSON.stringify(result)}`);
+      assert.equal(await count("invoice_job where job_id = $1", [jobId]), 1, name);
+      assert.notEqual((await load(invoiceId)).status, "void", name);
+    }
+  });
+
+  test("a payment recorded while the void is on its way wins; the void is refused and nothing is released", async () => {
+    const { jobId, invoiceId } = await singleJobInvoice();
+    const slow = await heldBeforeWrite(() => voided(invoiceId));
+    await pay(invoiceId);
+    const result = await slow.finish();
+    assert.ok(!result.ok && refusal.test(result.error), JSON.stringify(result));
+    assert.deepEqual([(await load(invoiceId)).status, await count("invoice_job where job_id = $1", [jobId])], ["paid", 1]);
+  });
+
+  test("card money arriving while the void is on its way also wins", async () => {
+    const { jobId, invoiceId } = await singleJobInvoice();
+    const slow = await heldBeforeWrite(() => voided(invoiceId));
+    await cardPayment(invoiceId);
+    const result = await slow.finish();
+    assert.ok(!result.ok && refusal.test(result.error), JSON.stringify(result));
+    assert.deepEqual([(await load(invoiceId)).status, await count("invoice_job where job_id = $1", [jobId])], ["issued", 1]);
+  });
+
+  test("a void that lands first stands, and a payment recorded afterwards is refused", async () => {
+    const { invoiceId } = await singleJobInvoice();
+    assert.ok((await voided(invoiceId)).ok);
+    const late = await invoicesLib.markInvoicePaid({ session: admin(), invoiceId, paidOn: today(), note: "late" });
+    assert.equal(late.ok, false);
+    assert.equal((await load(invoiceId)).status, "void");
+    assert.equal(await invoicesLib.invoiceHasPaymentRecord(invoiceId), false);
+  });
+
+  test("payment and void started together: exactly one wins, and the outcome is always consistent", async () => {
+    for (let round = 0; round < 8; round += 1) {
+      await reset(conn);
+      fx = await seed(conn);
+      await configure();
+      payerId = await monthlyAgency(fx.organisationId);
+      const { jobId, invoiceId } = await singleJobInvoice();
+      const [paid, gone] = await Promise.all([
+        contexts.run({ connection: second }, () => invoicesLib.markInvoicePaid({ session: admin(), invoiceId, paidOn: today(), note: "race" })),
+        voided(invoiceId),
+      ]);
+      const status = (await load(invoiceId)).status;
+      const claimed = await count("invoice_job where job_id = $1", [jobId]);
+      if (status === "paid") {
+        assert.deepEqual([paid.ok, gone.ok, claimed], [true, false, 1], `round ${round}`);
+      } else {
+        assert.deepEqual([status, paid.ok, gone.ok, claimed], ["void", false, true, 0], `round ${round}`);
+        assert.equal(await invoicesLib.invoiceHasPaymentRecord(invoiceId), false, `round ${round}`);
+      }
+    }
+  });
+});

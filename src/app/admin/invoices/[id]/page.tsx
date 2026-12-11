@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { requireAdmin } from "@/lib/auth/session";
+import { invoiceHasPaymentRecord } from "@/lib/invoices/invoices";
 import {
   eligiblePayers,
   loadInvoice,
@@ -103,6 +104,7 @@ export default async function AdminInvoicePage({
     ? await invoicePayments(invoice.id, invoice.totalPence)
     : null;
   const suspended = await isCollectionSuspended(invoice.id);
+  const paymentRecorded = await invoiceHasPaymentRecord(invoice.id);
   const handling = invoice.status === "draft" ? null : await invoiceHandling(invoice.id, invoice.documentId);
   // Only a draft can still follow a correction, so only a draft is compared.
   const addresses =
@@ -393,7 +395,7 @@ export default async function AdminInvoicePage({
                   <p role="alert" className="mt-2 rounded-xl border-2 border-flame-500 bg-flame-400/10 px-3 py-2 text-sm font-semibold text-navy-900">
                     Collection is suspended for review (a refund or a lost dispute). No payment link is shown or
                     sent, Checkout cannot start, and reminders are stopped. The balance below is arithmetic from
-                    the payment record — <strong>not a demand</strong>. Resume collection, or void the invoice.
+                    the payment record — <strong>not a demand</strong>. Resume collection, or leave it suspended; a paid invoice cannot be voided here.
                   </p>
                 )}
                 <dl className="mt-2">
@@ -544,7 +546,15 @@ export default async function AdminInvoicePage({
               <MarkPaid invoiceId={invoice.id} />
             )}
 
-            {invoice.status !== "void" && (
+            {invoice.status !== "void" && paymentRecorded && (
+              <p role="note" className="rounded-2xl border-2 border-navy-200 bg-white p-4 text-sm font-semibold text-navy-900">
+                This invoice has payment history, so it cannot be voided. Voiding would release its jobs to be invoiced
+                again. A correction to a paid, refunded or disputed invoice needs a separate, supported process that has
+                not been built yet.
+              </p>
+            )}
+
+            {invoice.status !== "void" && !paymentRecorded && (
               <div className="rounded-2xl border-2 border-navy-200 bg-white p-4">
                 {editable && !invoice.number ? (
                   <DiscardDraft invoiceId={invoice.id} />

@@ -17,3 +17,19 @@ describe("the invitation subject follows the product", () => {
     assert.match(renderTenantInvitationEmail(base).subject, /gas safety appointment/);
   });
 });
+
+describe("the day a link stops working is the London day", () => {
+  const facts = {
+    reference: "BSCJ-ABC123", address: "7 Bee Street", postcode: "WV7 7BB",
+    productName: "Annual Boiler Service", appointmentMinutes: 60, organisationName: null,
+    link: "https://example.invalid/schedule/x", timeZone: "Europe/London",
+  };
+  test("half past eleven at night in UTC is already tomorrow in summer", () => {
+    const email = renderTenantInvitationEmail({ ...facts, expiresAt: new Date("2026-06-30T23:30:00Z") });
+    assert.match(email.text, /stops working on [^.]*1 July 2026/);
+  });
+  test("and the same instant in winter is still that day", () => {
+    const email = renderTenantInvitationEmail({ ...facts, expiresAt: new Date("2026-12-31T23:30:00Z") });
+    assert.match(email.text, /stops working on [^.]*31 December 2026/);
+  });
+});

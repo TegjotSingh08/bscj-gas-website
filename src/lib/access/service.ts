@@ -3,6 +3,7 @@ import "server-only";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
+import { businessDate } from "@/lib/invoices/dates";
 import { assertCan } from "@/lib/auth/roles";
 import type { Session } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
@@ -235,8 +236,9 @@ export async function declareOccupancy(input: {
       return { status: "tenant_on_file" };
     }
     const ending = input.status === "vacant" && Boolean(current) && Boolean(input.endCurrentTenancy);
-    const today = new Date().toISOString().slice(0, 10);
     const now = new Date();
+    // The day a tenancy ends is the business's calendar day, not the server clock's.
+    const today = businessDate(now);
 
     const writes = [
       db

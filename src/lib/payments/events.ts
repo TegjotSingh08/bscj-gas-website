@@ -769,7 +769,7 @@ async function applyRefund(db: Db, charge: Record<string, unknown>): Promise<boo
       jobId: invoice?.jobId ?? null,
       invoiceId: payment.invoiceId,
       code: ATTENTION_CODES.refund,
-      detail: `£${(after / 100).toFixed(2)} of the card payment for invoice ${invoice?.number ?? ""} has been refunded in the provider's dashboard. Collection is suspended — no pay link, no reminders — until you resume it or void and re-raise the invoice. The issued invoice is unchanged and nothing has been demanded.`,
+      detail: `£${(after / 100).toFixed(2)} of the card payment for invoice ${invoice?.number ?? ""} has been refunded in the provider's dashboard. Collection is suspended — no pay link, no reminders — until you resume it. An invoice with payment history cannot be voided, so any other correction is handled outside this system. The issued invoice is unchanged and nothing has been demanded.`,
       dedupeKey: invoiceAttentionKey(payment.invoiceId, ATTENTION_CODES.refund),
     });
     if (invoice?.jobId) {
@@ -862,7 +862,7 @@ async function applyDispute(db: Db, dispute: Record<string, unknown>): Promise<b
       jobId: invoice?.jobId ?? null,
       invoiceId: payment.invoiceId,
       code: ATTENTION_CODES.dispute,
-      detail: `The dispute over invoice ${invoice?.number ?? ""} was lost and the payment has been taken back. Collection stays suspended — no pay link, no reminders — until you decide: resume collection, or void and re-raise the invoice.`,
+      detail: `The dispute over invoice ${invoice?.number ?? ""} was lost and the payment has been taken back. Collection stays suspended — no pay link, no reminders — until you decide: resume collection or leave it suspended. An invoice with payment history cannot be voided, so any other correction is handled outside this system.`,
       dedupeKey: key,
     });
   }

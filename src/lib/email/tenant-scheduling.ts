@@ -10,7 +10,7 @@ import {
   shell, LEGAL_LINE } from "./theme";
 import type { RenderedEmail } from "./booking-confirmation";
 import { business } from "@/lib/business";
-import { formatLongDate } from "@/lib/booking/time";
+import { formatLongDate, isoDateInZone } from "@/lib/booking/time";
 
 /**
  * What a tenant is sent.
@@ -94,7 +94,7 @@ export function renderTenantInvitationEmail(
     divider(),
     note(
       `This link is just for you — please do not forward it. It stops working on ${escapeHtml(
-        formatLongDate(facts.expiresAt.toISOString().slice(0, 10), facts.timeZone),
+        formatLongDate(isoDateInZone(facts.expiresAt, facts.timeZone), facts.timeZone),
       )}.`,
     ),
   ].join("");
@@ -119,7 +119,7 @@ export function renderTenantInvitationEmail(
     facts.link,
     "",
     `This link is just for you. It stops working on ${formatLongDate(
-      facts.expiresAt.toISOString().slice(0, 10),
+      isoDateInZone(facts.expiresAt, facts.timeZone),
       facts.timeZone,
     )}.`,
     `Reference ${facts.reference}. To book by phone, call or WhatsApp ${business.phoneDisplay}.`,

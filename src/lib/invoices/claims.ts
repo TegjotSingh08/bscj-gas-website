@@ -126,3 +126,22 @@ export function requireInvoiceState(db: Db, invoiceId: string, expected: { statu
       ),
     );
 }
+
+/**
+ * Whether money has ever been recorded against an invoice: marked paid by hand, or any provider payment row, whatever
+ * its refund or dispute state. An invoice with that history is never voided through the ordinary void, because voiding
+ * releases its jobs for billing again and the money would then have been taken for work billed twice.
+ */
+export const PAID_VOID_REFUSAL =
+  "This invoice has payment history, so it cannot be voided here. Voiding would release its jobs to be invoiced again. " +
+  "A correction to a paid, refunded or disputed invoice needs a separate, supported process that has not been built; " +
+  "leave the invoice as it is and deal with the money outside this system.";
+
+export function invoiceHasPaymentHistory(db: Db, invoiceId: string) {
+  return db
+    .select({
+      has: sql<boolean>`(i.status = 'paid' or i.paid_at is not null or exists (select 1 from "payment" p where p.invoice_id = i.id))`,
+    })
+    .from(sql`invoice i`)
+    .where(sql`i.id = ${invoiceId}`);
+}

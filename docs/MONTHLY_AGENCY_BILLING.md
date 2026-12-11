@@ -88,8 +88,19 @@ summer was dated the day before. The printed date is now recorded on the invoice
 and every screen and email reads it. An invoice issued earlier has none recorded and keeps the date its PDF shows (UTC
 for single-job, London for monthly); nothing is redrawn and no stored due date changes. Tests: `dates.test.ts`,
 `test/integration/invoice-dates.test.ts` (midnight in summer, new year, both clock changes, a server clock in UTC).
-Not audited: two other places outside invoicing still take "today" as the UTC day (key-collection date checks and the
-default end date of a tenancy replacement).
+**11 December follow-up.** The other places that took "today" as the UTC day are fixed: the end date when a property is
+declared vacant with its tenancy ended, the default end date of a tenancy replacement, and the "stops working on" date in
+the tenant invitation email. Key-collection windows were already London-aware (the form converts to an instant). Tests:
+`test/integration/london-dates.test.ts`, `tenant-scheduling.test.ts`. Tenancies that ended earlier are untouched.
+
+### Paid invoices cannot be voided
+An invoice with **any payment history** cannot be voided, so its jobs can never become billable again through a void:
+marked paid by hand, paid by card, refunded, disputed (open, won or lost) or carrying money that arrived after
+settlement. The check is `status = 'paid'`, `paid_at` set, or any `payment` row. It is enforced in `voidInvoice` itself
+(so a direct request meets it), inside the same guarded batch that takes the invoice lock, which a recorded payment also
+takes: a payment and a void started together cannot both win. The office page hides the void control and says why. The
+refund and dispute attention messages no longer suggest voiding. There is **no credit-note or refund workflow**; a
+correction to a paid invoice needs a separate supported process that has not been built. Unpaid invoices void as before.
 
 ### Which address prints
 | | Draft | At issue | After issue |
@@ -144,5 +155,4 @@ workflow (prepare, address check and correction, validation, taking a job off, r
 ### Still outstanding
 Neon, Vercel Blob and the deployed build are untested; emailing monthly invoices (above); card payment, if ever wanted,
 needs a receipt path first; the first agency's agreement to monthly terms; payment instructions on the pilot; whether a
-paid invoice may be voided (it can today, and releases its jobs, so a replacement could bill them again: unchanged,
-an owner decision).
+process for correcting a paid, refunded or disputed invoice (a void is now refused for those; nothing replaces it yet).

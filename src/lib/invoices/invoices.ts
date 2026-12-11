@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { getBillingAutomation } from "@/lib/settings/store";
@@ -51,7 +51,7 @@ import { serviceAddressFacts } from "./address-corrections";
 import { allocateInvoiceNumber } from "./allocate";
 import { parseCorrection } from "./service-address";
 import { businessDate, printedIssueDate } from "./dates";
-import { jobOnLiveInvoice, liveInvoicesForJobs, lockInvoice, releaseVoidedClaims, requireInvoiceState } from "./claims";
+import { PAID_VOID_REFUSAL, invoiceHasPaymentHistory, jobOnLiveInvoice, liveInvoicesForJobs, lockInvoice, releaseVoidedClaims, requireInvoiceState } from "./claims";
 import { monthlyBillingFor, monthlyDraftProblems } from "./monthly";
 import { MONTHLY_DUE_DAYS, MONTHLY_PAYMENT_TERMS, periodLabel } from "./monthly-model";
 import {
@@ -1817,8 +1817,14 @@ export async function voidInvoice(input: {
     };
   }
 
-  // Voided and its jobs released together, so a withdrawn invoice never keeps a job from being billed again.
-  const [[updated]] = (await db.batch([
+  /*
+    Voided and its jobs released together, so a withdrawn invoice never keeps a job from being billed again — and never
+    when money has been recorded against it. The lock comes first: a payment is recorded under the same lock, so one of
+    the two wins cleanly, and the update below is evaluated after the lock is held, seeing the other's committed result.
+  */
+  const noPayment = sql`not exists (select 1 from "payment" vp where vp.invoice_id = ${invoiceId})`;
+  const [, [updated]] = (await db.batch([
+    lockInvoice(db, invoiceId),
     db
       .update(invoices)
       .set({
@@ -1828,7 +1834,15 @@ export async function voidInvoice(input: {
         voidReason: reason,
         updatedAt: new Date(),
       })
-      .where(and(eq(invoices.id, invoiceId), ne(invoices.status, "void")))
+      .where(
+        and(
+          eq(invoices.id, invoiceId),
+          ne(invoices.status, "void"),
+          ne(invoices.status, "paid"),
+          isNull(invoices.paidAt),
+          noPayment,
+        ),
+      )
       .returning({ id: invoices.id, number: invoices.number, jobId: invoices.primaryJobId }),
     db
       .delete(invoiceJobs)
@@ -1839,11 +1853,14 @@ export async function voidInvoice(input: {
         ),
       ),
   ] as unknown as Parameters<typeof db.batch>[0])) as unknown as [
+    unknown,
     { id: string; number: string | null; jobId: string | null }[],
     unknown,
   ];
 
   if (!updated) {
+    const [history] = await invoiceHasPaymentHistory(db, invoiceId);
+    if (history?.has) return { ok: false, error: PAID_VOID_REFUSAL };
     return { ok: false, error: "That invoice is already void." };
   }
 
@@ -1878,6 +1895,14 @@ export async function voidInvoice(input: {
   await cancelOpenAttempts(invoiceId);
 
   return { ok: true, message: "Invoice voided. The number stays with it." };
+}
+
+/** For the invoice page: whether the ordinary void is closed because money has been recorded against it. */
+export async function invoiceHasPaymentRecord(invoiceId: string): Promise<boolean> {
+  const db = getDb();
+  if (!db || !UUID.test(invoiceId)) return false;
+  const [row] = await invoiceHasPaymentHistory(db, invoiceId);
+  return row?.has === true;
 }
 
 // ---------------------------------------------------------------------------

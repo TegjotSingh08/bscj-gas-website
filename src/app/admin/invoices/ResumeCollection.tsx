@@ -15,8 +15,8 @@ export function ResumeCollection({ invoiceId }: { invoiceId: string }) {
         <span>The remaining balance is still payable. Resume the pay link, Checkout and reminders.</span>
       </label>
       <p className="text-xs text-navy-600">
-        If nothing more is owed, void the invoice instead (with the reason). If something smaller is owed, void
-        it and raise a new one. This button changes no invoice and no payment.
+        An invoice with payment history cannot be voided here, so a refund or lost dispute that changes what is owed
+        needs a separate, supported process that has not been built. This button changes no invoice and no payment.
       </p>
       <div>
         <button type="submit" disabled={pending} className="rounded-xl border-2 border-navy-300 px-4 py-2 text-sm font-bold text-navy-900 hover:border-flame-500">
