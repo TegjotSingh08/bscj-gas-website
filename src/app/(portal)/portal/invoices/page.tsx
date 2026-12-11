@@ -65,7 +65,7 @@ export default async function PortalInvoicesPage() {
                     </div>
                     <p className="mt-1 break-words text-sm text-navy-700">Billed to {invoice.payerName ?? "—"}</p>
                     <p className="text-sm text-navy-700">
-                      {invoice.periodStart ? `Monthly, ${monthLabel(invoice.periodStart)}` : `Job ${invoice.jobReference ?? "—"}`} · Issued {shortDate(invoice.issuedAt)} · Due {shortDate(invoice.dueDate)}
+                      {invoice.periodStart ? `Monthly, ${monthLabel(invoice.periodStart)}` : `Job ${invoice.jobReference ?? "—"}`} · Issued {shortDate(invoice.issuedOn)} · Due {shortDate(invoice.dueDate)}
                     </p>
                     <div className="mt-3 flex items-center justify-between gap-3">
                       <Pill tone={invoice.paidOn ? "active" : "waiting"}>{invoice.paidOn ? `Paid ${shortDate(invoice.paidOn)}` : "Outstanding"}</Pill>
@@ -103,7 +103,7 @@ export default async function PortalInvoicesPage() {
                         </td>
                         <td className="px-4 py-3 text-navy-700">{invoice.payerName ?? "—"}</td>
                         <td className="px-4 py-3 text-navy-700">{invoice.periodStart ? `Monthly, ${monthLabel(invoice.periodStart)}` : (invoice.jobReference ?? "—")}</td>
-                        <td className="px-4 py-3 text-navy-700">{shortDate(invoice.issuedAt)}</td>
+                        <td className="px-4 py-3 text-navy-700">{shortDate(invoice.issuedOn)}</td>
                         <td className="px-4 py-3 text-navy-700">{shortDate(invoice.dueDate)}</td>
                         <td className="px-4 py-3 text-right font-bold tabular-nums text-navy-900">{formatPence(invoice.totalPence)}</td>
                         <td className="px-4 py-3">

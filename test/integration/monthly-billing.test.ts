@@ -7,7 +7,10 @@ import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 
+import { writeFileSync } from "node:fs";
+
 import { connect, reset, start, stop, type Connection } from "../support/disposable-postgres";
+import { pdfPages } from "../support/pdf-pages";
 import { seed, type Fixture } from "../support/fixtures";
 
 const { setDbForTesting } = await import("../../src/lib/db/client");
@@ -19,6 +22,9 @@ const reminders = await import("../../src/lib/billing/reminders");
 const payer = await import("../../src/lib/billing/invoice-payer");
 const holds = await import("../../src/lib/billing/holds");
 const { readDocumentFor } = await import("../../src/lib/documents/certificates");
+const corrections = await import("../../src/lib/invoices/address-corrections");
+const { invoiceHandling } = await import("../../src/lib/invoices/handling");
+const { MAX_MONTHLY_JOBS } = await import("../../src/lib/invoices/monthly-model");
 
 // ---------------------------------------------------------------------------
 // Two real connections, so two requests can genuinely overlap
@@ -134,20 +140,24 @@ async function job(input: {
   extraAppliances?: number;
   status?: string;
   address?: string;
+  house?: string;
+  town?: string;
 }) {
   serial += 1;
   const organisationId = input.organisationId ?? fx.organisationId;
   const extras = input.extraAppliances ?? 0;
   const price = input.pricePence ?? 4500 + extras * 1500;
   const street = input.address ?? `Monthly Street ${serial}`;
+  const house = input.house ?? String(serial);
+  const town = input.town ?? "Wolverhampton";
   const [landlord] = await q<{ id: string }>(
     `insert into customer (agent_organisation_id, type, name, email, phone) values ($1, 'landlord', $2, $3, '+447700900001') returning id`,
     [organisationId, `Landlord ${serial}`, `l${serial}@fixture.example.invalid`],
   );
   const [property] = await q<{ id: string }>(
     `insert into property (agent_organisation_id, customer_id, house_or_name, street, town, postcode)
-     values ($1, $2, $3, $4, 'Wolverhampton', 'WV3 3CC') returning id`,
-    [organisationId, landlord.id, String(serial), street],
+     values ($1, $2, $3, $4, $5, 'WV3 3CC') returning id`,
+    [organisationId, landlord.id, house, street, town],
   );
   const reference = `BSCJ-M${String(serial).padStart(5, "0")}`;
   const snapshot = {
@@ -166,11 +176,11 @@ async function job(input: {
      returning id`,
     [
       reference, organisationId, landlord.id, billedTo, property.id, status, 3 + extras, price,
-      JSON.stringify({ houseOrName: String(serial), street, town: "Wolverhampton", postcode: "WV3 3CC" }),
+      JSON.stringify({ houseOrName: house, street, town, postcode: "WV3 3CC" }),
       JSON.stringify(snapshot), status === "completed" ? input.completedAt : null,
     ],
   );
-  return { id: row.id, reference, price, propertyId: property.id, landlordId: landlord.id, address: `${serial}, ${street}, Wolverhampton, WV3 3CC` };
+  return { id: row.id, reference, price, propertyId: property.id, landlordId: landlord.id, address: `${house}, ${street}, ${town}, WV3 3CC` };
 }
 
 let payerId: string;
@@ -801,3 +811,351 @@ describe("nothing happens on its own, and single-job billing is unchanged", () =
     assert.equal((await q<{ billing_cycle: string }>(`select billing_cycle from agent_organisation where id = $1`, [fx.otherOrganisationId]))[0].billing_cycle, "per_job");
   });
 });
+
+// ---------------------------------------------------------------------------
+// The stored PDF, page by page
+// ---------------------------------------------------------------------------
+
+const storedPdf = async (invoiceId: string) => {
+  const invoice = await load(invoiceId);
+  const document = await readDocumentFor({ kind: "all" } as never, invoice.documentId!);
+  assert.ok(document.ok);
+  return Buffer.from(document.bytes);
+};
+
+/** Everything that must be true of every page of a monthly PDF, checked against the invoice's own items. */
+function checkPages(bytes: Buffer, invoice: Awaited<ReturnType<typeof load>>) {
+  const { count, pages } = pdfPages(bytes);
+  assert.equal(pages.length, count);
+  const squash = (value: string) => value.replace(/\s+/g, "");
+
+  const items: string[] = [];
+  let totals = 0;
+  pages.forEach((page, index) => {
+    const words = page.map((t) => t.text);
+    const where = `page ${index + 1} of ${count}`;
+    // Nothing off the paper, and nothing in the item column wider than the column.
+    for (const t of page) {
+      assert.ok(t.x >= 0 && t.x + t.width <= 596 && t.y > 0 && t.y < 842, `${where}: "${t.text}" is off the page`);
+    }
+    // The item column: its text starts at x 54 in the regular face, and the quantity column begins near 336.
+    const column = page.filter((t) => t.x === 54 && t.face === "reg" && t.size === 10.5);
+    for (const t of column) assert.ok(t.x + t.width <= 54 + 262 + 0.5, `${where}: "${t.text}" runs into the next column`);
+    for (const t of column) assert.ok(t.y > 74, `${where}: "${t.text}" is over the footer`);
+    // No two lines of the item column on top of one another.
+    const heights = column.map((t) => t.y).sort((a, b) => b - a);
+    for (let i = 1; i < heights.length; i += 1) assert.ok(heights[i - 1] - heights[i] >= 12, `${where}: lines overlap`);
+
+    const hasRows = column.length > 0;
+    if (hasRows) assert.equal(words.filter((w) => w === "Description").length, 1, `${where}: one table heading`);
+    if (count > 1) assert.ok(words.includes(`Page ${index + 1} of ${count}`), `${where}: numbered`);
+    if (index > 0) assert.ok(words.some((w) => w.startsWith(`Invoice ${invoice.number} `) && w.includes("continued")), `${where}: continuation heading`);
+    const here = words.filter((w) => w === "Total (£):").length;
+    totals += here;
+    if (here) assert.equal(index, count - 1, "the total is on the last page");
+
+    items.push(...column.map((t) => t.text));
+  });
+  assert.equal(totals, 1, "exactly one total");
+
+  // Every item, in order, complete and once: the column read back is exactly the items' text.
+  assert.equal(squash(items.join("")), squash(invoice.lines.map((l) => l.description).join("")));
+  const everything = squash(pages.flat().map((t) => t.text).join(""));
+  assert.ok(everything.includes(squash(`£${(invoice.totalPence / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}`)));
+  return count;
+}
+
+describe("a large month with long addresses", () => {
+  const HOUSE = "The Old Coach House Annexe, Apartment Seventeen B";
+  const STREET = "Extraordinarily Long Street Name Road Behind the Former Wolverhampton Corporation Tramway Depot";
+  const UNBROKEN = "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogochllanfairpwllgwyngyll";
+
+  test(`one invoice holds ${MAX_MONTHLY_JOBS}; every page of the stored PDF is complete, and the rest follow`, async () => {
+    const total = MAX_MONTHLY_JOBS + 5;
+    for (let i = 0; i < total; i += 1) {
+      await job({
+        completedAt: new Date(Date.UTC(2026, 9, 1, 8, i)).toISOString(),
+        billedTo: payerId,
+        house: i % 3 === 0 ? `${HOUSE} ${i}` : String(i + 1),
+        address: i % 7 === 0 ? UNBROKEN : i % 2 === 0 ? STREET : `Short Road ${i}`,
+        town: i % 5 === 0 ? "Wolverhampton and the Surrounding Black Country Villages" : "Wolverhampton",
+        extraAppliances: i % 4,
+      });
+    }
+    const [period] = (await monthly.monthlyBillingOverview()).periods;
+    assert.equal(period.eligible.length, total);
+
+    const made = await prepare("2026-10");
+    assert.ok(made.ok && made.invoiceId);
+    assert.match(made.message, new RegExp(`holds ${MAX_MONTHLY_JOBS}; the other 5`));
+    const first = made.invoiceId;
+    assert.equal((await load(first)).lines.length, MAX_MONTHLY_JOBS);
+    await issued(first);
+
+    const invoice = await load(first);
+    const bytes = await storedPdf(first);
+    if (process.env.BSCJ_KEEP_PDF) writeFileSync(process.env.BSCJ_KEEP_PDF, bytes);
+    const pages = checkPages(bytes, invoice);
+    assert.ok(pages > 20, `${pages} pages`);
+
+    // The five oldest-excluded jobs are billed on a further invoice, and nothing twice.
+    const rest = await draftFor("2026-10");
+    assert.equal((await load(rest)).lines.length, 5);
+    await issued(rest);
+    checkPages(await storedPdf(rest), await load(rest));
+    assert.equal(await count("(select job_id from invoice_line group by job_id having count(*) > 1) d"), 0);
+    assert.equal(await count("invoice_job"), total);
+  });
+
+  test("a draft over the limit, however it got that way, is refused before a number is drawn", async () => {
+    for (let i = 0; i < MAX_MONTHLY_JOBS; i += 1) await job({ completedAt: new Date(Date.UTC(2026, 9, 1, 8, i)).toISOString(), billedTo: payerId });
+    const id = await draftFor("2026-10");
+    const extra = await job({ completedAt: "2026-10-20T10:00:00Z", billedTo: payerId });
+    await q(`insert into invoice_job (job_id, invoice_id) values ($1, $2)`, [extra.id, id]);
+    await q(`insert into invoice_line (invoice_id, job_id, description, unit_price_pence, total_pence, sort_order)
+             values ($1, $2, $3, 4500, 4500, 999)`, [id, extra.id, `${extra.address}\nGas Safety Certificate (CP12)\nCompleted 20/10/2026 · Job ${extra.reference}`]);
+    await q(`update invoice set subtotal_pence = subtotal_pence + 4500, total_pence = total_pence + 4500 where id = $1`, [id]);
+    const result = await issue(id);
+    assert.ok(!result.ok && new RegExp(`at most ${MAX_MONTHLY_JOBS} jobs`).test(result.error), JSON.stringify(result).slice(0, 300));
+    assert.equal(await count("invoice where number is not null"), 0);
+  });
+
+  test("text the font cannot print is refused before a number is drawn, and the correction fixes it", async () => {
+    const j = await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId, address: "Łódź Road" });
+    const id = await draftFor("2026-10");
+    const refused = await issue(id);
+    assert.ok(!refused.ok && /item 1 contains characters the invoice cannot print \(Ł ź\)/.test(refused.error), JSON.stringify(refused));
+    assert.equal(await count("invoice where number is not null"), 0);
+    assert.ok((await corrections.setInvoiceAddress({ session: admin(), jobId: j.id, mode: "typed", address: "12 Lodz Road, WV3 3CC", reason: "Printable spelling" })).ok);
+    await issued(id);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Correcting the address
+// ---------------------------------------------------------------------------
+
+describe("an incorrect service address is found and corrected before issue", () => {
+  const jobRow = async (id: string) =>
+    (await q<{ property_id: string; property_snapshot: unknown; price_total_pence: number }>(`select property_id, property_snapshot, price_total_pence from job where id = $1`, [id]))[0];
+  const set = (jobId: string, mode: string, address?: string, reason?: string) =>
+    corrections.setInvoiceAddress({ session: admin(), jobId, mode, address, reason });
+
+  test("a monthly draft: the difference is flagged, the correction rewrites the item, and the job is unchanged", async () => {
+    const j = await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    await q(`update property set street = 'Correct Street' where id = $1`, [j.propertyId]);
+    assert.equal((await monthly.monthlyBillingOverview()).periods[0].eligible[0].addressDiffers, true);
+    const id = await draftFor("2026-10");
+    assert.ok((await load(id)).lines[0].description.startsWith(j.address), "booked address until somebody decides");
+    const reviewed = (await preview(id)).reviewToken;
+    const before = await jobRow(j.id);
+
+    const typed = await set(j.id, "typed", "Flat 2, 1 Typed Road, WV3 3CC", "Flat number was missing");
+    assert.ok(typed.ok, JSON.stringify(typed));
+    assert.ok((await load(id)).lines[0].description.startsWith("Flat 2, 1 Typed Road, WV3 3CC\n"));
+    const stale = await invoicesLib.issueInvoice({ session: admin(), invoiceId: id, reviewed });
+    assert.ok(!stale.ok && /changed since you reviewed/.test(stale.error), "what was reviewed no longer counts");
+
+    assert.ok((await set(j.id, "record")).ok);
+    assert.match((await load(id)).lines[0].description, /Correct Street/);
+    assert.ok((await set(j.id, "clear")).ok);
+    assert.ok((await load(id)).lines[0].description.startsWith(j.address));
+    assert.ok((await set(j.id, "record")).ok);
+    assert.deepEqual(await jobRow(j.id), before, "property link, booked address and price are untouched");
+    assert.equal(await count("activity where job_id = $1 and kind like 'invoice.address%'", [j.id]), 4);
+    await issued(id);
+    assert.match((await preview(id)).text, /Correct Street/);
+  });
+
+  test("after issue the invoice never changes; a replacement prints the correction", async () => {
+    const j = await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    const id = await draftFor("2026-10");
+    await issued(id);
+    const pdf = await storedPdf(id);
+    const shown = (await preview(id)).svg;
+
+    const late = await set(j.id, "typed", "1 Replacement Road, WV3 3CC", "Wrong street");
+    assert.ok(late.ok && /already issued is unchanged.*void it/i.test(late.message), JSON.stringify(late));
+    assert.deepEqual(await storedPdf(id), pdf);
+    assert.equal((await preview(id)).svg, shown);
+    assert.ok((await load(id)).lines[0].description.startsWith(j.address));
+
+    assert.ok((await invoicesLib.voidInvoice({ session: admin(), invoiceId: id, reason: "Wrong address" })).ok);
+    const replacement = await draftFor("2026-10");
+    assert.ok((await load(replacement)).lines[0].description.startsWith("1 Replacement Road"));
+    await issued(replacement);
+
+    // The history of the withdrawn one is whole: number, items, total, PDF, stamped void.
+    const old = await load(id);
+    assert.deepEqual([old.status, old.number !== (await load(replacement)).number, old.lines.length, old.totalPence], ["void", true, 1, 4500]);
+    assert.deepEqual(await storedPdf(id), pdf);
+    assert.match((await preview(id)).text, /VOID/);
+    assert.ok((await preview(id)).text.includes(j.address));
+    assert.deepEqual((await invoicesLib.listJobInvoices(j.id)).map((i) => i.id).sort(), [id, replacement].sort());
+    assert.deepEqual((await invoicesLib.listInvoices(agency(fx.organisationId))).map((i) => i.id), [replacement]);
+  });
+
+  test("a job with no usable booked address can be completed with a correction", async () => {
+    const j = await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    await q(`update job set property_snapshot = '{}'::jsonb where id = $1`, [j.id]);
+    assert.match((await monthly.monthlyBillingOverview()).periods[0].heldBack[0].reason, /address.*job page/);
+    assert.ok((await set(j.id, "record")).ok);
+    const id = await draftFor("2026-10");
+    const refused = await set(j.id, "clear");
+    assert.ok(!refused.ok && /Take it off the draft first/.test(refused.error));
+    await issued(id);
+  });
+
+  test("a single-job invoice: the draft prints the record unless corrected; issued and voided ones keep theirs", async () => {
+    await payer.setBillingCycle(fx.organisationId, "per_job");
+    await setting("invoice.terms", { paymentTerms: "Per job", paymentDueDays: 7, paymentInstructions: "Fictional." });
+    const j = await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    await q(`update property set street = 'Record Street' where id = $1`, [j.propertyId]);
+    const made = await invoicesLib.createInvoiceDraft({ session: admin(), jobId: j.id });
+    assert.ok(made.ok && made.invoiceId);
+    const id = made.invoiceId;
+    assert.match((await load(id)).propertyLine!, /Record Street/);
+    assert.ok((await set(j.id, "typed", "9 Corrected Close, WV3 3CC", "Record is wrong too")).ok);
+    assert.equal((await load(id)).propertyLine, "9 Corrected Close, WV3 3CC");
+    assert.ok((await invoicesLib.issueInvoice({ session: admin(), invoiceId: id })).ok);
+    const pdf = await storedPdf(id);
+
+    assert.ok((await set(j.id, "typed", "10 Later Lane, WV3 3CC", "Changed again")).ok);
+    assert.equal((await load(id)).propertyLine, "9 Corrected Close, WV3 3CC");
+    assert.deepEqual(await storedPdf(id), pdf);
+    assert.ok((await invoicesLib.voidInvoice({ session: admin(), invoiceId: id, reason: "Wrong address" })).ok);
+    assert.equal((await load(id)).propertyLine, "9 Corrected Close, WV3 3CC", "a voided invoice keeps the address it was issued with");
+    assert.match((await preview(id)).text, /9 Corrected Close/);
+
+    // An invoice issued before addresses were frozen never reads a correction.
+    await q(`update invoice set status = 'issued', billing_snapshot = billing_snapshot - 'propertyLine' where id = $1`, [id]);
+    assert.match((await load(id)).propertyLine!, /Record Street/);
+  });
+
+  test("a correction and an issue cannot cross: whichever lands second is refused", async () => {
+    const j = await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    const id = await draftFor("2026-10");
+    const slowCorrection = await heldBeforeWrite(() => set(j.id, "typed", "1 Race Road, WV3 3CC", "Race"));
+    await issued(id);
+    assert.equal((await slowCorrection.finish()).ok, false);
+    assert.equal(await count("job where invoice_address_correction is not null"), 0);
+
+    assert.ok((await invoicesLib.voidInvoice({ session: admin(), invoiceId: id, reason: "Again" })).ok);
+    const next = await draftFor("2026-10");
+    const reviewed = (await preview(next)).reviewToken;
+    const slowIssue = await heldBeforeWrite(() => invoicesLib.issueInvoice({ session: admin(), invoiceId: next, reviewed }));
+    assert.ok((await set(j.id, "typed", "2 Race Road, WV3 3CC", "Race")).ok);
+    assert.equal((await slowIssue.finish()).ok, false);
+    assert.equal((await load(next)).status, "draft");
+  });
+
+  test("only the office corrects, and only with a full address and a reason", async () => {
+    const j = await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    const agent = { user: { id: fx.agentUserId, email: "agent@fixture.example.invalid", role: "agent_owner" }, scope: agency(fx.organisationId) } as never;
+    await assert.rejects(corrections.setInvoiceAddress({ session: agent, jobId: j.id, mode: "record" }));
+    for (const attempt of [set(j.id, "typed", "No postcode", "Reason"), set(j.id, "typed", "1 A Road, WV3 3CC", ""), set(j.id, "other"), set(j.id, "clear")]) {
+      assert.equal((await attempt).ok, false);
+    }
+    assert.equal(await count("job where invoice_address_correction is not null"), 0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Abandoned, withdrawn and left-behind drafts
+// ---------------------------------------------------------------------------
+
+describe("no job is ever stranded", () => {
+  test("a draft that drew a number and was abandoned is voided, not discarded, and its jobs come back", async () => {
+    await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    const id = await draftFor("2026-10");
+    await q(`update invoice set number = 'BSCJ-HELD' where id = $1`, [id]);
+    assert.equal((await invoicesLib.discardInvoiceDraft({ session: admin(), invoiceId: id })).ok, false);
+    assert.equal(await draftFor("2026-10"), id, "preparing again opens it rather than making another");
+    assert.ok((await invoicesLib.voidInvoice({ session: admin(), invoiceId: id, reason: "Abandoned" })).ok);
+    assert.equal((await load(await draftFor("2026-10"))).lines.length, 1);
+  });
+
+  test("an abandoned draft stays visible after the agency leaves monthly billing, and can be cleared", async () => {
+    const j = await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    const id = await draftFor("2026-10");
+    await payer.setBillingCycle(fx.organisationId, "per_job");
+    assert.equal((await monthly.monthlyBillingOverview()).periods[0].draft?.id, id);
+    assert.ok((await invoicesLib.discardInvoiceDraft({ session: admin(), invoiceId: id })).ok);
+    await setting("invoice.terms", { paymentTerms: "Per job", paymentDueDays: 7, paymentInstructions: "Fictional." });
+    assert.ok((await invoicesLib.createInvoiceDraft({ session: admin(), jobId: j.id })).ok);
+  });
+
+  test("a claim left on a voided invoice by an older build does not block billing the job again", async () => {
+    const a = await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    const id = await draftFor("2026-10");
+    // What the previous build does when it voids: the status changes and the claim stays.
+    await q(`update invoice set status = 'void' where id = $1`, [id]);
+    assert.equal(await count("invoice_job"), 1);
+    const next = await draftFor("2026-10");
+    assert.deepEqual(await claimsOf(next), [a.id]);
+    assert.equal(await count("invoice_job"), 1);
+
+    await q(`update invoice set status = 'void' where id = $1`, [next]);
+    await payer.setBillingCycle(fx.organisationId, "per_job");
+    const single = await invoicesLib.createInvoiceDraft({ session: admin(), jobId: a.id });
+    assert.ok(single.ok, JSON.stringify(single));
+  });
+
+  test("voiding while an issue is in flight stops the issue; voiding just after it releases the jobs once", async () => {
+    await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    const id = await draftFor("2026-10");
+    const reviewed = (await preview(id)).reviewToken;
+    const slowIssue = await heldBeforeWrite(() => invoicesLib.issueInvoice({ session: admin(), invoiceId: id, reviewed }));
+    assert.ok((await invoicesLib.voidInvoice({ session: admin(), invoiceId: id, reason: "Stop that" })).ok);
+    assert.equal((await slowIssue.finish()).ok, false);
+    assert.deepEqual([(await load(id)).status, (await load(id)).documentId, await count("invoice_job"), await count("document where kind = 'invoice'")], ["void", null, 0, 0]);
+
+    const next = await draftFor("2026-10");
+    const slowVoid = await heldBeforeWrite(() => invoicesLib.voidInvoice({ session: admin(), invoiceId: next, reason: "Withdraw" }));
+    await issued(next);
+    assert.ok((await slowVoid.finish()).ok);
+    assert.deepEqual([(await load(next)).status, (await load(next)).documentId !== null, await count("invoice_job")], ["void", true, 0]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Sent, downloaded, or neither
+// ---------------------------------------------------------------------------
+
+describe("what has happened to an issued invoice", () => {
+  test("issuing is not sending, and a download is counted apart from both", async () => {
+    await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    const id = await draftFor("2026-10");
+    await issued(id);
+    const documentId = (await load(id)).documentId!;
+    const fresh = await invoiceHandling(id, documentId);
+    assert.deepEqual([fresh.emails, fresh.openedByAgency.count, fresh.openedByOffice.count], [[], 0, 0]);
+
+    // The rows the download route writes, one per successful read.
+    for (const [role, at] of [["agent_owner", "2026-11-02T10:00:00Z"], ["agent_member", "2026-11-03T10:00:00Z"], ["admin", "2026-11-04T10:00:00Z"], ["engineer", "2026-11-05T10:00:00Z"]]) {
+      await q(`insert into audit_event (kind, subject_type, subject_id, detail, created_at) values ('document.read', 'document', $1, $2::jsonb, $3)`, [documentId, JSON.stringify({ role }), at]);
+    }
+    const after = await invoiceHandling(id, documentId);
+    assert.deepEqual([after.openedByAgency.count, after.openedByAgency.last?.toISOString()], [2, "2026-11-03T10:00:00.000Z"]);
+    assert.equal(after.openedByOffice.count, 1);
+    assert.deepEqual(after.emails, []);
+    assert.equal((await load(id)).status, "issued", "a download does not make it sent");
+  });
+
+  test("even a queued row for a monthly invoice is stood down rather than sent", async () => {
+    const j = await job({ completedAt: "2026-10-05T10:00:00Z", billedTo: payerId });
+    const id = await draftFor("2026-10");
+    await issued(id);
+    const { invoiceRows } = await import("../../src/lib/notifications/kinds");
+    const { drainOutbox } = await import("../../src/lib/notifications/outbox");
+    const rows = invoiceRows({ jobId: j.id, invoiceId: id, recipients: [{ recipient: "customer", address: "x@fixture.example.invalid" }] });
+    await q(`insert into outbound_email (job_id, kind, recipient, recipient_address, idempotency_key) values ($1, $2, $3, $4, $5)`,
+      [rows[0].jobId, rows[0].kind, rows[0].recipient, rows[0].recipientAddress, rows[0].idempotencyKey]);
+    await drainOutbox();
+    const [row] = await q<{ state: string; last_error: string }>(`select state, last_error from outbound_email`);
+    assert.notEqual(row.state, "sent");
+    assert.match(row.last_error, /monthly_invoice_not_emailed/);
+    assert.equal((await load(id)).status, "issued");
+  });
+});
+

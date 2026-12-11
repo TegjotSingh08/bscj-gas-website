@@ -321,7 +321,7 @@ export function SendInvoice({
           <ul className="mt-2 grid gap-1 text-xs text-navy-700">
             {history.map((row) => (
               <li key={row.id}>
-                {row.createdAt.toLocaleString("en-GB")} — {row.recipient} ·{" "}
+                {row.createdAt.toLocaleString("en-GB", { timeZone: "Europe/London" })} — {row.recipient} ·{" "}
                 {row.recipientAddress ?? "resolved at send"} · {row.state}
                 {row.approval ? ` · approval ${row.approval}` : ""}
                 {row.lastError ? ` · ${row.lastError}` : ""}

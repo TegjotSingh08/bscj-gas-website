@@ -2,6 +2,13 @@
 
 > **Update 26 October 2026.** Added vacant-property access (commit `8f2259c`, migration `0016`, unapplied on the pilot) and the phone certificate editor (no migration). See `docs/B2B_COMPLETION.md`. Stage B real-email acceptance is still pending the owner's approvals. Nothing pushed or deployed; deployed pilot remains `f3d7c74`.
 
+## 11 December 2026 — dates, address correction, card and send limits, large-month verification (local only)
+
+London-calendar invoice dates with the printed date recorded at issue (older invoices unchanged); address correction path
+(`0019`); card payment refused for monthly invoices per invoice; issued / sent / downloaded shown separately; 200-job limit,
+unprintable-character check and number-after-check; stale-claim release; voided invoices keep their address. Details and
+evidence in `MONTHLY_AGENCY_BILLING.md`. Appliance Q1 and Q3 and single-job payment terms (O2) still open.
+
 ## 1 December 2026 — monthly agency billing implemented (local only)
 
 Built per the owner's terms: `MONTHLY_AGENCY_BILLING.md` (behaviour, evidence, outstanding). Migration `0018`

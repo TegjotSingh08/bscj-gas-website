@@ -17,6 +17,7 @@ import {
   queueInvoiceEmail,
   requeueInvoiceEmail,
 } from "@/lib/invoices/delivery";
+import { setInvoiceAddress } from "@/lib/invoices/address-corrections";
 import { MAX_LINES, type LineInput } from "@/lib/invoices/model";
 import {
   prepareMonthlyDraft,
@@ -323,5 +324,29 @@ export async function saveMonthlyAddressAction(
     billingPostcode: form.get("billingPostcode"),
   });
   refresh(invoiceId);
+  return toState(result);
+}
+
+/** The address invoices for one job print. An open draft follows it; an issued invoice is never touched. */
+export async function setInvoiceAddressAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const session = await requireAdmin();
+
+  const jobId = String(form.get("jobId") ?? "");
+  if (!jobId) return { error: "No job was named." };
+
+  const result = await setInvoiceAddress({
+    session,
+    jobId,
+    mode: form.get("mode"),
+    address: form.get("address") ?? undefined,
+    reason: form.get("reason") ?? undefined,
+  });
+
+  revalidatePath(`/admin/jobs/${jobId}`);
+  revalidatePath("/admin/invoices/[id]", "page");
+  revalidatePath("/admin/invoices/monthly");
   return toState(result);
 }

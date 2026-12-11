@@ -69,7 +69,12 @@ export type CheckoutRefusal =
    * cancellation, so it never becomes a demand for the refunded amount by
    * itself.
    */
-  | "under_review";
+  | "under_review"
+  /**
+   * A monthly agency invoice. Card collection is not supported for it: there is no receipt and no follow-up, so no
+   * payment is ever started, whether or not online payment is switched on.
+   */
+  | "monthly";
 
 /**
  * Whether a payment may be started, and if not, why.
@@ -84,10 +89,13 @@ export function checkoutRefusal(input: {
   payments: readonly PaymentRowFacts[];
   /** An active refund/dispute review hold on the invoice (see `holds.ts`). */
   underReview?: boolean;
+  /** True for a monthly invoice (it has a billing period). */
+  monthly: boolean;
 }): CheckoutRefusal | null {
   if (input.status === "paid") return "paid";
   if (input.status === "void") return "void";
   if (input.status !== "issued" && input.status !== "sent") return "not_issued";
+  if (input.monthly) return "monthly";
   if (input.underReview) return "under_review";
   if (input.payments.some((p) => p.disputeState === "open")) return "disputed";
   if (outstandingPence(input.totalPence, input.payments) <= 0) {

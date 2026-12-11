@@ -57,7 +57,7 @@ function CategoryFields({
           Invoice automatically when a job is marked complete
           {settings.enabled && settings.enabledSince && (
             <span className="block text-xs font-normal text-navy-600">
-              On since {new Date(settings.enabledSince).toLocaleString("en-GB")}. Only jobs completed after
+              On since {new Date(settings.enabledSince).toLocaleString("en-GB", { timeZone: "Europe/London" })}. Only jobs completed after
               that are invoiced automatically.
             </span>
           )}

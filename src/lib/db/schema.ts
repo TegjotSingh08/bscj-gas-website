@@ -962,6 +962,12 @@ export const jobs = pgTable(
     customerSnapshot: jsonb("customer_snapshot").notNull(),
     propertySnapshot: jsonb("property_snapshot").notNull(),
     priceSnapshot: jsonb("price_snapshot").notNull(),
+    /**
+     * The service address the office says invoices for this job must print, where the recorded one is wrong.
+     * `{ address, reason, setBy, setAt }`. The snapshot and the property link are left as they were, and no issued
+     * invoice reads this.
+     */
+    invoiceAddressCorrection: jsonb("invoice_address_correction"),
 
     // -- Dates, kept as distinct concepts ----------------------------------
     /** The expiry of the certificate the property already holds, if known. */

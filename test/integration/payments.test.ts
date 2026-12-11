@@ -1268,3 +1268,50 @@ describe("the invoice email, receipts and reminders", () => {
     assert.equal(await count("certificate"), 0, "no code path in this pass writes or withholds a certificate");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Monthly invoices have no card payment path, with payments switched on
+// ---------------------------------------------------------------------------
+
+describe("a monthly invoice cannot be paid by card, even with payments enabled", () => {
+  /** An issued single-job invoice turned into a monthly one: prior state, with payments fully configured. */
+  async function monthlyInvoice() {
+    const id = await issuedInvoice();
+    await conn.client.query(
+      `update invoice set period_start = '2026-10-01', period_end = '2026-10-31', primary_job_id = null where id = $1`,
+      [id],
+    );
+    return id;
+  }
+
+  test("no link, no pay page button, no attempt and no call to the provider", async () => {
+    const id = await monthlyInvoice();
+    const { paymentLinkFor, paymentLinkIfCollectable } = await import("../../src/lib/payments/link");
+    assert.ok(paymentLinkFor({ id, status: "issued" }), "payments are on: only the monthly rule stands in the way");
+    assert.equal(await paymentLinkIfCollectable({ id, status: "issued" }), null);
+
+    const summary = await checkout.payableSummary(id);
+    assert.ok(summary.found && summary.refusal === "monthly", JSON.stringify(summary));
+    // What a person holding a hand-made or old link would get on pressing pay.
+    assert.deepEqual(await checkout.startCheckout(id), { status: "refused", reason: "monthly" });
+    assert.deepEqual(
+      await onSeparateBackends([() => checkout.startCheckout(id), () => checkout.startCheckout(id)]),
+      [{ status: "refused", reason: "monthly" }, { status: "refused", reason: "monthly" }],
+    );
+    assert.equal(stripe.createCalls, 0);
+    assert.deepEqual(await attempts(id), []);
+  });
+
+  test("money that arrives for one anyway is shown to a person, and no receipt is queued or sent", async () => {
+    const id = await issuedInvoice();
+    // An attempt opened while it was an ordinary invoice, which then reads as monthly.
+    const { session } = await startAndPay(id);
+    await conn.client.query(`update invoice set period_start = '2026-10-01', period_end = '2026-10-31', primary_job_id = null where id = $1`, [id]);
+    const outcome = await deliver(completedEvent(session));
+    assert.ok(outcome);
+    assert.equal(await count("outbound_email", "where kind = 'invoice-receipt'"), 0);
+    assert.equal(await count("billing_attention", "where invoice_id = $1 and detail like '%monthly invoice%' and resolved_at is null", [id]), 1);
+    await anyIdle();
+    assert.equal(sent.length, 0);
+  });
+});

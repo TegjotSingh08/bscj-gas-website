@@ -519,6 +519,7 @@ export async function afterPaymentRecorded(db: Db, paymentIntent: string): Promi
       paidVia: invoices.paidVia,
       number: invoices.number,
       jobId: invoices.primaryJobId,
+      periodStart: invoices.periodStart,
       payerId: invoices.billingCustomerId,
       agentOrganisationId: invoices.agentOrganisationId,
       payerEmail: customers.email,
@@ -547,6 +548,18 @@ export async function afterPaymentRecorded(db: Db, paymentIntent: string): Promi
       code: ATTENTION_CODES.duplicatePayment,
       detail: `A card payment of £${(row.amount / 100).toFixed(2)} arrived that did not settle invoice ${row.number ?? ""} (${reason.replace(/_/g, " ")}). Nothing was refunded or charged automatically — review it in the provider's dashboard and refund there if it is owed back.`,
       dedupeKey: invoiceAttentionKey(row.invoiceId, ATTENTION_CODES.duplicatePayment, paymentIntent),
+    });
+    return;
+  }
+
+  if (row.periodStart) {
+    // No payment can be started for a monthly invoice. If money arrives for one anyway, a person is told.
+    await openAttention({
+      jobId: null,
+      invoiceId: row.invoiceId,
+      code: ATTENTION_CODES.notReady,
+      detail: `A card payment of £${(row.amount / 100).toFixed(2)} was recorded against monthly invoice ${row.number ?? ""}, which has no card payment path. No receipt was sent. Check it in the provider's dashboard.`,
+      dedupeKey: invoiceAttentionKey(row.invoiceId, "monthly_card_payment", paymentIntent),
     });
     return;
   }

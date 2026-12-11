@@ -124,7 +124,7 @@ export default async function PortalInvoicePage({
                 Issued
               </dt>
               <dd className="text-navy-900">
-                {shortDate(invoice.issuedAt)}
+                {shortDate(invoice.issuedOn)}
               </dd>
             </div>
             <div>

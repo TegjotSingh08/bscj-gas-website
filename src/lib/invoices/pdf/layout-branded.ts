@@ -25,7 +25,7 @@
  */
 
 import { poundsFromPence, type InvoiceRenderInput } from "./layout";
-import { fitOrOverflow, textWidth, wrapText, type Painter } from "./painter";
+import { fitOrOverflow, textWidth, unprintable, wrapText, type Painter } from "./painter";
 
 const NAVY = "#0b1b30";
 const ORANGE = "#e2680f";
@@ -67,6 +67,20 @@ function border(p: Painter, x: number, y: number, w: number, h: number, color = 
 export function paintInvoiceBranded(input: InvoiceRenderInput, p: Painter): string[] {
   const { data, identity, terms, vat } = input;
   const warn: string[] = [];
+
+  // Anything the font cannot print would come out as "?": say where, rather than print it wrong.
+  const checked: [string, string | null | undefined][] = [
+    ["payer's name", data.payerName],
+    ["billing address", data.billingAddressLines.join(" ")],
+    ["service address", data.propertyLine],
+    ...data.lines.map((line, i): [string, string] => [`item ${i + 1}`, line.description]),
+    ["business details", [identity.displayName, identity.legalName, identity.footerText, ...identity.addressLines].join(" ")],
+    ["payment details", [terms.paymentTerms, terms.paymentInstructions].join(" ")],
+  ];
+  for (const [where, value] of checked) {
+    const bad = unprintable(value ?? "");
+    if (bad.length > 0) warn.push(`The ${where} contains characters the invoice cannot print (${bad.join(" ")}). Change them.`);
+  }
 
   // -- Measure everything first, so the page count is known before page one is drawn ------------------------------
   const rows: Row[] = data.lines.map((line) => {
@@ -166,10 +180,10 @@ export function paintInvoiceBranded(input: InvoiceRenderInput, p: Painter): stri
   const stripLabel = data.billingPeriod ? "BILLING PERIOD" : "SERVICE ADDRESS";
   const stripText = data.billingPeriod ?? data.propertyLine;
   const svcLines = stripText ? wrapText("bold", stripText, 11, 360) : [];
-  if (svcLines.length > 2) {
-    warn.push("The service address is longer than two lines and would run over the table.");
+  if (svcLines.length > 4) {
+    warn.push("The service address is longer than four lines. Correct or shorten it on the job.");
   }
-  const svcShown = svcLines.slice(0, 2);
+  const svcShown = svcLines.slice(0, 4);
   const stripH = svcShown.length === 0 ? 0 : 14 + svcShown.length * 13;
   const stripTop = cardBottom - 8;
   const stripBottom = stripTop - stripH;

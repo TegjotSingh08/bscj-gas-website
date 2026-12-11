@@ -15,9 +15,19 @@ import { isProductId, productFor } from "@/lib/booking/products";
 import { isoDateInZone, zonedTimeToUtc } from "@/lib/booking/time";
 import { parsePriceSnapshot } from "@/lib/pricing/snapshot";
 import { formatInvoiceDate, formatPence } from "./model";
+import { parseCorrection, snapshotAddress } from "./service-address";
+
+export { snapshotAddress };
 
 /** Calendar days from the day a monthly invoice is issued to the day it is due. */
 export const MONTHLY_DUE_DAYS = 14;
+
+/**
+ * The most jobs one monthly invoice holds. This is the size tested from preparation to the stored PDF; rendering
+ * copes with more, but the office's draft page carries every item twice over. A larger month continues on further
+ * invoices.
+ */
+export const MAX_MONTHLY_JOBS = 200;
 
 /** Printed on a monthly invoice, beside the exact due date. */
 export const MONTHLY_PAYMENT_TERMS = "Payment due within 14 days of the invoice date.";
@@ -79,22 +89,14 @@ export function periodLabel(periodStart: string, periodEnd: string): string {
   return `${monthLabel(periodStart)} (${formatInvoiceDate(periodStart)} to ${formatInvoiceDate(periodEnd)})`;
 }
 
-/** The property as it was recorded on the job when the work was taken. Null when there is not enough of it. */
-export function snapshotAddress(value: unknown): string | null {
-  if (typeof value !== "object" || value === null) return null;
-  const raw = value as Record<string, unknown>;
-  const part = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string).trim() : "");
-  const postcode = part("postcode");
-  if (!postcode || (!part("houseOrName") && !part("street"))) return null;
-  return [part("houseOrName"), part("street"), part("town"), postcode].filter(Boolean).join(", ");
-}
-
 export type MonthlyJobFacts = {
   reference: string;
   productId: string;
   priceTotalPence: number;
   priceSnapshot: unknown;
   propertySnapshot: unknown;
+  /** `job.invoice_address_correction`: where set, the address to print. */
+  invoiceAddressCorrection?: unknown;
   completedAt: Date;
 };
 
@@ -114,8 +116,10 @@ export function monthlyLineFor(job: MonthlyJobFacts): MonthlyLine {
   if (snapshot && snapshot.totalPence !== job.priceTotalPence) {
     return { ok: false, reason: "The job's price and its price record disagree. Check the job before billing it." };
   }
-  const address = snapshotAddress(job.propertySnapshot);
-  if (!address) return { ok: false, reason: "The job has no complete property address recorded." };
+  const address = parseCorrection(job.invoiceAddressCorrection)?.address ?? snapshotAddress(job.propertySnapshot);
+  if (!address) {
+    return { ok: false, reason: "The job has no complete property address recorded. Enter it on the job page." };
+  }
 
   const name = isProductId(job.productId) ? productFor(job.productId).name : job.productId;
   const extras = snapshot && snapshot.extraAppliances > 0 && snapshot.extraAppliancePence > 0 ? snapshot : null;

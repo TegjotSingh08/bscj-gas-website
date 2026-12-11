@@ -67,6 +67,21 @@ export function textWidth(face: PaintFace, str: string, size: number): number {
 }
 
 /**
+ * The characters in a string that the embedded font cannot print. They would be drawn as `?`, so the layout reports
+ * them and the invoice is not issued until they are changed.
+ */
+export function unprintable(str: string): string[] {
+  const found = new Set<string>();
+  for (const ch of str) {
+    const cp = ch.codePointAt(0) as number;
+    if (/\s/.test(ch)) continue;
+    const code = cp < 128 ? cp : WINANSI[String(cp)];
+    if (code === undefined || code < 32 || code > 255) found.add(ch);
+  }
+  return [...found];
+}
+
+/**
  * Greedy word wrap to a maximum width, in points.
  *
  * A single word wider than the column is hard-broken rather than allowed to

@@ -34,6 +34,7 @@ import { renderCertificateReleaseEmail } from "@/lib/email/certificate-release";
 import { renderInvoiceEmail } from "@/lib/email/invoice-issue";
 import { renderReceiptEmail, renderReminderEmail } from "@/lib/email/invoice-payment";
 import { paymentLinkIfCollectable } from "@/lib/payments/link";
+import { businessDate, printedIssueDate } from "@/lib/invoices/dates";
 import { loadPaymentsFor } from "@/lib/payments/checkout";
 import { outstandingPence } from "@/lib/payments/model";
 import { activeHoldsFor } from "@/lib/billing/holds";
@@ -1004,6 +1005,8 @@ async function deliverInvoice(
       number: invoices.number,
       status: invoices.status,
       issuedAt: invoices.issuedAt,
+      billingSnapshot: invoices.billingSnapshot,
+      periodStart: invoices.periodStart,
       dueDate: invoices.dueDate,
       totalPence: invoices.totalPence,
       billingCustomerId: invoices.billingCustomerId,
@@ -1018,6 +1021,8 @@ async function deliverInvoice(
     .limit(1);
 
   if (!invoice) return stand(db, row.id, "invoice_missing");
+  // This message describes one job and offers card payment; neither is true of a monthly invoice.
+  if (invoice.periodStart) return stand(db, row.id, "monthly_invoice_not_emailed");
 
   if (!isIssued(invoice.status as InvoiceStatus) || !invoice.number || !invoice.issuedAt) {
     return stand(db, row.id, "invoice_not_issued");
@@ -1077,7 +1082,7 @@ async function deliverInvoice(
     number: invoice.number,
     address: addressOf(property),
     postcode: property.postcode,
-    issuedOn: invoice.issuedAt.toISOString().slice(0, 10),
+    issuedOn: printedIssueDate(invoice)!,
     dueDate: invoice.dueDate,
     totalFormatted: formatPence(invoice.totalPence),
     reference: job.reference,
@@ -1176,6 +1181,7 @@ async function deliverInvoiceReceipt(
       number: invoices.number,
       status: invoices.status,
       paidOn: invoices.paidOn,
+      periodStart: invoices.periodStart,
     })
     .from(payments)
     .innerJoin(invoices, eq(invoices.id, payments.invoiceId))
@@ -1184,6 +1190,7 @@ async function deliverInvoiceReceipt(
   if (!found || !found.number) return stand(db, row.id, "payment_missing");
   if (!found.applies) return stand(db, row.id, "payment_not_applied");
   if (found.status === "void") return stand(db, row.id, "invoice_void");
+  if (found.periodStart) return stand(db, row.id, "monthly_invoice_not_emailed");
 
   const to = row.recipientAddress;
   if (!to) return await missing(db, row, "customer_email_missing");
@@ -1191,7 +1198,7 @@ async function deliverInvoiceReceipt(
   const email = renderReceiptEmail({
     number: found.number,
     totalFormatted: formatPence(found.amount),
-    paidOn: found.paidOn ?? found.receivedAt.toISOString().slice(0, 10),
+    paidOn: found.paidOn ?? businessDate(found.receivedAt),
     reference: loaded.job.reference,
     timeZone: bookingConfig.timeZone,
   });
@@ -1233,11 +1240,13 @@ async function deliverInvoiceReminder(
       agentOrganisationId: invoices.agentOrganisationId,
       billingCustomerId: invoices.billingCustomerId,
       primaryJobId: invoices.primaryJobId,
+      periodStart: invoices.periodStart,
     })
     .from(invoices)
     .where(eq(invoices.id, invoiceId))
     .limit(1);
   if (!invoice || !invoice.number || !invoice.dueDate) return stand(db, row.id, "invoice_missing");
+  if (invoice.periodStart) return stand(db, row.id, "monthly_invoice_not_emailed");
   if (invoice.status !== "issued" && invoice.status !== "sent") {
     return stand(db, row.id, "invoice_settled");
   }

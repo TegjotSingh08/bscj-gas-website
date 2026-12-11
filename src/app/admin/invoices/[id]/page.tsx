@@ -19,8 +19,13 @@ import {
   isEditable,
   isIssued,
 } from "@/lib/invoices/model";
+import { businessDateTime } from "@/lib/invoices/dates";
 import { monthLabel, periodLabel } from "@/lib/invoices/monthly-model";
 import { MonthlyAddress, RemoveMonthlyJob } from "../MonthlyControls";
+import { ServiceAddress } from "../ServiceAddress";
+import { HandlingPanel } from "../HandlingPanel";
+import { invoiceHandling } from "@/lib/invoices/handling";
+import { serviceAddressFacts } from "@/lib/invoices/address-corrections";
 import { AdminNav } from "../../AdminNav";
 import { InvoiceEditor } from "../InvoiceEditor";
 import {
@@ -98,6 +103,14 @@ export default async function AdminInvoicePage({
     ? await invoicePayments(invoice.id, invoice.totalPence)
     : null;
   const suspended = await isCollectionSuspended(invoice.id);
+  const handling = invoice.status === "draft" ? null : await invoiceHandling(invoice.id, invoice.documentId);
+  // Only a draft can still follow a correction, so only a draft is compared.
+  const addresses =
+    invoice.status === "draft"
+      ? await serviceAddressFacts(
+          invoice.periodStart ? invoice.lines.flatMap((l) => (l.jobId ? [l.jobId] : [])) : invoice.primaryJobId ? [invoice.primaryJobId] : [],
+        )
+      : new Map();
   const payLink = await paymentLinkIfCollectable({ id: invoice.id, status: invoice.status });
   const editable = isEditable(invoice.status);
   const issued = isIssued(invoice.status);
@@ -152,7 +165,7 @@ export default async function AdminInvoicePage({
             role="alert"
             className="mt-4 rounded-2xl border-2 border-navy-300 bg-navy-50 px-4 py-3 text-sm font-semibold text-navy-900"
           >
-            Voided {invoice.voidedAt?.toLocaleString("en-GB")}. Reason:{" "}
+            Voided {invoice.voidedAt && businessDateTime(invoice.voidedAt)}. Reason:{" "}
             {invoice.voidReason}. The number stays with it and is never reused.
           </p>
         )}
@@ -174,6 +187,9 @@ export default async function AdminInvoicePage({
                         <p className="min-w-0 whitespace-pre-line break-words text-sm text-navy-900">{line.description}</p>
                         <p className="shrink-0 text-sm font-bold tabular-nums text-navy-900">{formatPence(line.totalPence)}</p>
                       </div>
+                      {line.jobId && addresses.get(line.jobId) && (
+                        <ServiceAddress billing="monthly" {...addresses.get(line.jobId)!} />
+                      )}
                       {line.jobId && (
                         <div className="flex flex-wrap items-center gap-x-4">
                           <Link href={`/admin/jobs/${line.jobId}`} className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline">
@@ -219,6 +235,12 @@ export default async function AdminInvoicePage({
                   billingPostcode={invoice.billingAddress.postcode ?? ""}
                   quotedTotalPence={invoice.quotedTotalPence}
                 />
+                {invoice.primaryJobId && addresses.get(invoice.primaryJobId) && (
+                  <div className="mt-4 border-t border-navy-100 pt-3">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-navy-600">Service address</h3>
+                    <ServiceAddress billing="single" {...addresses.get(invoice.primaryJobId)!} />
+                  </div>
+                )}
               </section>
             ) : (
               <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
@@ -333,14 +355,14 @@ export default async function AdminInvoicePage({
                 <Row
                   label="Issued"
                   value={
-                    invoice.issuedAt
-                      ? `${invoice.issuedAt.toLocaleString("en-GB")}${
+                    invoice.issuedAt && invoice.issuedOn
+                      ? `Dated ${formatInvoiceDate(invoice.issuedOn)} (recorded ${businessDateTime(invoice.issuedAt)})${
                           invoice.issuedByName ? ` by ${invoice.issuedByName}` : ""
                         }`
                       : null
                   }
                 />
-                <Row label="Due" value={monthly && invoice.dueDate ? formatInvoiceDate(invoice.dueDate) : invoice.dueDate} />
+                <Row label="Due" value={invoice.dueDate ? formatInvoiceDate(invoice.dueDate) : null} />
                 <Row
                   label="Payment recorded"
                   value={
@@ -393,7 +415,7 @@ export default async function AdminInvoicePage({
                   <ul className="mt-3 grid gap-2">
                     {cardPayments.payments.map((p) => (
                       <li key={p.id} className="rounded-xl bg-navy-50 px-3 py-2 text-sm">
-                        <strong>{formatPence(p.amountPence)}</strong> received {p.receivedAt.toLocaleString("en-GB")}
+                        <strong>{formatPence(p.amountPence)}</strong> received {businessDateTime(p.receivedAt)}
                         {p.refundedPence > 0 && <> · refunded {formatPence(p.refundedPence)}</>}
                         {p.disputeState && <> · dispute {p.disputeState}</>}
                         {!p.appliesToInvoice && (
@@ -413,7 +435,7 @@ export default async function AdminInvoicePage({
                     <ul className="mt-1 grid gap-1 text-xs text-navy-700">
                       {cardPayments.attempts.map((a) => (
                         <li key={a.id}>
-                          {a.createdAt.toLocaleString("en-GB")} · {formatPence(a.amountPence)} · {a.status}
+                          {businessDateTime(a.createdAt)} · {formatPence(a.amountPence)} · {a.status}
                           {a.lastError && <> · {a.lastError}</>}
                         </li>
                       ))}
@@ -496,12 +518,16 @@ export default async function AdminInvoicePage({
               />
             )}
 
+            {handling && invoice.issuedAt && (
+              <HandlingPanel issuedOn={invoice.issuedOn} handling={handling} monthly={monthly} />
+            )}
+
             {issued && monthly && (
               <div className="rounded-2xl border-2 border-navy-200 p-4">
-                <h3 className="text-sm font-extrabold text-navy-900">Sending it</h3>
+                <h3 className="text-sm font-extrabold text-navy-900">Sending and payment</h3>
                 <p className="mt-1 text-sm text-navy-700">
-                  Monthly invoices are not emailed or reminded from the app. Open the stored PDF and send it yourself;
-                  the agency can also open it in its portal.
+                  Open the stored PDF and send it yourself; the agency can also download it in its portal. It cannot be
+                  paid by card: record the payment here when it arrives. No receipt is sent.
                 </p>
               </div>
             )}

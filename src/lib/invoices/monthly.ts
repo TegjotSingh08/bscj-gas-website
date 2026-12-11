@@ -18,7 +18,10 @@ import {
 } from "@/lib/db/schema";
 import { invoiceTotals } from "@/lib/settings/business-identity";
 import { getVatPosition } from "@/lib/settings/store";
+import { serviceAddressFacts, type ServiceAddressFacts } from "./address-corrections";
+import { addressesDiffer } from "./service-address";
 import {
+  releaseVoidedClaims,
   jobBilledMonthly,
   jobOnIssuedInvoice,
   liveInvoicesForJobs,
@@ -27,7 +30,15 @@ import {
 } from "./claims";
 import type { InvoiceResult } from "./invoices";
 import { subtotalOf, validateBillingAddress } from "./model";
-import { billingMonth, isMonthClosed, monthLabel, monthlyLineFor, monthOfInstant, type BillingMonth } from "./monthly-model";
+import {
+  billingMonth,
+  isMonthClosed,
+  MAX_MONTHLY_JOBS,
+  monthLabel,
+  monthlyLineFor,
+  monthOfInstant,
+  type BillingMonth,
+} from "./monthly-model";
 
 /**
  * Monthly agency invoices: what is waiting, preparing a draft, and checking one before it is issued.
@@ -53,6 +64,7 @@ const jobColumns = {
   priceTotalPence: jobs.priceTotalPence,
   priceSnapshot: jobs.priceSnapshot,
   propertySnapshot: jobs.propertySnapshot,
+  invoiceAddressCorrection: jobs.invoiceAddressCorrection,
   lifecycleStatus: jobs.lifecycleStatus,
   completedAt: jobs.completedAt,
 };
@@ -67,6 +79,7 @@ type JobRow = {
   priceTotalPence: number;
   priceSnapshot: unknown;
   propertySnapshot: unknown;
+  invoiceAddressCorrection: unknown;
   lifecycleStatus: string;
   completedAt: Date | null;
 };
@@ -122,12 +135,29 @@ function holdOn(holds: ActiveHold[], job: JobRow): ActiveHold | undefined {
   );
 }
 
-export type WaitingJob = { jobId: string; reference: string; address: string; description: string; completedAt: Date; pricePence: number; propertyId: string };
+const differs = (facts: ServiceAddressFacts | undefined) =>
+  Boolean(facts && !facts.correction && facts.booked && facts.record && addressesDiffer(facts.booked, facts.record));
+
+export type WaitingJob = {
+  jobId: string;
+  reference: string;
+  address: string;
+  description: string;
+  completedAt: Date;
+  pricePence: number;
+  propertyId: string;
+  /** The address saved at booking and the property record disagree, and the office has not said which to print. */
+  addressDiffers: boolean;
+};
 export type HeldBackJob = { jobId: string; reference: string; reason: string; completedAt: Date };
 
 /** Splits unbilled jobs into those a draft would take and those it would leave out, each with its reason. */
 async function sortJobs(db: Db, rows: JobRow[]): Promise<{ eligible: WaitingJob[]; heldBack: HeldBackJob[] }> {
-  const [holds, links] = await Promise.all([activeHolds(db), liveInvoicesForJobs(db, rows.map((r) => r.id))]);
+  const [holds, links, addresses] = await Promise.all([
+    activeHolds(db),
+    liveInvoicesForJobs(db, rows.map((r) => r.id)),
+    serviceAddressFacts(rows.map((r) => r.id)),
+  ]);
   const eligible: WaitingJob[] = [];
   const heldBack: HeldBackJob[] = [];
 
@@ -159,6 +189,7 @@ async function sortJobs(db: Db, rows: JobRow[]): Promise<{ eligible: WaitingJob[
       pricePence: line.pricePence,
       completedAt,
       propertyId: job.propertyId,
+      addressDiffers: differs(addresses.get(job.id)),
     });
   }
   return { eligible, heldBack };
@@ -317,7 +348,11 @@ export async function prepareMonthlyDraft(input: {
     return { ok: true, message: `A draft for ${label} already exists.`, invoiceId: existing };
   }
 
-  const { eligible, heldBack } = await sortJobs(db, await unbilledJobs(db, { organisationId, payerId, period }));
+  const sorted = await sortJobs(db, await unbilledJobs(db, { organisationId, payerId, period }));
+  const { heldBack } = sorted;
+  // The oldest first, up to the size one invoice holds; the rest are offered for a further invoice.
+  const eligible = sorted.eligible.slice(0, MAX_MONTHLY_JOBS);
+  const overflow = sorted.eligible.length - eligible.length;
   if (eligible.length === 0) {
     return {
       ok: false,
@@ -350,6 +385,7 @@ export async function prepareMonthlyDraft(input: {
         vatNumber: totals.vatNumber,
         createdBy: session.user.id,
       }),
+      releaseVoidedClaims(db, eligible.map((job) => job.jobId)),
       db.insert(invoiceJobs).values(eligible.map((job) => ({ jobId: job.jobId, invoiceId }))),
       db.insert(invoiceLines).values(
         eligible.map((job, index) => ({
@@ -393,7 +429,11 @@ export async function prepareMonthlyDraft(input: {
 
   return {
     ok: true,
-    message: `Draft created for ${label}: ${eligible.length} job${eligible.length === 1 ? "" : "s"}.`,
+    message:
+      `Draft created for ${label}: ${eligible.length} job${eligible.length === 1 ? "" : "s"}.` +
+      (overflow > 0
+        ? ` One invoice holds ${MAX_MONTHLY_JOBS}; the other ${overflow} can be prepared once this draft is issued.`
+        : ""),
     invoiceId,
   };
 }
@@ -441,7 +481,7 @@ export async function removeJobFromMonthlyDraft(input: {
   const remaining = lines.filter((l) => l.jobId !== jobId);
   if (remaining.length === lines.length) return { ok: false, error: "That job is not on this draft." };
   if (remaining.length === 0) {
-    return { ok: false, error: "That is the only job on this draft. Discard the draft instead." };
+    return { ok: false, error: "That is the only job on this draft. Discard the draft instead, or void it if it has a number." };
   }
 
   const subtotalPence = subtotalOf(remaining);
@@ -566,6 +606,10 @@ export async function monthlyDraftProblems(draft: MonthlyDraftToCheck, now: Date
     .limit(1);
   if (!payer?.isActive || payer.type !== "letting_agent" || payer.organisationId !== draft.agentOrganisationId) {
     problems.push("The payer is no longer this agency's active payer record.");
+  }
+
+  if (draft.lines.length > MAX_MONTHLY_JOBS) {
+    problems.push(`One monthly invoice holds at most ${MAX_MONTHLY_JOBS} jobs. Take some off, or discard it and prepare it again.`);
   }
 
   const jobIds = draft.lines.map((l) => l.jobId).filter((id): id is string => id !== null);

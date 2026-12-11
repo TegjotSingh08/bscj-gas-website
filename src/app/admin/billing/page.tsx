@@ -127,7 +127,7 @@ export default async function AdminBillingPage() {
             jobs={older.map((j) => ({
               id: j.id,
               reference: j.reference,
-              completedOn: j.completedAt.toLocaleDateString("en-GB"),
+              completedOn: j.completedAt.toLocaleDateString("en-GB", { timeZone: "Europe/London" }),
               category: j.category === "direct" ? "direct" : "agency",
               price: formatPence(j.pricePence),
               payer: j.payerName ?? "no payer",

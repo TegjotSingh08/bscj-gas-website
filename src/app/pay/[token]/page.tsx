@@ -14,6 +14,7 @@ const REFUSALS: Record<string, string> = {
   nothing_outstanding: "Nothing is outstanding on this invoice. Thank you.",
   disputed: "This invoice is being reviewed, so it cannot be paid online. Please contact us.",
   under_review: "This invoice is being reviewed, so it cannot be paid online right now. Please contact us.",
+  monthly: "This invoice cannot be paid online. Please pay using the details printed on it.",
 };
 
 /**

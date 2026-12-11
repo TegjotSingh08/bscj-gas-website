@@ -7,7 +7,8 @@ import {
   invoiceConfiguration,
   listInvoices,
 } from "@/lib/invoices/invoices";
-import { formatPence } from "@/lib/invoices/model";
+import { businessDate } from "@/lib/invoices/dates";
+import { formatInvoiceDate, formatPence } from "@/lib/invoices/model";
 import { AdminNav } from "../AdminNav";
 import { monthLabel } from "@/lib/invoices/monthly-model";
 import { InvoiceStatusPill } from "./StatusPill";
@@ -154,7 +155,7 @@ export default async function AdminInvoicesPage() {
                       {formatPence(invoice.totalPence)}
                     </td>
                     <td className="px-4 py-3 text-navy-700">
-                      {invoice.createdAt.toLocaleDateString("en-GB")}
+                      {formatInvoiceDate(businessDate(invoice.createdAt))}
                     </td>
                   </tr>
                 ))}

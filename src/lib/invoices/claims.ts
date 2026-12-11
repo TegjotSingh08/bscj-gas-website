@@ -88,6 +88,22 @@ export async function liveInvoicesForJobs(db: Db, jobIds: readonly string[]): Pr
 // Writing to an invoice safely
 // ---------------------------------------------------------------------------
 
+/**
+ * Clears a claim left behind by a voided invoice, in the transaction that claims the job again. Voiding releases
+ * claims itself; this covers an invoice voided by a build that predates the claims table (between a migration and a
+ * release, or after a rollback), which would otherwise keep its jobs from ever being billed again.
+ */
+export function releaseVoidedClaims(db: Db, jobIds: readonly string[]) {
+  return db
+    .delete(invoiceJobs)
+    .where(
+      and(
+        inArray(invoiceJobs.jobId, [...jobIds]),
+        sql`exists (select 1 from invoice vi where vi.id = "invoice_job"."invoice_id" and vi.status = 'void')`,
+      ),
+    );
+}
+
 /** First statement of a batch that changes an invoice: concurrent changes to the same one queue behind it. */
 export function lockInvoice(db: Db, invoiceId: string) {
   return db.select({ id: invoices.id }).from(invoices).where(eq(invoices.id, invoiceId)).for("update");

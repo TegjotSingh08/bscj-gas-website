@@ -43,6 +43,8 @@ import { renewalIsOutstanding } from "@/lib/compliance/outstanding";
 import { storageStatus } from "@/lib/storage/documents";
 import { listJobInvoices } from "@/lib/invoices/invoices";
 import { monthlyBillingFor } from "@/lib/invoices/monthly";
+import { serviceAddressFacts } from "@/lib/invoices/address-corrections";
+import { ServiceAddress } from "../../invoices/ServiceAddress";
 import { monthLabel, monthOfInstant } from "@/lib/invoices/monthly-model";
 import { formatPence } from "@/lib/invoices/model";
 import { RaiseInvoice } from "../RaiseInvoice";
@@ -146,6 +148,7 @@ export default async function AdminJobPage({
     returnedDocuments,
     openReturn,
     monthlyBilling,
+    invoiceAddresses,
   ] = await Promise.all([
       listEngineers(scope),
       jobTimeline(scope, job.id),
@@ -158,6 +161,7 @@ export default async function AdminJobPage({
       listReturnedDocuments(job.id),
       latestOpenReturn(job.id),
       monthlyBillingFor(job.id),
+      serviceAddressFacts([job.id]),
     ]);
 
   /*
@@ -708,6 +712,16 @@ export default async function AdminJobPage({
                 ? "This job is on a monthly invoice. It cannot be billed again while that invoice stands."
                 : "This job has a live invoice. Void it before raising another — which keeps its number and the reason it was withdrawn."}
             </p>
+          )}
+
+          {(status === "completed" || invoices.length > 0) && invoiceAddresses.get(job.id) && (
+            <div className="mt-3 border-t border-navy-100 pt-3">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-navy-600">Service address on invoices</h3>
+              <ServiceAddress
+                billing={monthlyBilling || liveInvoice?.periodStart ? "monthly" : "single"}
+                {...invoiceAddresses.get(job.id)!}
+              />
+            </div>
           )}
 
           <JobBillingHold jobId={job.id} held={jobHold ? { reason: jobHold.reason } : null} />

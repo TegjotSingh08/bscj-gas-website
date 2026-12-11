@@ -83,7 +83,7 @@ export async function payableSummary(invoiceId: string): Promise<PayableSummary>
   const db = getDb();
   if (!db) return { found: false };
   const [invoice] = await db
-    .select({ number: invoices.number, status: invoices.status, totalPence: invoices.totalPence })
+    .select({ number: invoices.number, status: invoices.status, totalPence: invoices.totalPence, periodStart: invoices.periodStart })
     .from(invoices)
     .where(eq(invoices.id, invoiceId))
     .limit(1);
@@ -100,6 +100,7 @@ export async function payableSummary(invoiceId: string): Promise<PayableSummary>
       totalPence: invoice.totalPence,
       payments: rows,
       underReview: await isCollectionSuspended(invoiceId),
+      monthly: invoice.periodStart !== null,
     }),
   };
 }
@@ -124,6 +125,7 @@ export async function startCheckout(invoiceId: string): Promise<StartResult> {
       number: invoices.number,
       status: invoices.status,
       totalPence: invoices.totalPence,
+      periodStart: invoices.periodStart,
     })
     .from(invoices)
     .where(eq(invoices.id, invoiceId))
@@ -136,6 +138,7 @@ export async function startCheckout(invoiceId: string): Promise<StartResult> {
     totalPence: invoice.totalPence,
     payments: rows,
     underReview: await isCollectionSuspended(invoice.id),
+    monthly: invoice.periodStart !== null,
   });
   if (refusal) return { status: "refused", reason: refusal };
 

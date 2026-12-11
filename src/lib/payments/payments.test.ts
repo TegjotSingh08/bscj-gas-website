@@ -184,23 +184,34 @@ describe("what a payment counts for", () => {
   test("outstanding is what is left, and checkout is refused unless something is", () => {
     assert.equal(outstandingPence(4500, []), 4500);
     assert.equal(outstandingPence(4500, [row({ refundedPence: 1500 })]), 1500);
-    assert.equal(checkoutRefusal({ status: "sent", totalPence: 4500, payments: [] }), null);
-    assert.equal(checkoutRefusal({ status: "paid", totalPence: 4500, payments: [row()] }), "paid");
-    assert.equal(checkoutRefusal({ status: "void", totalPence: 4500, payments: [] }), "void");
-    assert.equal(checkoutRefusal({ status: "draft", totalPence: 4500, payments: [] }), "not_issued");
-    assert.equal(checkoutRefusal({ status: "issued", totalPence: 4500, payments: [row()] }), "nothing_outstanding");
+    assert.equal(checkoutRefusal({ monthly: false, status: "sent", totalPence: 4500, payments: [] }), null);
+    assert.equal(checkoutRefusal({ monthly: false, status: "paid", totalPence: 4500, payments: [row()] }), "paid");
+    assert.equal(checkoutRefusal({ monthly: false, status: "void", totalPence: 4500, payments: [] }), "void");
+    assert.equal(checkoutRefusal({ monthly: false, status: "draft", totalPence: 4500, payments: [] }), "not_issued");
+    assert.equal(checkoutRefusal({ monthly: false, status: "issued", totalPence: 4500, payments: [row()] }), "nothing_outstanding");
     assert.equal(
-      checkoutRefusal({ status: "sent", totalPence: 4500, payments: [row({ disputeState: "open" })] }),
+      checkoutRefusal({ monthly: false, status: "sent", totalPence: 4500, payments: [row({ disputeState: "open" })] }),
       "disputed",
     );
-    assert.equal(checkoutRefusal({ status: "sent", totalPence: 0, payments: [] }), "nothing_outstanding");
+    assert.equal(checkoutRefusal({ monthly: false, status: "sent", totalPence: 0, payments: [] }), "nothing_outstanding");
     // A refund is money back, not a decision that it is owed again.
     assert.equal(
-      checkoutRefusal({ status: "sent", totalPence: 4500, payments: [row({ refundedPence: 4500 })], underReview: true }),
+      checkoutRefusal({ monthly: false, status: "sent", totalPence: 4500, payments: [row({ refundedPence: 4500 })], underReview: true }),
       "under_review",
     );
-    assert.equal(checkoutRefusal({ status: "sent", totalPence: 4500, payments: [row({ refundedPence: 4500 })] }), null, "released by a person");
-    assert.equal(checkoutRefusal({ status: "paid", totalPence: 4500, payments: [row()], underReview: true }), "paid");
+    assert.equal(checkoutRefusal({ monthly: false, status: "sent", totalPence: 4500, payments: [row({ refundedPence: 4500 })] }), null, "released by a person");
+    assert.equal(checkoutRefusal({ monthly: false, status: "paid", totalPence: 4500, payments: [row()], underReview: true }), "paid");
+  });
+
+  test("a monthly invoice is never payable by card, whatever else is true of it", () => {
+    for (const status of ["issued", "sent"]) {
+      assert.equal(checkoutRefusal({ monthly: true, status, totalPence: 4500, payments: [] }), "monthly");
+      assert.equal(checkoutRefusal({ monthly: true, status, totalPence: 4500, payments: [row()], underReview: true }), "monthly");
+    }
+    // The more final answers still come first.
+    assert.equal(checkoutRefusal({ monthly: true, status: "paid", totalPence: 4500, payments: [] }), "paid");
+    assert.equal(checkoutRefusal({ monthly: true, status: "void", totalPence: 4500, payments: [] }), "void");
+    assert.equal(checkoutRefusal({ monthly: true, status: "draft", totalPence: 4500, payments: [] }), "not_issued");
   });
 });
 

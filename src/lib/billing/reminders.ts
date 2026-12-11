@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { bookingConfig } from "@/lib/booking/config";
 import { isoDateInZone } from "@/lib/booking/time";
@@ -64,6 +64,8 @@ export async function scheduleInvoiceReminders(
           inArray(invoices.status, ["issued", "sent"]),
           isNotNull(invoices.dueDate),
           isNotNull(invoices.primaryJobId),
+          // Monthly invoices are never chased by the app.
+          isNull(invoices.periodStart),
           gte(invoices.issuedAt, new Date(settings.remindersSince)),
         ),
       )

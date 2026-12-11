@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { shortDate } from "@/lib/portal/dashboard";
 import { formatPence } from "@/lib/invoices/model";
 import { monthlyBillingOverview } from "@/lib/invoices/monthly";
-import { monthLabel } from "@/lib/invoices/monthly-model";
+import { MAX_MONTHLY_JOBS, monthLabel } from "@/lib/invoices/monthly-model";
 import { AdminNav } from "../../AdminNav";
 import { PrepareMonthly } from "../MonthlyControls";
 
@@ -86,6 +86,12 @@ export default async function MonthlyBillingPage() {
                         </strong>{" "}
                         {period.draft ? "not on the draft" : "ready"}
                       </p>
+                      {period.eligible.length > MAX_MONTHLY_JOBS && (
+                        <p className="mt-1 text-sm font-semibold text-navy-900">
+                          One invoice holds {MAX_MONTHLY_JOBS} jobs. The oldest {MAX_MONTHLY_JOBS} go first; the rest follow on a
+                          further invoice.
+                        </p>
+                      )}
                       <ul className="mt-2 divide-y divide-navy-100 text-sm">
                         {period.eligible.map((job) => (
                           <li key={job.jobId} className="flex items-start justify-between gap-3 py-2">
@@ -93,6 +99,11 @@ export default async function MonthlyBillingPage() {
                               <Link href={`/admin/jobs/${job.jobId}`} className="font-bold hover:underline">{job.reference}</Link>
                               {" · "}completed {shortDate(job.completedAt)}
                               <span className="block text-navy-700">{job.address}</span>
+                              {job.addressDiffers && (
+                                <span className="block font-bold text-flame-700">
+                                  Differs from the property record. Check it on the job page or the draft.
+                                </span>
+                              )}
                             </span>
                             <span className="shrink-0 font-bold tabular-nums text-navy-900">{formatPence(job.pricePence)}</span>
                           </li>

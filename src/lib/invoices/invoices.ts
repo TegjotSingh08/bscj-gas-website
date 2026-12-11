@@ -24,9 +24,7 @@ import {
   jobs,
   properties,
 } from "@/lib/db/schema";
-import { bookingConfig } from "@/lib/booking/config";
 import { productFor, isProductId } from "@/lib/booking/products";
-import { isoDateInZone } from "@/lib/booking/time";
 import { parsePriceSnapshot } from "@/lib/pricing/snapshot";
 import {
   buildIdentitySnapshot,
@@ -49,8 +47,11 @@ import {
   putDocument,
   storageStatus,
 } from "@/lib/storage/documents";
+import { serviceAddressFacts } from "./address-corrections";
 import { allocateInvoiceNumber } from "./allocate";
-import { jobOnLiveInvoice, liveInvoicesForJobs, lockInvoice, requireInvoiceState } from "./claims";
+import { parseCorrection } from "./service-address";
+import { businessDate, printedIssueDate } from "./dates";
+import { jobOnLiveInvoice, liveInvoicesForJobs, lockInvoice, releaseVoidedClaims, requireInvoiceState } from "./claims";
 import { monthlyBillingFor, monthlyDraftProblems } from "./monthly";
 import { MONTHLY_DUE_DAYS, MONTHLY_PAYMENT_TERMS, periodLabel } from "./monthly-model";
 import {
@@ -265,6 +266,8 @@ export type LoadedInvoice = {
   identitySnapshot: unknown;
   billingSnapshot: unknown;
   issuedAt: Date | null;
+  /** The issue date as printed on the document, `YYYY-MM-DD`. Null until issued. */
+  issuedOn: string | null;
   issuedByName: string | null;
   dueDate: string | null;
   sentAt: Date | null;
@@ -286,7 +289,8 @@ export type LoadedInvoice = {
  * as they always did; nothing historical is rewritten.
  */
 export function issuedPropertyLine(status: string, billingSnapshot: unknown): string | null {
-  if (!isIssued(status as InvoiceStatus)) return null;
+  // Anything past draft was issued once, a voided invoice included, and keeps what it was issued with.
+  if (status === "draft") return null;
   if (typeof billingSnapshot !== "object" || billingSnapshot === null) return null;
   const line = (billingSnapshot as { propertyLine?: unknown }).propertyLine;
   return typeof line === "string" && line.trim() !== "" ? line : null;
@@ -364,6 +368,7 @@ export async function loadInvoice(
       street: properties.street,
       town: properties.town,
       postcode: properties.postcode,
+      addressCorrection: jobs.invoiceAddressCorrection,
       payerId: invoices.billingCustomerId,
       payerName: customers.name,
       payerCompany: customers.company,
@@ -440,7 +445,14 @@ export async function loadInvoice(
     periodStart: row.periodStart,
     periodEnd: row.periodEnd,
     revision: row.revision,
-    propertyLine: issuedPropertyLine(status, row.billingSnapshot) ?? addressOfProperty(row),
+    /*
+      Issued: what was frozen. A draft: the office's correction, else the property record as it is now. An older
+      issued invoice with nothing frozen reads the record, as it always has, and never a later correction.
+    */
+    propertyLine:
+      issuedPropertyLine(status, row.billingSnapshot) ??
+      (status === "draft" && row.primaryJobId ? parseCorrection(row.addressCorrection)?.address : undefined) ??
+      addressOfProperty(row),
     propertyLineIsFrozen: issuedPropertyLine(status, row.billingSnapshot) !== null,
     payerId: row.payerId,
     payerName: frozen?.name ?? row.payerName ?? "",
@@ -460,6 +472,7 @@ export async function loadInvoice(
     identitySnapshot: row.identitySnapshot,
     billingSnapshot: row.billingSnapshot,
     issuedAt: row.issuedAt,
+    issuedOn: printedIssueDate(row),
     issuedByName: row.issuedByName,
     dueDate: row.dueDate,
     sentAt: row.sentAt,
@@ -487,6 +500,8 @@ export type InvoiceSummary = {
   /** Set on a monthly invoice. */
   periodStart: string | null;
   issuedAt: Date | null;
+  /** The issue date as printed on the document. */
+  issuedOn: string | null;
   dueDate: string | null;
   paidOn: string | null;
   createdAt: Date;
@@ -526,6 +541,7 @@ export async function listInvoices(
       jobReference: jobs.reference,
       periodStart: invoices.periodStart,
       issuedAt: invoices.issuedAt,
+      billingSnapshot: invoices.billingSnapshot,
       dueDate: invoices.dueDate,
       paidOn: invoices.paidOn,
       createdAt: invoices.createdAt,
@@ -537,7 +553,19 @@ export async function listInvoices(
     .leftJoin(jobs, eq(jobs.id, invoices.primaryJobId))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(invoices.createdAt))
-    .limit(Math.min(options.limit ?? 100, 200)) as Promise<InvoiceSummary[]>;
+    .limit(Math.min(options.limit ?? 100, 200))
+    .then(withPrintedDates);
+}
+
+/** Adds the printed issue date to list rows and drops the snapshot it was read from. */
+function withPrintedDates(
+  rows: (Omit<InvoiceSummary, "issuedOn" | "status"> & { status: string; billingSnapshot: unknown })[],
+): InvoiceSummary[] {
+  return rows.map(({ billingSnapshot, ...row }) => ({
+    ...row,
+    status: row.status as InvoiceStatus,
+    issuedOn: printedIssueDate({ ...row, billingSnapshot }),
+  }));
 }
 
 /** Every invoice raised against one job, for the job page. Admin-scoped. */
@@ -556,6 +584,7 @@ export async function listJobInvoices(jobId: string): Promise<InvoiceSummary[]> 
       jobReference: jobs.reference,
       periodStart: invoices.periodStart,
       issuedAt: invoices.issuedAt,
+      billingSnapshot: invoices.billingSnapshot,
       dueDate: invoices.dueDate,
       paidOn: invoices.paidOn,
       createdAt: invoices.createdAt,
@@ -571,7 +600,8 @@ export async function listJobInvoices(jobId: string): Promise<InvoiceSummary[]> 
         sql`exists (select 1 from invoice_line jl where jl.invoice_id = "invoice"."id" and jl.job_id = ${jobId})`,
       ),
     )
-    .orderBy(desc(invoices.createdAt)) as Promise<InvoiceSummary[]>;
+    .orderBy(desc(invoices.createdAt))
+    .then(withPrintedDates);
 }
 
 // ---------------------------------------------------------------------------
@@ -777,6 +807,7 @@ export async function createInvoiceDraftAs(
         vatNumber: totals.vatNumber,
         createdBy: actor.userId,
       }),
+      releaseVoidedClaims(db, [job.id]),
       // The claim: refused by its primary key if another live invoice took this job a moment ago.
       db.insert(invoiceJobs).values({ jobId: job.id, invoiceId }),
       db.insert(invoiceLines).values(
@@ -1156,10 +1187,9 @@ function renderInputFor(source: RenderSource) {
   */
   const legacyIssuer = frozen && !snapshot?.identity;
 
-  /* A monthly draft previews the date it would be due if it were issued on the day shown. */
+  /* A draft previews the date it would be due if it were issued on the day shown, where days are configured. */
   const dueDate =
-    invoice.dueDate ??
-    (!frozen && invoice.periodStart && source.issuedOn ? dueDateFrom(source.issuedOn, source.terms.paymentDueDays) : null);
+    invoice.dueDate ?? (!frozen && source.issuedOn ? dueDateFrom(source.issuedOn, source.terms.paymentDueDays) : null);
 
   return {
     layout: (snapshot?.layout ?? (frozen ? 1 : 2)) as 1 | 2,
@@ -1208,7 +1238,9 @@ export type InvoicePreview = {
 };
 
 /** Everything a person reviews on a monthly draft. The dates are left out: they follow the day it is issued. */
-function reviewTokenFor(invoice: LoadedInvoice, config: InvoiceConfiguration): string {
+async function reviewTokenFor(invoice: LoadedInvoice, config: InvoiceConfiguration): Promise<string> {
+  // The address comparisons shown beside the items are part of what was reviewed.
+  const addresses = await serviceAddressFacts(invoice.lines.flatMap((l) => (l.jobId ? [l.jobId] : [])));
   return createHash("sha256")
     .update(
       JSON.stringify([
@@ -1220,6 +1252,10 @@ function reviewTokenFor(invoice: LoadedInvoice, config: InvoiceConfiguration): s
         [invoice.subtotalPence, invoice.vatPence, invoice.totalPence],
         [invoice.payerCompany ?? invoice.payerName, billingAddressLines(invoice.billingAddress)],
         [config.identity, config.terms, config.vat],
+        invoice.lines.map((l) => {
+          const found = l.jobId ? addresses.get(l.jobId) : undefined;
+          return found ? [found.booked, found.record, found.correction?.address ?? null] : null;
+        }),
       ]),
     )
     .digest("hex");
@@ -1263,7 +1299,8 @@ export async function previewInvoice(input: {
   const config = await configurationFor(invoice);
 
   const now = new Date();
-  const issuedOn = issueDateFor(invoice, invoice.issuedAt ?? now);
+  // A draft shows the date it would carry if it were issued now.
+  const issuedOn = invoice.issuedOn ?? businessDate(now);
 
   const renderInput = renderInputFor({
     invoice,
@@ -1279,16 +1316,8 @@ export async function previewInvoice(input: {
     legacyIssuer: renderInput.legacyIssuer,
     warnings,
     blockers: await blockersFor(invoice, config, now),
-    reviewToken: invoice.periodStart && invoice.status === "draft" ? reviewTokenFor(invoice, config) : null,
+    reviewToken: invoice.periodStart && invoice.status === "draft" ? await reviewTokenFor(invoice, config) : null,
   };
-}
-
-/**
- * The calendar date printed on an invoice issued at `at`. A monthly invoice's terms count from the day in
- * Europe/London; a single-job invoice keeps the UTC day it has always used.
- */
-function issueDateFor(invoice: { periodStart: string | null }, at: Date): string {
-  return invoice.periodStart ? isoDateInZone(at, bookingConfig.timeZone) : at.toISOString().slice(0, 10);
 }
 
 // ---------------------------------------------------------------------------
@@ -1362,12 +1391,77 @@ export async function issueInvoiceAs(
     };
   }
 
-  if (invoice.periodStart && reviewed !== reviewTokenFor(invoice, config)) {
+  if (invoice.periodStart && reviewed !== (await reviewTokenFor(invoice, config))) {
     const message =
       typeof reviewed === "string" && reviewed !== ""
         ? "This draft has changed since you reviewed it. Check it again, then issue. Nothing was issued."
         : "Review the draft and tick that you have checked it. Nothing was issued.";
     return { ok: false, error: message, errors: { reviewed: message } };
+  }
+
+  // -- What the document will say -----------------------------------------
+  const issuedOn = businessDate(issuedAt);
+  const dueDate = dueDateFrom(issuedOn, config.terms.paymentDueDays);
+  const identitySnapshot = buildIdentitySnapshot(
+    config.identity,
+    config.vat,
+    config.terms,
+    issuedAt,
+  );
+  const billingSnapshot = {
+    payerId: invoice.payerId,
+    payerName: invoice.payerCompany ?? invoice.payerName,
+    contactName: invoice.payerName,
+    email: invoice.payerEmail,
+    addressLines: billingAddressLines(invoice.billingAddress),
+    /*
+      The service address as it was when this invoice was issued, frozen with the
+      payer. The property row stays editable, and an issued invoice must keep
+      describing the address its PDF was drawn with.
+    */
+    propertyLine: invoice.propertyLine,
+    /* The date printed on the document, so no screen has to work it out again. */
+    issuedOn,
+    capturedAt: issuedAt.toISOString(),
+  };
+
+  const draw = (number: string) =>
+    renderInvoicePdf({
+      layout: 2,
+      identity: config.identity,
+      terms: config.terms,
+      vat: config.vat,
+      data: {
+        number,
+        date: formatInvoiceDate(issuedOn),
+        dueDate: dueDate ? formatInvoiceDate(dueDate) : null,
+        billingPeriod:
+          invoice.periodStart && invoice.periodEnd ? periodLabel(invoice.periodStart, invoice.periodEnd) : null,
+        payerName: billingSnapshot.payerName,
+        billingAddressLines: billingSnapshot.addressLines,
+        propertyLine: invoice.propertyLine,
+        lines: invoice.lines.map((line) => ({
+          description: line.description,
+          quantity: line.quantity,
+          unitPricePence: line.unitPricePence,
+          totalPence: line.totalPence,
+        })),
+        subtotalPence: invoice.subtotalPence,
+        vatPence: invoice.vatPence,
+        totalPence: invoice.totalPence,
+        draft: false,
+        voided: false,
+        demonstration: isDemonstration(),
+      },
+    });
+
+  /*
+    Anything that would not print properly is refused **before a number is drawn**, so a draft that cannot be issued
+    stays one that can simply be corrected or discarded.
+  */
+  const trial = draw(invoice.number ?? "BSCJ-000000");
+  if (trial.warnings.length > 0) {
+    return { ok: false, error: `${trial.warnings.join(" ")} Nothing was issued.` };
   }
 
   // -- The number, once ---------------------------------------------------
@@ -1420,57 +1514,7 @@ export async function issueInvoiceAs(
   }
 
   // -- The document -------------------------------------------------------
-  const issuedOn = issueDateFor(invoice, issuedAt);
-  const dueDate = dueDateFrom(issuedOn, config.terms.paymentDueDays);
-  const identitySnapshot = buildIdentitySnapshot(
-    config.identity,
-    config.vat,
-    config.terms,
-    issuedAt,
-  );
-  const billingSnapshot = {
-    payerId: invoice.payerId,
-    payerName: invoice.payerCompany ?? invoice.payerName,
-    contactName: invoice.payerName,
-    email: invoice.payerEmail,
-    addressLines: billingAddressLines(invoice.billingAddress),
-    /*
-      The service address as it was when this invoice was issued, frozen with the
-      payer. The property row stays editable, and an issued invoice must keep
-      describing the address its PDF was drawn with.
-    */
-    propertyLine: invoice.propertyLine,
-    capturedAt: issuedAt.toISOString(),
-  };
-
-  const { bytes, warnings } = renderInvoicePdf({
-    layout: 2,
-    identity: config.identity,
-    terms: config.terms,
-    vat: config.vat,
-    data: {
-      number,
-      date: formatInvoiceDate(issuedOn),
-      dueDate: dueDate ? formatInvoiceDate(dueDate) : null,
-      billingPeriod:
-        invoice.periodStart && invoice.periodEnd ? periodLabel(invoice.periodStart, invoice.periodEnd) : null,
-      payerName: billingSnapshot.payerName,
-      billingAddressLines: billingSnapshot.addressLines,
-      propertyLine: invoice.propertyLine,
-      lines: invoice.lines.map((line) => ({
-        description: line.description,
-        quantity: line.quantity,
-        unitPricePence: line.unitPricePence,
-        totalPence: line.totalPence,
-      })),
-      subtotalPence: invoice.subtotalPence,
-      vatPence: invoice.vatPence,
-      totalPence: invoice.totalPence,
-      draft: false,
-      voided: false,
-      demonstration: isDemonstration(),
-    },
-  });
+  const { bytes, warnings } = draw(number);
 
   if (warnings.length > 0) {
     /*
@@ -1662,8 +1706,8 @@ export async function markInvoicePaid(input: {
   if (Number.isNaN(parsed.getTime())) {
     return { ok: false, error: "That is not a date.", errors: { paidOn: "Not a date." } };
   }
-  // A payment cannot have arrived tomorrow.
-  if (parsed.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
+  // A payment cannot have arrived tomorrow, by the business's calendar.
+  if (paidOn > businessDate(new Date())) {
     return {
       ok: false,
       error: "That date is in the future.",

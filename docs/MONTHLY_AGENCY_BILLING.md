@@ -1,7 +1,7 @@
 # Monthly agency billing
 
-**Status: implemented and tested locally (1 December 2026). Not deployed, not applied to the pilot, not used with a
-real agency.** Nothing was issued or sent for real.
+**Status: implemented and tested locally (1 December 2026; completed 11 December 2026). Not deployed, not applied to the pilot,
+not used with a real agency.** Nothing was issued or sent for real.
 
 ## What it does
 
@@ -46,7 +46,8 @@ These close races found while building; the ordinary landlord-paid and direct wo
 
 ## Data and release
 
-Migration `0018_monthly_agency_billing` (additive): `agent_organisation.billing_cycle` (default `per_job`),
+Migrations `0018_monthly_agency_billing` and `0019_invoice_address_correction` (both additive; 0019 is one nullable column on `job`).
+`0018`: `agent_organisation.billing_cycle` (default `per_job`),
 `invoice.revision`, table `invoice_job`, one open monthly draft per agency and month, and a rule that a monthly
 invoice has a period and no single job. Down file provided. **Apply before the new build serves.** Do not reverse it
 once a monthly invoice exists: the previous build cannot see what that invoice charged. See `RELEASE_HANDOVER.md` §0a.
@@ -77,3 +78,71 @@ once a monthly invoice exists: the previous build cannot see what that invoice c
 | Card payments | Off. If ever enabled, a monthly invoice gets no automatic receipt: build that first |
 | Issue date on single-job invoices | Unchanged: still the UTC day, so an issue between midnight and 1 am in summer is dated the day before |
 | Statement of outstanding invoices | Not built. It would list existing invoices and is not a monthly invoice |
+
+## 11 December 2026: completion pass
+
+### Dates (single-job and monthly)
+Every invoice date is a **Europe/London calendar date**: the issue date, the due date, the month a job belongs to and the
+date a payment may be recorded. Before, a single-job invoice used the UTC day, so one issued between 00:00 and 01:00 in
+summer was dated the day before. The printed date is now recorded on the invoice at issue (`billing_snapshot.issuedOn`)
+and every screen and email reads it. An invoice issued earlier has none recorded and keeps the date its PDF shows (UTC
+for single-job, London for monthly); nothing is redrawn and no stored due date changes. Tests: `dates.test.ts`,
+`test/integration/invoice-dates.test.ts` (midnight in summer, new year, both clock changes, a server clock in UTC).
+Not audited: two other places outside invoicing still take "today" as the UTC day (key-collection date checks and the
+default end date of a tenancy replacement).
+
+### Which address prints
+| | Draft | At issue | After issue |
+| --- | --- | --- | --- |
+| Single-job invoice | the property record as it is now | frozen into the invoice (`billing_snapshot.propertyLine`) | frozen; edits to the property never reach it. Invoices issued before the freeze read the record, labelled as such |
+| Monthly invoice | the address saved on the job at booking | frozen in each item's text | frozen |
+
+New: **a correction** (job page, or beside each item on a draft): one line with a postcode and a reason, stored on the job
+(`job.invoice_address_correction`) and audited. It wins on either kind of draft, rewrites the item on an open monthly
+draft in the same transaction, and invalidates a review already ticked. It changes neither the job's property link nor
+what was booked, and **never an issued invoice**: to bill the corrected address, void it and prepare a replacement. Where
+the booked address and the property record differ, the office is shown both on the draft, on the job and in the monthly
+list. A job with no usable booked address is held back until it is corrected.
+
+### Payment and sending limits, enforced per invoice
+- A monthly invoice is refused card payment in `checkoutRefusal` (so the pay page and `startCheckout` both refuse), no
+  payment link is ever built for it, and money recorded against one anyway opens a billing attention item. None of this
+  depends on the payments switch.
+- The outbox stands down any invoice email, reminder or receipt row for a monthly invoice, and the reminder scheduler skips it.
+- The office invoice page now says separately: **Issued**, **Sent by the app** (queued, or accepted by the email service,
+  which is not delivery), **Agency portal** and **Office** downloads (from the security log), and that a hand-sent copy is
+  not known to the app. A download is never described as delivery.
+
+### Could the existing invoice email carry a monthly invoice?
+**Not safely as it stands.** The outbox row, the worker's job lookup, the "job cancelled" stand-down, the message
+(one address, one job reference, a pay link) and the reminder and receipt follow-ups all assume one job. Needed: an
+invoice-scoped row handled before any job is loaded (as account emails are); a monthly message (period, number of jobs,
+total, due date, no pay link); recipient resolution and stand-down for void and paid; the email budget; the controls on
+the invoice page; tests; and a Stage B journey. Until then the office sends the PDF itself.
+
+### Size, text and lifecycle
+- One invoice holds at most **200 jobs** (`MAX_MONTHLY_JOBS`). The oldest 200 go on the first draft; the rest are offered
+  for a further invoice. A draft over the limit is refused at issue. Why 200: the whole path was tested to that size; the
+  renderer itself handles 1,000 jobs in under 100 ms and 1.4 MB, but the office draft page carries every item twice.
+- Characters the invoice font cannot print (for example Ł, ź, ŵ) would come out as `?`: the preview reports them and the
+  invoice is refused until they are changed, before a number is drawn. The same refusal applies to any text that would not fit.
+- A single-job service address may now run to four lines (it was two).
+- A claim left behind by a voided invoice (voided by a build that predates the claims table) no longer blocks the job: the
+  next draft clears it in its own transaction.
+- A voided invoice keeps and shows the address it was issued with (before, its preview dropped it).
+- Voiding a draft or issued monthly invoice records the void on every job it charged.
+- An issue now draws a number only after the invoice has been checked to print.
+
+### Verified (11 December)
+Unit and integration suites, typecheck, lint and production build (see the checkpoint). A 205-job month with long and
+unbroken addresses: the stored PDF, 27 pages, was read back two ways (our own parser in the test, and Apple PDFKit) and every
+page viewed: 200 distinct job references once each, a table heading, a number and, from page 2, a continuation heading on every page,
+nothing outside the page, exactly one total on the last page; the remaining five issued on a further invoice. The office
+workflow (prepare, address check and correction, validation, taking a job off, review and issue) was run at 375 px and
+390 px with no sideways scroll. Each new safeguard was removed in turn and a test failed.
+
+### Still outstanding
+Neon, Vercel Blob and the deployed build are untested; emailing monthly invoices (above); card payment, if ever wanted,
+needs a receipt path first; the first agency's agreement to monthly terms; payment instructions on the pilot; whether a
+paid invoice may be voided (it can today, and releases its jobs, so a replacement could bill them again: unchanged,
+an owner decision).
