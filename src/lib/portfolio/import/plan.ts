@@ -29,15 +29,27 @@
  */
 
 import { formatParsedDate } from "./dates";
-import type { ExistingProperty, NameMatch } from "./lookup";
+import type { ExistingProperty, LinkInfo, NameMatch } from "./lookup";
 import { parseImportRow, type ImportRecord, type RowError, type RowValues } from "./rows";
 import { DEFAULT_PROFILE, type ImportProfile } from "./profile";
+import {
+  classifyField,
+  samePhoneNumber,
+  sameText,
+  worst,
+  type ChangeStatus,
+  type ConflictKey,
+  type GroupKey,
+  type LastValues,
+} from "./updates";
 
 export type RowAction =
   | "create"
   | "duplicate_in_file"
   | "conflict"
   | "unchanged"
+  /** The file and the portfolio disagree about which property this is. Nothing is written until a person sorts it out. */
+  | "needs_review"
   | "error";
 
 /**
@@ -66,6 +78,15 @@ export type LandlordChoice = "unanswered" | "existing" | "new";
 
 /** One difference between the file and what is already held. */
 export type Conflict = {
+  /** Which kind of difference this is. Carried inside the signed plan, so only these are ever applied. */
+  key: ConflictKey;
+  /**
+   * How the difference relates to what the file said when it was last applied.
+   * `safe`: only the file has moved since. `review`: both moved, or there is nothing to compare against.
+   */
+  status: ChangeStatus;
+  /** True when applying this could change where an open job's messages go. Never approved in bulk. */
+  affectsOpenJobs?: boolean;
   /** What differs, in the agent's words. */
   field: string;
   /** What the agency currently holds. */
@@ -171,6 +192,20 @@ export type PlannedRow = {
   /** Dates, written out long, so a misread ordering is visible. */
   dueDateLong?: string;
   tenancyStartedLong?: string;
+  /** For `needs_review`: what disagrees, and what to do about it. */
+  reviewReasons?: string[];
+  /** For `conflict`: every applicable difference is safe, touches no open job and can be approved with the others. */
+  bulkSafe?: boolean;
+  /** For `conflict`: the kinds of difference an approval would apply. Only these are written. */
+  applyKeys?: ConflictKey[];
+  /** Field groups where the file already agrees with the record, so they can be remembered as imported. */
+  equalGroups?: GroupKey[];
+  /** Differences left alone because the file is older than a change made here. */
+  staleNotes?: string[];
+  /** The agency's own reference, when the file had one. */
+  externalRef?: string;
+  /** For a row matched through its reference rather than its address: the property it was matched to. */
+  matchedBy?: "reference" | "address";
 };
 
 export type ImportPlan = {
@@ -185,6 +220,7 @@ const EMPTY_COUNTS: Record<RowAction, number> = {
   duplicate_in_file: 0,
   conflict: 0,
   unchanged: 0,
+  needs_review: 0,
   error: 0,
 };
 
@@ -204,31 +240,6 @@ function same(left: string | null | undefined, right: string | null | undefined)
 
 function shown(value: string | null | undefined): string {
   return (value ?? "").trim() || "—";
-}
-
-/**
- * Whether two phone numbers are the same number.
- *
- * Compared on their **national significant digits** rather than as strings.
- * The same landline is stored as `+441902000000` when it came through the
- * booking form's normaliser and as `01902 000000` when it was typed into a
- * spreadsheet, and a plain string comparison would report a conflict on every
- * row of every import — burying the two or three that matter in two hundred
- * that do not.
- *
- * `+44` and a leading `0` are both dropped, which is the whole of the UK rule
- * this needs. An international number simply compares on its own digits, which
- * is correct for the only thing being asked: are these the same?
- */
-function samePhone(
-  left: string | null | undefined,
-  right: string | null | undefined,
-): boolean {
-  const digits = (value: string | null | undefined) => {
-    const bare = (value ?? "").replace(/[^\d+]/g, "");
-    return bare.replace(/^\+44/, "").replace(/^0/, "");
-  };
-  return digits(left) === digits(right);
 }
 
 /**
@@ -269,6 +280,9 @@ export function fingerprintOf(existing: ExistingProperty): string {
     phone(existing.landlordPhone),
     text(existing.street),
     existing.tenancyId ?? "",
+    existing.tenancyUpdatedAt ?? "",
+    String(existing.openJobs ?? 0),
+    existing.dueDateAuthoritative ? "authoritative" : "",
     text(existing.tenantName),
     text(existing.tenantEmail),
     phone(existing.tenantPhone),
@@ -288,34 +302,38 @@ export function fingerprintOf(existing: ExistingProperty): string {
 function conflictsBetween(
   record: ImportRecord,
   existing: ExistingProperty,
-): Conflict[] {
+  last: LastValues = {},
+): { conflicts: Conflict[]; stale: string[]; equal: GroupKey[] } {
   const conflicts: Conflict[] = [];
+  const stale: string[] = [];
+  const equal: GroupKey[] = [];
+  const openJobs = existing.openJobs ?? 0;
 
   /*
     **The landlord, and what an import may do to their record.**
 
-    Three cases, and the line between them is whether the file identifies the
-    landlord at all. An email does; a name does not. So an update to a
-    landlord's own record — which affects every property they own — is offered
-    only when the file and the record carry the **same, non-empty** email.
+    Whether the file identifies the landlord at all is the line: an email does, a name does not. So an update to a
+    landlord's own record — which affects every property they own — is offered only when the file and the record
+    carry the **same, non-empty** email, which is exactly the condition `commitImport` writes under.
 
-    That is exactly the condition `commitImport` writes under. The two used to
-    disagree: a row with no email on either side fell through to "Landlord
-    details", was offered as applicable, and the commit then skipped the
-    landlord because it had nothing to identify them by. The agent ticked a box
-    and nothing happened. A preview is a promise about what confirming will
-    write, so the promise is now the narrower, true one.
+    **A blank cell never differs.** It means "this spreadsheet does not say", not "this has no value", so a blank
+    phone in the file does not erase the one on record.
   */
   const fileEmail = (record.landlord.email ?? "").trim();
   const heldEmail = (existing.landlordEmail ?? "").trim();
   const bothIdentified = fileEmail !== "" && heldEmail !== "";
-  const landlordDetailsDiffer =
-    !same(record.landlord.name, existing.landlordName) ||
-    !samePhone(record.landlord.phone, existing.landlordPhone) ||
-    !same(record.landlord.company, existing.landlordCompany);
+  const lastLandlord = last.landlord ?? {};
+  const landlordFields = [
+    { label: "Name", held: existing.landlordName, incoming: record.landlord.name, last: lastLandlord.name, same: sameText },
+    { label: "Company", held: existing.landlordCompany, incoming: record.landlord.company, last: lastLandlord.company, same: sameText },
+    { label: "Phone", held: existing.landlordPhone, incoming: record.landlord.phone, last: lastLandlord.phone, same: samePhoneNumber },
+  ].map((field) => ({ ...field, outcome: classifyField(field.held, field.incoming, field.last, field.same) }));
+  const landlordDiffers = landlordFields.some((field) => field.outcome !== "same");
 
-  if (bothIdentified && !same(fileEmail, heldEmail)) {
+  if (bothIdentified && !sameText(fileEmail, heldEmail)) {
     conflicts.push({
+      key: "landlord_other",
+      status: "review",
       field: "Landlord",
       current: `${existing.landlordName} (${shown(existing.landlordEmail)})`,
       incoming: `${record.landlord.name} (${shown(record.landlord.email)})`,
@@ -323,25 +341,36 @@ function conflictsBetween(
         "An import will not move a property to a different landlord — that re-parents its billing, certificates and history. Change it on the property, where you can see what it affects.",
       applicable: false,
     });
-  } else if (bothIdentified && landlordDetailsDiffer) {
-    conflicts.push({
-      field: "Landlord details",
-      current: `${existing.landlordName}, ${shown(existing.landlordPhone)}`,
-      incoming: `${record.landlord.name}, ${shown(record.landlord.phone)}`,
-      effect:
-        "Applying updates the landlord's name, company and phone number on their own record — which affects every property they own, not only this one.",
-      applicable: true,
-    });
-  } else if (!bothIdentified && (landlordDetailsDiffer || fileEmail !== "")) {
+  } else if (bothIdentified) {
+    if (!landlordDiffers) equal.push("landlord");
+    else {
+      const differing = landlordFields.filter((field) => field.outcome !== "same");
+      const status = worst(differing.map((field) => field.outcome as ChangeStatus));
+      if (status === "stale") {
+        stale.push("Landlord details: this file is older than your own edits, so they were left alone.");
+      } else {
+        const changing = differing.filter((field) => field.outcome !== "stale");
+        conflicts.push({
+          key: "landlord_details",
+          status,
+          field: "Landlord details",
+          current: changing.map((field) => `${field.label}: ${shown(field.held)}`).join("; "),
+          incoming: changing.map((field) => `${field.label}: ${shown(field.incoming)}`).join("; "),
+          effect:
+            "Applying updates these on the landlord's own record, which affects every property they own, not only this one. Anything the file leaves blank is kept.",
+          applicable: true,
+        });
+      }
+    }
+  } else if (landlordDiffers || fileEmail !== "") {
     /*
-      One side has no email, so there is nothing that establishes these are the
-      same person — and a name will not do it. Reported, because an agent
-      should see that their file and their record disagree, and **never
-      applied**: editing the landlord this property happens to be attached to,
-      on the strength of a spreadsheet cell, is how one landlord's details end
-      up on another's record.
+      One side has no email, so nothing establishes these are the same person — and a name will not. Reported, and
+      **never applied**: editing the landlord this property happens to be attached to, on the strength of a
+      spreadsheet cell, is how one landlord's details end up on another's record.
     */
     conflicts.push({
+      key: "landlord_other",
+      status: "review",
       field: "Landlord details",
       current: `${existing.landlordName}, ${shown(existing.landlordEmail)}, ${shown(existing.landlordPhone)}`,
       incoming: `${record.landlord.name}, ${shown(record.landlord.email)}, ${shown(record.landlord.phone)}`,
@@ -349,10 +378,14 @@ function conflictsBetween(
         "There is no email on one side of this, so an import cannot tell whether it is the same landlord. Nothing on their record is changed — open the landlord and update them there.",
       applicable: false,
     });
+  } else {
+    equal.push("landlord");
   }
 
   if (!same(record.property.street, existing.street)) {
     conflicts.push({
+      key: "street",
+      status: "review",
       field: "Street",
       current: existing.street,
       incoming: record.property.street,
@@ -363,57 +396,107 @@ function conflictsBetween(
   }
 
   const incomingTenant = record.tenancy;
-  const hasIncomingTenant = Boolean(
-    incomingTenant?.name || incomingTenant?.email || incomingTenant?.phone,
-  );
-  const hasCurrentTenant = Boolean(
-    existing.tenantName || existing.tenantEmail || existing.tenantPhone,
-  );
+  const hasIncomingTenant = Boolean(incomingTenant?.name || incomingTenant?.email || incomingTenant?.phone);
+  const hasCurrentTenant = Boolean(existing.tenantName || existing.tenantEmail || existing.tenantPhone);
+  const lastTenant = last.tenant ?? {};
+  const jobsNote =
+    openJobs > 0
+      ? ` This property has ${openJobs} open job${openJobs === 1 ? "" : "s"}: they stay with the booking already made and are not moved, but anything not yet sent follows the new details, so check them first. Access arrangements are not changed.`
+      : "";
 
   if (hasIncomingTenant && hasCurrentTenant) {
-    const differs =
-      !same(incomingTenant?.name, existing.tenantName) ||
-      !same(incomingTenant?.email, existing.tenantEmail) ||
-      !samePhone(incomingTenant?.phone, existing.tenantPhone);
-    if (differs) {
-      conflicts.push({
-        field: "Tenant",
-        current: `${shown(existing.tenantName)}, ${shown(existing.tenantEmail)}`,
-        incoming: `${shown(incomingTenant?.name)}, ${shown(incomingTenant?.email)}`,
-        effect:
-          "Applying ends the current tenancy today and records a new one. The old tenancy is kept, so last year's jobs still say who was actually contacted.",
-        applicable: true,
-      });
+    const nameOutcome = classifyField(existing.tenantName, incomingTenant?.name, lastTenant.name);
+    if (nameOutcome !== "same") {
+      /* A different name is a different person: the tenancy is replaced and the old one is kept. */
+      if (nameOutcome === "stale") {
+        stale.push("Tenant: this file is older than the change of tenant made here, so it was left alone.");
+      } else {
+        conflicts.push({
+          key: "tenant_replace",
+          status: nameOutcome,
+          field: "Tenant",
+          current: `${shown(existing.tenantName)}, ${shown(existing.tenantEmail)}`,
+          incoming: `${shown(incomingTenant?.name)}, ${shown(incomingTenant?.email)}`,
+          effect: `Applying ends the current tenancy today and records a new one. The old tenancy is kept, so last year's jobs still say who was actually contacted.${jobsNote}`,
+          applicable: true,
+          affectsOpenJobs: openJobs > 0,
+        });
+      }
+    } else {
+      /* The same person with different contact details: a correction, not a new tenancy. */
+      const emailOutcome = classifyField(existing.tenantEmail, incomingTenant?.email, lastTenant.email);
+      const phoneOutcome = classifyField(existing.tenantPhone, incomingTenant?.phone, lastTenant.phone, samePhoneNumber);
+      const outcomes = [emailOutcome, phoneOutcome].filter((outcome): outcome is ChangeStatus => outcome !== "same");
+      if (outcomes.length === 0) equal.push("tenant");
+      else if (worst(outcomes) === "stale") {
+        stale.push("Tenant contact details: this file is older than your own edits, so they were left alone.");
+      } else {
+        conflicts.push({
+          key: "tenant_contact",
+          status: worst(outcomes),
+          field: "Tenant contact details",
+          current: `${shown(existing.tenantEmail)}, ${shown(existing.tenantPhone)}`,
+          incoming: `${shown(incomingTenant?.email)}, ${shown(incomingTenant?.phone)}`,
+          effect: `Applying corrects this tenant's email or phone; the tenancy and its history are unchanged. A blank cell keeps what is held.${jobsNote}`,
+          applicable: true,
+          affectsOpenJobs: openJobs > 0,
+        });
+      }
     }
   } else if (hasIncomingTenant && !hasCurrentTenant) {
     conflicts.push({
+      key: "tenant_new",
+      status: "safe",
       field: "Tenant",
       current: "None recorded",
       incoming: `${shown(incomingTenant?.name)}, ${shown(incomingTenant?.email)}`,
       effect: "Applying records a tenancy on a property currently held as empty.",
       applicable: true,
     });
+  } else if (!hasIncomingTenant) {
+    /*
+      A blank tenant column is deliberately **not** a conflict. It means "this spreadsheet does not say", not "this
+      property is empty" — reading an omission as an instruction to end somebody's tenancy is exactly the kind of
+      silent destruction this review step exists to prevent.
+    */
   }
-  /*
-    A blank tenant column is deliberately **not** a conflict. It means "this
-    spreadsheet does not say", not "this property is empty" — and reading an
-    omission as an instruction to end somebody's tenancy is exactly the kind of
-    silent destruction this whole review step exists to prevent.
-  */
 
   const incomingDue = record.compliance?.dueDate ?? null;
   if (incomingDue && !same(incomingDue, existing.dueDate)) {
-    conflicts.push({
-      field: "Certificate expiry",
-      current: existing.dueDate ? formatParsedDate(existing.dueDate) : "Not known",
-      incoming: formatParsedDate(incomingDue),
-      effect:
-        "Applying supersedes the current compliance position and records this one. The old position is kept, so the property's history stays readable.",
-      applicable: true,
-    });
+    const lastDue = last.certificate?.dueDate;
+    if (existing.dueDate && existing.dueDateAuthoritative) {
+      conflicts.push({
+        key: "certificate",
+        status: "review",
+        field: "Certificate expiry",
+        current: formatParsedDate(existing.dueDate),
+        incoming: formatParsedDate(incomingDue),
+        effect:
+          "The date held here comes from a certificate or a job BSCJ recorded. An import never replaces it; if it is wrong, ask BSCJ.",
+        applicable: false,
+      });
+    } else {
+      const outcome = classifyField(existing.dueDate, incomingDue, lastDue);
+      if (outcome === "stale") {
+        stale.push("Certificate expiry: this file is older than the date recorded here, so it was left alone.");
+      } else if (outcome !== "same") {
+        conflicts.push({
+          key: "certificate",
+          status: outcome,
+          field: "Certificate expiry",
+          current: existing.dueDate ? formatParsedDate(existing.dueDate) : "Not known",
+          incoming: formatParsedDate(incomingDue),
+          effect:
+            "Applying supersedes the current compliance position and records this one. The old position is kept, so the property's history stays readable.",
+          applicable: true,
+        });
+      }
+    }
+  } else if (incomingDue) {
+    equal.push("certificate");
   }
 
-  return conflicts;
+  return { conflicts, stale, equal };
 }
 
 /**
@@ -438,12 +521,43 @@ export function buildImportPlan(input: {
   landlordsByName?: Map<string, NameMatch>;
   /** BSCJ's reading of this agency's export. Defaults to the cautious one. */
   profile?: ImportProfile;
+  /** What this agency's source has described before, by the agency's own reference and by property. */
+  links?: { byRef: Map<string, LinkInfo>; byProperty: Map<string, LinkInfo> };
+  /** The properties those links point at, for rows matched by reference. */
+  existingById?: Map<string, ExistingProperty>;
 }): ImportPlan {
   const profile = input.profile ?? DEFAULT_PROFILE;
   const counts = { ...EMPTY_COUNTS };
   const rows: PlannedRow[] = [];
   /** First occurrence of each address key in this file. */
   const seen = new Map<string, number>();
+  /** First line each of the agency's own references appears on. */
+  const seenRefs = new Map<string, number>();
+  /**
+    Distinct references per address. Two different references on one address are two units — flats — and which is
+    which cannot be told from the address, so every such row waits for a person rather than being merged.
+  */
+  const refsAtAddress = new Map<string, Set<string>>();
+  for (const { values } of input.rows) {
+    const probe = parseImportRow(values, profile);
+    if (!probe.ok || !probe.record.externalRef) continue;
+    const set = refsAtAddress.get(probe.record.key) ?? new Set<string>();
+    set.add(probe.record.externalRef);
+    refsAtAddress.set(probe.record.key, set);
+  }
+  const links = input.links ?? { byRef: new Map<string, LinkInfo>(), byProperty: new Map<string, LinkInfo>() };
+  const held = (reasons: string[], line: number, record: ImportRecord, address: string, extra: Partial<PlannedRow> = {}) => {
+    counts.needs_review += 1;
+    rows.push({
+      line,
+      action: "needs_review",
+      record,
+      address,
+      reviewReasons: reasons,
+      externalRef: record.externalRef ?? undefined,
+      ...extra,
+    });
+  };
 
   for (const { line, values } of input.rows) {
     const address = addressOf(values);
@@ -463,6 +577,28 @@ export function buildImportPlan(input: {
       ? formatParsedDate(record.tenancy.startedOn)
       : undefined;
 
+    const ref = record.externalRef;
+    if (ref) {
+      const sharing = refsAtAddress.get(record.key);
+      if (sharing && sharing.size > 1) {
+        held(
+          [
+            `Reference ${ref} shares this address with ${[...sharing].filter((other) => other !== ref).map((other) => `reference ${other}`).join(", ")}. If these are separate flats, put the flat number in the address column so each is its own property; they are not merged and not imported until then.`,
+          ],
+          line,
+          record,
+          address,
+        );
+        continue;
+      }
+      const earlier = seenRefs.get(ref);
+      if (earlier !== undefined && seen.get(record.key) === undefined) {
+        held([`Reference ${ref} is also on line ${earlier} with a different address. Which is right? Correct the file and upload again.`], line, record, address);
+        continue;
+      }
+      if (earlier === undefined) seenRefs.set(ref, line);
+    }
+
     const firstSeenAt = seen.get(record.key);
     if (firstSeenAt !== undefined) {
       counts.duplicate_in_file += 1;
@@ -479,7 +615,56 @@ export function buildImportPlan(input: {
     }
     seen.set(record.key, line);
 
-    const existing = input.existing.get(record.key);
+    let existing = input.existing.get(record.key);
+    let matchedBy: "reference" | "address" = "address";
+    if (ref) {
+      const link = links.byRef.get(ref);
+      if (link) {
+        const linked = input.existingById?.get(link.propertyId) ?? (existing?.id === link.propertyId ? existing : undefined);
+        if (!linked) {
+          held([`Reference ${ref} was linked to a property that can no longer be found. Nothing is changed.`], line, record, address);
+          continue;
+        }
+        if (existing && existing.id !== linked.id) {
+          held(
+            [
+              `Reference ${ref} belongs to ${linked.houseOrName}, ${linked.street}, ${linked.postcode} in your portfolio, but this row's address is ${existing.houseOrName}, ${existing.street}, ${existing.postcode}, which is a different property. Nothing is changed; check the reference.`,
+            ],
+            line,
+            record,
+            address,
+            { existingPropertyId: linked.id },
+          );
+          continue;
+        }
+        if (!existing) {
+          held(
+            [
+              `Reference ${ref} belongs to ${linked.houseOrName}, ${linked.street}, ${linked.postcode}, but this row gives a different address. An import never changes an address; if the address was corrected, correct it on the property.`,
+            ],
+            line,
+            record,
+            address,
+            { existingPropertyId: linked.id },
+          );
+          continue;
+        }
+        existing = linked;
+        matchedBy = "reference";
+      } else if (existing) {
+        const other = links.byProperty.get(existing.id);
+        if (other?.externalRef && other.externalRef !== ref) {
+          held(
+            [`This address is already linked to reference ${other.externalRef}, but the file now says ${ref}. Nothing is changed; check which is right.`],
+            line,
+            record,
+            address,
+            { existingPropertyId: existing.id },
+          );
+          continue;
+        }
+      }
+    }
 
     if (!existing) {
       /*
@@ -590,11 +775,13 @@ export function buildImportPlan(input: {
         landlordContactMissing: landlordContactMissing || undefined,
         dueDateLong,
         tenancyStartedLong,
+        externalRef: ref ?? undefined,
       });
       continue;
     }
 
-    const conflicts = conflictsBetween(record, existing);
+    const last = links.byProperty.get(existing.id)?.lastValues ?? {};
+    const { conflicts, stale, equal } = conflictsBetween(record, existing, last);
     if (conflicts.length === 0) {
       counts.unchanged += 1;
       rows.push({
@@ -605,11 +792,16 @@ export function buildImportPlan(input: {
         existingPropertyId: existing.id,
         dueDateLong,
         tenancyStartedLong,
+        equalGroups: equal,
+        staleNotes: stale.length ? stale : undefined,
+        externalRef: ref ?? undefined,
+        matchedBy,
       });
       continue;
     }
 
     counts.conflict += 1;
+    const applicable = conflicts.filter((conflict) => conflict.applicable);
     rows.push({
       line,
       action: "conflict",
@@ -617,10 +809,22 @@ export function buildImportPlan(input: {
       address,
       existingPropertyId: existing.id,
       conflicts,
-      conflictsApplicable: conflicts.some((conflict) => conflict.applicable),
+      conflictsApplicable: applicable.length > 0,
+      /*
+        Approved together only when nothing in the row needs a person: every difference can be applied, every one is
+        a plain change to what the last import put there, and none touches a property with open work.
+      */
+      bulkSafe:
+        applicable.length === conflicts.length &&
+        conflicts.every((conflict) => conflict.status === "safe" && !conflict.affectsOpenJobs),
+      applyKeys: applicable.map((conflict) => conflict.key),
+      equalGroups: equal,
+      staleNotes: stale.length ? stale : undefined,
       observed: fingerprintOf(existing),
       dueDateLong,
       tenancyStartedLong,
+      externalRef: ref ?? undefined,
+      matchedBy,
     });
   }
 

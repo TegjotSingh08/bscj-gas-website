@@ -31,7 +31,7 @@ const SPARSE = [
   "Phone",
   "Occupier",
   "Cert Due",
-  "Ref",
+  "Branch",
 ];
 
 describe("resolving headings", () => {
@@ -48,10 +48,10 @@ describe("resolving headings", () => {
 
   test("a sparse export leaves the unknown headings reported, not dropped", () => {
     const resolved = resolveHeaders({ headers: SPARSE });
-    // "Occupier", "Cert Due" and "Ref" mean nothing to the template. Silently
+    // "Occupier", "Cert Due" and "Branch" mean nothing to the template. Silently
     // ignoring them is how a hundred tenant records go missing.
     assert.ok(resolved.unmapped.includes("Occupier"));
-    assert.ok(resolved.unmapped.includes("Ref"));
+    assert.ok(resolved.unmapped.includes("Branch"));
   });
 
   test("a saved mapping teaches it the agency's own words", () => {
@@ -69,7 +69,7 @@ describe("resolving headings", () => {
     assert.equal(resolved.byKey.fullAddress, 0);
     assert.equal(resolved.byKey.tenantName, 4);
     assert.equal(resolved.byKey.certificateExpiry, 5);
-    assert.deepEqual(resolved.unmapped, ["Ref"]);
+    assert.deepEqual(resolved.unmapped, ["Branch"]);
   });
 
   test("what the agent chose now beats what was saved before", () => {
@@ -140,8 +140,8 @@ describe("remembering it", () => {
     const mapping = mappingFrom(resolved);
     assert.equal(mapping.fullAddress, "Property");
     assert.equal(mapping.landlordName, "Owner");
-    // Nothing claimed "Ref", so nothing is remembered about it.
-    assert.equal(Object.values(mapping).includes("Ref"), false);
+    // Nothing claimed "Branch", so nothing is remembered about it.
+    assert.equal(Object.values(mapping).includes("Branch"), false);
   });
 
   test("an unchanged mapping is recognised, so the row is not rewritten", () => {

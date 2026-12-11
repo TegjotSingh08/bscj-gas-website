@@ -99,6 +99,8 @@ mock.module("./lookup", {
     lookupLandlordsByEmail: async () =>
       new Map([...landlordEmails].map((email) => [email, { id: `c-${email}` }])),
     matchLandlordsByName: async () => landlordsByName,
+    lookupLinks: async () => ({ byRef: new Map(), byProperty: new Map() }),
+    lookupExistingByIds: async () => new Map(),
   },
 });
 
@@ -116,6 +118,7 @@ mock.module("../mutations", {
     },
     updateLandlord: record("updateLandlord", { status: "ok", value: undefined }),
     replaceTenancy: record("replaceTenancy", { status: "ok", value: undefined }),
+    updateTenancyContact: record("updateTenancyContact", { status: "ok", value: undefined }),
     setCompliancePosition: record("setCompliancePosition", {
       status: "ok",
       value: undefined,
@@ -578,9 +581,10 @@ describe("05 — an agency's own export, with combined addresses", () => {
     assert.equal(unclear?.errors?.[0]?.column, "full_address");
   });
 
-  test("the export's own reference column is reported as unused, not dropped in silence", async () => {
+  test("the export's own reference column is read as the agency's property reference, not dropped", async () => {
     const state = await preview("05-combined-addresses.csv");
-    assert.ok(state.unknownColumns?.includes("Ref"));
+    assert.equal(state.unknownColumns?.includes("Ref") ?? false, false);
+    assert.ok(state.plan!.rows.some((row) => row.record?.externalRef), "references are carried on the rows");
   });
 
   test("the profile in force is shown, so the agent can see how their file was read", async () => {

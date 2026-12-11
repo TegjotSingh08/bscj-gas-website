@@ -4,6 +4,8 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 
 import type { ImportRecord } from "./rows";
 import type { LandlordChoice, PlannedRow, Resolution } from "./plan";
+import type { ConflictKey, GroupKey } from "./updates";
+import type { ColumnMapping } from "./mapping";
 
 /**
  * Carrying a reviewed plan from the preview to the confirmation.
@@ -60,8 +62,17 @@ function key(): string {
 /** One row, reduced to what the write path needs. */
 export type PlannedWrite = {
   line: number;
-  action: "create" | "conflict";
+  /** `link` writes nothing to the property: it only remembers that the file and the record agree. */
+  action: "create" | "conflict" | "link";
   record: ImportRecord;
+  /** The agency's own reference, remembered against the property once it is written or confirmed. */
+  externalRef?: string;
+  /** For `conflict`: the kinds of difference an approval applies. Nothing else is written. */
+  applyKeys?: ConflictKey[];
+  /** Groups where the file already agrees with the record. */
+  equalGroups?: GroupKey[];
+  /** Old and proposed values, so the history can say what a change was. */
+  shown?: { field: string; from: string; to: string }[];
   /** Set for `conflict`: the property already held. */
   existingPropertyId?: string;
   /**
@@ -117,6 +128,12 @@ export type ImportEnvelope = {
    * refusal, not a merge.
    */
   profileDigest: string;
+  /** Which export this is (a label the agency chose). Narrows the remembered references and last-imported values. */
+  source: string;
+  /** The column meanings this plan was read with. Remembered for the source once the import is confirmed. */
+  mapping: ColumnMapping;
+  /** Properties this source described before that the file did not mention. Reported, never acted on. */
+  notInFile: number;
   writes: PlannedWrite[];
 };
 
@@ -133,6 +150,9 @@ export function envelopeFor(input: {
   filename: string;
   rows: PlannedRow[];
   profileDigest: string;
+  source?: string;
+  mapping?: ColumnMapping;
+  notInFile?: number;
   now?: Date;
 }): ImportEnvelope {
   const writes: PlannedWrite[] = [];
@@ -146,6 +166,7 @@ export function envelopeFor(input: {
         record: row.record,
         suggestedLandlordId: row.suggestedLandlordId,
         landlordChoiceRequired: row.landlordChoiceRequired,
+        externalRef: row.externalRef,
       });
     } else if (row.action === "conflict") {
       writes.push({
@@ -155,6 +176,21 @@ export function envelopeFor(input: {
         existingPropertyId: row.existingPropertyId,
         applicable: row.conflictsApplicable === true,
         observed: row.observed,
+        externalRef: row.externalRef,
+        applyKeys: row.applyKeys,
+        equalGroups: row.equalGroups,
+        shown: (row.conflicts ?? [])
+          .filter((conflict) => conflict.applicable)
+          .map((conflict) => ({ field: conflict.field, from: conflict.current.slice(0, 200), to: conflict.incoming.slice(0, 200) })),
+      });
+    } else if (row.action === "unchanged" && row.existingPropertyId) {
+      writes.push({
+        line: row.line,
+        action: "link",
+        record: row.record,
+        existingPropertyId: row.existingPropertyId,
+        externalRef: row.externalRef,
+        equalGroups: row.equalGroups,
       });
     }
   }
@@ -166,6 +202,9 @@ export function envelopeFor(input: {
     filename: input.filename,
     reviewed: input.rows.length,
     profileDigest: input.profileDigest,
+    source: input.source ?? "default",
+    mapping: input.mapping ?? {},
+    notInFile: input.notInFile ?? 0,
     writes,
   };
 }

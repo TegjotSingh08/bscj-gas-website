@@ -8,6 +8,7 @@ import { COLUMNS, TEMPLATE_FILENAME } from "@/lib/portfolio/import/columns";
 import { ACCEPTED_DATE_FORMATS } from "@/lib/portfolio/import/dates";
 import { LIMITS } from "@/lib/portfolio/import/csv";
 import { listUnfinishedImports } from "@/lib/portfolio/import/lookup";
+import { listSources } from "@/lib/portfolio/import/mapping-store";
 import { ImportWizard } from "./ImportWizard";
 
 export const metadata: Metadata = {
@@ -40,6 +41,7 @@ export default async function ImportPage() {
     is already safe, and the preview is what tells the agent where it got to.
   */
   const unfinished = await listUnfinishedImports(session.organisationId);
+  const sources = await listSources(session.organisationId);
 
   return (
     <main id="portal-main" tabIndex={-1} className="focus:outline-none mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
@@ -53,12 +55,20 @@ export default async function ImportPage() {
             is written until you confirm.
           </p>
         </div>
-        <Link
-          href="/portal/portfolio"
-          className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline"
-        >
-          Back to portfolio
-        </Link>
+        <div className="flex flex-wrap gap-4">
+          <Link
+            href="/portal/portfolio/import/history"
+            className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline"
+          >
+            Earlier imports
+          </Link>
+          <Link
+            href="/portal/portfolio"
+            className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline"
+          >
+            Back to portfolio
+          </Link>
+        </div>
       </div>
 
       {unfinished.length > 0 && (
@@ -116,8 +126,8 @@ export default async function ImportPage() {
             and {LIMITS.bytes / 1024 / 1024} MB at a time.
           </li>
           <li>
-            Your own export is fine — BSCJ sets up how your columns are read.
-            Otherwise start from the{" "}
+            Your own export is fine. The first time, check what each column means; it is remembered for next time, and a
+            later upload shows only what is new, changed or needs a look. Otherwise start from the{" "}
             <a
               href="/portal/portfolio/import/template"
               download={TEMPLATE_FILENAME}
@@ -134,13 +144,19 @@ export default async function ImportPage() {
             BSCJ will arrange how to get that portfolio in.
           </li>
           <li>
+            <strong>Want us to prepare the file with you?</strong> Call or WhatsApp {business.phoneDisplay}. BSCJ can read
+            your export, set up how your agency&rsquo;s values are read and check the first upload with you. An upload
+            never changes a property that already holds a certificate or job BSCJ recorded, and never removes anything a
+            file leaves out.
+          </li>
+          <li>
             <strong>Importing books no work, contacts no tenant and charges
             nothing.</strong> You request work afterwards, property by property.
           </li>
         </ul>
       </section>
 
-      <ImportWizard />
+      <ImportWizard sources={sources} />
 
       <details className="mt-6 rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-5">
         <summary className="cursor-pointer text-sm font-extrabold text-navy-900">

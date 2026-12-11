@@ -34,6 +34,7 @@ after(() => {
 });
 
 const record = (key: string): ImportRecord => ({
+  externalRef: null,
   landlord: {
     name: "A Landlord",
     company: null,

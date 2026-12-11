@@ -602,6 +602,8 @@ export const portfolioImports = pgTable(
     planDigest: text("plan_digest").notNull(),
     /** What the agent called the file. Presentation only; never re-read. */
     filename: text("filename"),
+    /** Which export this came from (a label the agency chose), so each source keeps its own mapping and references. */
+    source: text("source"),
     rowCount: integer("row_count").notNull(),
     status: portfolioImportStatusEnum("status").notNull().default("running"),
     createdCount: integer("created_count").notNull().default(0),
@@ -621,6 +623,40 @@ export const portfolioImports = pgTable(
       table.planDigest,
     ),
     index("portfolio_import_organisation_idx").on(table.agentOrganisationId),
+  ],
+);
+
+/**
+ * What an agency's export last said about a property, per import source.
+ *
+ * Two jobs. **The agency's own reference** (`external_ref`), unique within an agency and source, identifies a property
+ * across uploads even when its address is retyped. And **`last_values`** records what the file said when it was last
+ * applied, so the next upload can tell "the export changed" from "somebody here corrected it since": an old export is
+ * never allowed to overwrite a newer manual correction. Nothing here is read by anything customer-facing.
+ */
+export const propertyImportLinks = pgTable(
+  "property_import_link",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    agentOrganisationId: uuid("agent_organisation_id")
+      .notNull()
+      .references(() => agentOrganisations.id, { onDelete: "restrict" }),
+    source: text("source").notNull(),
+    propertyId: uuid("property_id")
+      .notNull()
+      .references(() => properties.id, { onDelete: "cascade" }),
+    externalRef: text("external_ref"),
+    lastValues: jsonb("last_values").notNull().default({}),
+    lastImportId: uuid("last_import_id").references(() => portfolioImports.id, { onDelete: "set null" }),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("property_import_link_property_key").on(table.agentOrganisationId, table.source, table.propertyId),
+    uniqueIndex("property_import_link_ref_key")
+      .on(table.agentOrganisationId, table.source, table.externalRef)
+      .where(sql`${table.externalRef} is not null`),
+    index("property_import_link_property_idx").on(table.propertyId),
   ],
 );
 

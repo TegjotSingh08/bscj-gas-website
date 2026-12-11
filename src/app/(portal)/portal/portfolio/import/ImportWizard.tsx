@@ -11,6 +11,7 @@ import {
 } from "./actions";
 import type { PlannedRow, RowAction } from "@/lib/portfolio/import/plan";
 import { PROFILE_CHOICES } from "@/lib/portfolio/import/profile";
+import { assignableColumns } from "@/lib/portfolio/import/mapping";
 
 /**
  * Upload, review, confirm.
@@ -29,6 +30,7 @@ const ACTION_LABEL: Record<RowAction, string> = {
   duplicate_in_file: "Repeated in your file",
   conflict: "Differs from your record",
   unchanged: "Already matches",
+  needs_review: "Needs sorting out first",
   error: "Cannot be read",
 };
 
@@ -37,6 +39,7 @@ const ACTION_CLASS: Record<RowAction, string> = {
   duplicate_in_file: "bg-white text-navy-700 border-navy-200",
   conflict: "bg-flame-400/10 text-navy-900 border-flame-500",
   unchanged: "bg-white text-navy-700 border-navy-100",
+  needs_review: "bg-flame-400/10 text-navy-900 border-flame-500",
   error: "bg-flame-400/10 text-navy-900 border-flame-500",
 };
 
@@ -50,7 +53,7 @@ function Badge({ action }: { action: RowAction }) {
   );
 }
 
-export function ImportWizard() {
+export function ImportWizard({ sources = [] }: { sources?: string[] }) {
   const [preview, previewAction, previewPending] = useActionState<
     PreviewState,
     FormData
@@ -69,6 +72,9 @@ export function ImportWizard() {
     person a trip to the file picker.
   */
   const [chosenFile, setChosenFile] = useState<File | null>(null);
+  /* Which export this is. Held here too, because the form resets after each answer. */
+  const [source, setSource] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
   const [confirmed, confirmAction, confirmPending] = useActionState<
     ConfirmState,
     FormData
@@ -106,7 +112,31 @@ export function ImportWizard() {
           1. Upload your file
         </h2>
 
-        <form action={previewAction} className="mt-4">
+        <form ref={formRef} action={previewAction} className="mt-4">
+          <label htmlFor="source" className="block text-sm font-bold text-navy-900">
+            Where is this file from?
+          </label>
+          <input
+            id="source"
+            name="source"
+            list="import-sources"
+            value={source}
+            onChange={(event) => setSource(event.target.value)}
+            placeholder="e.g. Our lettings system export"
+            maxLength={60}
+            autoComplete="off"
+            className="mt-1 mb-4 block w-full rounded-xl border border-navy-200 bg-white px-4 py-3 text-sm text-navy-900"
+          />
+          <datalist id="import-sources">
+            {sources.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+          <p className="-mt-3 mb-4 text-xs text-navy-700">
+            A name for the export, so the next upload from the same system is read the same way and compared with this one.
+            Leave blank if you only have one.
+          </p>
+
           {preview.error && (
             <p
               role="alert"
@@ -146,6 +176,15 @@ export function ImportWizard() {
               resolved={preview.resolved}
               configured={preview.profileConfigured === true}
               profile={preview.profile}
+              remembered={preview.mappingRemembered === true}
+              canRecheck={chosenFile !== null && !previewPending}
+              onRecheck={() => {
+                if (!chosenFile || !formRef.current) return;
+                const data = new FormData(formRef.current);
+                data.set("file", chosenFile);
+                data.set("source", source);
+                previewAction(data);
+              }}
             />
           )}
 
@@ -223,6 +262,9 @@ export function ImportWizard() {
           sealed={preview.sealed}
           filename={preview.filename}
           unknownColumns={preview.unknownColumns}
+          source={preview.source}
+          notInFile={preview.notInFile}
+          mappingRemembered={preview.mappingRemembered === true}
           action={confirmAction}
           pending={confirmPending}
           error={confirmed.error}
@@ -234,7 +276,7 @@ export function ImportWizard() {
 
 const VIA_LABEL: Record<string, string> = {
   template: "standard heading",
-  saved: "your agency's profile",
+  saved: "remembered for this export",
   chosen: "chosen for this upload",
   unmapped: "not used",
 };
@@ -247,101 +289,103 @@ function choiceLabel<T extends string>(
 }
 
 /**
- * How this file was read, shown before anything is written.
+ * How this file was read, and the chance to say what a column means.
  *
- * **Read-only.** What a column means is BSCJ's decision, taken once after
- * looking at the agency's spreadsheet and recorded as a profile, so every
- * upload is read the same way and an agent cannot change it mid-import — by
- * accident or otherwise. What the agent gets is the clear preview: every
- * heading, what it was taken to be, and the four readings that a heading alone
- * cannot express.
+ * The first upload from an export asks the agency to confirm what each heading is; the confirmed meanings are
+ * remembered for that source once the import is confirmed, so every later upload of the same export is read the same
+ * way without asking. Only which heading feeds which field is chosen here. How a value is read (who the second name is,
+ * date order, what to do about a landlord with no email) stays BSCJ's decision and is shown, not editable.
  */
 function MappingPanel({
   resolved,
   configured,
   profile,
+  remembered,
+  canRecheck,
+  onRecheck,
 }: {
   resolved: NonNullable<PreviewState["resolved"]>;
   configured: boolean;
   profile: PreviewState["profile"];
+  remembered: boolean;
+  canRecheck: boolean;
+  onRecheck: () => void;
 }) {
   const used = resolved.filter((column) => column.key);
-  const ignored = resolved.filter((column) => !column.key);
+  const choices = assignableColumns();
 
   return (
-    <details className="mb-4 rounded-xl border border-navy-200 bg-white p-4" open>
+    <details className="mb-4 rounded-xl border border-navy-200 bg-white p-4" open={!remembered}>
       <summary className="cursor-pointer text-sm font-bold text-navy-900">
-        How we read your file ({used.length} of {resolved.length} columns used)
+        {remembered ? "Your saved column settings" : "Check what each column means"} ({used.length} of {resolved.length} columns used)
       </summary>
 
       <p className="mt-2 text-xs text-navy-700">
-        {configured
-          ? "BSCJ has set up how your spreadsheet is read. If any of this is wrong, tell us and we will change it — do not edit your file."
-          : "Read using the standard headings, because no profile has been set up for your agency yet. If your export uses different wording, ask BSCJ to set one up."}
+        {remembered
+          ? "These are the meanings you confirmed for this export last time. Change one and check again if your export has changed."
+          : "This looks like the first upload from this export. Check each column below, change any that are wrong, and check the file again. The meanings are remembered once you confirm the import."}
+        {configured ? " BSCJ has also set up how your agency's values are read." : ""} If a column cannot be matched, call BSCJ
+        and we will prepare the file with you.
       </p>
 
       <ul className="mt-3 space-y-1 text-sm">
-        {used.map((column) => (
+        {resolved.map((column) => (
           <li
             key={`${column.header}-${column.index}`}
-            className="flex flex-col gap-0.5 border-b border-navy-100 pb-2 last:border-0 sm:grid sm:grid-cols-2 sm:gap-3"
+            className="flex flex-col gap-1 border-b border-navy-100 pb-2 last:border-0 sm:grid sm:grid-cols-2 sm:items-center sm:gap-3"
           >
             <span className="break-all font-mono text-xs font-bold text-navy-900">
               {column.header || <em className="font-sans">(no heading)</em>}
             </span>
             <span className="text-navy-800">
-              <span className="sm:hidden">Used as: </span>
-              {column.key}{" "}
-              <span className="text-xs text-navy-700">
-                ({VIA_LABEL[column.via] ?? column.via})
-              </span>
+              <label className="sr-only" htmlFor={`map-${column.index}`}>
+                What “{column.header}” means
+              </label>
+              <select
+                id={`map-${column.index}`}
+                name={`map-${column.index}`}
+                defaultValue={column.key ?? ""}
+                className="w-full rounded-lg border border-navy-200 bg-white px-2 py-2 text-sm text-navy-900"
+              >
+                <option value="">Not used</option>
+                {choices.map((choice) => (
+                  <option key={choice.key} value={choice.key}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-0.5 block text-xs text-navy-700">{VIA_LABEL[column.via] ?? column.via}</span>
             </span>
           </li>
         ))}
       </ul>
-
-      {ignored.length > 0 && (
-        <p className="mt-3 text-xs text-navy-700">
-          Not used:{" "}
-          <span className="font-mono font-bold">
-            {ignored.map((column) => column.header).join(", ")}
-          </span>
-        </p>
-      )}
+      <button
+        type="button"
+        onClick={onRecheck}
+        disabled={!canRecheck}
+        className="mt-3 min-h-11 rounded-xl border-2 border-navy-300 px-4 py-2 text-sm font-bold text-navy-900 hover:border-flame-500 disabled:opacity-60"
+      >
+        Use these meanings and check again
+      </button>
+      {!canRecheck && <p className="mt-1 text-xs text-navy-700">Choose the file again first.</p>}
 
       {profile && (
         <dl className="mt-4 grid gap-2 border-t border-navy-100 pt-3 text-xs sm:grid-cols-2">
           <div>
-            <dt className="font-bold uppercase tracking-wide text-navy-700">
-              Second name column
-            </dt>
-            <dd className="text-navy-900">
-              {choiceLabel(PROFILE_CHOICES.occupierRole, profile.occupierRole)}
-            </dd>
+            <dt className="font-bold uppercase tracking-wide text-navy-700">Second name column</dt>
+            <dd className="text-navy-900">{choiceLabel(PROFILE_CHOICES.occupierRole, profile.occupierRole)}</dd>
           </div>
           <div>
-            <dt className="font-bold uppercase tracking-wide text-navy-700">
-              Dates
-            </dt>
-            <dd className="text-navy-900">
-              {choiceLabel(PROFILE_CHOICES.dateOrder, profile.dateOrder)}
-            </dd>
+            <dt className="font-bold uppercase tracking-wide text-navy-700">Dates</dt>
+            <dd className="text-navy-900">{choiceLabel(PROFILE_CHOICES.dateOrder, profile.dateOrder)}</dd>
           </div>
           <div>
-            <dt className="font-bold uppercase tracking-wide text-navy-700">
-              Addresses
-            </dt>
-            <dd className="text-navy-900">
-              {choiceLabel(PROFILE_CHOICES.addressMode, profile.addressMode)}
-            </dd>
+            <dt className="font-bold uppercase tracking-wide text-navy-700">Addresses</dt>
+            <dd className="text-navy-900">{choiceLabel(PROFILE_CHOICES.addressMode, profile.addressMode)}</dd>
           </div>
           <div>
-            <dt className="font-bold uppercase tracking-wide text-navy-700">
-              Missing landlord contact
-            </dt>
-            <dd className="text-navy-900">
-              {choiceLabel(PROFILE_CHOICES.landlordMatch, profile.landlordMatch)}
-            </dd>
+            <dt className="font-bold uppercase tracking-wide text-navy-700">Missing landlord contact</dt>
+            <dd className="text-navy-900">{choiceLabel(PROFILE_CHOICES.landlordMatch, profile.landlordMatch)}</dd>
           </div>
         </dl>
       )}
@@ -354,6 +398,9 @@ function Review({
   sealed,
   filename,
   unknownColumns,
+  source,
+  notInFile,
+  mappingRemembered,
   action,
   pending,
   error,
@@ -362,12 +409,28 @@ function Review({
   sealed: string;
   filename?: string;
   unknownColumns?: string[];
+  source?: string;
+  notInFile?: number;
+  mappingRemembered: boolean;
   action: (formData: FormData) => void;
   pending: boolean;
   error?: string;
 }) {
   const { counts } = plan;
   const conflicts = plan.rows.filter((row) => row.action === "conflict");
+  const safeChanges = conflicts.filter((row) => row.bulkSafe === true);
+  const reviewChanges = conflicts.filter((row) => row.bulkSafe !== true);
+  const tangled = plan.rows.filter((row) => row.action === "needs_review");
+  const olderThanEdits = plan.rows.filter((row) => (row.staleNotes?.length ?? 0) > 0);
+  /* The ticked changes, held here so one button can approve every safe one and each can still be unticked. */
+  const [approved, setApproved] = useState<Set<number>>(() => new Set());
+  const setApprovedFor = (line: number, on: boolean) =>
+    setApproved((current) => {
+      const next = new Set(current);
+      if (on) next.add(line);
+      else next.delete(line);
+      return next;
+    });
   /*
     Two different kinds of row end up as `error`, and calling both "cannot be
     read" is misleading: a row held because its landlord has no email address
@@ -442,13 +505,31 @@ function Review({
           </p>
         )}
 
-        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-          <Count label="To be added" value={counts.create} emphasis />
-          <Count label="Need a decision" value={counts.conflict} />
-          <Count label="Already match" value={counts.unchanged} />
+        <p className="mt-2 text-xs text-navy-700">
+          Read as <span className="font-bold">{source === "default" ? "your usual export" : source}</span>
+          {mappingRemembered ? " — column meanings remembered from last time." : " — first upload from this export."}
+        </p>
+
+        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-6">
+          <Count label="New" value={counts.create} emphasis />
+          <Count label="Changed, safe" value={safeChanges.length} />
+          <Count label="Needs review" value={reviewChanges.length + counts.needs_review} />
+          <Count label="Unchanged" value={counts.unchanged} />
           <Count label="Repeated" value={counts.duplicate_in_file} />
           <Count label="Not imported" value={counts.error} />
         </dl>
+        {counts.unchanged > 0 && (
+          <p className="mt-2 text-xs text-navy-700">
+            Unchanged properties need no attention.
+          </p>
+        )}
+        {(notInFile ?? 0) > 0 && (
+          <p className="mt-2 rounded-xl border border-navy-200 bg-navy-50 px-4 py-3 text-sm text-navy-900">
+            {notInFile} propert{notInFile === 1 ? "y" : "ies"} from earlier uploads of this export {notInFile === 1 ? "is" : "are"} not in this file.
+            They stay in your portfolio exactly as they are — a missing row never removes a property, ends a tenancy or
+            marks it vacant.
+          </p>
+        )}
 
         {heldByPolicy.length > 0 && (
           <div className="mt-5 rounded-xl border border-edge bg-navy-50 p-4">
@@ -596,23 +677,84 @@ function Review({
           </div>
         )}
 
-        {conflicts.length > 0 && (
-          <div className="mt-5">
+        {tangled.length > 0 && (
+          <div className="mt-5 rounded-xl border border-flame-500 bg-flame-400/10 p-4" data-testid="needs-sorting">
             <h3 className="text-sm font-extrabold text-navy-900">
-              {conflicts.length} propert{conflicts.length === 1 ? "y" : "ies"}{" "}
-              you already have, with differences
+              {tangled.length} row{tangled.length === 1 ? "" : "s"} need sorting out before they can be used
             </h3>
             <p className="mt-1 text-xs text-navy-700">
-              Nothing here changes unless you tick it. Leaving a row alone keeps
-              what you already have.
+              The file and your portfolio disagree about which property this is. Nothing is merged or changed for these;
+              fix the file or the property and upload again. BSCJ can help.
             </p>
-
-            <ul className="mt-3 space-y-3">
-              {conflicts.map((row) => (
-                <ConflictRow key={row.line} row={row} />
+            <ul className="mt-3 space-y-2">
+              {tangled.map((row) => (
+                <li key={row.line} className="text-sm text-navy-900">
+                  <span className="font-bold">Row {row.line}</span> — {row.address}
+                  {row.reviewReasons?.map((reason, index) => (
+                    <span key={index} className="mt-0.5 block text-xs text-navy-700">
+                      {reason}
+                    </span>
+                  ))}
+                </li>
               ))}
             </ul>
           </div>
+        )}
+
+        {safeChanges.length > 0 && (
+          <div className="mt-5" data-testid="safe-changes">
+            <h3 className="text-sm font-extrabold text-navy-900">
+              {safeChanges.length} safe change{safeChanges.length === 1 ? "" : "s"}
+            </h3>
+            <p className="mt-1 text-xs text-navy-700">
+              The export moved and your record is still what the last import put there, so nothing here undoes a correction
+              made since. None touches a property with open work.
+            </p>
+            <button
+              type="button"
+              onClick={() => setApproved((current) => new Set([...current, ...safeChanges.map((row) => row.line)]))}
+              className="mt-2 min-h-11 rounded-xl border-2 border-navy-300 px-4 py-2 text-sm font-bold text-navy-900 hover:border-flame-500"
+            >
+              Approve all {safeChanges.length} safe change{safeChanges.length === 1 ? "" : "s"}
+            </button>
+            <ul className="mt-3 space-y-3">
+              {safeChanges.map((row) => (
+                <ConflictRow key={row.line} row={row} checked={approved.has(row.line)} onChange={(on) => setApprovedFor(row.line, on)} />
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {reviewChanges.length > 0 && (
+          <div className="mt-5" data-testid="review-changes">
+            <h3 className="text-sm font-extrabold text-navy-900">
+              {reviewChanges.length} change{reviewChanges.length === 1 ? "" : "s"} to look at one by one
+            </h3>
+            <p className="mt-1 text-xs text-navy-700">
+              These were edited here since the last import, have no earlier import to compare with, affect a property with open
+              work, or cannot be applied by an import. Nothing changes unless you tick it.
+            </p>
+            <ul className="mt-3 space-y-3">
+              {reviewChanges.map((row) => (
+                <ConflictRow key={row.line} row={row} checked={approved.has(row.line)} onChange={(on) => setApprovedFor(row.line, on)} />
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {olderThanEdits.length > 0 && (
+          <details className="mt-5" data-testid="older-than-edits">
+            <summary className="cursor-pointer text-sm font-bold text-navy-900">
+              {olderThanEdits.length} propert{olderThanEdits.length === 1 ? "y" : "ies"} where this file is older than a change made here
+            </summary>
+            <ul className="mt-2 space-y-1 text-sm text-navy-700">
+              {olderThanEdits.map((row) => (
+                <li key={row.line}>
+                  Row {row.line} — {row.address}: {row.staleNotes?.join(" ")}
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
 
         <details className="mt-5">
@@ -686,15 +828,23 @@ function Review({
         )}
         <button
           type="submit"
-          disabled={pending || counts.create + conflicts.length === 0}
+          disabled={pending || counts.create + conflicts.length + counts.unchanged === 0}
           className="mt-4 min-h-12 rounded-xl bg-flame-500 px-6 py-3 text-base font-bold text-navy-900 hover:bg-flame-400 disabled:opacity-60"
         >
-          {pending ? "Importing…" : "Import these properties"}
+          {pending
+            ? "Importing…"
+            : counts.create + approved.size === 0
+              ? "Confirm and remember this upload"
+              : "Import and apply what I ticked"}
         </button>
-        {counts.create + conflicts.length === 0 && (
+        {counts.create + conflicts.length === 0 && counts.unchanged > 0 && (
           <p className="mt-2 text-xs text-navy-700">
-            There is nothing to write — every row is already in your portfolio,
-            repeated, or could not be read.
+            Nothing needs adding or changing. Confirming only remembers this upload, so the next one can be compared with it.
+          </p>
+        )}
+        {counts.create + conflicts.length + counts.unchanged === 0 && (
+          <p className="mt-2 text-xs text-navy-700">
+            There is nothing to write — every row is repeated, needs sorting out, or could not be read.
           </p>
         )}
       </section>
@@ -780,8 +930,7 @@ function IdentityRow({ row }: { row: PlannedRow }) {
  * "leave it alone". A row whose differences an import may not apply gets no
  * checkbox at all, rather than one that would silently do nothing.
  */
-function ConflictRow({ row }: { row: PlannedRow }) {
-  const [apply, setApply] = useState(false);
+function ConflictRow({ row, checked, onChange }: { row: PlannedRow; checked: boolean; onChange: (on: boolean) => void }) {
   const applicable = row.conflictsApplicable === true;
 
   return (
@@ -810,6 +959,15 @@ function ConflictRow({ row }: { row: PlannedRow }) {
                 {conflict.incoming}
               </p>
             </div>
+            {conflict.applicable && (
+              <p className="mt-1 text-xs font-bold text-navy-900">
+                {conflict.affectsOpenJobs
+                  ? "Affects a property with open work — check it."
+                  : conflict.status === "safe"
+                    ? "Safe: your record still holds what the last import put there."
+                    : "Look at this one: your record has been edited here since, or there is no earlier import to compare with."}
+              </p>
+            )}
             <p className="mt-1 text-xs text-navy-700">{conflict.effect}</p>
           </li>
         ))}
@@ -821,8 +979,8 @@ function ConflictRow({ row }: { row: PlannedRow }) {
             type="checkbox"
             name={`resolution-${row.line}`}
             value="update"
-            checked={apply}
-            onChange={(event) => setApply(event.target.checked)}
+            checked={checked}
+            onChange={(event) => onChange(event.target.checked)}
             className="mt-0.5 h-4 w-4"
           />
           Apply these changes to this property

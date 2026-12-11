@@ -9,7 +9,10 @@ import {
   replaceTenancy,
   setCompliancePosition,
   updateLandlord,
+  updateTenancyContact,
 } from "../mutations";
+import { recordLink } from "./links";
+import { groupsOfRecord, type ConflictKey, type GroupKey } from "./updates";
 import { lookupExistingByPostcode, type ExistingProperty } from "./lookup";
 import { fingerprintOf } from "./plan";
 import type { ImportEnvelope, PlannedWrite } from "./envelope";
@@ -45,11 +48,18 @@ import type { LandlordChoice, Resolution } from "./plan";
  * deliberately, property by property.
  */
 
-export type RowOutcome =
+export type RowOutcome = (
   | { line: number; outcome: "created"; propertyId: string }
-  | { line: number; outcome: "updated" }
+  | { line: number; outcome: "updated"; changes?: { field: string; from: string; to: string }[] }
   | { line: number; outcome: "skipped"; reason: string }
-  | { line: number; outcome: "failed"; reason: string };
+  | { line: number; outcome: "failed"; reason: string }
+) & {
+  /** The address, as the file gave it, so the history reads without the file. */
+  address?: string;
+  /** The agency's own reference, where the file carried one. */
+  reference?: string;
+};
+
 
 export type CommitResult =
   | {
@@ -92,8 +102,21 @@ async function applyRow(
   identity: LandlordChoice,
   /** The portfolio as it is **now**, not as the preview saw it. */
   current: Map<string, ExistingProperty>,
-): Promise<RowOutcome> {
+  importId: string,
+  source: string,
+): Promise<RowOutcome | null> {
   const { record } = write;
+  const remember = (propertyId: string, groups: GroupKey[]) =>
+    recordLink({ organisationId, source, propertyId, externalRef: write.externalRef, record, groups, importId });
+
+  if (write.action === "link") {
+    /*
+      The file and the record already agree. Nothing is written to the property; the agreement is remembered, so a later
+      upload can tell a changed export from a correction made here, and the agency's reference is attached.
+    */
+    if (write.existingPropertyId) await remember(write.existingPropertyId, write.equalGroups ?? []);
+    return null;
+  }
 
   if (write.action === "conflict") {
     /*
@@ -152,25 +175,12 @@ async function applyRow(
       };
     }
 
-    let touched = false;
-
     /*
-      The landlord's own details.
-
-      **Only the landlord this property already belongs to, and only when the
-      file names them by the same email.** An email identifies a person; a name
-      does not, and a property's current owner is not evidence that the row is
-      about them. So the update goes to `now.landlordId` — the owner as freshly
-      read, already proven unmoved by the fingerprint check above — and only
-      when the file's email matches theirs.
-
-      That is precisely the condition under which the preview marks "Landlord
-      details" applicable, so the promise and the write now say the same thing.
-      Two earlier shapes are gone with it: looking the email up across the
-      agency could edit a *different* landlord who happened to hold it, and a
-      row with no email at all was offered as applicable and then silently did
-      nothing.
+      Only the kinds of difference the preview named are applied — `applyKeys` is inside the signature. A row whose
+      only difference is a certificate date must not also end a tenancy because the file happened to carry a tenant.
     */
+    const keys = new Set<ConflictKey>(write.applyKeys ?? []);
+    const applied: GroupKey[] = [];
     const fileEmail = (record.landlord.email ?? "").trim();
     const heldEmail = (now.landlordEmail ?? "").trim();
     const identifiesTheOwner =
@@ -178,63 +188,72 @@ async function applyRow(
       heldEmail !== "" &&
       fileEmail.toLowerCase() === heldEmail.toLowerCase();
 
-    if (identifiesTheOwner) {
+    if (keys.has("landlord_details") && identifiesTheOwner) {
+      /* A blank cell keeps what is held: the file never erases a value. */
       const updated = await updateLandlord(
         organisationId,
         now.landlordId,
-        record.landlord,
+        {
+          name: record.landlord.name || now.landlordName,
+          company: record.landlord.company || now.landlordCompany,
+          email: now.landlordEmail,
+          phone: record.landlord.phone || now.landlordPhone,
+        } as typeof record.landlord,
         actorUserId,
       );
-      if (updated.status === "ok") touched = true;
+      if (updated.status === "ok") applied.push("landlord");
     }
 
-    /*
-      Each part is applied through the mutation that already owns its rule, so
-      an import cannot do something the manual screens would not:
-
-      - a tenancy is *replaced* — the old one ended, a new one started — never
-        overwritten, so last year's job still says who was contacted;
-      - a compliance position is *superseded*, never edited, so the property's
-        history stays readable;
-      - a landlord's details are updated on their own record.
-    */
-    if (record.tenancy) {
-      const replaced = await replaceTenancy(
-        organisationId,
-        propertyId,
-        record.tenancy,
-        actorUserId,
-      );
+    if ((keys.has("tenant_replace") || keys.has("tenant_new")) && record.tenancy) {
+      const replaced = await replaceTenancy(organisationId, propertyId, record.tenancy, actorUserId);
       if (replaced.status !== "ok") {
         return { line: write.line, outcome: "failed", reason: "Tenant could not be updated." };
       }
-      touched = true;
+      applied.push("tenant");
     }
 
-    if (record.compliance) {
-      const recorded = await setCompliancePosition(
+    if (keys.has("tenant_contact") && record.tenancy && now.tenancyId && now.tenancyUpdatedAt) {
+      const corrected = await updateTenancyContact(
         organisationId,
         propertyId,
-        record.compliance,
+        now.tenancyId,
+        {
+          name: now.tenantName,
+          email: record.tenancy.email || now.tenantEmail,
+          phone: record.tenancy.phone || now.tenantPhone,
+          startedOn: now.tenantStartedOn ?? null,
+          notes: now.tenantNotes ?? null,
+        } as NonNullable<typeof record.tenancy>,
+        now.tenancyUpdatedAt,
         actorUserId,
       );
-      if (recorded.status !== "ok") {
+      if (corrected.status !== "ok") {
         return {
           line: write.line,
-          outcome: "failed",
-          reason: "Certificate date could not be recorded.",
+          outcome: "skipped",
+          reason: "This tenant changed after you reviewed it, so nothing was altered. Import it again to see the current record.",
         };
       }
-      touched = true;
+      applied.push("tenant");
     }
 
-    return touched
-      ? { line: write.line, outcome: "updated" }
-      : {
-          line: write.line,
-          outcome: "skipped",
-          reason: "Nothing in this row differed once it was applied.",
-        };
+    if (keys.has("certificate") && record.compliance) {
+      const recorded = await setCompliancePosition(organisationId, propertyId, record.compliance, actorUserId);
+      if (recorded.status !== "ok") {
+        return { line: write.line, outcome: "failed", reason: "Certificate date could not be recorded." };
+      }
+      applied.push("certificate");
+    }
+
+    if (applied.length === 0) {
+      return {
+        line: write.line,
+        outcome: "skipped",
+        reason: "Nothing in this row could be applied.",
+      };
+    }
+    await remember(propertyId, [...new Set([...(write.equalGroups ?? []), ...applied])]);
+    return { line: write.line, outcome: "updated", changes: write.shown };
   }
 
   /*
@@ -293,6 +312,7 @@ async function applyRow(
   );
 
   if (created.status === "ok") {
+    await remember(created.value, Object.keys(groupsOfRecord(record)) as GroupKey[]);
     return { line: write.line, outcome: "created", propertyId: created.value };
   }
   if (created.status === "duplicate") {
@@ -338,6 +358,7 @@ export async function commitImport(input: {
         createdByUserId: input.actorUserId,
         planDigest: input.planDigest,
         filename: input.envelope.filename.slice(0, 200),
+        source: (input.envelope.source ?? "default").slice(0, 40),
         rowCount: input.envelope.reviewed,
         status: "running",
       })
@@ -395,16 +416,23 @@ export async function commitImport(input: {
     const resolution = input.resolutions.get(write.line) ?? "skip";
     const identity = input.identities?.get(write.line) ?? "unanswered";
     try {
-      rows.push(
-        await applyRow(
-          input.organisationId,
-          input.actorUserId,
-          write,
-          resolution,
-          identity,
-          current,
-        ),
+      const outcome = await applyRow(
+        input.organisationId,
+        input.actorUserId,
+        write,
+        resolution,
+        identity,
+        current,
+        importId,
+        input.envelope.source ?? "default",
       );
+      if (outcome) {
+        rows.push({
+          ...outcome,
+          address: [write.record.property.houseOrName, write.record.property.street, write.record.property.postcode].filter(Boolean).join(", "),
+          reference: write.externalRef,
+        });
+      }
     } catch {
       /*
         A row that threw is recorded and the loop continues. Stopping here

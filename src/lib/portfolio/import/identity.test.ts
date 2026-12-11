@@ -46,6 +46,7 @@ mock.module("../mutations", {
     createProperty: record("createProperty", { status: "ok", value: "p-new" }),
     updateLandlord: record("updateLandlord", { status: "ok", value: undefined }),
     replaceTenancy: record("replaceTenancy", { status: "ok", value: undefined }),
+    updateTenancyContact: record("updateTenancyContact", { status: "ok", value: undefined }),
     setCompliancePosition: record("setCompliancePosition", {
       status: "ok",
       value: undefined,
@@ -162,6 +163,9 @@ function envelopeOf(writes: PlannedWrite[]): ImportEnvelope {
     filename: "portfolio.csv",
     reviewed: writes.length,
     profileDigest: "digest",
+    source: "default",
+    mapping: {},
+    notInFile: 0,
     writes,
   };
 }
@@ -450,6 +454,7 @@ describe("a difference in landlord details, with no email to identify them", () 
           } as ImportRecord,
           existingPropertyId: "p-1",
           applicable: true,
+          applyKeys: ["landlord_details"],
           observed: fingerprintOf(existing),
         },
       ],

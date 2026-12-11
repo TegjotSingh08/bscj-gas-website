@@ -1,16 +1,18 @@
 import "server-only";
 
-import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import {
   complianceCycles,
   customers,
   portfolioImports,
+  propertyImportLinks,
   properties,
   tenancies,
 } from "@/lib/db/schema";
 import { normalisePostcode } from "@/lib/address/format";
+import { parseLast, type LastValues } from "./updates";
 
 /**
  * What the agency already holds, for the addresses in the file.
@@ -54,8 +56,15 @@ export type ExistingProperty = {
   tenantName: string | null;
   tenantEmail: string | null;
   tenantPhone: string | null;
+  tenancyUpdatedAt?: string | null;
+  tenantStartedOn?: string | null;
+  tenantNotes?: string | null;
   dueDate: string | null;
   inspectionDate: string | null;
+  /** Whether the held date came from a certificate or a job rather than being typed in. An import never replaces it. */
+  dueDateAuthoritative?: boolean;
+  /** Jobs not yet completed or cancelled. A change of tenant or contact can affect where their messages go. */
+  openJobs?: number;
 };
 
 /** The key a duplicate is compared on. Mirrors `propertyKey` in validation. */
@@ -98,8 +107,13 @@ export async function lookupExistingByPostcode(
         tenantName: tenancies.name,
         tenantEmail: tenancies.email,
         tenantPhone: tenancies.phone,
+        tenantStartedOn: tenancies.startedOn,
+        tenantNotes: tenancies.notes,
+        tenancyUpdatedAt: sql<string | null>`to_char(${tenancies.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
         dueDate: complianceCycles.dueDate,
         inspectionDate: complianceCycles.inspectionDate,
+        dueDateAuthoritative: sql<boolean>`(${complianceCycles.certificateId} is not null or ${complianceCycles.establishedByJobId} is not null or ${complianceCycles.dueDateSource} = 'derived')`,
+        openJobs: sql<number>`(select count(*)::int from job j where j.property_id = ${properties.id} and j.lifecycle_status not in ('completed', 'cancelled'))`,
       })
       .from(properties)
       .innerJoin(customers, eq(customers.id, properties.customerId))
@@ -116,6 +130,7 @@ export async function lookupExistingByPostcode(
     for (const row of rows) {
       found.set(keyOf(row.postcode, row.houseOrName), {
         ...row,
+        dueDateAuthoritative: row.dueDateAuthoritative === true,
         key: keyOf(row.postcode, row.houseOrName),
       });
     }
@@ -323,4 +338,136 @@ export async function matchLandlordsByName(
 /** The comparison key for a name. Exported so the planner uses the same one. */
 export function normaliseName(value: string): string {
   return value.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+// ---------------------------------------------------------------------------
+// Properties this source has described before
+// ---------------------------------------------------------------------------
+
+export type LinkInfo = {
+  propertyId: string;
+  externalRef: string | null;
+  lastValues: LastValues;
+  lastSeenAt: Date;
+};
+
+/**
+ * Everything this agency's source has linked to a property: by the agency's own reference and by property.
+ *
+ * Scoped to the organisation **and** the source in the `WHERE`. The source is a label the agency chose and narrows
+ * what is read; it is never what grants access. All links of the source are read (not only those in the file) so the
+ * preview can also say which linked properties the file did not mention.
+ */
+export async function lookupLinks(
+  organisationId: string,
+  source: string,
+): Promise<{ byRef: Map<string, LinkInfo>; byProperty: Map<string, LinkInfo> } | null> {
+  const db = getDb();
+  if (!db) return null;
+  try {
+    const rows = await db
+      .select({
+        propertyId: propertyImportLinks.propertyId,
+        externalRef: propertyImportLinks.externalRef,
+        lastValues: propertyImportLinks.lastValues,
+        lastSeenAt: propertyImportLinks.lastSeenAt,
+      })
+      .from(propertyImportLinks)
+      .where(and(eq(propertyImportLinks.agentOrganisationId, organisationId), eq(propertyImportLinks.source, source)));
+    const byRef = new Map<string, LinkInfo>();
+    const byProperty = new Map<string, LinkInfo>();
+    for (const row of rows) {
+      const info: LinkInfo = { ...row, lastValues: parseLast(row.lastValues) };
+      byProperty.set(row.propertyId, info);
+      if (row.externalRef) byRef.set(row.externalRef, info);
+    }
+    return { byRef, byProperty };
+  } catch {
+    return null;
+  }
+}
+
+/** The properties of this agency with these ids, in the same shape, for rows matched by reference rather than address. */
+export async function lookupExistingByIds(
+  organisationId: string,
+  ids: readonly string[],
+): Promise<Map<string, ExistingProperty> | null> {
+  const db = getDb();
+  if (!db) return null;
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  try {
+    const rows = await db
+      .select({ postcode: properties.postcode })
+      .from(properties)
+      .where(and(eq(properties.agentOrganisationId, organisationId), inArray(properties.id, unique)));
+    const found = await lookupExistingByPostcode(organisationId, rows.map((row) => row.postcode));
+    if (!found) return null;
+    const wanted = new Set(unique);
+    const byId = new Map<string, ExistingProperty>();
+    for (const property of found.values()) if (wanted.has(property.id)) byId.set(property.id, property);
+    return byId;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// What earlier imports did
+// ---------------------------------------------------------------------------
+
+export type ImportSummary = {
+  id: string;
+  filename: string | null;
+  source: string | null;
+  status: string;
+  rowCount: number;
+  createdCount: number;
+  updatedCount: number;
+  skippedCount: number;
+  failedCount: number;
+  createdAt: Date;
+};
+
+/** This agency's imports, newest first. The organisation is in the WHERE like everything else here. */
+export async function listImports(organisationId: string, limit = 30): Promise<ImportSummary[]> {
+  const db = getDb();
+  if (!db) return [];
+  try {
+    return await db
+      .select({
+        id: portfolioImports.id,
+        filename: portfolioImports.filename,
+        source: portfolioImports.source,
+        status: portfolioImports.status,
+        rowCount: portfolioImports.rowCount,
+        createdCount: portfolioImports.createdCount,
+        updatedCount: portfolioImports.updatedCount,
+        skippedCount: portfolioImports.skippedCount,
+        failedCount: portfolioImports.failedCount,
+        createdAt: portfolioImports.createdAt,
+      })
+      .from(portfolioImports)
+      .where(eq(portfolioImports.agentOrganisationId, organisationId))
+      .orderBy(desc(portfolioImports.createdAt))
+      .limit(limit);
+  } catch {
+    return [];
+  }
+}
+
+/** One import with its per-row outcomes, or null — including for another agency's id. */
+export async function getImport(organisationId: string, importId: string) {
+  const db = getDb();
+  if (!db || !/^[0-9a-f-]{36}$/i.test(importId)) return null;
+  try {
+    const [row] = await db
+      .select()
+      .from(portfolioImports)
+      .where(and(eq(portfolioImports.agentOrganisationId, organisationId), eq(portfolioImports.id, importId)))
+      .limit(1);
+    return row ?? null;
+  } catch {
+    return null;
+  }
 }

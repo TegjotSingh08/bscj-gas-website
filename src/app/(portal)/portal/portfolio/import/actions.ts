@@ -6,7 +6,17 @@ import { requireAgent, requireCapability } from "@/lib/auth/session";
 import { recordAudit } from "@/lib/audit/record";
 import { rateLimit } from "@/lib/booking/rate-limit";
 import { COLUMNS, type ColumnKey } from "@/lib/portfolio/import/columns";
-import { describeProfileDrift, resolveHeaders, type ResolvedColumn } from "@/lib/portfolio/import/mapping";
+import {
+  chosenMappingFrom,
+  describeProfileDrift,
+  mappingFrom,
+  mergeMappings,
+  resolveHeaders,
+  sameMapping,
+  type ResolvedColumn,
+} from "@/lib/portfolio/import/mapping";
+import { readMapping, writeMapping } from "@/lib/portfolio/import/mapping-store";
+import { sourceSlug } from "@/lib/portfolio/import/updates";
 import { readProfile } from "@/lib/portfolio/import/profile-store";
 import { profileDigest, type ImportProfile } from "@/lib/portfolio/import/profile";
 import {
@@ -37,8 +47,10 @@ import {
   sealEnvelope,
 } from "@/lib/portfolio/import/envelope";
 import {
+  lookupExistingByIds,
   lookupExistingByPostcode,
   lookupLandlordsByEmail,
+  lookupLinks,
   matchLandlordsByName,
 } from "@/lib/portfolio/import/lookup";
 import { commitImport, type RowOutcome } from "@/lib/portfolio/import/commit";
@@ -108,6 +120,11 @@ export type PreviewState = {
   duplicatedColumns?: string[];
   /** Required columns the file does not have at all. */
   missingColumns?: string[];
+  /** The export this file was read as (the agency's own label, slugged), and whether its column meanings are already remembered. */
+  source?: string;
+  mappingRemembered?: boolean;
+  /** Properties this source described before that this file did not mention. Reported only. */
+  notInFile?: number;
   plan?: ImportPlan;
   /** The signed plan, carried in a hidden field to the confirmation. */
   sealed?: string;
@@ -274,6 +291,11 @@ export async function previewImportAction(
     mapping to load.
   */
   const { profile, configured } = await readProfile(session.organisationId);
+  const source = sourceSlug(form.get("source"));
+  const remembered = await readMapping(session.organisationId, source);
+  const chosen = chosenMappingFrom(form, header) ?? undefined;
+  /* The agency's own confirmed mapping for this source lies over BSCJ's profile; what is chosen now lies over both. */
+  const saved = mergeMappings(profile.columns, remembered ?? undefined);
   /*
     The agency uploads; it does not decide what its columns mean. BSCJ reviews
     the spreadsheet once and records the reading, so every upload afterwards is
@@ -282,7 +304,8 @@ export async function previewImportAction(
   */
   const resolution = resolveHeaders({
     headers: header,
-    saved: profile.columns,
+    saved,
+    chosen,
   });
 
   const present = new Set(
@@ -304,7 +327,7 @@ export async function previewImportAction(
   const profileDrift =
     describeProfileDrift({
       headers: resolution.columns.map((column) => column.header),
-      saved: profile.columns,
+      saved,
       unmapped: resolution.unmapped,
     }) ?? undefined;
 
@@ -333,6 +356,8 @@ export async function previewImportAction(
       profileConfigured: configured,
       profile,
       profileDrift,
+      source,
+      mappingRemembered: remembered !== null,
       filename,
     };
   }
@@ -385,13 +410,38 @@ export async function previewImportAction(
         )) ?? undefined)
       : undefined;
 
+  /*
+    What this source has said before: the agency's own references, and what each property's file values last were. Read
+    for this organisation and this source only. If it cannot be read the preview stops: guessing without it would
+    treat an old export as new.
+  */
+  const links = await lookupLinks(session.organisationId, source);
+  if (!links) {
+    return { error: "Your earlier imports could not be read just now. Try again.", filename };
+  }
+  const wantedIds = valued
+    .map((row) => (row.values.externalRef ?? "").replace(/\s+/g, " ").trim())
+    .flatMap((reference) => {
+      const link = reference ? links.byRef.get(reference) : undefined;
+      return link ? [link.propertyId] : [];
+    });
+  const existingById = await lookupExistingByIds(session.organisationId, wantedIds);
+  if (!existingById) {
+    return { error: "Your portfolio could not be read just now. Try again.", filename };
+  }
+
   const plan = buildImportPlan({
     rows: valued,
     existing,
     existingLandlordEmails: new Set(landlords ? [...landlords.keys()] : []),
     landlordsByName,
     profile,
+    links,
+    existingById,
   });
+
+  const mentioned = new Set(plan.rows.flatMap((row) => (row.existingPropertyId ? [row.existingPropertyId] : [])));
+  const notInFile = [...links.byProperty.keys()].filter((id) => !mentioned.has(id)).length;
 
   const envelope = envelopeFor({
     organisationId: session.organisationId,
@@ -403,6 +453,9 @@ export async function previewImportAction(
       silently writing under a reading nobody holds any more.
     */
     profileDigest: profileDigest(profile),
+    source,
+    mapping: mappingFrom(resolution),
+    notInFile,
   });
 
   await recordAudit({
@@ -411,7 +464,7 @@ export async function previewImportAction(
     subjectType: "agent_organisation",
     subjectId: session.organisationId,
     // Counts, never contents. No address, no landlord, no tenant.
-    detail: { rows: plan.rows.length, counts: plan.counts },
+    detail: { rows: plan.rows.length, counts: plan.counts, source },
   });
 
   /*
@@ -426,6 +479,9 @@ export async function previewImportAction(
   return {
     plan,
     sealed: sealEnvelope(envelope),
+    source,
+    mappingRemembered: remembered !== null,
+    notInFile,
     filename,
     unknownColumns: unknownColumns.length ? unknownColumns : undefined,
     resolved: resolution.columns,
@@ -580,6 +636,22 @@ export async function confirmImportAction(
         repeat: true,
       },
     };
+  }
+
+  /*
+    What the agency confirmed is remembered for this source, so the next upload of the same export needs no mapping. Only
+    after a confirmation that wrote something, and only when it differs from what was already remembered.
+  */
+  if (result.created + result.updated > 0 || result.skipped > 0) {
+    const previous = await readMapping(session.organisationId, envelope.source ?? "default");
+    if (!previous || !sameMapping(previous, envelope.mapping ?? {})) {
+      await writeMapping({
+        organisationId: session.organisationId,
+        source: envelope.source ?? "default",
+        columns: envelope.mapping ?? {},
+        actorUserId: session.user.id,
+      });
+    }
   }
 
   await recordAudit({

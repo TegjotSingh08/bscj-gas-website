@@ -275,3 +275,38 @@ export function assignableColumns(): readonly { key: ColumnKey; label: string }[
     label: `${column.header}${column.required ? " (required)" : ""}`,
   }));
 }
+
+/**
+ * The agency's confirmed mapping laid over the base one (BSCJ's profile). A heading the agency has claimed is taken
+ * out of the base first, so one heading never means two things.
+ */
+export function mergeMappings(base: ColumnMapping | undefined, over: ColumnMapping | undefined): ColumnMapping {
+  const claimed = new Set(Object.values(over ?? {}).map((heading) => normaliseHeader(String(heading))));
+  const merged: ColumnMapping = {};
+  for (const [key, heading] of Object.entries(base ?? {})) {
+    if (typeof heading !== "string") continue;
+    if (over && key in over) continue;
+    if (claimed.has(normaliseHeader(heading))) continue;
+    merged[key as ColumnKey] = heading;
+  }
+  return { ...merged, ...(over ?? {}) };
+}
+
+/**
+ * The choices an agent made on the preview, as a mapping.
+ *
+ * Posted as one field per heading position (`map-3` = a column key, or empty for "do not use"). Read as an allow-list of
+ * the column keys the code defines; anything else is ignored. Returns null when nothing was posted, so a plain upload is
+ * not mistaken for "use nothing".
+ */
+export function chosenMappingFrom(form: { get(name: string): unknown }, headers: readonly string[]): ColumnMapping | null {
+  const out: ColumnMapping = {};
+  let any = false;
+  headers.forEach((header, index) => {
+    const raw = form.get(`map-${index}`);
+    if (typeof raw !== "string") return;
+    any = true;
+    if (raw !== "" && KNOWN_KEYS.has(raw) && header.trim() && !(raw in out)) out[raw as ColumnKey] = header.trim();
+  });
+  return any ? out : null;
+}

@@ -44,6 +44,8 @@ export type RowError = {
 };
 
 export type ImportRecord = {
+  /** The agency's own reference for this property, where the file carries one. */
+  externalRef: string | null;
   landlord: LandlordInput;
   property: PropertyInput;
   tenancy: TenancyInput | null;
@@ -79,6 +81,8 @@ const FIELD_NAMES: Record<ColumnKey, string> = {
     only so the table stays total; `applyFullAddress` removes it first.
   */
   fullAddress: "houseOrName",
+  /* Not a form field either: read straight from the cell below. */
+  externalRef: "externalRef",
   houseOrName: "houseOrName",
   street: "street",
   town: "town",
@@ -229,6 +233,8 @@ export function parseImportRow(
   for (const column of COLUMNS) {
     // Already expanded above; it is not a field any parser knows.
     if (column.key === "fullAddress") continue;
+    // Read separately, below: it is not something the form parsers know either.
+    if (column.key === "externalRef") continue;
 
     const raw = (values[column.key] ?? "").trim();
     if (!raw) continue;
@@ -278,6 +284,11 @@ export function parseImportRow(
     */
     if (expanded.error && ADDRESS_KEYS.includes(column.key)) continue;
     errors.push({ column: column.header, message: "This column is required." });
+  }
+
+  const externalRef = (values.externalRef ?? "").replace(/\s+/g, " ").trim();
+  if (externalRef && (externalRef.length > 80 || /[\u0000-\u001f]/.test(externalRef))) {
+    errors.push({ column: headerFor("externalRef"), message: "A reference is up to 80 characters of plain text." });
   }
 
   const landlord = parseLandlord(form);
@@ -344,6 +355,7 @@ export function parseImportRow(
   return {
     ok: true,
     record: {
+      externalRef: externalRef || null,
       landlord: landlord.value,
       property: property2,
       tenancy: tenancyValue,

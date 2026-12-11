@@ -28,6 +28,8 @@ export type ColumnKey =
    * beats derived.
    */
   | "fullAddress"
+  /** The agency's own reference for the property, from their system. Never shown to a tenant or put on a document. */
+  | "externalRef"
   | "houseOrName"
   | "street"
   | "town"
@@ -71,6 +73,14 @@ export const COLUMNS: readonly ColumnSpec[] = [
     inTemplate: false,
     help: "The whole address in one cell, if your export has it that way — e.g. \"Flat 2, 14 Example Street, Wolverhampton, WV1 1AA\". Map this instead of the four columns below. Anything we cannot split confidently is shown for you to check.",
     example: "Flat 2, 14 Example Street, Wolverhampton, WV1 1AA",
+  },
+  {
+    key: "externalRef",
+    header: "property_reference",
+    required: false,
+    inTemplate: false,
+    help: "Optional. The reference your own system gives the property. When your file has one, a later upload recognises the same property even if its address is retyped, and a flat that shares an address with another is never merged with it.",
+    example: "PR-10442",
   },
   {
     key: "houseOrName",
@@ -220,6 +230,11 @@ const BY_HEADER = new Map<string, ColumnSpec>(
  * column the tenth time, and nothing downstream would notice.
  */
 const ALIASES: Record<string, ColumnKey> = {
+  property_ref: "externalRef",
+  property_reference: "externalRef",
+  property_id: "externalRef",
+  reference: "externalRef",
+  ref: "externalRef",
   address: "fullAddress",
   full_address: "fullAddress",
   property_address: "fullAddress",
