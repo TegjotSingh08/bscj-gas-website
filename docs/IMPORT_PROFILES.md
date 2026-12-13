@@ -228,3 +228,26 @@ have been closed, both about landlord *details* on a property already held:
 
 Both are the same rule stated twice: an email identifies a person, a name does
 not, and neither does "this property happens to be attached to them".
+
+
+---
+
+## Repeat updates (13 December 2026, migration 0020)
+
+The same importer now serves onboarding and later updates; there is no second importer and no vendor integration.
+
+- **Mapping memory.** The first upload for a named source shows what each column was read as and lets the agency change it;
+  it is saved on confirm (`portfolio-import-mapping:<org>:<source>`) and reused next time. A BSCJ profile still applies first.
+- **Identity.** The agency's own reference (`property_reference`) is linked to a property per agency and source. A matching
+  reference is the identity; otherwise the existing address matching applies. Two references on one address (flats), one
+  reference on two addresses, or a reference pointing at a different address are held for review, never merged.
+- **Three-way compare.** Held value vs incoming vs last imported (per source and property): safe (only the file moved),
+  stale (the file is the older one; ignored), review (both moved or no earlier import). Safe changes without open work are
+  approved together; everything else one by one. Blank cells never erase; a row missing from a file never removes, ends or
+  marks vacant.
+- **Protected.** Certificates recorded from a job are never replaced by an imported date; issued invoices, released
+  certificates and job snapshots are never rewritten; an import books nothing and sends nothing. Only the differences named
+  in the preview are applied, each revalidated at apply.
+- **History.** `/portal/portfolio/import/history` lists this agency's imports with old and new values. It is a record, not an undo.
+- **Open question for the owner:** which software and export does the first agency (Express Properties) use? Ask for an
+  anonymised sample; until then the importer stays generic. No continuous sync is claimed.

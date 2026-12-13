@@ -54,7 +54,7 @@ import {
   matchLandlordsByName,
 } from "@/lib/portfolio/import/lookup";
 import { commitImport, type RowOutcome } from "@/lib/portfolio/import/commit";
-import type { RowValues } from "@/lib/portfolio/import/rows";
+import { parseImportRow, type RowValues } from "@/lib/portfolio/import/rows";
 
 /**
  * Uploading, reviewing and confirming a portfolio import.
@@ -383,7 +383,14 @@ export async function previewImportAction(
     this organisation in the WHERE**. The postcodes come from the file and are
     the subject of the query, never its authority.
   */
-  const postcodes = valued.map((row) => row.values.postcode ?? "");
+  /*
+    **From what each row parses to, not from the raw cell.** An export with one combined address column has no postcode
+    cell at all, so reading the raw value found nothing held and every repeat upload looked brand new.
+  */
+  const postcodes = valued.map((row) => {
+    const parsed = parseImportRow(row.values, profile);
+    return parsed.ok ? parsed.record.property.postcode : (row.values.postcode ?? "");
+  });
   const existing = await lookupExistingByPostcode(
     session.organisationId,
     postcodes,

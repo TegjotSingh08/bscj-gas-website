@@ -18,6 +18,7 @@ const { buildImportPlan } = await import("../../src/lib/portfolio/import/plan");
 const { envelopeFor, digestFor } = await import("../../src/lib/portfolio/import/envelope");
 const { commitImport } = await import("../../src/lib/portfolio/import/commit");
 const lookup = await import("../../src/lib/portfolio/import/lookup");
+const { parseImportRow } = await import("../../src/lib/portfolio/import/rows");
 const { DEFAULT_PROFILE } = await import("../../src/lib/portfolio/import/profile");
 const { replaceTenancy } = await import("../../src/lib/portfolio/mutations");
 import type { RowValues } from "../../src/lib/portfolio/import/rows";
@@ -62,7 +63,7 @@ async function preview(rows: RowValues[], options: { organisationId?: string; so
   const organisationId = options.organisationId ?? fx.organisationId;
   const source = options.source ?? "default";
   const valued = rows.map((values, index) => ({ line: index + 2, values }));
-  const existing = (await lookup.lookupExistingByPostcode(organisationId, valued.map((row) => row.values.postcode ?? "")))!;
+  const existing = (await lookup.lookupExistingByPostcode(organisationId, valued.map((row) => { const parsed = parseImportRow(row.values, DEFAULT_PROFILE); return parsed.ok ? parsed.record.property.postcode : (row.values.postcode ?? ""); })))!;
   const landlords = (await lookup.lookupLandlordsByEmail(organisationId, valued.map((row) => row.values.landlordEmail ?? "")))!;
   const links = (await lookup.lookupLinks(organisationId, source))!;
   const wanted = valued.flatMap((row) => (links.byRef.get(row.values.externalRef ?? "") ? [links.byRef.get(row.values.externalRef ?? "")!.propertyId] : []));
@@ -211,6 +212,20 @@ describe("an old export cannot overwrite a newer manual correction", () => {
     assert.equal(row.conflicts![0].status, "review");
     await confirm(both, { approve: "safe" });
     assert.equal((await q<{ phone: string }>(`select phone from customer where email = 'ada@landlord.example.invalid'`))[0].phone, "01902 555555", "not approved, so untouched");
+  });
+});
+
+describe("an export with one combined address column", () => {
+  test("a repeat upload finds the held property by what the row parses to, not by a postcode cell", async () => {
+    const combined = (ref: string, phone: string): RowValues => ({
+      externalRef: ref, fullAddress: "12 Combined Road, Wolverhampton, WV9 9ZA",
+      landlordName: "Ann Combined", landlordEmail: "ann@combined.example.invalid", landlordPhone: phone,
+    } as RowValues);
+    const first = await preview([combined("CB-1", "01902 700001")]);
+    assert.equal(first.plan.counts.create, 1);
+    await confirm(first);
+    const again = await preview([combined("CB-1", "01902 700001")]);
+    assert.deepEqual([again.plan.counts.create, again.plan.counts.unchanged], [0, 1]);
   });
 });
 

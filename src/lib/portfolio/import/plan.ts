@@ -560,8 +560,14 @@ export function buildImportPlan(input: {
   };
 
   for (const { line, values } of input.rows) {
-    const address = addressOf(values);
     const parsed = parseImportRow(values, profile);
+    /* A combined address column has no separate parts in `values`; once it parses, the row is shown by what it was read as. */
+    const address = parsed.ok
+      ? [parsed.record.property.houseOrName, parsed.record.property.street, parsed.record.property.town, parsed.record.property.postcode]
+          .map((part) => (part ?? "").trim())
+          .filter(Boolean)
+          .join(", ")
+      : addressOf(values);
 
     if (!parsed.ok) {
       counts.error += 1;

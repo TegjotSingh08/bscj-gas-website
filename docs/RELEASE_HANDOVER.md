@@ -6,7 +6,7 @@ applied to any live database by the author.** Every step below is for the owner.
 
 ## 0a. Release of vacant-property access and the phone certificate editor (26 October 2026) — PROPOSAL, nothing executed
 
-Scope (updated 11 December 2026): migrations `0016_vacant_property_access`, `0017_invoice_payer_per_agency`,
+Scope (updated 13 December 2026, adds `0020_portfolio_import_links`): migrations `0016_vacant_property_access`, `0017_invoice_payer_per_agency`,
 `0018_monthly_agency_billing` and `0019_invoice_address_correction`, and the application range `f3d7c74..HEAD`. Payments,
 automatic invoicing and reminders stay **off** (Stage A state unchanged; set nothing). Stage B
 (real-email acceptance) and Stage C remain separate and pending.
@@ -56,7 +56,7 @@ automatic invoicing and reminders stay **off** (Stage A state unchanged; set not
 the commits listed by `git log --oneline f3d7c74..HEAD`: records of Stage A (`3c845a8`, `cb41feb`,
 `8ecbd21`), Stage B preparation (`dc2fa94`: recipient allowlist, inert while the variable is unset),
 the agency renewals view (`8b7fd5e`), vacant access (`8f2259c`), the phone editor (`1d4fa83`) and the
-follow-up fixes in the final commit. **Exactly four migrations are in the range: `0016`, `0017`, `0018` and `0019`** (0017 adds one defaulted column
+follow-up fixes in the final commit. **Exactly five migrations are in the range: `0016`–`0020`** (0020 adds `property_import_link`, `portfolio_import.source` and the agency's remembered mapping; additive, with a down file) (0017 adds one defaulted column
 `agent_organisation.invoice_payer`; 0018 adds two defaulted columns, the table `invoice_job` with a backfill from
 existing invoices, one index and two checks; 0019 adds one nullable column `job.invoice_address_correction`; all additive with down files). Re-derive before pushing:
 `git diff --name-only f3d7c74..HEAD -- drizzle`.
@@ -104,8 +104,8 @@ until the release is accepted.
 1. Neon: new branch as above; confirm Postgres version; Vercel: set `ACCESS_SECRET_KEY` (Production) or
    consciously decide to leave it unset; confirm the payment/Stripe variables above are still absent.
 2. `git fetch origin && git status -sb`: ahead only, clean; derive the range and the migration list again.
-3. `BSCJ_PILOT=1 npm run db:status`: expect 16 applied, `0016`, `0017`, `0018` and `0019` NOT APPLIED, endpoint matches. Stop on any difference.
-4. `BSCJ_PILOT=1 npm run db:migrate`, then `db:status`: expect 20 applied, 33 tables, "Up to date"; every agency reads `invoice_payer = 'landlord'` and `billing_cycle = 'per_job'` (nothing changes until the office sets one).
+3. `BSCJ_PILOT=1 npm run db:status`: expect 16 applied, `0016`–`0020` NOT APPLIED, endpoint matches. Stop on any difference.
+4. `BSCJ_PILOT=1 npm run db:migrate`, then `db:status`: expect 21 applied, 34 tables, "Up to date"; every agency reads `invoice_payer = 'landlord'` and `billing_cycle = 'per_job'` (nothing changes until the office sets one).
 5. `git push origin v2-compliance-platform` (no force); wait for the Vercel build to be Ready.
 6. Smoke (read-only; see below). Only then may an agency be told the feature exists.
 
@@ -372,3 +372,12 @@ tenant's details** on the property.
 - **Return for correction** (pending documents only): original kept, draft
   reopened with signatures cleared, fresh signing and admin review required,
   return and release serialised on the job row.
+
+
+## Release interlock: "raise no invoices" between migrate and deploy
+
+The window in which the schema is migrated and the previous build is still live is the only risk. Close it operationally,
+not by asking anyone to remember: run steps 4 and 5 of the release in one sitting (migrate, push, wait for Ready, about
+ten minutes), outside the office's invoicing hours, and tell the office before starting. Raise no invoice in that window.
+Old build on migrated schema is safe for reads and bookings (it names none of the new objects); only a monthly invoice
+raised by the old build would be unrecorded in `invoice_job`. Confirm with `db:status` after the deploy is Ready.
