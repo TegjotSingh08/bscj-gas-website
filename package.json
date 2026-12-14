@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --conditions=react-server --experimental-test-module-mocks --import ./scripts/test-resolver.mjs --test 'src/**/*.test.ts'",
     "db:generate": "drizzle-kit generate",
+    "db:release-check": "node --experimental-strip-types --import ./scripts/test-resolver.mjs scripts/release-check.mjs",
     "db:journal": "node --experimental-strip-types --import ./scripts/test-resolver.mjs scripts/check-migration-journal.mjs",
     "db:migrate": "npm run --silent db:journal && drizzle-kit migrate",
     "db:status": "node --experimental-strip-types --import ./scripts/test-resolver.mjs scripts/db-status.mjs",

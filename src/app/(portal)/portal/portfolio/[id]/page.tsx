@@ -18,6 +18,7 @@ import {
   OccupancyForm,
   EditPropertyForm,
   TenancyForm,
+  TenantChannelForm,
   TenantContactForm,
 } from "./PropertyForms";
 import { customerStatusLabel } from "@/lib/jobs/customer-status";
@@ -208,6 +209,12 @@ export default async function PropertyPage({
                 )}
                 <TenancyForm propertyId={property.id} hasCurrent={Boolean(current)} />
               </div>
+              {current && (
+                <TenantChannelForm
+                  propertyId={property.id}
+                  tenant={{ id: current.id, channel: current.messageChannel, hasPermission: Boolean(current.smsPermissionAt) }}
+                />
+              )}
 
               {past.length > 0 && (
                 <div className="mt-6 border-t border-navy-100 pt-4">

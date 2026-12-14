@@ -4,6 +4,56 @@ Prepared 23 October 2026. **Nothing here has been created, deployed or sent.** S
 already proven). It never touches the pilot, live Stripe, the real calendar or real customers. Live payment activation
 is Stage C and is separate.
 
+## REVISED 13 DECEMBER 2026 — the current acceptance proposal (supersedes the approval text below where they differ)
+
+Updated for the code at the current HEAD and migrations 0016–0021. **Nothing is created, deployed, paid for or sent.** Email is
+unchanged: only `tegjotsingh@hotmail.com`, at most **24 provider requests and 12 accepted sends**. Text messages are a *separate,
+second* approval, below; the email test inbox is not permission to send a text.
+
+**A. Email, sandbox payment, monthly billing and portfolio updates (resources as in the table below: Neon `bscj-stage-b`, Vercel
+`bscj-stage-b` + Blob, Resend key, Stripe sandbox webhook; no push, deployed by command line).** Migrations applied: all 22.
+
+Added journeys, all fictional data, **no email** (so the 12-send budget is unchanged):
+
+| # | Journey | Proves |
+| --- | --- | --- |
+| B18 | Portfolio: upload a fictional export, confirm the column meanings and a source name, import; upload the identical file again | Nothing duplicated, nothing repeated, mapping remembered, on the deployed build |
+| B19 | A second export: one phone corrected, one tenant replaced, one new property, one row missing, one blank cell; approve the safe changes together | Old/new values, history page, missing row leaves the property alone, blank keeps the value |
+| B20 | Edit a landlord by hand, then upload the older export | The newer manual edit survives |
+| B21 | Try to void an invoice that has a recorded payment (UI, and the same request made directly) | Refused; nothing changes; payment history intact |
+| B22 | Run `npm run db:release-check` against Stage B after migrating | The check works on real Neon |
+Existing: B1–B12 (email, sandbox payment, reminders, invitations, certificate) and B13–B17 (monthly billing, **by manual PDF**).
+
+**Monthly agency invoices are NOT emailed by the app.** The launch workflow is: the office issues the monthly invoice, downloads the
+PDF, and **sends it by hand** (from the office mailbox), or the agency downloads it from its portal. The app does not record a hand send; the office page shows "Sent by the app: no". Payment is recorded by hand. No automated
+monthly emailing is built.
+
+**B. Real Calendar and Redis (a separate, later, smallest set; not part of A).** One dedicated empty Google test calendar and a new
+service account limited to that calendar; one free Upstash Redis database; one occupied and one vacant booking taken through book,
+move and cancel, checking the calendar entries and the 30-minute holds; then delete the calendar, the service account's key and the Redis database. The evidence so far
+for these is from *simulated* providers and says nothing about the live ones.
+
+**C. Text messages (proposal; needs its own approval, the exact number, and Twilio steps first).**
+- Setup the owner does: a Twilio account; confirm in its console whether the account (trial or paid) may use the alphanumeric sender
+  "BSCJ" for UK and whether UK sender-ID registration is needed; enter the account SID and token in the Stage B project only.
+- Verified costs (Twilio UK SMS page, "current as of November 2026"): **$0.056 per segment** outbound (USD; GBP not stated), $0.001 on a message that
+  fails, sender-ID lease free, no monthly fee stated for a sender ID. The messages are plain ASCII and at most two segments, so at most **$0.112 per message**.
+- Proposed test budget: **at most 4 accepted texts and 6 provider requests**, all to **one number the owner confirms** (placeholder: "the owner's mobile — to be
+  supplied"; none is on record and none will be assumed). Worst case 6 × $0.112 ≈ **$0.67**.
+- *Enforced by the application, tested:* `SMS_ALLOWED_RECIPIENTS` = that one number; `SMS_DAILY_SEND_LIMIT=4` (counts texts that may have left, including
+  ones whose outcome is unknown); a missing limit sends nothing. *Only monitored:* the Twilio balance and usage in its console, before and after. Twilio's own
+  account-level controls, if any, are not verified.
+- Cases: S1 invitation text with the secure link opens the scheduling page; S2 confirmation text for a booked time; S3 the delivered status arrives and shows on the job's
+  Messages list; S4 a tenant with no permission, a landline, and "we contact them" each send nothing and say why; S5 a callback with a bad signature is refused. S1–S3 are the only sends (2 accepted).
+- Replies: not possible (one-way sender). The text says so and gives the office number.
+- Cleanup: remove the Twilio variables from Stage B, delete the Stage B project; the Twilio account itself stays the owner's decision.
+
+**Who does what.** *Only the owner:* every sign-in; entering every secret (Neon strings, Resend key, Stripe webhook secret, Twilio SID/token) in
+the console or the git-ignored `.env.stageb`, never in chat; creating the Neon, Resend, Stripe and Twilio items; the admin password; the phone
+check (the text arrives), the inbox check (the emails arrive), and confirming the test number. *I can do after approval:* create the Vercel project and Blob store, deploy by CLI, run
+migrations and the fixture against Stage B only, run and record every journey, run the release check, record usage figures the owner reads
+out, and delete what I created. **Evidence retained:** the journey table with pass/fail, provider log excerpts without addresses or numbers, delivery statuses, the release-check output, usage figures, and the deletion confirmations.
+
 ## THE ONE APPROVAL STILL NEEDED (revised 29 November 2026) — nothing is created until you say yes to this exact text
 
 Reply with this sentence, edited if anything is wrong: *"Approved: create the Stage B resources in STAGE_B_PLAN.md (Neon project, Vercel project with Blob store, Resend sending key, Stripe sandbox webhook), at most 24 email send attempts and 12 accepted sends, all to tegjotsingh@hotmail.com; stop and delete if any console shows more than £2 of new usage, with £5 as the figure at which I want to be told at once, understanding that these are checks and not guaranteed ceilings."*
@@ -12,7 +62,7 @@ Reply with this sentence, edited if anything is wrong: *"Approved: create the St
 
 | Resource | Why |
 | --- | --- |
-| Neon project `bscj-stage-b` | Empty database for fictional data only; takes all 18 migrations |
+| Neon project `bscj-stage-b` | Empty database for fictional data only; takes all 22 migrations (0000–0021) |
 | Vercel project `bscj-stage-b` + Blob store | Email links, webhooks and the 15-minute cron need a deployed production build; the store holds issued PDFs |
 | Resend key `stage-b-acceptance` (sending only) | Real sending; revoked afterwards |
 | Stripe **sandbox** webhook destination | Sandbox payment, receipt and reminder suppression |

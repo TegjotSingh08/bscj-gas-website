@@ -492,7 +492,7 @@ describe("the owner's command, run against the baseline", () => {
     assert.deepEqual(
       await shape(),
       { tables: 34, enums: 24 },
-      "34 tables and 24 enums: the whole chain, through 0020",
+      "34 tables and 24 enums: the whole chain, through 0021",
     );
   });
 
@@ -907,6 +907,7 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
     );
 
     // Newest first: 0018's table goes before the count below is taken.
+    await conn.client.query(readFileSync("drizzle/down/0021_tenant_mobile_messaging.down.sql", "utf8"));
     await conn.client.query(readFileSync("drizzle/down/0020_portfolio_import_links.down.sql", "utf8"));
     await conn.client.query(readFileSync("drizzle/down/0018_monthly_agency_billing.down.sql", "utf8"));
     await conn.client.query(
@@ -943,7 +944,7 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
    "not returned" afterwards and that nothing is rewritten.
    ========================================================================== */
 
-describe("upgrading the deployed pilot from 14 applied (0013) to 21 (0014 to 0020)", () => {
+describe("upgrading the deployed pilot from 14 applied (0013) to 22 (0014 to 0021)", () => {
   let seeded: { documentIds: string[]; jobId: string };
 
   test("the baseline is the owner's: 14 applied, newest is 0013's timestamp, no return columns", async () => {
@@ -986,7 +987,7 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 21 (0014 to 002
     assert.equal(entry.idx, 14);
   });
 
-  test("npm run db:migrate applies 0014 to 0020 and nothing else, leaving every earlier row alone", async () => {
+  test("npm run db:migrate applies 0014 to 0021 and nothing else, leaving every earlier row alone", async () => {
     const before = await applied();
     const output = runOwnerMigrateCommand();
     assert.match(
@@ -996,12 +997,12 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 21 (0014 to 002
     );
 
     const after = await applied();
-    assert.equal(after.length, before.length + 7, "exactly seven migrations were applied");
+    assert.equal(after.length, before.length + 8, "exactly eight migrations were applied");
     for (const [index, row] of before.entries()) {
       assert.equal(after[index].hash, row.hash, `row ${index} was not rewritten`);
       assert.equal(after[index].created_at, row.created_at);
     }
-    const added = ["0014_document_returned_for_correction", "0015_payments_and_billing_automation", "0016_vacant_property_access", "0017_invoice_payer_per_agency", "0018_monthly_agency_billing", "0019_invoice_address_correction", "0020_portfolio_import_links"];
+    const added = ["0014_document_returned_for_correction", "0015_payments_and_billing_automation", "0016_vacant_property_access", "0017_invoice_payer_per_agency", "0018_monthly_agency_billing", "0019_invoice_address_correction", "0020_portfolio_import_links", "0021_tenant_mobile_messaging"];
     for (const [offset, tag] of added.entries()) {
       assert.equal(after[before.length + offset].hash, hashOf(tag), tag);
       assert.equal(Number(after[before.length + offset].created_at), JOURNAL.entries[14 + offset].when, tag);
@@ -1175,6 +1176,7 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 21 (0014 to 002
 
   test("reversing 0016 drops only its objects and leaves the job and property alone", async () => {
     // Newest first: 0018's table goes before the counts below are taken.
+    await conn.client.query(readFileSync("drizzle/down/0021_tenant_mobile_messaging.down.sql", "utf8"));
     await conn.client.query(readFileSync("drizzle/down/0020_portfolio_import_links.down.sql", "utf8"));
     await conn.client.query(readFileSync("drizzle/down/0018_monthly_agency_billing.down.sql", "utf8"));
     const jobsBefore = await count(`select count(*)::text as n from job`);
@@ -1241,8 +1243,8 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 21 (0014 to 002
   });
 });
 
-describe("upgrading the pilot as it now stands: 16 applied (through 0015) to 21 (0016 to 0020)", () => {
-  test("only 0016 to 0020 are applied; existing rows are untouched, read as 'unconfirmed' and bill the landlord; an old-style insert still works", async () => {
+describe("upgrading the pilot as it now stands: 16 applied (through 0015) to 22 (0016 to 0021)", () => {
+  test("only 0016 to 0021 are applied; existing rows are untouched, read as 'unconfirmed' and bill the landlord; an old-style insert still works", async () => {
     await emptyTheDatabase();
     await migrate(conn.db as never, { migrationsFolder: stageFolder({ upTo: 16 }) });
     assert.equal((await applied()).length, 16);
@@ -1256,13 +1258,15 @@ describe("upgrading the pilot as it now stands: 16 applied (through 0015) to 21 
     const output = runOwnerMigrateCommand();
     assert.match(output, new RegExp(`Journal\\s+: ${ALL_COUNT} migrations, ordered, newest ${NEWEST.tag}`));
     const after = await applied();
-    assert.equal(after.length, 21, "exactly five migrations were applied");
+    assert.equal(after.length, 22, "exactly six migrations were applied");
     for (const [index, row] of before.entries()) assert.equal(after[index].hash, row.hash);
     assert.equal(after[16].hash, hashOf("0016_vacant_property_access"));
     assert.equal(after[17].hash, hashOf("0017_invoice_payer_per_agency"));
     assert.equal(after[18].hash, hashOf("0018_monthly_agency_billing"));
     assert.equal(after[19].hash, hashOf("0019_invoice_address_correction"));
     assert.equal(after[20].hash, hashOf("0020_portfolio_import_links"));
+    assert.equal(after[21].hash, hashOf("0021_tenant_mobile_messaging"));
+    assert.deepEqual((await conn.client.query(`select distinct message_channel from tenancy`)).rows.map((r) => r.message_channel).filter(Boolean), [], "no tenancy rows in this fixture");
     assert.equal((await conn.client.query(`select count(*)::int as n from property_import_link`)).rows[0].n, 0);
     assert.equal((await conn.client.query(`select count(*)::int as n from job where invoice_address_correction is not null`)).rows[0].n, 0);
     const cycles = await conn.client.query(`select distinct billing_cycle from agent_organisation`);
@@ -1383,6 +1387,7 @@ describe("0018 on a database that already holds invoices", () => {
   test("reversing 0018 drops only its objects; every invoice and line remains", async () => {
     const before = [await snapshot("invoice"), await snapshot("invoice_line")];
     const down = readFileSync("drizzle/down/0018_monthly_agency_billing.down.sql", "utf8");
+    await conn.client.query(readFileSync("drizzle/down/0021_tenant_mobile_messaging.down.sql", "utf8"));
     await conn.client.query(readFileSync("drizzle/down/0020_portfolio_import_links.down.sql", "utf8"));
     await conn.client.query(down);
     assert.deepEqual(await shape(), { tables: 32, enums: 24 });
@@ -1420,6 +1425,27 @@ describe("reversing 0020", () => {
     assert.deepEqual(await shape(), { tables: 33, enums: 24 });
     assert.equal(await properties(), before);
     assert.equal((await conn.client.query(`select count(*)::int as n from information_schema.columns where table_name = 'portfolio_import' and column_name = 'source'`)).rows[0].n, 0);
+    await conn.client.query(down);
+  });
+});
+
+
+describe("reversing 0021", () => {
+  test("drops only the channel, permission and delivery columns; tenancies and emails remain, a queued text is named in the file", async () => {
+    await emptyTheDatabase();
+    await migrate(conn.db as never, { migrationsFolder: stageFolder({ upTo: ALL_COUNT }) });
+    const { seed } = await import("../support/fixtures");
+    const fixture = await seed(conn);
+    await conn.client.query(`insert into tenancy (property_id, name, phone, message_channel) values ($1, 'T', '07700 900123', 'sms')`, [fixture.propertyId]);
+    const tenancies = async () => (await conn.client.query(`select id, property_id, name, phone from tenancy order by id`)).rows;
+    const before = JSON.stringify(await tenancies());
+    const down = readFileSync("drizzle/down/0021_tenant_mobile_messaging.down.sql", "utf8");
+    assert.match(down, /queued mobile message would have no channel/);
+    await conn.client.query(down);
+    assert.equal(JSON.stringify(await tenancies()), before);
+    for (const [table, column] of [["tenancy", "message_channel"], ["tenancy", "sms_permission_at"], ["outbound_email", "channel"], ["outbound_email", "provider_message_id"]]) {
+      assert.equal((await conn.client.query(`select count(*)::int as n from information_schema.columns where table_name = $1 and column_name = $2`, [table, column])).rows[0].n, 0, `${table}.${column}`);
+    }
     await conn.client.query(down);
   });
 });

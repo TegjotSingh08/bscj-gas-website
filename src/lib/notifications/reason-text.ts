@@ -3,6 +3,22 @@ export function reason(code: string | null): string {
   switch (code) {
     case "tenant_email_missing":
       return "no email address on file for the tenant";
+    case "sms_not_enabled":
+      return "text messaging is switched off or not fully configured on this deployment; nothing was sent, and it was not sent by email instead";
+    case "sms_permission_missing":
+      return "this tenant is set to receive texts but no permission is recorded; set it on the property, or choose email";
+    case "tenant_mobile_missing":
+      return "this tenant is set to receive texts but has no mobile number on file";
+    case "tenant_mobile_invalid":
+      return "the tenant's number is not a UK mobile, so no text can be sent; correct it on the property";
+    case "tenant_office_contact":
+      return "this tenant is set to be contacted by the office, so nothing is sent automatically: contact them directly";
+    case "sms_outcome_unknown":
+      return "we cannot tell whether the text was sent, so it was not tried again in case the tenant got two; check with the tenant, then retry by hand if needed";
+    case "sms_undelivered":
+      return "the provider reported the text was not delivered; contact the tenant another way";
+    case "sms_rejected":
+      return "the provider refused the text";
     case "tenant_replaced":
       return "the tenant this job was raised for has moved out, and the job has not been given to the new tenant";
     case "agent_email_missing":

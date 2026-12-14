@@ -148,6 +148,13 @@
       "when": 1796962750631,
       "tag": "0020_portfolio_import_links",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797205783575,
+      "tag": "0021_tenant_mobile_messaging",
+      "breakpoints": true
     }
   ]
 }

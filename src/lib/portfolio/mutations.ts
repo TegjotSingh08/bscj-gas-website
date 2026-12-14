@@ -63,6 +63,8 @@ function canonicalAddress(input: PropertyInput): PropertyInput {
 type Database = NonNullable<ReturnType<typeof getDb>>;
 type BatchItem = Parameters<Database["batch"]>[0][number];
 
+import { normaliseUkMobile } from "@/lib/sms/mobile";
+
 export type MutationResult<T = void> =
   | { status: "ok"; value: T }
   | { status: "not_found" }
@@ -591,6 +593,8 @@ export async function updateTenancyContact(
         phone: input.phone,
         startedOn: input.startedOn,
         notes: input.notes,
+        /* A text permission was given for a number. A different number needs it again; the tenant's chosen channel stays, so messages wait by name rather than falling back to email. */
+        ...(changed.includes("phone") ? { smsPermissionAt: null } : {}),
         updatedAt: new Date(),
       })
       .where(
@@ -811,6 +815,68 @@ export async function setCompliancePosition(
     ]);
 
     return { status: "ok", value: undefined };
+  } catch {
+    return failed();
+  }
+}
+
+
+export type TenantChannel = "email" | "sms" | "office";
+
+/**
+ * Records how this tenant is contacted about scheduling.
+ *
+ * An explicit choice of **one** channel. `sms` additionally needs the caller to confirm the tenant has agreed to texts
+ * and a usable UK mobile on file; that confirmation is recorded with its time and who gave it. Choosing another channel
+ * clears the permission. Messages already queued read the new choice when they are sent.
+ */
+export async function setTenantChannel(
+  organisationId: string,
+  propertyId: string,
+  tenancyId: string,
+  channel: TenantChannel,
+  permissionConfirmed: boolean,
+  actorUserId: string,
+): Promise<MutationResult<{ channel: TenantChannel }> | { status: "needs_mobile" } | { status: "needs_permission" }> {
+  const db = getDb();
+  if (!db) return { status: "not_configured" };
+  if (!isId(propertyId) || !isId(tenancyId)) return { status: "not_found" };
+  if (!["email", "sms", "office"].includes(channel)) return { status: "failed" };
+  try {
+    const [row] = await db
+      .select({ phone: tenancies.phone })
+      .from(tenancies)
+      .innerJoin(properties, eq(properties.id, tenancies.propertyId))
+      .where(
+        and(
+          eq(tenancies.id, tenancyId),
+          eq(tenancies.propertyId, propertyId),
+          isNull(tenancies.endedOn),
+          eq(properties.agentOrganisationId, organisationId),
+        ),
+      )
+      .limit(1);
+    if (!row) return { status: "not_found" };
+    if (channel === "sms") {
+      if (!normaliseUkMobile(row.phone)) return { status: "needs_mobile" };
+      if (!permissionConfirmed) return { status: "needs_permission" };
+    }
+    await db
+      .update(tenancies)
+      .set({
+        messageChannel: channel,
+        smsPermissionAt: channel === "sms" ? new Date() : null,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(tenancies.id, tenancyId), eq(tenancies.propertyId, propertyId)));
+    await db.insert(activities).values({
+      propertyId,
+      agentOrganisationId: organisationId,
+      kind: "tenancy.channel_set",
+      actor: `user:${actorUserId}`,
+      detail: { tenancyId, channel },
+    });
+    return { status: "ok", value: { channel } };
   } catch {
     return failed();
   }

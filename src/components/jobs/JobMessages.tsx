@@ -102,12 +102,31 @@ function who(recipient: string): string {
   return recipient;
 }
 
+/** Reasons a text cannot go, each fixed by a person rather than by trying again. */
+const SMS_NAMED = [
+  "sms_not_enabled",
+  "sms_permission_missing",
+  "tenant_mobile_missing",
+  "tenant_mobile_invalid",
+  "tenant_office_contact",
+  "sms_outcome_unknown",
+  "sms_undelivered",
+  "sms_rejected",
+];
+
 /**
- * Deliberately never says "delivered".
+ * Never says "delivered" for an email.
  *
  * A provider accepting a message is the furthest thing this system knows.
  */
 function describe(n: JobNotification): string {
+  if (n.channel === "sms" && n.state === "sent") {
+    const at = (d: Date | null | undefined) =>
+      d ? d.toLocaleString("en-GB", { timeZone: bookingConfig.timeZone, dateStyle: "medium", timeStyle: "short" }) : null;
+    if (n.deliveryStatus === "delivered") return `Text delivered${at(n.deliveredAt) ? ` on ${at(n.deliveredAt)}` : ""}`;
+    return `Text accepted by the provider${at(n.sentAt) ? ` on ${at(n.sentAt)}` : ""}; delivery not yet confirmed${n.deliveryStatus ? ` (last report: ${n.deliveryStatus})` : ""}`;
+  }
+
   if (n.state === "sent") {
     const when = n.sentAt
       ? n.sentAt.toLocaleString("en-GB", {
@@ -126,12 +145,12 @@ function describe(n: JobNotification): string {
   }
 
   if (n.state === "failed") {
-    return n.lastError?.endsWith("_email_missing")
+    return n.lastError?.endsWith("_email_missing") || SMS_NAMED.includes(n.lastError ?? "")
       ? `Not sent — ${reason(n.lastError)}`
       : `Given up after ${n.attempts} attempts — ${reason(n.lastError)}`;
   }
 
-  if (n.lastError?.endsWith("_email_missing") || n.lastError === "tenant_replaced") {
+  if (n.lastError?.endsWith("_email_missing") || n.lastError === "tenant_replaced" || SMS_NAMED.includes(n.lastError ?? "")) {
     return `Cannot be sent — ${reason(n.lastError)}`;
   }
 

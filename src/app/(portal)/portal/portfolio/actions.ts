@@ -11,6 +11,7 @@ import {
   reassignJobTenant,
   replaceTenancy,
   setCompliancePosition,
+  setTenantChannel,
   updateTenancyContact,
   updateLandlord,
   updateProperty,
@@ -383,4 +384,35 @@ export async function declareOccupancyAction(
         : "Saved. The tenancy has ended and is kept in the history."
       : "Saved.",
   };
+}
+
+
+/** How this tenant is contacted about scheduling: one explicit channel, with the tenant's text permission confirmed. */
+export async function setTenantChannelAction(
+  _previous: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const session = await requireAgent();
+  requireCapability(session, "portfolio:write");
+
+  const propertyId = String(form.get("propertyId") ?? "");
+  const tenancyId = String(form.get("tenancyId") ?? "");
+  const channel = String(form.get("channel") ?? "");
+  if (channel !== "email" && channel !== "sms" && channel !== "office") return { message: "Choose how to contact this tenant." };
+
+  const result = await setTenantChannel(
+    session.organisationId,
+    propertyId,
+    tenancyId,
+    channel,
+    form.get("smsPermission") === "yes",
+    session.user.id,
+  );
+  if (result.status === "needs_mobile") return { message: "Add a UK mobile number for this tenant first (for example 07700 900123)." };
+  if (result.status === "needs_permission") return { message: "Confirm the tenant has agreed to receive text messages." };
+  if (result.status === "not_found") return { message: "Not found." };
+  if (result.status !== "ok") return { message: "That could not be saved." };
+
+  revalidatePath(`/portal/portfolio/${propertyId}`);
+  return { message: "Saved." };
 }

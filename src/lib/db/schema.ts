@@ -800,6 +800,14 @@ export const tenancies = pgTable(
     startedOn: date("started_on"),
     endedOn: date("ended_on"),
     notes: text("notes"),
+    /**
+     * How this tenant is contacted about scheduling: an explicit choice, never "both".
+     * `email` (the default, and what every existing tenancy keeps), `sms`, or `office`
+     * (BSCJ or the agency contacts them; nothing is sent automatically).
+     */
+    messageChannel: text("message_channel").notNull().default("email"),
+    /** When someone with the authority to say so recorded that this tenant agreed to texts. */
+    smsPermissionAt: timestamp("sms_permission_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -808,6 +816,7 @@ export const tenancies = pgTable(
       .defaultNow(),
   },
   (table) => [
+    check("tenancy_message_channel_valid", sql`${table.messageChannel} in ('email','sms','office')`),
     index("tenancy_property_idx").on(table.propertyId),
     index("tenancy_ended_idx").on(table.endedOn),
   ],
@@ -1781,6 +1790,14 @@ export const outboundEmails = pgTable(
     /** A failure category, never the provider's message or the payload. */
     lastError: text("last_error"),
     sentAt: timestamp("sent_at", { withTimezone: true }),
+    /** `email` or `sms`. The queue, its retries and its stale-message rules are shared; only the transport differs. */
+    channel: text("channel").notNull().default("email"),
+    /** The provider's id for an accepted mobile message, so a delivery callback can find its row. */
+    providerMessageId: text("provider_message_id"),
+    /** What the provider last said: queued, sent, delivered, undelivered, failed. Never the message. */
+    deliveryStatus: text("delivery_status"),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    deliveryUpdatedAt: timestamp("delivery_updated_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1789,6 +1806,7 @@ export const outboundEmails = pgTable(
       .defaultNow(),
   },
   (table) => [
+    uniqueIndex("outbound_email_provider_message_id").on(table.providerMessageId),
     uniqueIndex("outbound_email_idempotency_key").on(table.idempotencyKey),
     index("outbound_email_state_idx").on(table.state),
     index("outbound_email_job_idx").on(table.jobId),

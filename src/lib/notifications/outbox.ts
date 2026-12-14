@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, lt, notInArray, or, sql } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { getDb } from "@/lib/db/client";
@@ -40,7 +40,11 @@ import { outstandingPence } from "@/lib/payments/model";
 import { activeHoldsFor } from "@/lib/billing/holds";
 import { categoryOf } from "@/lib/billing/settings";
 import { getBillingAutomation } from "@/lib/settings/store";
-import { isoDateInZone } from "@/lib/booking/time";
+import { formatLongDate, isoDateInZone, timeLabelInZone } from "@/lib/booking/time";
+import { readSmsConfig } from "@/lib/sms/config";
+import { normaliseUkMobile } from "@/lib/sms/mobile";
+import { renderConfirmationSms, renderInvitationSms } from "@/lib/sms/render";
+import { sendSms } from "@/lib/sms/twilio";
 import { formatPence, isIssued, type InvoiceStatus } from "@/lib/invoices/model";
 import {
   internalNotificationRecipient,
@@ -382,6 +386,10 @@ type LoadedJob = {
   organisationName: string | null;
   organisationEmail: string | null;
   tenantEmail: string | null;
+  /** How the tenant chose to be contacted. Undefined (older rows, test doubles) reads as email. */
+  tenantPhone?: string | null;
+  tenantChannel?: string | null;
+  tenantSmsPermissionAt?: Date | null;
   /** Set once the tenancy this job was raised for has ended. */
   tenancyEndedOn: string | null;
   customerEmail: string | null;
@@ -425,6 +433,9 @@ async function deliverRow(row: ClaimedRow): Promise<RowOutcome> {
       organisationName: agentOrganisations.name,
       organisationEmail: agentOrganisations.email,
       tenantEmail: tenancies.email,
+      tenantPhone: tenancies.phone,
+      tenantChannel: tenancies.messageChannel,
+      tenantSmsPermissionAt: tenancies.smsPermissionAt,
       tenancyEndedOn: tenancies.endedOn,
       customerEmail: customers.email,
     })
@@ -700,7 +711,11 @@ async function deliverInvitation(
   */
   if (loaded.tenancyEndedOn) return await missing(db, row, "tenant_replaced");
 
-  const to = loaded.tenantEmail;
+  /* The tenant's explicit choice. Never both, and never a quiet fall back to the other channel. */
+  if (loaded.tenantChannel === "office") return await missing(db, row, "tenant_office_contact");
+  const bySms = loaded.tenantChannel === "sms";
+
+  const to = bySms ? "sms" : loaded.tenantEmail;
   if (!to) return await missing(db, row, "tenant_email_missing");
 
   // Addressable before anything is minted, for the same reason as above.
@@ -722,6 +737,10 @@ async function deliverInvitation(
     The plain value exists in this function and in the email body. It is never
     logged, never stored and never returned.
   */
+  if (bySms) {
+    const blocked = smsBlock(loaded);
+    if (blocked) return await missing(db, row, blocked);
+  }
   const minted = createSchedulingToken();
   await db.insert(schedulingTokens).values({
     jobId: job.id,
@@ -730,6 +749,14 @@ async function deliverInvitation(
   });
 
   const product = productFor(job.productId);
+  if (bySms) {
+    const expiresOn = formatLongDate(isoDateInZone(minted.expiresAt, bookingConfig.timeZone), bookingConfig.timeZone);
+    return deliverSms(db, row, loaded, renderInvitationSms({
+      address: addressOf(property),
+      link: `${origin.origin}/schedule/${minted.token}`,
+      expiresOn,
+    }));
+  }
   const email = renderTenantInvitationEmail({
     reference: job.reference,
     address: addressOf(property),
@@ -1396,6 +1423,107 @@ async function recipientStillEligible(
   return { ok: true };
 }
 
+// ---------------------------------------------------------------------------
+// Text messages
+// ---------------------------------------------------------------------------
+
+/**
+ * Why a text cannot be sent to this tenant right now, by name — or null if it can.
+ *
+ * Permission and a valid UK mobile are both required, and neither is guessed: a missing permission is not treated as
+ * consent, and an unusable number is not "fixed".
+ */
+function smsBlock(loaded: LoadedJob): string | null {
+  if (!readSmsConfig().enabled) return "sms_not_enabled";
+  if (!loaded.tenantSmsPermissionAt) return "sms_permission_missing";
+  if (!loaded.tenantPhone) return "tenant_mobile_missing";
+  if (!normaliseUkMobile(loaded.tenantPhone)) return "tenant_mobile_invalid";
+  return null;
+}
+
+/**
+ * Sends one text for this queue row, recording the outcome on the same row.
+ *
+ * The provider's Messages API has **no idempotency key**, so a retry after an unanswered request could text a tenant
+ * twice. Two things prevent that: the row is marked `attempting` *before* the request, so a crash mid-request is found
+ * on the next claim and stopped for a person instead of resent; and a timeout or server error is `uncertain`, which is
+ * terminal. Only a clean rate-limit refusal (nothing sent) is retried, bounded by `MAX_ATTEMPTS`.
+ */
+async function deliverSms(
+  db: NonNullable<ReturnType<typeof getDb>>,
+  row: ClaimedRow,
+  loaded: LoadedJob,
+  body: string,
+): Promise<RowOutcome> {
+  const blocked = smsBlock(loaded);
+  if (blocked) return await missing(db, row, blocked);
+  const to = normaliseUkMobile(loaded.tenantPhone)!;
+
+  const [previous] = await db
+    .select({ deliveryStatus: outboundEmails.deliveryStatus })
+    .from(outboundEmails)
+    .where(eq(outboundEmails.id, row.id))
+    .limit(1);
+  if (previous?.deliveryStatus === "attempting") {
+    await failTerminal(db, row.id, "sms_outcome_unknown");
+    return "failed";
+  }
+
+  /* Counts every text that may have left: accepted ones and ones whose outcome is unknown (`attempting`), not ones the provider clearly refused. */
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(outboundEmails)
+    .where(and(eq(outboundEmails.channel, "sms"), isNotNull(outboundEmails.deliveryStatus), gt(outboundEmails.updatedAt, since)));
+
+  await db
+    .update(outboundEmails)
+    .set({ channel: "sms", deliveryStatus: "attempting", updatedAt: new Date() })
+    .where(eq(outboundEmails.id, row.id));
+
+  const result = await sendSms({ to, body, sentInLast24h: n });
+
+  if (result.status === "accepted") {
+    await db
+      .update(outboundEmails)
+      .set({
+        state: "sent",
+        sentAt: new Date(),
+        lastError: null,
+        providerMessageId: result.providerMessageId,
+        deliveryStatus: "accepted",
+        deliveryUpdatedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(outboundEmails.id, row.id));
+    return "accepted";
+  }
+
+  if (result.status === "rate_limited") {
+    // Definitely not sent: clear the marker so the next attempt is allowed.
+    await db.update(outboundEmails).set({ deliveryStatus: null }).where(eq(outboundEmails.id, row.id));
+    return finish(db, row, { status: "failed", reason: "rate_limited" });
+  }
+
+  const reason =
+    result.status === "not_enabled" ? "sms_not_enabled"
+    : result.status === "recipient_not_allowed" ? "recipient_not_allowed"
+    : result.status === "budget_exhausted" ? "budget_exhausted"
+    : result.status === "uncertain" ? "sms_outcome_unknown"
+    : result.reason === "unauthorised" ? "unauthorised"
+    : "sms_rejected";
+  // Nothing was sent for these first three, so the marker is cleared; for the others it stays as the record.
+  if (result.status === "not_enabled" || result.status === "recipient_not_allowed" || result.status === "budget_exhausted") {
+    await db.update(outboundEmails).set({ deliveryStatus: null }).where(eq(outboundEmails.id, row.id));
+  }
+  await failTerminal(db, row.id, reason);
+  return "failed";
+}
+
+async function failTerminal(db: NonNullable<ReturnType<typeof getDb>>, id: string, reason: string): Promise<void> {
+  await db.update(outboundEmails).set({ state: "failed", lastError: reason, updatedAt: new Date() }).where(eq(outboundEmails.id, id));
+}
+
 async function deliverConfirmation(
   db: NonNullable<ReturnType<typeof getDb>>,
   row: ClaimedRow,
@@ -1405,6 +1533,16 @@ async function deliverConfirmation(
 
   /* As for the invitation: not to an occupant whose tenancy has ended. */
   if (loaded.tenancyEndedOn) return await missing(db, row, "tenant_replaced");
+
+  if (loaded.tenantChannel === "office") return await missing(db, row, "tenant_office_contact");
+  if (loaded.tenantChannel === "sms") {
+    const blocked = smsBlock(loaded);
+    if (blocked) return await missing(db, row, blocked);
+    return deliverSms(db, row, loaded, renderConfirmationSms({
+      address: addressOf(property),
+      when: `${formatLongDate(isoDateInZone(job.appointmentStart!, bookingConfig.timeZone), bookingConfig.timeZone)} at ${timeLabelInZone(job.appointmentStart!, bookingConfig.timeZone)}`,
+    }));
+  }
 
   const to = loaded.tenantEmail;
   if (!to) return await missing(db, row, "tenant_email_missing");
@@ -1756,6 +1894,11 @@ export type JobNotification = {
   lastError: string | null;
   sentAt: Date | null;
   createdAt: Date;
+  /** `email` unless the tenant chose text messages. Optional so older callers and test doubles still type-check. */
+  channel?: string;
+  /** For a text: what the provider last reported (accepted, sent, delivered, undelivered, failed). */
+  deliveryStatus?: string | null;
+  deliveredAt?: Date | null;
 };
 
 /** Every message queued for one job. No addresses, no tokens. */
@@ -1776,6 +1919,9 @@ export async function fetchNotificationStates(
         lastError: outboundEmails.lastError,
         sentAt: outboundEmails.sentAt,
         createdAt: outboundEmails.createdAt,
+        channel: outboundEmails.channel,
+        deliveryStatus: outboundEmails.deliveryStatus,
+        deliveredAt: outboundEmails.deliveredAt,
       })
       .from(outboundEmails)
       .where(eq(outboundEmails.jobId, jobId))
@@ -1979,6 +2125,9 @@ export async function retryFailedNotification(input: {
         state: "pending",
         attempts: 0,
         lastError: null,
+        /* A person chose to try again, accepting that a text may then arrive twice. The earlier attempt's marker and provider id are cleared so this one is judged on its own. */
+        deliveryStatus: null,
+        providerMessageId: null,
         updatedAt: new Date(),
       })
       // Conditional, so two administrators produce one retry.

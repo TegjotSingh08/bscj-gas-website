@@ -6,7 +6,7 @@ applied to any live database by the author.** Every step below is for the owner.
 
 ## 0a. Release of vacant-property access and the phone certificate editor (26 October 2026) — PROPOSAL, nothing executed
 
-Scope (updated 13 December 2026, adds `0020_portfolio_import_links`): migrations `0016_vacant_property_access`, `0017_invoice_payer_per_agency`,
+Scope (updated 13 December 2026, adds `0020_portfolio_import_links` and `0021_tenant_mobile_messaging`): migrations `0016_vacant_property_access`, `0017_invoice_payer_per_agency`,
 `0018_monthly_agency_billing` and `0019_invoice_address_correction`, and the application range `f3d7c74..HEAD`. Payments,
 automatic invoicing and reminders stay **off** (Stage A state unchanged; set nothing). Stage B
 (real-email acceptance) and Stage C remain separate and pending.
@@ -56,7 +56,7 @@ automatic invoicing and reminders stay **off** (Stage A state unchanged; set not
 the commits listed by `git log --oneline f3d7c74..HEAD`: records of Stage A (`3c845a8`, `cb41feb`,
 `8ecbd21`), Stage B preparation (`dc2fa94`: recipient allowlist, inert while the variable is unset),
 the agency renewals view (`8b7fd5e`), vacant access (`8f2259c`), the phone editor (`1d4fa83`) and the
-follow-up fixes in the final commit. **Exactly five migrations are in the range: `0016`–`0020`** (0020 adds `property_import_link`, `portfolio_import.source` and the agency's remembered mapping; additive, with a down file) (0017 adds one defaulted column
+follow-up fixes in the final commit. **Exactly six migrations are in the range: `0016`–`0021`** (0021 adds tenant text-message columns, additive and defaulted; 0020 adds `property_import_link`, `portfolio_import.source` and the agency's remembered mapping; additive, with a down file) (0017 adds one defaulted column
 `agent_organisation.invoice_payer`; 0018 adds two defaulted columns, the table `invoice_job` with a backfill from
 existing invoices, one index and two checks; 0019 adds one nullable column `job.invoice_address_correction`; all additive with down files). Re-derive before pushing:
 `git diff --name-only f3d7c74..HEAD -- drizzle`.
@@ -104,10 +104,10 @@ until the release is accepted.
 1. Neon: new branch as above; confirm Postgres version; Vercel: set `ACCESS_SECRET_KEY` (Production) or
    consciously decide to leave it unset; confirm the payment/Stripe variables above are still absent.
 2. `git fetch origin && git status -sb`: ahead only, clean; derive the range and the migration list again.
-3. `BSCJ_PILOT=1 npm run db:status`: expect 16 applied, `0016`–`0020` NOT APPLIED, endpoint matches. Stop on any difference.
-4. `BSCJ_PILOT=1 npm run db:migrate`, then `db:status`: expect 21 applied, 34 tables, "Up to date"; every agency reads `invoice_payer = 'landlord'` and `billing_cycle = 'per_job'` (nothing changes until the office sets one).
+3. `BSCJ_PILOT=1 npm run db:status`: expect 16 applied, `0016`–`0021` NOT APPLIED, endpoint matches. Stop on any difference.
+4. `BSCJ_PILOT=1 npm run db:migrate`, then `db:status`: expect 22 applied, 34 tables, "Up to date"; every agency reads `invoice_payer = 'landlord'` and `billing_cycle = 'per_job'` (nothing changes until the office sets one). **Then at once: `BSCJ_PILOT=1 npm run db:release-check -- --since <time you started step 4>`** (no invoicing or voiding in the office until step 6; see the section on the window below).
 5. `git push origin v2-compliance-platform` (no force); wait for the Vercel build to be Ready.
-6. Smoke (read-only; see below). Only then may an agency be told the feature exists.
+6. `BSCJ_PILOT=1 npm run db:release-check` again (exit 0), then smoke (read-only; see below). Only then may an agency be told the feature exists.
 
 **Private `ACCESS_SECRET_KEY` setup (owner; I do not generate, see or set it).** Decision made: a dedicated key, set before the first
 key-safe record. The pilot has no `job_access` table until `0016` is applied, so no sealed record exists that this could orphan.
@@ -374,10 +374,40 @@ tenant's details** on the property.
   return and release serialised on the job row.
 
 
-## Release interlock: "raise no invoices" between migrate and deploy
+## The window between migrate and deploy (replaces the earlier "ten minutes and tell the office" note)
 
-The window in which the schema is migrated and the previous build is still live is the only risk. Close it operationally,
-not by asking anyone to remember: run steps 4 and 5 of the release in one sitting (migrate, push, wait for Ready, about
-ten minutes), outside the office's invoicing hours, and tell the office before starting. Raise no invoice in that window.
-Old build on migrated schema is safe for reads and bookings (it names none of the new objects); only a monthly invoice
-raised by the old build would be unrecorded in `invoice_job`. Confirm with `db:status` after the deploy is Ready.
+**What is actually at risk.** After `db:migrate` and before the new build takes traffic, the **old build** (`f3d7c74`) is still
+serving and still writing, and the schema is the new one. Evidence, all reproducible: `test/integration/release-transition.test.ts`
+runs the old build's column lists against the fully migrated schema, and `migration-upgrade.test.ts` stages 16 applied → 22.
+
+- **Nothing the old build writes is rejected.** Every migration in 0016–0021 is additive: new columns are nullable or defaulted
+  (`tenancy.message_channel` 'email', `invoice.revision` 0, `agent_organisation.invoice_payer` 'landlord' and `billing_cycle`
+  'per_job', `property.occupancy_status` 'unconfirmed', `outbound_email.channel` 'email'), new tables are unreferenced, new
+  check constraints are satisfied by those defaults, and the one new enum value (`awaiting_scheduling`) is never written by the old build.
+- **The only background write path is the 15-minute outbox cron** (`/api/cron/outbox`, the only entry in `vercel.json`). The
+  old worker sends email rows exactly as before; no new-build row kinds exist yet, and no tenancy is on `sms` until someone sets it.
+- **What the old build can leave behind that the new build treats as wrong** (found by `npm run db:release-check`):
+  1. **A live invoice for a job with no `invoice_job` claim.** The old build raises invoices but knows nothing of claims. Until repaired, a
+     *monthly* invoice could include that job again. (The per-job unique index on `primary_job_id` still stops a second per-job invoice.)
+     Repair is migration 0018's own idempotent backfill: `npm run db:release-check -- --repair-claims`.
+  2. **An invoice voided despite a payment.** The old build has no paid-void guard. Reported, never auto-repaired: a person decides.
+  3. **Anything written in the window at all:** counts of invoices, jobs, properties and tenancies since a timestamp (`--since`) to eyeball.
+  Properties, tenancies, jobs and bookings written by the old build are valid under the new schema as they are.
+
+**The smallest workable prevention, in order of strength:**
+1. **Do not use the office portal for invoicing or voiding between the two steps** (migrate → deploy Ready). Bookings, certificates
+   and email by the old build are safe. This is the only human rule, and it covers the only two incompatible write paths; the check
+   below makes a breach visible rather than relying on memory.
+2. Run `BSCJ_PILOT=1 npm run db:release-check` **immediately after migrating and again after the new build is Ready**. Exit status 1 means something
+   needs a person. Zero means nothing incompatible was left. (The check is read-only unless `--repair-claims` is given.)
+3. **Do not set any agency to monthly billing, and do not set `SMS_ENABLED`, until the second check is clean.** Both are off by default; the
+   check prints how many agencies are monthly.
+4. Not recommended: a code-level maintenance switch. It would be new code on the old build's side of the window, which does not exist yet; the
+   migrate → promote gap (one command, then waiting for Vercel's Ready) is minutes, and the check detects what a switch would prevent.
+
+**Rollback limits (stated plainly).** Reversing the *application* alone (promoting `f3d7c74` again) is safe **until** the new build has created
+data the old build cannot read: a job in `awaiting_scheduling`, a vacant-property record or key-safe data, a monthly invoice, import links, or a
+tenancy on text messages. After any of those exist, the old build would show an unknown lifecycle status or ignore the new records; do not roll the application back without reading them. Reversing a
+*migration* uses `drizzle/down/*.down.sql` in reverse order and loses what each file's header names (0021: tenants' channel choices and text delivery
+statuses; 0020: import links; 0018: monthly-claim rows; 0016: vacant-access records); restore from the pre-release Neon branch if in doubt. A
+Neon restore branch taken before migrating is the only complete rollback of data and is **not** undoable by the application. Nothing in this section has been run.

@@ -6,6 +6,7 @@ import {
   declareOccupancyAction,
   replaceTenancyAction,
   setComplianceAction,
+  setTenantChannelAction,
   updatePropertyAction,
   updateTenantContactAction,
   type ActionState,
@@ -391,6 +392,54 @@ export function OccupancyForm({
       )}
       <button type="submit" disabled={pending || choice === occupancy && !(choice === "vacant" && hasTenant)} className={`${secondaryClass} mt-3`}>
         {pending ? "Saving…" : "Save occupancy"}
+      </button>
+    </form>
+  );
+}
+
+
+/**
+ * How the tenant hears from us about scheduling.
+ *
+ * One choice, never "both": email (the default), text message, or "we contact them ourselves". Texts need the tenant's
+ * agreement, confirmed here, and a UK mobile. Whether texts are actually switched on is BSCJ's decision; until they are,
+ * a text choice makes messages wait with the reason shown to the office rather than going by email instead.
+ */
+export function TenantChannelForm({
+  propertyId,
+  tenant,
+}: {
+  propertyId: string;
+  tenant: { id: string; channel: string; hasPermission: boolean };
+}) {
+  const [state, action, pending] = useActionState<ActionState, FormData>(setTenantChannelAction, {});
+  const [channel, setChannel] = useState(tenant.channel);
+  return (
+    <form action={action} className="mt-4 border-t border-navy-100 pt-4">
+      <input type="hidden" name="propertyId" value={propertyId} />
+      <input type="hidden" name="tenancyId" value={tenant.id} />
+      <fieldset>
+        <legend className="text-sm font-bold text-navy-900">How should we contact this tenant about scheduling?</legend>
+        {[
+          ["email", "Email (default)"],
+          ["sms", "Text message to their mobile"],
+          ["office", "We contact them ourselves — send nothing automatically"],
+        ].map(([value, label]) => (
+          <label key={value} className="mt-2 flex min-h-11 items-center gap-3 text-sm text-navy-900">
+            <input type="radio" name="channel" value={value} checked={channel === value} onChange={() => setChannel(value)} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      {channel === "sms" && (
+        <label className="mt-2 flex items-start gap-3 text-sm text-navy-900">
+          <input type="checkbox" name="smsPermission" value="yes" defaultChecked={tenant.hasPermission} className="mt-1" />
+          <span>This tenant has agreed to receive text messages from BSCJ about this appointment. Replies to the text are not read.</span>
+        </label>
+      )}
+      {state.message && <Notice tone={state.message === "Saved." ? "info" : "error"}>{state.message}</Notice>}
+      <button type="submit" disabled={pending} className={`${secondaryClass} mt-3`}>
+        {pending ? "Saving…" : "Save contact choice"}
       </button>
     </form>
   );
