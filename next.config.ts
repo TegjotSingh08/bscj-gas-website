@@ -27,7 +27,48 @@ const securityHeaders = [
   },
 ];
 
+/**
+ * Marketing-only build.
+ *
+ * `BSCJ_MARKETING_ONLY=1` at build time makes the deployment serve the public
+ * website and the private-customer booking flow and nothing else: every
+ * private surface is rewritten to a path that does not exist, so it answers
+ * 404. The publication flag only controls marketing pages; the portal, admin,
+ * engineer, tenant and payment routes are in the same build wherever it is
+ * deployed, so this is what makes "marketing only" true of a deployment.
+ *
+ * Absent by default: the pilot and local development are unchanged. `/book`
+ * and the APIs it calls are deliberately not listed. Exported for its test.
+ */
+export const MARKETING_ONLY_PRIVATE_PREFIXES = [
+  "/admin",
+  "/portal",
+  "/engineer",
+  "/schedule",
+  "/account",
+  "/pay",
+  "/api/admin",
+  "/api/portal",
+  "/api/engineer",
+  "/api/documents",
+  "/api/auth",
+  "/api/cron",
+  "/api/webhooks",
+] as const;
+
+export function marketingOnlyRewrites(env: NodeJS.ProcessEnv = process.env) {
+  if (env.BSCJ_MARKETING_ONLY !== "1") return [];
+  return MARKETING_ONLY_PRIVATE_PREFIXES.flatMap((prefix) => [
+    { source: prefix, destination: "/not-available" },
+    { source: `${prefix}/:path*`, destination: "/not-available" },
+  ]);
+}
+
 const nextConfig: NextConfig = {
+  async rewrites() {
+    return { beforeFiles: marketingOnlyRewrites(), afterFiles: [], fallback: [] };
+  },
+
   // The framework version is not something a customer needs and not something
   // an attacker should be handed.
   poweredByHeader: false,
