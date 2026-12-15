@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { business } from "@/lib/business";
+import { b2bSitePublished } from "@/lib/config/publication";
 
 const routes = [
   { path: "/", priority: 1, changeFrequency: "weekly" as const },
@@ -15,9 +16,21 @@ const routes = [
   { path: "/terms", priority: 0.2, changeFrequency: "yearly" as const },
 ];
 
+/** Listed only when the B2B site is published; otherwise they answer 404. */
+const b2bRoutes = [
+  "/letting-agents",
+  "/portfolio-management",
+  "/how-it-works",
+  "/gas-safety-and-boiler-servicing",
+  "/landlords-and-homeowners",
+  "/request-a-demo",
+  "/commercial-enquiries",
+].map((path) => ({ path, priority: 0.8, changeFrequency: "monthly" as const }));
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();
-  return routes.map((route) => ({
+  const all = b2bSitePublished() ? [...routes, ...b2bRoutes] : routes;
+  return all.map((route) => ({
     url: `${business.url}${route.path}`,
     lastModified,
     changeFrequency: route.changeFrequency,

@@ -5,6 +5,8 @@ import { CTABand } from "@/components/CTABand";
 import { AreasCovered } from "@/components/AreasCovered";
 import { availability, business, cp12 } from "@/lib/business";
 import { JsonLd, breadcrumbSchema } from "@/lib/schema";
+import { b2bSitePublished } from "@/lib/config/publication";
+import { AboutB2B } from "@/components/b2b/AboutB2B";
 
 export const metadata: Metadata = {
   title: "About Us — Gas Safe Registered Engineer in Wolverhampton",
@@ -14,6 +16,7 @@ export const metadata: Metadata = {
 };
 
 export default function AboutPage() {
+  if (b2bSitePublished()) return <AboutB2B />;
   return (
     <>
       <section className="bg-gradient-to-b from-navy-900 to-navy-800 pb-14 pt-12">

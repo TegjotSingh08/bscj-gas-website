@@ -46,23 +46,19 @@ import { JsonLd, breadcrumbSchema } from "@/lib/schema";
  */
 
 /*
-  Read at request time rather than baked in at build. Publishing is then a
-  variable on the deployment and a restart, not a rebuild.
+  Evaluated when the site is built, like the homepage and navigation it sits
+  beside, so they cannot disagree. Publishing is the variable plus a redeploy.
 */
-export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Gas Safety for Letting Agents — Wolverhampton",
+  title: "Estate agencies and property managers — gas safety, managed",
   description: `Managed CP12 gas safety certificates for letting agents and portfolio landlords in Wolverhampton. Your properties in one place, tenants book their own appointment, certificates and invoices in one portal.`,
   alternates: { canonical: "/letting-agents" },
   openGraph: pageOpenGraph("/letting-agents"),
   /*
-    Belt as well as braces. The gate below is what actually keeps the page
-    private; this only asks search engines not to index it once it is on, which
-    can be removed when the page is genuinely launched and added to
-    `sitemap.ts`.
+    Reaching this metadata at all means the page is published (the gate below
+    404s otherwise), so it is indexable and listed in the sitemap.
   */
-  robots: { index: false, follow: false },
 };
 
 
@@ -125,10 +121,17 @@ export default function LettingAgentsPage() {
             to.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Link
+              href="/request-a-demo"
+              data-analytics-id="agents-demo"
+              className="rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-navy-900 hover:bg-flame-400"
+            >
+              Request a demonstration
+            </Link>
             <a
               href={business.phoneHref}
               data-analytics-id="agents-call"
-              className="rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-white hover:bg-flame-600"
+              className="rounded-xl border-2 border-white/30 px-8 py-4 text-center text-base font-bold text-white hover:border-white"
             >
               Call {business.phoneDisplay}
             </a>

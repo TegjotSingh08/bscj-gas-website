@@ -36,6 +36,26 @@ const navLinks = [
   { href: "/terms", label: "Terms" },
 ];
 
+/**
+ * The agency-facing navigation, used only when the B2B site is published.
+ * Private-customer booking stays one tap away ("Book a certificate"), and the
+ * two actions an agency wants — see it, or sign in — are always visible.
+ */
+const b2bNavLinks = [
+  { href: "/", label: "Home" },
+  { href: "/letting-agents", label: "Estate agencies" },
+  { href: "/portfolio-management", label: "Portfolio management" },
+  { href: "/how-it-works", label: "How it works" },
+  { href: "/gas-safety-and-boiler-servicing", label: "Services" },
+  { href: "/landlords-and-homeowners", label: "Landlords & homeowners" },
+  { href: "/about", label: "About" },
+  { href: "/commercial-enquiries", label: "Commercial enquiries" },
+];
+
+const b2bDesktopLinks = b2bNavLinks.filter((link) =>
+  ["/letting-agents", "/portfolio-management", "/how-it-works", "/gas-safety-and-boiler-servicing"].includes(link.href),
+);
+
 /** Desktop shows the four that earn the space. */
 const desktopLinks = navLinks.filter((link) =>
   ["/gas-safety-certificate-wolverhampton", "/book", "/about", "/contact"].includes(
@@ -83,7 +103,9 @@ function PhoneIcon() {
   );
 }
 
-export function Header() {
+export function Header({ b2b = false }: { b2b?: boolean }) {
+  const links = b2b ? b2bNavLinks : navLinks;
+  const shownOnDesktop = b2b ? b2bDesktopLinks : desktopLinks;
   const pathname = usePathname();
   const menuId = useId();
   const toggleRef = useRef<HTMLButtonElement | null>(null);
@@ -150,18 +172,18 @@ export function Header() {
             than simply not saying it.
           */}
           <span className="text-[11px] font-medium text-navy-600 sm:text-xs">
-            Gas Safe registered engineer
+            {b2b ? "Gas safety & portfolio platform" : "Gas Safe registered engineer"}
             <span className="hidden min-[380px]:inline"> · Wolverhampton</span>
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-6 md:flex" aria-label="Main">
-          {desktopLinks.map((link) => (
+        <nav className={`hidden items-center gap-5 ${b2b ? "lg:flex" : "md:flex"}`} aria-label="Main">
+          {shownOnDesktop.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               aria-current={isCurrent(link.href) ? "page" : undefined}
-              className="text-sm font-semibold text-navy-700 hover:text-flame-600 aria-[current=page]:text-flame-600"
+              className="whitespace-nowrap text-sm font-semibold text-navy-700 hover:text-flame-600 aria-[current=page]:text-flame-600"
             >
               {link.label}
             </Link>
@@ -169,10 +191,28 @@ export function Header() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          {b2b && (
+            <>
+              <Link
+                href="/agency-login"
+                data-analytics-id="header-agency-login"
+                className="inline-flex min-h-11 items-center rounded-lg border-2 border-navy-800 px-3 text-sm font-bold text-navy-900 hover:bg-navy-50 sm:px-4"
+              >
+                Agency login
+              </Link>
+              <Link
+                href="/request-a-demo"
+                data-analytics-id="header-demo"
+                className="hidden min-h-11 items-center whitespace-nowrap rounded-lg bg-flame-500 px-4 text-sm font-bold text-navy-900 hover:bg-flame-400 lg:inline-flex"
+              >
+                Request a demo
+              </Link>
+            </>
+          )}
           <a
             href={business.phoneHref}
             data-analytics-id="header-call"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-navy-800 px-3 text-sm font-bold text-white hover:bg-navy-900 sm:px-4"
+            className={`min-h-11 items-center gap-1.5 rounded-lg bg-navy-800 px-3 text-sm font-bold text-white hover:bg-navy-900 sm:px-4 ${b2b ? "hidden xl:inline-flex" : "inline-flex"}`}
           >
             <PhoneIcon />
             <span className="sm:hidden">Call</span>
@@ -187,7 +227,7 @@ export function Header() {
             aria-controls={menuId}
             aria-label={open ? "Close menu" : "Open menu"}
             data-analytics-id="header-menu"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border-2 border-navy-200 text-navy-900 hover:border-navy-600 md:hidden"
+            className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border-2 border-navy-200 text-navy-900 hover:border-navy-600 ${b2b ? "lg:hidden" : "md:hidden"}`}
           >
             <MenuIcon open={open} />
           </button>
@@ -202,11 +242,11 @@ export function Header() {
         ref={panelRef}
         id={menuId}
         hidden={!open}
-        className="border-t border-navy-100 bg-white md:hidden"
+        className={`border-t border-navy-100 bg-white ${b2b ? "lg:hidden" : "md:hidden"}`}
       >
         <nav aria-label="Mobile" className="mx-auto max-w-6xl px-4 py-2">
           <ul>
-            {navLinks.map((link) => (
+            {links.map((link) => (
               <li key={link.href}>
                 <Link
                   href={link.href}
@@ -218,7 +258,35 @@ export function Header() {
                 </Link>
               </li>
             ))}
+            {b2b && (
+              <li>
+                <Link
+                  href="/book"
+                  onClick={() => setOpen(false)}
+                  className="flex min-h-12 items-center text-base font-bold text-navy-800"
+                >
+                  Book a certificate (individual customers)
+                </Link>
+              </li>
+            )}
           </ul>
+          {b2b && (
+            <div className="grid gap-2 pb-3 pt-1">
+              <Link
+                href="/request-a-demo"
+                onClick={() => setOpen(false)}
+                className="flex min-h-12 items-center justify-center rounded-lg bg-flame-500 text-base font-bold text-navy-900"
+              >
+                Request a demo
+              </Link>
+              <a
+                href={business.phoneHref}
+                className="flex min-h-12 items-center justify-center rounded-lg border-2 border-navy-800 text-base font-bold text-navy-900"
+              >
+                Call {business.phoneDisplay}
+              </a>
+            </div>
+          )}
         </nav>
       </div>
     </header>

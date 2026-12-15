@@ -1,6 +1,7 @@
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { StickyMobileCTA } from "@/components/StickyMobileCTA";
+import { b2bSitePublished } from "@/lib/config/publication";
 import { JsonLd, localBusinessSchema } from "@/lib/schema";
 
 /**
@@ -22,11 +23,11 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       >
         Skip to content
       </a>
-      <Header />
+      <Header b2b={b2bSitePublished()} />
       <main id="main" className="flex-1">
         {children}
       </main>
-      <Footer />
+      <Footer b2b={b2bSitePublished()} />
       <StickyMobileCTA />
       <JsonLd data={localBusinessSchema} />
     </>

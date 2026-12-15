@@ -21,8 +21,9 @@
 /**
  * Whether the letting-agent page is published on this deployment.
  *
- * Read per request, so turning it on is a variable and a restart rather than a
- * rebuild. Only the exact opt-in counts: `"false"`, `"0"` and `"no"` are all
+ * Evaluated when the site is built, so the homepage, navigation and every B2B
+ * page stay static and fast, and always agree with one another. Turning it on
+ * is a variable plus a redeploy. Only the exact opt-in counts: `"false"`, `"0"` and `"no"` are all
  * things somebody might type meaning *off*, and a looser check would read every
  * one of them as on.
  */
@@ -31,3 +32,11 @@ export function agencyPagePublished(
 ): boolean {
   return env.BSCJ_AGENCY_PAGE === "1";
 }
+
+/**
+ * The whole agency-facing public site (B2B homepage, navigation, services and
+ * demonstration pages) is published by the same single switch as the
+ * letting-agent page. One decision, one variable: with it absent the public
+ * site is exactly the existing private-customer site.
+ */
+export const b2bSitePublished = agencyPagePublished;

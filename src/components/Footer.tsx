@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { availability, business, serviceAreaCopy, serviceAreas, legal } from "@/lib/business";
 
-export function Footer() {
+export function Footer({ b2b = false }: { b2b?: boolean }) {
   return (
     <footer className="mt-20 border-t border-navy-100 bg-navy-900 text-navy-100">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-4">
@@ -82,6 +82,23 @@ export function Footer() {
             Site
           </h2>
           <ul className="mt-4 space-y-2 text-sm">
+            {b2b &&
+              [
+                ["/letting-agents", "Estate agencies"],
+                ["/portfolio-management", "Portfolio management"],
+                ["/how-it-works", "How BSCJ works"],
+                ["/gas-safety-and-boiler-servicing", "Services"],
+                ["/landlords-and-homeowners", "Landlords & homeowners"],
+                ["/request-a-demo", "Request a demonstration"],
+                ["/commercial-enquiries", "Commercial enquiries"],
+                ["/agency-login", "Agency login"],
+              ].map(([href, label]) => (
+                <li key={href}>
+                  <Link href={href} className="inline-flex min-h-11 items-center hover:text-flame-400">
+                    {label}
+                  </Link>
+                </li>
+              ))}
             <li>
               <Link href="/gas-safety-certificate-wolverhampton" className="inline-flex min-h-11 items-center hover:text-flame-400">
                 Gas Safety Certificate
@@ -112,6 +129,15 @@ export function Footer() {
             {business.name} is a trading name of {business.legalName}, company number{" "}
             {legal.companyNumber}. Registered office: {legal.registeredAddress}.
           </p>
+          {b2b && (
+            <p className="mt-2">
+              {business.legalName} operates the BSCJ platform and your customer
+              relationship. Gas work is carried out by Supreme Gas Ltd, the
+              engineering contractor. Any registration or insurance held by the
+              contractor is the contractor&apos;s own and is not claimed by{" "}
+              {business.legalName}.
+            </p>
+          )}
           <p className="mt-2">
             © {new Date().getFullYear()} {business.legalName}. All rights reserved.
           </p>
