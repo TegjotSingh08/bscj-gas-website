@@ -17,7 +17,7 @@ const TOPICS = [
   { title: "Portfolio pricing", body: "Pricing for a managed portfolio is agreed with you directly. We do not publish agency rates." },
   { title: "Service arrangements", body: "Per-job requests, or monthly consolidated invoicing by agreement. Arrangements are set around how you work." },
   { title: "Onboarding", body: "We set up your account and portfolio with you from your own export. Accounts are opened by BSCJ." },
-  { title: "Long-term relationship", body: "One accountable contact, rather than a different contractor each time." },
+  { title: "Long-term relationship", body: "One accountable contact, rather than a different supplier each time." },
 ] as const;
 
 export default function CommercialEnquiriesPage() {
@@ -47,7 +47,7 @@ export default function CommercialEnquiriesPage() {
         </p>
       </Band>
       <Band tone="tint">
-        <Heading title="Who you would be contracting with" />
+        <Heading title="Who you would deal with" />
         <WhoDoesWhat />
       </Band>
     </>

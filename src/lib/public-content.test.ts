@@ -983,24 +983,9 @@ describe("the company identity", () => {
     assert.equal(legal.registeredAddress, "Suite Ra01, 195–197 Wood Street, London, United Kingdom, E17 3NU");
   });
 
-  const CONTRACTOR_NAMED_IN = [
-    "src/components/b2b/parts.tsx",
-    "src/components/Footer.tsx",
-  ];
-
   test("no published file names the previous company, or attributes a register number or a business registration", () => {
     const offenders = [...copy]
       .filter(([file]) => !file.includes("/admin/") && !file.includes("/engineer/"))
-      // The owner's brief of 15 December 2026 requires the B2B pages to name
-      // Supreme Gas Ltd as the engineering contractor. That exact name is
-      // allowed in these two files only; its company number, register numbers
-      // and any attributed credential remain banned everywhere.
-      .map(([file, contents]) => [
-        file,
-        CONTRACTOR_NAMED_IN.includes(file)
-          ? contents.replaceAll("Supreme Gas Ltd", "")
-          : contents,
-      ] as const)
       .filter(([, contents]) => /Supreme Gas|12212412|632741|Gas Safe Register No|register number is|hasCredential:|gas engineering business/i.test(contents))
       .map(([file]) => file);
     assert.deepEqual(offenders, []);

@@ -5,7 +5,7 @@ import { Band, Cards, DemoCta, Heading, Hero, PrimaryActions, Screenshot, WhoDoe
 const BENEFITS = [
   { title: "Convenience", body: "One supplier, one portal and one point of contact for gas safety across every property you manage." },
   { title: "Flexible service arrangements", body: "Per-job requests today, with monthly consolidated invoicing available by agreement. Arrangements are set around how your lettings team works." },
-  { title: "Less administration", body: "No retyping into contractor templates. Send the export you already produce and we set it up with you once." },
+  { title: "Less administration", body: "No retyping into supplier templates. Send the export you already produce and we set it up with you once." },
   { title: "Simpler tenant appointments", body: "The tenant chooses their own appointment from a private link, against real availability. Where a property is empty, access is arranged for you." },
   { title: "Centralised portfolios", body: "Properties, landlords, tenants, certificates and history in one place, with each agency seeing only its own records." },
   { title: "Renewals in view", body: "Overdue, due soon and no date on file, from the certificate itself rather than a diary entry." },
@@ -75,8 +75,8 @@ export function HomeB2B() {
 
       <Band>
         <Heading
-          title="Who does what"
-          lede="You deal with BSCJ. The gas work is carried out by our engineering contractor."
+          title="Who you deal with"
+          lede="You deal with BSCJ. We coordinate your gas safety inspections and boiler servicing, with work carried out by Gas Safe registered engineers."
         />
         <WhoDoesWhat />
       </Band>

@@ -263,35 +263,37 @@ export function DemoCta({
 }
 
 /**
- * Who does what. BSCJ SOLUTIONS LTD runs the platform and the customer
- * relationship; Supreme Gas Ltd is the engineering contractor. Registrations
- * and insurance belong to the contractor and are never attributed to BSCJ.
+ * Who you deal with. BSCJ Gas & Heating is the service brand; BSCJ SOLUTIONS
+ * LTD is the legal business operating the platform and the customer
+ * relationship. No other business is named, and no registration or insurance
+ * is attributed to BSCJ SOLUTIONS LTD.
  */
 export function WhoDoesWhat() {
   return (
     <div className="mt-8 grid gap-4 md:grid-cols-2">
       <div className="rounded-2xl border-2 border-navy-100 bg-white p-6">
         <p className="text-xs font-bold uppercase tracking-wider text-flame-700">
-          Platform and relationship
+          Service and relationship
         </p>
         <h3 className="mt-1 text-lg font-bold text-navy-900">
-          {business.legalName}
+          {business.name}
         </h3>
         <p className="mt-2 text-sm leading-relaxed text-navy-800">
-          Operates the BSCJ portal, schedules the work, reviews certificates
-          before release, issues invoices and is your single point of contact.
+          {business.legalName} operates the BSCJ portal, schedules the work,
+          reviews certificates before release, issues invoices and is your
+          single point of contact.
         </p>
       </div>
       <div className="rounded-2xl border-2 border-navy-100 bg-white p-6">
         <p className="text-xs font-bold uppercase tracking-wider text-flame-700">
-          Engineering contractor
+          The engineering
         </p>
-        <h3 className="mt-1 text-lg font-bold text-navy-900">Supreme Gas Ltd</h3>
+        <h3 className="mt-1 text-lg font-bold text-navy-900">
+          Gas Safe registered engineers
+        </h3>
         <p className="mt-2 text-sm leading-relaxed text-navy-800">
-          Carries out the gas safety inspections and boiler servicing through a
-          Gas Safe registered engineer. Registration and insurance held by the
-          contractor belong to the contractor; {business.legalName} does not
-          claim them as its own.
+          We coordinate your gas safety inspections and boiler servicing, with
+          work carried out by Gas Safe registered engineers.
         </p>
       </div>
     </div>
@@ -303,7 +305,7 @@ export function Availability() {
   return (
     <div className="mt-8 grid gap-4 md:grid-cols-2">
       <div className="rounded-2xl border-2 border-trust-600/30 bg-white p-6">
-        <h3 className="text-lg font-bold text-navy-900">Built and in use</h3>
+        <h3 className="text-lg font-bold text-navy-900">Available to demonstrate</h3>
         <ul className="mt-3 space-y-2 text-sm leading-relaxed text-navy-800">
           <li>Agency accounts, each seeing only its own portfolio</li>
           <li>Property and landlord records; spreadsheet import with a preview</li>

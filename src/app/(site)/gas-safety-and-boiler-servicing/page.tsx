@@ -40,7 +40,7 @@ export default function ServicesPage() {
         </p>
       </Band>
       <Band>
-        <Heading title="Who carries out the work" />
+        <Heading title="Who you deal with" />
         <WhoDoesWhat />
       </Band>
       <DemoCta />

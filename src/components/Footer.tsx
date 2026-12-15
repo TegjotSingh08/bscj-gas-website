@@ -131,11 +131,8 @@ export function Footer({ b2b = false }: { b2b?: boolean }) {
           </p>
           {b2b && (
             <p className="mt-2">
-              {business.legalName} operates the BSCJ platform and your customer
-              relationship. Gas work is carried out by Supreme Gas Ltd, the
-              engineering contractor. Any registration or insurance held by the
-              contractor is the contractor&apos;s own and is not claimed by{" "}
-              {business.legalName}.
+              We coordinate your gas safety inspections and boiler servicing,
+              with work carried out by Gas Safe registered engineers.
             </p>
           )}
           <p className="mt-2">

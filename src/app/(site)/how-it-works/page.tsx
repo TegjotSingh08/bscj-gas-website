@@ -17,7 +17,7 @@ const STEPS = [
   { title: "Your account is opened by BSCJ", body: "We create your agency account and send a link so each person sets their own password. We never choose a password for you." },
   { title: "You request the work you want", body: "Choose the property and service and see the price before you commit. Nothing is booked because a file was uploaded." },
   { title: "The tenant picks their appointment", body: "The tenant receives a private link and chooses a time against real availability. If the property is empty, or you would rather arrange access, we work from your instructions." },
-  { title: "The engineer attends", body: "A Gas Safe registered engineer from our contractor carries out the work, and the record is completed on site." },
+  { title: "The engineer attends", body: "A Gas Safe registered engineer carries out the work, and the record is completed on site." },
   { title: "We review, then release", body: "BSCJ checks the certificate before it is released. The next renewal date is taken from the released certificate." },
   { title: "Certificate and invoice, on the job", body: "Both sit against the job in your portal, with the property history beside them." },
 ] as const;
@@ -37,7 +37,7 @@ export default function HowItWorksPage() {
         <Steps items={STEPS} />
       </Band>
       <Band tone="tint">
-        <Heading title="Two businesses, clearly separated" />
+        <Heading title="Who you deal with" />
         <WhoDoesWhat />
       </Band>
       <DemoCta />

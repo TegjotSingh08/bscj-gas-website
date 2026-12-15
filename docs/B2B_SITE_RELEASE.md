@@ -28,11 +28,11 @@ When on:
 - `/letting-agents` (existing URL, now the estate-agency page, indexable and in the sitemap), `/portfolio-management`, `/how-it-works`, `/gas-safety-and-boiler-servicing`, `/landlords-and-homeowners`, `/about` (B2B version), `/commercial-enquiries`, `/request-a-demo`, `/agency-login`.
 - Header: Agency login and Request a demo always visible; mobile menu keeps "Book a certificate" for individuals. `/book`, `/gas-safety-certificate-wolverhampton`, `/contact`, `/privacy`, `/terms` and all URLs are unchanged, so organic booking and SEO are preserved.
 - Real portal screenshots (`public/demo/`) from the demonstration environment, each captioned "Demonstration data", fictional agency.
-- Entity wording: BSCJ SOLUTIONS LTD operates the platform and relationship; Supreme Gas Ltd is the engineering contractor; its registrations and insurance are not claimed by BSCJ. No registration number is printed.
+- Entity wording (revised): BSCJ Gas & Heating is the service brand; BSCJ SOLUTIONS LTD operates the platform and customer relationship. No other business is named publicly, and no registration or insurance is attributed to BSCJ SOLUTIONS LTD. Delivery line: "We coordinate your gas safety inspections and boiler servicing, with work carried out by Gas Safe registered engineers."
 - No testimonials, customers, portfolio sizes, savings or agency prices. Not-yet-available items (online payment, monthly invoicing, self-registration, automatic tenant reminders) are listed on `/portfolio-management`.
 - Demonstration request is a prefilled `mailto:` plus phone and WhatsApp. No form, so no new data collection, backend or privacy surface.
 
-Decision for you: `src/lib/public-content.test.ts` banned the name "Supreme Gas" on public files. Your brief requires naming the contractor, so the test now allows that exact name in two files only; the company number, register numbers and credential attributions stay banned everywhere.
+Revised 15 December: the public marketing guard test is restored without exceptions. **Flag for you:** `/terms` and `/privacy` still do not name the provider; if contract wording ever needs the actual provider identified, that is a separate, deliberate change. Engineer profiles, certificates and internal records are untouched.
 
 ## 3. Portal access: recommendation
 
@@ -55,7 +55,6 @@ Open http://localhost:3055. For a shareable preview, set `BSCJ_AGENCY_PAGE=1` on
 **Website**
 - [ ] You review the preview and approve wording.
 - [ ] Solicitor review of terms (open since August).
-- [ ] Decide whether to name Supreme Gas Ltd publicly (done here on your instruction; confirm).
 - [ ] Confirm what BSCJ may say about Gas Safe, insurance and ICO registration for the company (none are confirmed for BSCJ SOLUTIONS LTD; the site makes no such claim).
 - [ ] Set `BSCJ_AGENCY_PAGE=1` on Production and redeploy.
 - [ ] Submit the updated sitemap to Search Console; check redirects and canonicals.
@@ -71,3 +70,5 @@ Open http://localhost:3055. For a shareable preview, set `BSCJ_AGENCY_PAGE=1` on
 - [ ] Owner decisions still open: CP12 renewal policy, landlord address required or not, phone-only tenants, two appliance-policy questions.
 
 **Not decided by this work:** deployment, DNS, migration of live data, sending any email or text.
+
+Wording note: portal functionality is described as "Available to demonstrate" (shown locally with fictional data). There is no evidence of real customer use on the marketing pages, and none is claimed.
