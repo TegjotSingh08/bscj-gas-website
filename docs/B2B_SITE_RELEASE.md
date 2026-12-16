@@ -209,3 +209,11 @@ Public marketing uses BSCJ's identity and does not name Supreme Gas Ltd (guard t
 8. Engineer's two appliance answers (internal recommendation: a gas safety record is a legal document).
 9. ICO position (not asserted as mandatory by me).
 10. Later: portal host decision, online card payment (Stage C), SMS.
+
+---
+
+# Release decisions recorded (16 December 2026)
+
+Approved: release from `origin/main` via `release/marketing-only`; BSCJ SOLUTIONS LTD as contracting business for new bookings; identity changes and removal of the misattributed Gas Safe number; payment, cancellation and liability wording unchanged. `6bd7c91` stays out and is the **next separate booking fix** (needs its own live calendar acceptance). Terms re-stamping, the archived previous terms, the rollback target (`ea3ccdd`, from GitHub deployment records) and B2C configuration preservation are recorded in `docs/MARKETING_RELEASE.md` on `release/marketing-only`. Not authorised yet: deployment, DNS, V2 migration, real test booking.
+
+Found while checking deployments: the GitHub deployment records show the V1 Vercel project (`bscj-gas-website`) also built the V2 branch as **Preview** deployments (to 22 October). They are behind Vercel login from outside, but check that project's Preview environment variables carry no database or V2 secrets, and that pushing `release/marketing-only` will create only a Preview there.

@@ -188,7 +188,7 @@ try {
     postcode: "WV1 1AA",
     addressConfirmedByCustomer: true,
     termsAccepted: true,
-    termsVersion: "2026-11-29",
+    termsVersion: readFileSync("src/lib/booking/terms.ts", "utf8").match(/TERMS_VERSION = "([\d-]+)"/)[1],
     customerType: "homeowner",
     applianceCount: 3,
     earlyPerformanceRequested: true,
