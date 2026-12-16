@@ -5,15 +5,18 @@ import { CTABand } from "@/components/CTABand";
 import { AreasCovered } from "@/components/AreasCovered";
 import { availability, business, cp12 } from "@/lib/business";
 import { JsonLd, breadcrumbSchema } from "@/lib/schema";
+import { b2bSitePublished } from "@/lib/config/publication";
+import { AboutB2B } from "@/components/b2b/AboutB2B";
 
 export const metadata: Metadata = {
-  title: "About Us — Gas Safe Registered Engineers in Wolverhampton",
-  description: `${business.name} is a family-run, Gas Safe registered gas engineering business in Wolverhampton. ${business.yearsExperience} years in the industry.`,
+  title: "About Us — Gas Safe Registered Engineer in Wolverhampton",
+  description: `${business.name} is a family-run gas business in Wolverhampton with a Gas Safe registered engineer. ${business.yearsExperience} years in the industry.`,
   alternates: { canonical: "/about" },
   openGraph: pageOpenGraph("/about"),
 };
 
 export default function AboutPage() {
+  if (b2bSitePublished()) return <AboutB2B />;
   return (
     <>
       <section className="bg-gradient-to-b from-navy-900 to-navy-800 pb-14 pt-12">
@@ -49,8 +52,8 @@ export default function AboutPage() {
         </h2>
         <p className="mt-4 text-base leading-relaxed text-navy-800">
           By law, anyone working on gas appliances in the UK must be on the Gas
-          Safe Register. Our register number is {business.gasSafeNumber}, and
-          you are welcome to check it yourself at{" "}
+          Safe Register. Our work is carried out by a Gas Safe registered
+          engineer, and you are welcome to check at{" "}
           <a
             href="https://www.gassaferegister.co.uk"
             target="_blank"

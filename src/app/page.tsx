@@ -11,11 +11,24 @@ import {
   cp12,
   sameDayMessaging,
 } from "@/lib/business";
+import { HomeB2B } from "@/components/b2b/HomeB2B";
+import { b2bSitePublished } from "@/lib/config/publication";
 import { JsonLd, faqSchema, serviceSchema } from "@/lib/schema";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-};
+export function generateMetadata(): Metadata {
+  if (!b2bSitePublished()) return { alternates: { canonical: "/" } };
+  return {
+    title: { absolute: "Gas safety and portfolio management for estate agencies | BSCJ" },
+    description:
+      "Your entire property portfolio. One gas safety solution. Gas safety inspections and boiler servicing with a dedicated portfolio management platform, for estate agencies, property managers and landlord portfolios.",
+    alternates: { canonical: "/" },
+    openGraph: {
+      title: "Your entire property portfolio. One gas safety solution. | BSCJ",
+      description:
+        "Gas safety inspections and boiler servicing with a dedicated portfolio management platform.",
+    },
+  };
+}
 
 const steps = [
   {
@@ -33,12 +46,17 @@ const steps = [
 ];
 
 export default function HomePage() {
+  if (b2bSitePublished()) return <HomeB2B />;
+  return <PrivateCustomerHome />;
+}
+
+function PrivateCustomerHome() {
   return (
     <>
       <section className="bg-gradient-to-b from-navy-900 to-navy-800 pb-8 pt-5 sm:pb-16 sm:pt-16">
         <div className="mx-auto max-w-6xl px-4">
           <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-flame-400 sm:px-4 sm:py-1.5 sm:text-xs">
-            Gas Safe Registered
+            Gas Safe registered engineer
           </p>
 
           {/*

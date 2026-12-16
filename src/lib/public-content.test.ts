@@ -157,7 +157,7 @@ describe("no engineer identity is published", () => {
 
   test("work is still attributed, at business level", () => {
     // Removing a name must not remove the trust signal it sat next to.
-    assert.ok(schemaSource.includes("Gas Safe Register"));
+    assert.ok(schemaSource.includes("Gas Safe registered engineer"));
     assert.ok(schemaSource.includes("business.name"));
   });
 });
@@ -183,10 +183,10 @@ describe("the advertised service area matches the booking rule", () => {
     assert.equal(areaServedBlocks?.length, 2);
   });
 
-  test("no premises are claimed outside the registered office", () => {
-    // areaServed says where work is done; exactly one address is published.
-    assert.equal(schemaSource.match(/"@type": "PostalAddress"/g)?.length, 1);
-    assert.ok(schemaSource.includes("registeredOffice.streetAddress"));
+  test("no premises are claimed: structured data publishes no address", () => {
+    // areaServed says where work is done. The registered office is in London and is not premises, so it is not
+    // published as the business's address; no trading premises has been confirmed.
+    assert.equal(schemaSource.includes("PostalAddress"), false);
   });
 
   test("the areas answer points at the postcode check, not at a town name", () => {
@@ -923,5 +923,29 @@ describe("both prices are stated up front", () => {
       ]),
       [],
     );
+  });
+});
+
+describe("the agency-facing site (B2B release)", () => {
+  const b2bFiles = [...copy].filter(
+    ([file]) => file.includes("/b2b/") || /src\/app\/(letting-agents|portfolio-management|how-it-works|gas-safety-and-boiler-servicing|landlords-and-homeowners|request-a-demo|commercial-enquiries|agency-login)\//.test(file),
+  );
+
+  test("the pages exist in the scanned copy", () => {
+    assert.ok(b2bFiles.length >= 9, `only ${b2bFiles.length} B2B files found`);
+  });
+
+  test("no B2B file names another business, a register number or a credential", () => {
+    const offenders = b2bFiles
+      .filter(([, c]) => /Supreme Gas|12212412|632741|Gas Safe Register No|hasCredential/i.test(c))
+      .map(([f]) => f);
+    assert.deepEqual(offenders, []);
+  });
+
+  test("no B2B file invents customers, testimonials, statistics or savings", () => {
+    const offenders = b2bFiles
+      .filter(([, c]) => /testimonial|trusted by|\d+\+? (agencies|agents|customers|properties managed)|% (saving|cheaper)|case study/i.test(c))
+      .map(([f]) => f);
+    assert.deepEqual(offenders, []);
   });
 });
