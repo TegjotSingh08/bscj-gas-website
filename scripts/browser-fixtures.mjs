@@ -70,6 +70,7 @@ function readState() {
       store: new Map(Object.entries(raw.store ?? {})),
       log: raw.log ?? [],
       mail: raw.mail ?? [],
+      blocked: raw.blocked ?? [],
     };
   } catch {
     return { events: new Map(), store: new Map(), log: [], mail: [] };
@@ -84,6 +85,7 @@ function writeState(state) {
       store: Object.fromEntries(state.store),
       log: state.log,
       mail: state.mail ?? [],
+      blocked: state.blocked ?? [],
     }),
   );
 }
@@ -395,6 +397,36 @@ globalThis.fetch = async function fetchWithFixtures(input, init) {
     });
     writeState(state);
     return json({ id: `fixture-email-${state.mail.length}` });
+  }
+
+  /*
+    Postcodes.io, faked so a run sends no postcode anywhere. Wolverhampton
+    postcodes resolve inside the service area, SW1A 1AA resolves outside it,
+    and anything else is unknown.
+  */
+  if (url.host === "api.postcodes.io") {
+    const code = decodeURIComponent(url.pathname.split("/").pop() ?? "")
+      .toUpperCase()
+      .replace(/\s+/g, "");
+    const pretty = (c) => `${c.slice(0, -3)} ${c.slice(-3)}`;
+    if (/^WV\d{1,2}\d[A-Z]{2}$/.test(code)) {
+      return json({ status: 200, result: { postcode: pretty(code), outcode: code.slice(0, -3), latitude: 52.5862, longitude: -2.1288, admin_district: "Wolverhampton", region: "West Midlands" } });
+    }
+    if (code === "SW1A1AA") {
+      return json({ status: 200, result: { postcode: "SW1A 1AA", outcode: "SW1A", latitude: 51.501, longitude: -0.1416, admin_district: "Westminster", region: "London" } });
+    }
+    return json({ status: 404, error: "Postcode not found" }, 404);
+  }
+
+  /*
+    Optional hard stop: with BSCJ_FIXTURE_BLOCK_EXTERNAL=1 any other host is
+    refused and recorded, so a run can prove nothing else was contacted.
+  */
+  if (process.env.BSCJ_FIXTURE_BLOCK_EXTERNAL === "1" && !["localhost", "127.0.0.1"].includes(url.hostname)) {
+    const state = readState();
+    state.blocked = [...(state.blocked ?? []), url.host];
+    writeState(state);
+    return json({ error: "blocked by fixture" }, 599);
   }
 
   return realFetch(input, init);

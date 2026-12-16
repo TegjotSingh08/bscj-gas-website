@@ -138,3 +138,74 @@ Not blockers: online card payment (off by design; invoices say how to pay; live 
 3. Agency login on the public site: until a portal host exists, leave `BSCJ_PORTAL_URL` unset so the page says access is by arrangement. Do not point it at the `vercel.app` pilot address: invitations and cookies are tied to that origin and it is not a business-branded host.
 
 **Decisions and access needed:** (a) M1 facts and the M2 route; (b) your confirmation on registration and insurance wording (M4) and whether to wait for the terms review (M5); (c) permission for me to prepare the merge locally (no push); (d) later, for V3: the one test inbox and approval to create Stage B resources; (e) V5 payment terms and V11 ICO position.
+
+---
+
+# Marketing-only release preparation (third pass, 16 December 2026)
+
+**This section supersedes sections 6 to 10 where they differ.** Nothing was pushed, deployed, migrated, paid for or sent. The only live systems touched were two read-only checks: public GET requests to the two public hostnames, and a read-only transaction against the pilot database (counts only, rolled back, no values printed).
+
+## 11. Verified facts versus assumptions
+
+| Fact | Status | Evidence |
+| --- | --- | --- |
+| `www.bscj-solutions.com` is live on Vercel and serves **V1**: terms version `2026-08-31` naming Supreme Gas Ltd, "Gas Safe Register No" visible, opening hours "10:00 – 20:00", and `/portal/login`, `/admin/login`, `/schedule`, `/letting-agents` all 404 | **Verified** (public GET, 16 Dec) | This corrects section 6 and `PROJECT_HANDOFF.md`, which said the domain was not pointed anywhere |
+| The live site matches `origin/main` (`ea3ccdd`), not local `main` (`6bd7c91`, hours 22:00, unpushed) | **Inferred** from the visible hours and wording | Which exact commit Vercel built is not readable here |
+| `bscj-v2-pilot.vercel.app` serves an older V2 build (terms `2026-08-31`) with `/portal/login`, `/admin/login` and `/schedule` reachable | **Verified** (public GET) | |
+| GitHub heads: `main` = `ea3ccdd`, `v2-compliance-platform` = `f3d7c74` | **Verified** (`git ls-remote`) | |
+| Which Vercel project and production branch serve each hostname | **Not verifiable here** (no Vercel CLI, no `.vercel` link). Documented by the owner in `STAGE_A_RELEASE_PLAN.md`: pilot project's production branch is `v2-compliance-platform`, `main` is the separate V1 site | Exact check: Vercel dashboard, Domains tab for each project |
+| Pilot migrations: **16 of 22 applied** (`0000` to `0015`); `0016` to `0021` not applied | **Verified** (`BSCJ_PILOT=1 npm run db:status`, read-only; endpoint matched the pinned pilot). The earlier "14" was the 23 October state before `0014` and `0015` were applied; "16" is the 13 December handover's expectation and is now confirmed | Nothing was migrated |
+
+## 12. Existing accounts and configuration (counts only, read-only)
+
+- **Present on the pilot:** 1 admin, 2 engineers, 1 agency owner (all with passwords set), 1 agency, 1 engineer certificate profile. **Nothing to create or reset; nothing was touched.** Whose profile it is was not read.
+- **Genuinely missing:** `business_setting` is **empty**, so no business details, payment instructions or terms are configured. The first invoice is blocked until they are entered. This is the V4 item below.
+- **Not readable from here (Vercel):** which environment variables exist. Names only, for you to compare: `DATABASE_URL`, `AUTH_SECRET`, `ACCESS_SECRET_KEY`, `BSCJ_APP_ORIGIN`, `SCHEDULING_TOKEN_SECRET`, `RESEND_API_KEY`, `BOOKING_EMAIL_FROM`, `CRON_SECRET`, the Google and Upstash set, and a document store. No secret was read or rotated.
+- **Pilot origin:** the runbook says invitation and reset links use `BSCJ_APP_ORIGIN`, configured to the pilot's own `vercel.app` host. A provider default domain is therefore not an authentication failure by itself; what has to be true is that an invitation link opens on the host the user will actually sign in on. That is owner-reported, not verified: open one real link and read its host (`PILOT_RUNBOOK.md` section 2B.4).
+
+## 13. B2C booking in the marketing-only build
+
+`node test/support/marketing-only-check.mjs` starts the real application and drives the real routes with Google Calendar, Redis, Resend and Postcodes.io replaced by in-process fixtures; any other outbound host is refused and recorded. All data is fictional and every address ends `.invalid`. 15 checks pass, on **both** the V2 branch in marketing-only mode and the release branch:
+
+availability for all three products; unknown product refused; postcode covered, outside area, unknown and malformed; nine validation failures (terms, email, phone, postcode, name, address confirmation, honeypot, appliance count, slot, and the 14-day early-performance rule) each refused with **no calendar event and no email**; a booking without a valid hold refused; hold then book returns a reference; the fake calendar holds exactly one 45-minute event at the chosen time; the fake mailbox holds exactly one customer confirmation showing £45, the reference, the address and cancellation wording, with no stray recipient; browser-supplied price and duration ignored; a repeat submission creates nothing new; the booked slot is no longer offered; no other host contacted. A database URL was deliberately set to an unreachable host and never contacted.
+
+**This is evidence about the code and the calls it makes. It is not live-provider acceptance.** Still needed once deployed: one real booking against the real calendar and email (see M6).
+
+## 14. Marketing-only boundary
+
+Static route inventory of the V2 branch (every `route.ts`, page and `"use server"` file, mapped to its URL): the only route handlers outside the blocked prefixes are the five B2C APIs (`/api/book`, `/api/availability`, `/api/hold`, `/api/hold/release`, `/api/address/postcode`); all 17 server-action files live under blocked prefixes. Gaps found and fixed on the V2 branch: `/portal`, `/admin` and `/engineer` redirected to a sign-in page before the rewrite (now a direct 404 from the middleware under the switch), and the one database connection point now returns "no database" under the switch even if `DATABASE_URL` is set, so the B2C booking route cannot reach V2 data. Tested live: 28 private GET paths and 16 POST targets (server actions, auth, webhooks, cron) all refused; public pages and booking APIs 200.
+
+## 15. Release route: use a separate branch from `origin/main`
+
+Building from the V2 branch would work (section 6) but ships the whole V2 codebase, and the B2C booking code there has diverged substantially from what is live (about 2,000 lines in `lib/booking`, `lib/google`, `lib/kv`, `api/book`), with V2 persistence added. A release from `origin/main` is smaller and keeps the live B2C code unchanged.
+
+**Local branch `release/marketing-only`** (worktree `../bscj-release-marketing`, one commit `303030f` on `origin/main`, 34 files): the B2B pages and screenshots, the header, footer, homepage, About and sitemap switches, and the small legal-identity change you decided on 29 November (BSCJ SOLUTIONS LTD, company number, London registered office, no Gas Safe number, "a Gas Safe registered engineer", terms `2026-11-29`). No portal, admin, engineer, tenant, payment, database or cron code. 794 tests, lint, typecheck and both build modes pass; flag off leaves the homepage and 7-URL sitemap unchanged, flag on publishes 14. Details and variable names are in `docs/MARKETING_RELEASE.md` on that branch.
+
+**Not included by default:** local `main` commit `6bd7c91` (booking hours to 22:00, daily limit), unpushed and not live. It is a separate decision; a variant including it exists as the local branch `release/marketing-only-on-main-plus-6bd7c91`.
+
+**Needs your decision on the terms change:** the live terms (`2026-08-31`) name Supreme Gas Ltd as the contracting business. The release replaces them with the `2026-11-29` text naming BSCJ SOLUTIONS LTD, and customers booking from then on accept that version. It has not had a solicitor's review (M5).
+
+## 16. Settled decisions held
+
+Public marketing uses BSCJ's identity and does not name Supreme Gas Ltd (guard test restored and extended; B2B files must not contain the name, a register number or a credential). VAT not registered. Temporary payment account approved, holder name preserved, not entered anywhere. Monthly agency terms 14 days after issue. Single-job terms unresolved. Agency login destination left unset (page says access is by arrangement).
+
+## 17. Remaining marketing-release blockers
+
+1. **Your approval to publish** and your choice between pushing `release/marketing-only` to `main` (replaces the live V1 build) or a separate Vercel project.
+2. **Terms change** (section 15): confirm you want `2026-11-29` live, and whether to wait for the solicitor review.
+3. **`BSCJ_AGENCY_PAGE=1` on the production project**, then a rebuild. The existing B2C variables stay as they are.
+4. **Post-deploy smoke test** with one real booking and its cancellation (needs your go-ahead: it touches the real calendar and sends a real email).
+5. Decide whether `6bd7c91` ships now or later.
+
+## 18. V2 acceptance list, in priority order (separate from the above)
+
+1. Apply migrations `0016` to `0021` to the pilot (Neon restore point first, `db:release-check`, then `db:migrate`): mandatory, new code fails without them.
+2. Enter Business details in Admin (nothing is configured): names, company number, address, how to pay (temporary account, exact holder name), footer wording. Issuing stays blocked until then.
+3. Confirm Vercel variables on the pilot (names in section 12) and that an invitation link opens on the pilot host.
+4. Stage B email acceptance: one named inbox, throwaway database, existing 12-send cap. Without it nothing proves invitations and certificate emails arrive.
+5. Single-job payment terms, or onboard the first agency on monthly billing (14 days from issue).
+6. Agency pricing agreed, first agency named, its real export obtained, import profile configured.
+7. Live tenant and office scheduling against the real calendar and Redis (Stage B part B).
+8. Engineer's two appliance answers (internal recommendation: a gas safety record is a legal document).
+9. ICO position (not asserted as mandatory by me).
+10. Later: portal host decision, online card payment (Stage C), SMS.

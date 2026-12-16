@@ -74,6 +74,16 @@ function hasSessionCookie(request: NextRequest): boolean {
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
+  /*
+    Marketing-only deployment (`BSCJ_MARKETING_ONLY=1`, see next.config.ts):
+    there is no private application here, so these paths answer 404 straight
+    away rather than redirecting to a sign-in page that does not exist. Every
+    path this file matches is private, so no public page can reach this line.
+  */
+  if (process.env.BSCJ_MARKETING_ONLY === "1") {
+    return new NextResponse(null, { status: 404 });
+  }
+
   if (PUBLIC_PRIVATE_PATHS.includes(pathname)) {
     return NextResponse.next();
   }

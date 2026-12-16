@@ -30,12 +30,23 @@ export class DatabaseNotConfiguredError extends Error {
   }
 }
 
+/**
+ * A marketing-only deployment (`BSCJ_MARKETING_ONLY=1`) has no operational
+ * database, whatever the environment holds. This is the single place a
+ * connection is made, so a stray `DATABASE_URL` on such a project still cannot
+ * give the B2C booking route, or anything else, a path to V2 data.
+ */
+function marketingOnly(): boolean {
+  return process.env.BSCJ_MARKETING_ONLY === "1";
+}
+
 export function isDatabaseConfigured(): boolean {
-  return Boolean(process.env.DATABASE_URL);
+  return !marketingOnly() && Boolean(process.env.DATABASE_URL);
 }
 
 /** The handle, or null when no database is configured. */
 export function getDb(): Database | null {
+  if (marketingOnly()) return null;
   if (cached) return cached;
 
   const url = process.env.DATABASE_URL;
