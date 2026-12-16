@@ -96,7 +96,10 @@ export default function TermsPage() {
         Terms &amp; Conditions
       </h1>
       <p className="mt-3 text-sm font-semibold text-navy-600">
-        Version {TERMS_VERSION} · in effect from {TERMS_EFFECTIVE_FROM}
+        Version {TERMS_VERSION} · in effect from {TERMS_EFFECTIVE_FROM} ·{" "}
+        <Link href="/terms/2026-08-31" className="underline">
+          previous version (2026-08-31)
+        </Link>
       </p>
 
       <div className="mt-8 rounded-2xl border-2 border-navy-200 bg-navy-50 p-5 sm:p-6">

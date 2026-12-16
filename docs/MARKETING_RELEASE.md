@@ -27,3 +27,23 @@ None of the existing B2C secrets can be removed. No database, auth, Stripe, Blob
 - 794 unit tests, lint and typecheck clean, both build modes compile.
 - `node test/support/marketing-only-check.mjs` (15 checks): availability for each product, postcode (covered, outside area, unknown, malformed), validation failures create no event and no email, a booking without a hold is refused, hold then book returns a reference, the fake calendar got one 45-minute event at the chosen time, the fake mailbox got one customer confirmation (price, reference, address, cancellation wording) and no stray recipient, a repeat submission creates nothing new, the slot is no longer offered, and no other host was contacted. Google Calendar, Redis, Resend and Postcodes.io are in-process fixtures. **This is not live-provider acceptance.**
 - Flag off: B2B routes 404, homepage unchanged, 7 sitemap URLs. Flag on: 14.
+
+
+## Terms (owner decision, 16 December 2026)
+- BSCJ SOLUTIONS LTD (17513104) is the contracting business for **new** bookings. Payment, cancellation, liability and the 14-day right are unchanged: a line-by-line comparison of the rendered live and new `/terms` shows only the date, company name and number, registered office, the removed Gas Safe number and the cancellation-form address changed.
+- **The version is the effective date.** `TERMS_VERSION` in `src/lib/booking/terms.ts` is `2026-12-16`, the day this was prepared. It must equal the day the release goes live: if publication is on another day, change that one constant (the page, archive banner, booking flow, calendar note and email all read it), rebuild, and re-run the tests. A test refuses a version earlier than the preparation date or not later than the one it replaced.
+- **Existing bookings are untouched.** The accepted version is written into each booking's calendar event ("Terms accepted: vX") and confirmation email when the booking is made. Nothing here reads or rewrites those, and no data is migrated. A customer holding the old page open when the release goes live is asked to refresh and accept the new version; the old one is refused for new bookings.
+- **Previous terms stay readable** at `/terms/2026-08-31`, linked from the current terms. Its text matches the live page word for word (checked) apart from a banner saying it is superseded; it is `noindex`, carries the historical company details hard-coded, and is not in the sitemap. It still reads prices and service wording from the shared constants, so if a price ever changes it would need freezing.
+
+## Rollback target (verified from the GitHub deployment records written by the Vercel integration)
+- Project `bscj-gas-website`, latest **Production** deployment: commit `ea3ccdd` ("Fix booking calendar month boundary"), deployment `6191698404`, successful, 31 August 2026 23:51 UTC, `bscj-gas-website-18a7a0b1p-tegjotsingh08.vercel.app` (behind Vercel login, so not publicly comparable).
+- Live behaviour matches it (20:00 hours, "Gas Safe Register No", terms `2026-08-31`).
+- **Limit of this evidence:** GitHub records only git-integration deployments. A command-line `vercel --prod`, a dashboard promotion or a rollback would not appear. Owner to confirm on the Vercel Deployments screen that Production shows commit `ea3ccdd` before deploying.
+- Rollback: Vercel, Deployments, that deployment, Promote to Production (needs the deployment to be retained). Or revert the release commit on `main`. No database is involved, so nothing else has to be undone.
+
+## B2C configuration preserved
+- Environment variables live in the Vercel project and are not touched by a code deploy. Between `origin/main` and this branch the set of variable names the code reads differs only by `BSCJ_AGENCY_PAGE` and the optional `BSCJ_PORTAL_URL`. `lib/google`, `lib/kv`, `app/api`, availability, slots, booking config, `package.json`, the lockfile and `next.config.ts` are identical to `origin/main`. There is no `vercel.json`, so no cron or build override changes.
+- Only addition needed in Vercel: `BSCJ_AGENCY_PAGE=1` (Production). Leave `BSCJ_PORTAL_URL` unset.
+
+## Recorded for later: next separate booking fix
+Local `main` commit `6bd7c91` (booking hours to 22:00, daily cap 8 to 10, cap counts customer bookings only instead of every busy diary entry, which also fixes the school-run entries using up capacity) is **not in this release**. It needs its own live acceptance because it reads the real calendar's events list.
