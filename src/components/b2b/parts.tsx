@@ -25,25 +25,49 @@ export function Hero({
   title,
   lede,
   children,
+  aside,
+  accentSecondSentence = false,
 }: {
   eyebrow: string;
   title: string;
   lede: string;
   children?: ReactNode;
+  /** Optional visual shown beside the text on large screens, below it on phones. */
+  aside?: ReactNode;
+  /** Sets the second sentence of the title in the accent colour. */
+  accentSecondSentence?: boolean;
 }) {
+  const cut = accentSecondSentence ? title.indexOf(". ") : -1;
+  const first = cut > -1 ? title.slice(0, cut + 1) : title;
+  const second = cut > -1 ? title.slice(cut + 2) : "";
   return (
-    <section className="bg-gradient-to-b from-navy-900 to-navy-800 pb-14 pt-12">
-      <div className="mx-auto max-w-6xl px-4">
-        <p className="text-sm font-bold uppercase tracking-wider text-flame-400">
-          {eyebrow}
-        </p>
-        <h1 className="mt-3 max-w-3xl text-4xl font-extrabold leading-tight text-white sm:text-5xl">
-          {title}
-        </h1>
-        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-navy-100">
-          {lede}
-        </p>
-        {children}
+    <section className="premium-hero relative overflow-hidden pb-16 pt-14 sm:pb-24 sm:pt-20">
+      <div className="premium-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+      <div
+        className={`relative mx-auto max-w-7xl px-4 sm:px-6 ${aside ? "grid items-center gap-12 lg:grid-cols-[1.05fr_1fr] lg:gap-16" : ""}`}
+      >
+        <div>
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-flame-400 backdrop-blur">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-flame-500" />
+            {eyebrow}
+          </p>
+          <h1 className="mt-6 max-w-3xl text-balance text-[2.5rem] font-extrabold leading-[1.05] tracking-tight text-white sm:text-6xl">
+            {first}
+            {second && (
+              <>
+                {" "}
+                <span className="bg-gradient-to-r from-flame-400 to-flame-500 bg-clip-text text-transparent">
+                  {second}
+                </span>
+              </>
+            )}
+          </h1>
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-navy-100 sm:text-xl">
+            {lede}
+          </p>
+          {children}
+        </div>
+        {aside && <div className="relative">{aside}</div>}
       </div>
     </section>
   );
@@ -51,19 +75,20 @@ export function Hero({
 
 export function PrimaryActions({ secondary = true }: { secondary?: boolean }) {
   return (
-    <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+    <div className="mt-10 flex flex-col gap-3 sm:flex-row">
       <Link
         href="/request-a-demo"
         data-analytics-id="b2b-request-demo"
-        className="rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-navy-900 hover:bg-flame-400"
+        className="group inline-flex items-center justify-center gap-2 rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-navy-900 shadow-[0_10px_30px_-8px_rgba(247,141,9,0.7)] transition hover:-translate-y-0.5 hover:bg-flame-400"
       >
         Request a demonstration
+        <span aria-hidden="true" className="transition group-hover:translate-x-1">→</span>
       </Link>
       {secondary && (
         <Link
           href="/agency-login"
           data-analytics-id="b2b-agency-login"
-          className="rounded-xl border-2 border-white/40 px-8 py-4 text-center text-base font-bold text-white hover:border-white"
+          className="inline-flex items-center justify-center rounded-xl border border-white/25 bg-white/5 px-8 py-4 text-center text-base font-bold text-white backdrop-blur transition hover:border-white/60 hover:bg-white/10"
         >
           Agency login
         </Link>
@@ -82,10 +107,14 @@ export function Band({
   narrow?: boolean;
 }) {
   const bg =
-    tone === "tint" ? "bg-navy-50" : tone === "navy" ? "bg-navy-900" : "bg-white";
+    tone === "tint"
+      ? "bg-gradient-to-b from-navy-50 to-white"
+      : tone === "navy"
+        ? "premium-hero"
+        : "bg-white";
   return (
-    <section className={`${bg} py-16`}>
-      <div className={`mx-auto px-4 ${narrow ? "max-w-4xl" : "max-w-6xl"}`}>
+    <section className={`${bg} py-20 sm:py-28`}>
+      <div className={`mx-auto px-4 sm:px-6 ${narrow ? "max-w-4xl" : "max-w-7xl"}`}>
         {children}
       </div>
     </section>
@@ -96,21 +125,28 @@ export function Heading({
   title,
   lede,
   light = false,
+  eyebrow,
 }: {
   title: string;
   lede?: string;
   light?: boolean;
+  eyebrow?: string;
 }) {
   return (
     <div className="max-w-3xl">
+      {eyebrow ? (
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-flame-600">{eyebrow}</p>
+      ) : (
+        <span aria-hidden="true" className="block h-1 w-12 rounded-full bg-flame-500" />
+      )}
       <h2
-        className={`text-3xl font-extrabold tracking-tight ${light ? "text-white" : "text-navy-900"}`}
+        className={`mt-4 text-balance text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl ${light ? "text-white" : "text-navy-900"}`}
       >
         {title}
       </h2>
       {lede && (
         <p
-          className={`mt-3 text-base leading-relaxed ${light ? "text-navy-100" : "text-navy-800"}`}
+          className={`mt-4 text-base leading-relaxed sm:text-lg ${light ? "text-navy-100" : "text-navy-700"}`}
         >
           {lede}
         </p>
@@ -128,15 +164,25 @@ export function Cards({
 }) {
   return (
     <ul
-      className={`mt-8 grid gap-4 sm:grid-cols-2 ${columns === 3 ? "lg:grid-cols-3" : ""}`}
+      className={`mt-12 grid gap-5 sm:grid-cols-2 ${columns === 3 ? "lg:grid-cols-3" : ""}`}
     >
-      {items.map((item) => (
+      {items.map((item, index) => (
         <li
           key={item.title}
-          className="rounded-2xl border-2 border-navy-100 bg-white p-6"
+          className="group relative overflow-hidden rounded-2xl bg-white p-7 shadow-[0_1px_2px_rgba(11,27,48,0.06),0_12px_32px_-12px_rgba(11,27,48,0.18)] ring-1 ring-navy-100 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_-14px_rgba(11,27,48,0.28)]"
         >
-          <h3 className="text-lg font-bold text-navy-900">{item.title}</h3>
-          <p className="mt-2 text-sm leading-relaxed text-navy-800">
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-gradient-to-r from-flame-500 to-flame-400 transition duration-300 group-hover:scale-x-100"
+          />
+          <span
+            aria-hidden="true"
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy-900 text-xs font-extrabold tracking-wider text-flame-400"
+          >
+            {String(index + 1).padStart(2, "0")}
+          </span>
+          <h3 className="mt-5 text-lg font-bold text-navy-900">{item.title}</h3>
+          <p className="mt-2 text-sm leading-relaxed text-navy-700">
             {item.body}
           </p>
         </li>
@@ -151,21 +197,21 @@ export function Steps({
   items: readonly { title: string; body: string }[];
 }) {
   return (
-    <ol className="mt-8 space-y-4">
+    <ol className="relative mt-12 space-y-5 before:absolute before:bottom-8 before:left-[1.4rem] before:top-8 before:w-px before:bg-gradient-to-b before:from-flame-500 before:to-navy-100">
       {items.map((step, index) => (
         <li
           key={step.title}
-          className="flex gap-4 rounded-2xl border-2 border-navy-100 bg-white p-5"
+          className="relative flex gap-5 rounded-2xl bg-white p-6 shadow-[0_1px_2px_rgba(11,27,48,0.06),0_12px_32px_-12px_rgba(11,27,48,0.16)] ring-1 ring-navy-100"
         >
           <span
             aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-900 text-sm font-extrabold text-flame-400"
+            className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-navy-900 text-sm font-extrabold text-flame-400 ring-4 ring-white"
           >
             {index + 1}
           </span>
           <div>
             <h3 className="text-lg font-bold text-navy-900">{step.title}</h3>
-            <p className="mt-1 text-sm leading-relaxed text-navy-800">
+            <p className="mt-1.5 text-sm leading-relaxed text-navy-700">
               {step.body}
             </p>
           </div>
@@ -186,30 +232,45 @@ export function Screenshot({
   caption,
   priority = false,
   height = "max-h-[34rem]",
+  tone = "light",
 }: {
   src: string;
   alt: string;
   caption: string;
   priority?: boolean;
   height?: string;
+  tone?: "light" | "dark";
 }) {
   return (
     <figure>
-      <div
-        className={`overflow-hidden rounded-2xl border-2 border-navy-200 bg-white shadow-card ${height}`}
-      >
-        <Image
-          src={src}
-          alt={alt}
-          width={1280}
-          height={1472}
-          priority={priority}
-          sizes="(min-width: 1024px) 560px, 100vw"
-          className="w-full object-top"
+      <div className="relative">
+        <div
+          aria-hidden="true"
+          className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-tr from-flame-500/25 via-transparent to-navy-600/30 blur-2xl"
         />
+        <div className="overflow-hidden rounded-2xl bg-white shadow-[0_30px_80px_-20px_rgba(11,27,48,0.55)] ring-1 ring-navy-900/10">
+          <div className="flex items-center gap-1.5 border-b border-navy-100 bg-navy-50 px-4 py-2.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-navy-200" />
+            <span className="h-2.5 w-2.5 rounded-full bg-navy-200" />
+            <span className="h-2.5 w-2.5 rounded-full bg-navy-200" />
+          </div>
+          <div className={`overflow-hidden ${height}`}>
+            <Image
+              src={src}
+              alt={alt}
+              width={1280}
+              height={1472}
+              priority={priority}
+              sizes="(min-width: 1024px) 560px, 100vw"
+              className="w-full object-top"
+            />
+          </div>
+        </div>
       </div>
-      <figcaption className="mt-2 text-xs leading-relaxed text-navy-700">
-        <span className="font-bold text-flame-700">Demonstration data.</span>{" "}
+      <figcaption
+        className={`mt-4 text-xs leading-relaxed ${tone === "dark" ? "text-navy-200" : "text-navy-700"}`}
+      >
+        <span className="font-bold text-flame-600">Demonstration data.</span>{" "}
         {caption}
       </figcaption>
     </figure>
@@ -224,26 +285,27 @@ export function DemoCta({
   body?: string;
 }) {
   return (
-    <section className="bg-navy-900 py-16">
-      <div className="mx-auto max-w-3xl px-4 text-center">
-        <h2 className="text-3xl font-extrabold text-white sm:text-4xl">
+    <section className="premium-hero relative overflow-hidden py-24 sm:py-32">
+      <div className="premium-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+      <div className="relative mx-auto max-w-3xl px-4 text-center">
+        <h2 className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
           {heading}
         </h2>
-        <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-navy-100">
+        <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-navy-100 sm:text-lg">
           {body}
         </p>
-        <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+        <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
           <Link
             href="/request-a-demo"
             data-analytics-id="b2b-cta-demo"
-            className="rounded-xl bg-flame-500 px-8 py-4 text-base font-bold text-navy-900 hover:bg-flame-400"
+            className="rounded-xl bg-flame-500 px-8 py-4 text-base font-bold text-navy-900 shadow-[0_10px_30px_-8px_rgba(247,141,9,0.7)] transition hover:-translate-y-0.5 hover:bg-flame-400"
           >
             Request a demonstration
           </Link>
           <a
             href={business.phoneHref}
             data-analytics-id="b2b-cta-call"
-            className="rounded-xl border-2 border-white/30 px-8 py-4 text-base font-bold text-white hover:border-white"
+            className="rounded-xl border border-white/25 bg-white/5 px-8 py-4 text-base font-bold text-white transition hover:border-white/60 hover:bg-white/10"
           >
             Call {business.phoneDisplay}
           </a>
@@ -252,7 +314,7 @@ export function DemoCta({
             target="_blank"
             rel="noopener noreferrer"
             data-analytics-id="b2b-cta-whatsapp"
-            className="rounded-xl border-2 border-white/30 px-8 py-4 text-base font-bold text-white hover:border-white"
+            className="rounded-xl border border-white/25 bg-white/5 px-8 py-4 text-base font-bold text-white transition hover:border-white/60 hover:bg-white/10"
           >
             WhatsApp
           </a>
@@ -262,6 +324,9 @@ export function DemoCta({
   );
 }
 
+const panel =
+  "rounded-2xl bg-white p-7 shadow-[0_1px_2px_rgba(11,27,48,0.06),0_12px_32px_-12px_rgba(11,27,48,0.18)] ring-1 ring-navy-100";
+
 /**
  * Who you deal with. BSCJ Gas & Heating is the service brand; BSCJ SOLUTIONS
  * LTD is the legal business operating the platform and the customer
@@ -270,28 +335,28 @@ export function DemoCta({
  */
 export function WhoDoesWhat() {
   return (
-    <div className="mt-8 grid gap-4 md:grid-cols-2">
-      <div className="rounded-2xl border-2 border-navy-100 bg-white p-6">
-        <p className="text-xs font-bold uppercase tracking-wider text-flame-700">
+    <div className="mt-12 grid gap-5 md:grid-cols-2">
+      <div className={`${panel} border-t-4 border-flame-500`}>
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-flame-600">
           Service and relationship
         </p>
-        <h3 className="mt-1 text-lg font-bold text-navy-900">
+        <h3 className="mt-2 text-xl font-bold text-navy-900">
           {business.name}
         </h3>
-        <p className="mt-2 text-sm leading-relaxed text-navy-800">
+        <p className="mt-3 text-sm leading-relaxed text-navy-700">
           {business.legalName} operates the BSCJ portal, schedules the work,
           reviews certificates before release, issues invoices and is your
           single point of contact.
         </p>
       </div>
-      <div className="rounded-2xl border-2 border-navy-100 bg-white p-6">
-        <p className="text-xs font-bold uppercase tracking-wider text-flame-700">
+      <div className={`${panel} border-t-4 border-navy-900`}>
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-flame-600">
           The engineering
         </p>
-        <h3 className="mt-1 text-lg font-bold text-navy-900">
+        <h3 className="mt-2 text-xl font-bold text-navy-900">
           Gas Safe registered engineers
         </h3>
-        <p className="mt-2 text-sm leading-relaxed text-navy-800">
+        <p className="mt-3 text-sm leading-relaxed text-navy-700">
           We coordinate your gas safety inspections and boiler servicing, with
           work carried out by Gas Safe registered engineers.
         </p>
@@ -303,10 +368,10 @@ export function WhoDoesWhat() {
 /** What can be used today and what cannot, stated plainly. */
 export function Availability() {
   return (
-    <div className="mt-8 grid gap-4 md:grid-cols-2">
-      <div className="rounded-2xl border-2 border-trust-600/30 bg-white p-6">
-        <h3 className="text-lg font-bold text-navy-900">Available to demonstrate</h3>
-        <ul className="mt-3 space-y-2 text-sm leading-relaxed text-navy-800">
+    <div className="mt-12 grid gap-5 md:grid-cols-2">
+      <div className={`${panel} border-t-4 border-trust-600`}>
+        <h3 className="text-xl font-bold text-navy-900">Available to demonstrate</h3>
+        <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-navy-700">
           <li>Agency accounts, each seeing only its own portfolio</li>
           <li>Property and landlord records; spreadsheet import with a preview</li>
           <li>Renewals view: overdue, due soon, and no date on file</li>
@@ -315,9 +380,9 @@ export function Availability() {
           <li>Job progress, released certificates and invoices on each job</li>
         </ul>
       </div>
-      <div className="rounded-2xl border-2 border-flame-500/40 bg-white p-6">
-        <h3 className="text-lg font-bold text-navy-900">Not available yet</h3>
-        <ul className="mt-3 space-y-2 text-sm leading-relaxed text-navy-800">
+      <div className={`${panel} border-t-4 border-flame-500`}>
+        <h3 className="text-xl font-bold text-navy-900">Not available yet</h3>
+        <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-navy-700">
           <li>Online card payment: invoices state how they are paid</li>
           <li>Monthly consolidated invoicing, available by agreement once released</li>
           <li>Open self-registration: accounts are opened by BSCJ, by arrangement</li>
