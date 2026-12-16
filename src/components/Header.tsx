@@ -188,6 +188,15 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
               {link.label}
             </Link>
           ))}
+          {b2b && (
+            <Link
+              href="/book"
+              data-analytics-id="header-book-certificate"
+              className="whitespace-nowrap text-sm font-bold text-flame-600 hover:text-flame-500"
+            >
+              Book a certificate
+            </Link>
+          )}
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">

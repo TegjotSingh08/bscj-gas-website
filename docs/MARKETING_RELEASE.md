@@ -45,5 +45,31 @@ None of the existing B2C secrets can be removed. No database, auth, Stripe, Blob
 - Environment variables live in the Vercel project and are not touched by a code deploy. Between `origin/main` and this branch the set of variable names the code reads differs only by `BSCJ_AGENCY_PAGE` and the optional `BSCJ_PORTAL_URL`. `lib/google`, `lib/kv`, `app/api`, availability, slots, booking config, `package.json`, the lockfile and `next.config.ts` are identical to `origin/main`. There is no `vercel.json`, so no cron or build override changes.
 - Only addition needed in Vercel: `BSCJ_AGENCY_PAGE=1` (Production). Leave `BSCJ_PORTAL_URL` unset.
 
+## Compatibility requirement: printed QR code opens `/book` (owner, 16 December 2026)
+Business cards carry a QR code to `https://www.bscj-solutions.com/book`. It must keep working unchanged. This is a compatibility rule inside this release, not a new booking system.
+
+**Rules:** `/book` keeps its path, needs no sign-in, never redirects to the B2B homepage, agency login or demo page, and the private landlord/homeowner booking journey is unchanged. "Book a certificate" stays visible on the homepage and in desktop and mobile navigation.
+
+**Changes made for it:** the B2B header gained a desktop "Book a certificate" link (the mobile menu already had one) and the B2B homepage hero gained a "Book a certificate" button. `app/book`, the booking APIs and `next.config.ts` are unchanged from `origin/main` (one trust-wording line on the page aside). There is no `redirects()` entry for `/book`.
+
+**Today's live behaviour (read-only GETs, 16 December 2026), the baseline to match after release:**
+- `https://www.bscj-solutions.com/book` returns 200, no redirect.
+- `https://bscj-solutions.com/book` and `http://www.bscj-solutions.com/book` return 308 to `https://www.bscj-solutions.com/book`.
+- `https://www.bscj-solutions.com/book/` returns 308 to `/book`.
+These domain redirects are set in Vercel, not in code, so a code deploy does not touch them.
+
+**Checked locally on this branch (B2B flag on, no live provider):** `/book` and `/book?src=qr` return 200 with no redirect; `/book/` returns 308 to `/book`; the page is `index, follow` with canonical `/book`; homepage and About carry `/book` links; the desktop link is hidden below the large breakpoint and the mobile menu link is visible at 375px. The fixture-backed driver (`node test/support/marketing-only-check.mjs`, 15 of 15) covers the booking journey itself: availability, postcode, validation, hold, booking, one calendar event, one customer email, repeat submission, no outbound host. This is fake-provider evidence only. The page showed its availability-unavailable notice in the local run because no Google credentials are set; that is expected without them.
+
+**Checklist for the Preview deployment, if approved:**
+1. Open `<preview>/book` directly on a phone-sized screen: loads, no sign-in, no redirect.
+2. Open `/book?src=qr` and `/book/`: land on the booking page.
+3. Homepage: "Book a certificate" button visible; desktop header link visible; mobile menu entry visible.
+4. Walk the journey up to the final confirmation step (service, date, postcode, details, terms) without submitting.
+
+**Checklist after release, if approved:**
+1. Repeat the live baseline above (four URLs) and compare.
+2. Scan the printed QR code (or open its exact URL) on a phone on mobile data: lands on `/book`, availability loads.
+3. A real test booking and cancellation remain a separate approval; none is made or implied here.
+
 ## Recorded for later: next separate booking fix
 Local `main` commit `6bd7c91` (booking hours to 22:00, daily cap 8 to 10, cap counts customer bookings only instead of every busy diary entry, which also fixes the school-run entries using up capacity) is **not in this release**. It needs its own live acceptance because it reads the real calendar's events list.
