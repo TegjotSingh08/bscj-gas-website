@@ -28,6 +28,13 @@ export function HomeB2B() {
       >
         <PrimaryActions />
         <p className="mt-4 text-sm text-navy-200">
+          <Link
+            href="/book"
+            data-analytics-id="home-book-certificate"
+            className="mr-3 inline-block rounded-lg border-2 border-white/40 px-4 py-2 font-bold text-white hover:border-white"
+          >
+            Book a certificate
+          </Link>
           Booking for your own home or rental?{" "}
           <Link href="/landlords-and-homeowners" className="font-semibold text-white underline underline-offset-4">
             Individual landlords and homeowners start here
