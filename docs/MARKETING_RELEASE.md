@@ -38,12 +38,18 @@ None of the existing B2C secrets can be removed. No database, auth, Stripe, Blob
 ## Rollback target (verified from the GitHub deployment records written by the Vercel integration)
 - Project `bscj-gas-website`, latest **Production** deployment: commit `ea3ccdd` ("Fix booking calendar month boundary"), deployment `6191698404`, successful, 31 August 2026 23:51 UTC, `bscj-gas-website-18a7a0b1p-tegjotsingh08.vercel.app` (behind Vercel login, so not publicly comparable).
 - Live behaviour matches it (20:00 hours, "Gas Safe Register No", terms `2026-08-31`).
-- **Limit of this evidence:** GitHub records only git-integration deployments. A command-line `vercel --prod`, a dashboard promotion or a rollback would not appear. Owner to confirm on the Vercel Deployments screen that Production shows commit `ea3ccdd` before deploying.
+- **Limit of this evidence:** GitHub records only git-integration deployments. A command-line `vercel --prod`, a dashboard promotion or a rollback would not appear. **Confirmed by owner from Vercel screenshots (16 December 2026):** Current Production is Ready, branch `main`, commit `ea3ccdd`.
 - Rollback: Vercel, Deployments, that deployment, Promote to Production (needs the deployment to be retained). Or revert the release commit on `main`. No database is involved, so nothing else has to be undone.
 
 ## B2C configuration preserved
 - Environment variables live in the Vercel project and are not touched by a code deploy. Between `origin/main` and this branch the set of variable names the code reads differs only by `BSCJ_AGENCY_PAGE` and the optional `BSCJ_PORTAL_URL`. `lib/google`, `lib/kv`, `app/api`, availability, slots, booking config, `package.json`, the lockfile and `next.config.ts` are identical to `origin/main`. There is no `vercel.json`, so no cron or build override changes.
 - Only addition needed in Vercel: `BSCJ_AGENCY_PAGE=1` (Production). Leave `BSCJ_PORTAL_URL` unset.
+
+## Vercel configuration confirmed (owner screenshots, 16 December 2026)
+- `www.bscj-solutions.com` points to Production; `bscj-solutions.com` has a 308 redirect to `www`. Vercel shows a DNS recommendation: **leave DNS unchanged.**
+- Project variables (names and scopes): Google service account email, private key and calendar ID, Upstash URL and token, Resend key, booking sender and reply-to are all **Production and Preview**. `BOOKING_NOTIFICATION_EMAIL` has separate Production and Preview entries. No V2 secrets and no `BSCJ_AGENCY_PAGE` in the project list. Shared variables not inspected (only matters if one is linked to the project, which would also appear in the project list).
+- **Preview uses the real Google calendar, Upstash and Resend.** No booking submission, slot hold (selecting a slot creates one), cancellation or email on Preview without approval. Preview checks are limited to loading pages and reading availability. This overrides the "walk the journey" step in the QR checklist above: do not select a slot on Preview.
+- Remaining configuration (none done): add `BSCJ_AGENCY_PAGE=1` scoped to Preview and branch `release/marketing-only` before the push, so other Preview builds are unaffected. It is read at build time, so adding it later needs a rebuild. Production gets it only at a separately approved release, again before that build.
 
 ## Compatibility requirement: printed QR code opens `/book` (owner, 16 December 2026)
 Business cards carry a QR code to `https://www.bscj-solutions.com/book`. It must keep working unchanged. This is a compatibility rule inside this release, not a new booking system.
