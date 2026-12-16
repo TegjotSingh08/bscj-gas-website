@@ -161,8 +161,8 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-navy-100 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:py-3">
-        <Link href="/" className="flex min-w-0 flex-col leading-tight">
+      <div className={`mx-auto flex items-center justify-between gap-2 px-4 py-2.5 sm:py-3 ${b2b ? "max-w-7xl sm:px-6" : "max-w-6xl"}`}>
+        <Link href="/" className={`flex min-w-0 flex-col leading-tight ${b2b ? "shrink-0" : ""}`}>
           <span className="truncate text-base font-extrabold tracking-tight text-navy-900 sm:text-lg">
             BSCJ <span className="text-flame-600">Gas &amp; Heating</span>
           </span>
@@ -177,7 +177,7 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
           </span>
         </Link>
 
-        <nav className={`hidden items-center gap-5 ${b2b ? "lg:flex" : "md:flex"}`} aria-label="Main">
+        <nav className={`hidden items-center gap-5 ${b2b ? "xl:flex" : "md:flex"}`} aria-label="Main">
           {shownOnDesktop.map((link) => (
             <Link
               key={link.href}
@@ -212,7 +212,7 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
               <Link
                 href="/request-a-demo"
                 data-analytics-id="header-demo"
-                className="hidden min-h-11 items-center whitespace-nowrap rounded-lg bg-flame-500 px-4 text-sm font-bold text-navy-900 hover:bg-flame-400 lg:inline-flex"
+                className="hidden min-h-11 items-center whitespace-nowrap rounded-lg bg-flame-500 px-4 text-sm font-bold text-navy-900 hover:bg-flame-400 sm:inline-flex"
               >
                 Request a demo
               </Link>
@@ -221,7 +221,7 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
           <a
             href={business.phoneHref}
             data-analytics-id="header-call"
-            className={`min-h-11 items-center gap-1.5 rounded-lg bg-navy-800 px-3 text-sm font-bold text-white hover:bg-navy-900 sm:px-4 ${b2b ? "hidden xl:inline-flex" : "inline-flex"}`}
+            className={`min-h-11 items-center gap-1.5 rounded-lg bg-navy-800 px-3 text-sm font-bold text-white hover:bg-navy-900 sm:px-4 ${b2b ? "hidden 2xl:inline-flex" : "inline-flex"}`}
           >
             <PhoneIcon />
             <span className="sm:hidden">Call</span>
@@ -236,7 +236,7 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
             aria-controls={menuId}
             aria-label={open ? "Close menu" : "Open menu"}
             data-analytics-id="header-menu"
-            className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border-2 border-navy-200 text-navy-900 hover:border-navy-600 ${b2b ? "lg:hidden" : "md:hidden"}`}
+            className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border-2 border-navy-200 text-navy-900 hover:border-navy-600 ${b2b ? "xl:hidden" : "md:hidden"}`}
           >
             <MenuIcon open={open} />
           </button>
@@ -251,7 +251,7 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
         ref={panelRef}
         id={menuId}
         hidden={!open}
-        className={`border-t border-navy-100 bg-white ${b2b ? "lg:hidden" : "md:hidden"}`}
+        className={`border-t border-navy-100 bg-white ${b2b ? "xl:hidden" : "md:hidden"}`}
       >
         <nav aria-label="Mobile" className="mx-auto max-w-6xl px-4 py-2">
           <ul>
