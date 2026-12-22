@@ -28,7 +28,9 @@ export default function ServicesPage() {
           lede="These fixed totals apply to any booking made online. Portfolio pricing for agencies is agreed directly with you and is not listed here."
         />
       </Band>
-      <PricingCards />
+      <div className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
+        <PricingCards />
+      </div>
       <Band tone="tint" narrow>
         <Heading
           title="Annual boiler service"

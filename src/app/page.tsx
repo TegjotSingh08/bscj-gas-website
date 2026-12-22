@@ -104,7 +104,7 @@ function PrivateCustomerHome() {
             <Link
               href="/book"
               data-analytics-id="hero-book"
-              className="rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-white hover:bg-flame-600"
+              className="rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-navy-900 hover:bg-flame-400"
             >
               Book your CP12 — {cp12.priceDisplay}
             </Link>
@@ -192,7 +192,7 @@ function PrivateCustomerHome() {
                 key={step.title}
                 className="rounded-2xl border border-navy-100 bg-white p-6"
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-flame-500 text-lg font-extrabold text-white">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-flame-500 text-lg font-extrabold text-navy-900">
                   {index + 1}
                 </span>
                 <h3 className="mt-4 text-lg font-bold text-navy-900">
@@ -227,7 +227,7 @@ function PrivateCustomerHome() {
             </p>
             <Link
               href="/gas-safety-certificate-wolverhampton"
-              className="mt-6 inline-block font-bold text-flame-600 underline underline-offset-4 hover:text-flame-500"
+              className="mt-6 inline-block font-bold text-flame-600 underline underline-offset-4 hover:text-flame-700"
             >
               Read more about gas safety certificates in Wolverhampton →
             </Link>

@@ -283,7 +283,7 @@ export function ReviewStep({
           onClick={onConfirm}
           disabled={submitting || !canConfirm}
           data-analytics-id="booking-confirm"
-          className="rounded-xl bg-flame-500 px-8 py-4 text-base font-bold text-white hover:bg-flame-600 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-1"
+          className="rounded-xl bg-flame-500 px-8 py-4 text-base font-bold text-navy-900 hover:bg-flame-400 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-1"
         >
           {submitting
             ? "Confirming…"

@@ -221,6 +221,13 @@ export function Steps({
   );
 }
 
+/** True heights, so the browser reserves the right space before each loads. */
+const IMAGE_HEIGHT: Record<string, number> = {
+  "/demo/dashboard-desktop.jpg": 1472,
+  "/demo/renewals-desktop.jpg": 1962,
+  "/demo/jobs-desktop.jpg": 900,
+};
+
 /**
  * A genuine screenshot of the BSCJ agency portal, taken from the demonstration
  * environment. The data in it is fictional and the picture says so, in the
@@ -259,7 +266,7 @@ export function Screenshot({
               src={src}
               alt={alt}
               width={1280}
-              height={1472}
+              height={IMAGE_HEIGHT[src] ?? 900}
               priority={priority}
               sizes="(min-width: 1024px) 560px, 100vw"
               className="w-full object-top"
@@ -270,7 +277,7 @@ export function Screenshot({
       <figcaption
         className={`mt-4 text-xs leading-relaxed ${tone === "dark" ? "text-navy-200" : "text-navy-700"}`}
       >
-        <span className="font-bold text-flame-600">Demonstration data.</span>{" "}
+        <span className={`font-bold ${tone === "dark" ? "text-flame-400" : "text-flame-600"}`}>Demonstration data.</span>{" "}
         {caption}
       </figcaption>
     </figure>

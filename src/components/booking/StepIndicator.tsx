@@ -46,7 +46,7 @@ export function StepIndicator({
                 "flex min-h-11 w-full min-w-0 items-center justify-center gap-1 rounded-lg border-2 px-1 text-center transition sm:gap-1.5",
                 "sm:min-h-0 sm:flex-col sm:gap-0.5 sm:rounded-xl sm:py-1.5",
                 state === "current"
-                  ? "border-flame-500 bg-flame-500 text-white"
+                  ? "border-flame-500 bg-flame-500 text-navy-900"
                   : state === "done"
                     ? "border-navy-200 bg-white text-navy-800 hover:border-flame-500"
                     : "border-navy-100 bg-navy-50 text-navy-500",

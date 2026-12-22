@@ -4,6 +4,9 @@
   --color-navy-50: #f2f6fb;
   --color-navy-100: #e3ecf7;
   --color-navy-200: #c2d5ec;
+  --color-navy-300: #8ba7ca;
+  --color-navy-400: #58759b;
+  --color-navy-500: #46618a;
   --color-navy-600: #1c3a63;
   --color-navy-700: #16304f;
   --color-navy-800: #112643;
@@ -11,7 +14,11 @@
 
   --color-flame-400: #ffab2e;
   --color-flame-500: #f78d09;
-  --color-flame-600: #db7304;
+  /* Text orange: 5.0:1 on white. #db7304, the brand mark, is only 3.2:1. */
+  --color-flame-600: #b45309;
+  --color-flame-700: #984506;
+  --color-flame-50: #fff6e9;
+  --color-brand-mark: #db7304;
 
   --color-trust-600: #0f7a52;
   --color-trust-50: #eaf6f1;
@@ -45,8 +52,15 @@ body {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-flame-500);
+  outline: 3px solid var(--color-flame-600);
   outline-offset: 2px;
+}
+
+/* On navy the lighter orange is the one that stands out. */
+.premium-hero :focus-visible,
+.bg-navy-900 :focus-visible,
+.to-navy-800 :focus-visible {
+  outline-color: var(--color-flame-400);
 }
 
 @media (prefers-reduced-motion: reduce) {

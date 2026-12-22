@@ -161,10 +161,10 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-navy-100 bg-white/95 backdrop-blur">
-      <div className={`mx-auto flex items-center justify-between gap-2 px-4 py-2.5 sm:py-3 ${b2b ? "max-w-7xl sm:px-6" : "max-w-6xl"}`}>
+      <div className={`mx-auto flex items-center justify-between gap-2 px-4 py-2.5 sm:py-3 ${b2b ? "max-w-7xl flex-wrap sm:px-6" : "max-w-6xl"}`}>
         <Link href="/" className={`flex min-w-0 flex-col leading-tight ${b2b ? "shrink-0" : ""}`}>
           <span className="truncate text-base font-extrabold tracking-tight text-navy-900 sm:text-lg">
-            BSCJ <span className="text-flame-600">Gas &amp; Heating</span>
+            BSCJ <span className="text-brand-mark">Gas &amp; Heating</span>
           </span>
           {/*
             "· Wolverhampton" only once there is room for it. At 320px the full
@@ -183,7 +183,7 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
               key={link.href}
               href={link.href}
               aria-current={isCurrent(link.href) ? "page" : undefined}
-              className="whitespace-nowrap text-sm font-semibold text-navy-700 hover:text-flame-600 aria-[current=page]:text-flame-600"
+              className="whitespace-nowrap py-3 text-sm font-semibold text-navy-700 hover:text-flame-600 aria-[current=page]:text-flame-600"
             >
               {link.label}
             </Link>
@@ -192,22 +192,24 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
             <Link
               href="/book"
               data-analytics-id="header-book-certificate"
-              className="whitespace-nowrap text-sm font-bold text-flame-600 hover:text-flame-500"
+              className="whitespace-nowrap py-3 text-sm font-bold text-flame-600 hover:text-flame-700"
             >
               Book a certificate
             </Link>
           )}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className={`flex items-center gap-2 ${b2b ? "ml-auto max-w-full" : "shrink-0"}`}>
           {b2b && (
             <>
               <Link
                 href="/agency-login"
                 data-analytics-id="header-agency-login"
-                className="inline-flex min-h-11 items-center rounded-lg border-2 border-navy-800 px-3 text-sm font-bold text-navy-900 hover:bg-navy-50 sm:px-4"
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border-2 border-navy-800 px-3 text-sm font-bold text-navy-900 hover:bg-navy-50 sm:px-4"
               >
-                Agency login
+                {/* 320px phones have no room for both words beside the menu. */}
+                <span className="hidden min-[360px]:inline">Agency login</span>
+                <span className="min-[360px]:hidden">Login</span>
               </Link>
               <Link
                 href="/request-a-demo"
@@ -236,7 +238,7 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
             aria-controls={menuId}
             aria-label={open ? "Close menu" : "Open menu"}
             data-analytics-id="header-menu"
-            className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border-2 border-navy-200 text-navy-900 hover:border-navy-600 ${b2b ? "xl:hidden" : "md:hidden"}`}
+            className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-2 border-navy-200 text-navy-900 hover:border-navy-600 ${b2b ? "xl:hidden" : "md:hidden"}`}
           >
             <MenuIcon open={open} />
           </button>

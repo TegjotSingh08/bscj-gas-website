@@ -73,7 +73,7 @@ export default function GasSafetyCertificateWolverhamptonPage() {
             <Link
               href="/book"
               data-analytics-id="cp12hero-book"
-              className="rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-white hover:bg-flame-600"
+              className="rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-navy-900 hover:bg-flame-400"
             >
               Book your CP12 — {cp12.priceDisplay}
             </Link>
@@ -182,7 +182,7 @@ export default function GasSafetyCertificateWolverhamptonPage() {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b-2 border-navy-200 text-navy-600">
-                <th scope="col" className="py-3 font-semibold">&nbsp;</th>
+                <th scope="col" className="py-3 font-semibold"><span className="sr-only">What you get</span></th>
                 <th scope="col" className="py-3 font-semibold">Gas safety check (CP12)</th>
                 <th scope="col" className="py-3 font-semibold">Boiler service</th>
               </tr>

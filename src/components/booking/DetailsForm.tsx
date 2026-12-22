@@ -338,7 +338,7 @@ export function DetailsForm({
         */}
         <button
           type="submit"
-          className="rounded-xl bg-flame-500 px-8 py-4 text-base font-bold text-white hover:bg-flame-600 sm:flex-1"
+          className="rounded-xl bg-flame-500 px-8 py-4 text-base font-bold text-navy-900 hover:bg-flame-400 sm:flex-1"
         >
           Review booking
         </button>

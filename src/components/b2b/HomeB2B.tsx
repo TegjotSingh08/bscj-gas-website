@@ -81,8 +81,8 @@ export function HomeB2B() {
               ))}
             </ul>
             <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold">
-              <Link href="/portfolio-management" className="text-flame-700 underline underline-offset-4">Portfolio management →</Link>
-              <Link href="/how-it-works" className="text-flame-700 underline underline-offset-4">How BSCJ works →</Link>
+              <Link href="/portfolio-management" className="py-1 text-flame-700 underline underline-offset-4">Portfolio management →</Link>
+              <Link href="/how-it-works" className="py-1 text-flame-700 underline underline-offset-4">How BSCJ works →</Link>
             </p>
           </div>
           <Screenshot
@@ -103,9 +103,9 @@ export function HomeB2B() {
 
       <Band tone="tint" narrow>
         <Heading title="Individual landlords and homeowners" lede="You do not need a portfolio to use BSCJ. Gas safety certificates and annual boiler services can still be booked online at fixed prices, with a confirmation email and a digital certificate the same day." />
-        <p className="mt-6">
-          <Link href="/book" className="inline-block rounded-xl bg-navy-900 px-7 py-3.5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-navy-800">Book online</Link>
-          <Link href="/gas-safety-certificate-wolverhampton" className="ml-4 text-sm font-bold text-flame-700 underline underline-offset-4">Gas safety certificates in Wolverhampton</Link>
+        <p className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
+          <Link href="/book" data-analytics-id="home-individual-book" className="inline-block rounded-xl bg-navy-900 px-7 py-3.5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-navy-800">Book online</Link>
+          <Link href="/gas-safety-certificate-wolverhampton" className="py-1 text-sm font-bold text-flame-700 underline underline-offset-4">Gas safety certificates in Wolverhampton</Link>
         </p>
       </Band>
 

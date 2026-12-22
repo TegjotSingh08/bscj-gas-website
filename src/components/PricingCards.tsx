@@ -82,7 +82,7 @@ export function PricingCards() {
           <Link
             href="/book"
             data-analytics-id="pricing-book"
-            className="mt-6 block rounded-xl bg-flame-500 px-6 py-4 text-center text-base font-bold text-white hover:bg-flame-600"
+            className="mt-6 block rounded-xl bg-flame-500 px-6 py-4 text-center text-base font-bold text-navy-900 hover:bg-flame-400"
           >
             Book CP12 — {certificate.priceDisplay}
           </Link>

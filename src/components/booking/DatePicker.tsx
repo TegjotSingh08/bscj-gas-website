@@ -233,7 +233,7 @@ export function DatePicker({
                   isSelected
                     ? "bg-navy-900 text-white"
                     : isAvailable
-                      ? "bg-flame-500/10 text-navy-900 ring-1 ring-flame-500 hover:bg-flame-500 hover:text-white"
+                      ? "bg-flame-500/10 text-navy-900 ring-1 ring-flame-500 hover:bg-flame-500 hover:text-navy-900"
                       : "text-navy-300",
                 ].join(" ")}
               >

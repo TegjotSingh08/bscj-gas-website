@@ -71,7 +71,7 @@ export function StickyMobileCTA() {
     "flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-bold leading-none";
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 border-t border-navy-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(11,27,48,0.10)] md:hidden">
+    <nav aria-label="Book or contact us" className="fixed inset-x-0 bottom-0 z-50 border-t border-navy-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(11,27,48,0.10)] md:hidden">
       <div className="grid grid-cols-3">
         <a
           href={business.phoneHref}
@@ -101,13 +101,13 @@ export function StickyMobileCTA() {
           className={`${cell} ${
             onBookingPage
               ? "bg-flame-600 text-white"
-              : "bg-flame-500 text-white hover:bg-flame-600"
+              : "bg-flame-500 text-navy-900 hover:bg-flame-400"
           }`}
         >
           <CalendarIcon />
           Book
         </Link>
       </div>
-    </div>
+    </nav>
   );
 }

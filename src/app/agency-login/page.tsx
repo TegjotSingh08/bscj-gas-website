@@ -52,8 +52,8 @@ export default function AgencyLoginPage() {
           We agree the arrangement with you first, then open the account. Each person sets their own password from a link we send, and there is no open registration. You do not need an account to ask us for gas safety work.
         </p>
         <p className="mt-4 flex flex-wrap gap-4 text-sm font-bold">
-          <Link href="/request-a-demo" className="text-flame-700 underline underline-offset-4">Request a demonstration</Link>
-          <a href={business.phoneHref} className="text-flame-700 underline underline-offset-4">Call {business.phoneDisplay}</a>
+          <Link href="/request-a-demo" className="py-1 text-flame-700 underline underline-offset-4">Request a demonstration</Link>
+          <a href={business.phoneHref} className="py-1 text-flame-700 underline underline-offset-4">Call {business.phoneDisplay}</a>
         </p>
       </Band>
     </>

@@ -22,7 +22,7 @@ export function CTABand({
           <Link
             href="/book"
             data-analytics-id="ctaband-book"
-            className="rounded-xl bg-flame-500 px-8 py-4 text-base font-bold text-white hover:bg-flame-600"
+            className="rounded-xl bg-flame-500 px-8 py-4 text-base font-bold text-navy-900 hover:bg-flame-400"
           >
             Book online
           </Link>

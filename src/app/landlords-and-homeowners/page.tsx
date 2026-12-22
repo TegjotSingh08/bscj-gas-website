@@ -40,7 +40,9 @@ export default function LandlordsPage() {
           </Link>
         </p>
       </Band>
-      <PricingCards />
+      <div className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
+        <PricingCards />
+      </div>
       <Band tone="tint" narrow>
         <Heading
           title="Managing several properties?"

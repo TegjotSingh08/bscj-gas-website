@@ -30,7 +30,7 @@ export function BookingFallback({ onRetry }: { onRetry: () => void }) {
           target="_blank"
           rel="noopener noreferrer"
           data-analytics-id="fallback-alternative-booking"
-          className="rounded-xl bg-flame-500 px-5 py-4 text-center text-sm font-bold text-white hover:bg-flame-600"
+          className="rounded-xl bg-flame-500 px-5 py-4 text-center text-sm font-bold text-navy-900 hover:bg-flame-400"
         >
           Open alternative booking page
         </a>
@@ -55,7 +55,7 @@ export function BookingFallback({ onRetry }: { onRetry: () => void }) {
       <button
         type="button"
         onClick={onRetry}
-        className="mt-5 text-sm font-bold text-navy-700 underline underline-offset-4 hover:text-flame-600"
+        className="mt-5 min-h-11 text-sm font-bold text-navy-700 underline underline-offset-4 hover:text-flame-600"
       >
         Try loading availability again
       </button>
