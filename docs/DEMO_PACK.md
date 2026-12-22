@@ -5,7 +5,7 @@
 ## 1. Start it (laptop)
 
 ```bash
-cd /Users/tegjot/Projects/bscj-gas-website
+cd /Users/tegjot/Projects/bscj-gas-website   # the folder on branch v2-compliance-platform
 npm run demo            # about a minute; leave the terminal open
 ```
 

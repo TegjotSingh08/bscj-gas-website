@@ -5,9 +5,27 @@ pilot or any live system** — it releases certificates, issues invoices and
 sends (stub) email. It touches no real calendar, mailbox or customer, and
 everything is `.example.invalid`. The pilot's pending specimen
 `TEST-NOT-VALID-ACCEPTANCE-02OCT2026` stays unreleased; the pilot gets only the
-read-only smoke check in `docs/RELEASE_HANDOVER.md`. Every step below was walked on
-5 October 2026 through the real screens; where a step needed a workaround it
-says so.
+read-only smoke check in `docs/RELEASE_HANDOVER.md`.
+
+**Last rehearsed 22 December 2026**: the main script (steps 1 to 24, except 5 to 7)
+and the return for correction (R2 to R5) in a real browser. Steps 5 to 7 and the other
+sections were last walked by hand between 5 October and 26 October 2026; the
+integration suite covers them, but walk them yourself before showing them.
+
+**Which demonstration do you want?**
+
+| | Use | Why |
+| --- | --- | --- |
+| Three minutes with an agency | `npm run demo` and `docs/DEMO_PACK.md` | Prepared portfolio, nothing to type, 15-second reset |
+| The whole journey, or checking a change | this script | Starts almost empty; every record is made as you go |
+| No laptop, or something breaks | `docs/demo/fallback/BSCJ-demo-walkthrough.pdf` | Works offline, fictional data only |
+
+The two sessions use the same port and database, so run one at a time.
+
+**What is real in it.** Implemented and running: everything on the screens, the
+database rules, PDFs and the separation between agencies. Stubbed: Google
+Calendar, Redis and email, which answer locally and reach nobody. Not available,
+so do not offer it: online payment, text messages, and live access for agencies.
 
 ## Set up (about a minute)
 
@@ -17,7 +35,8 @@ BSCJ_STUB_PROVIDERS=1 npm run browser:session
 
 Starts an embedded disposable PostgreSQL, applies every migration, seeds two
 fictional agencies and starts the app on `http://127.0.0.1:3210`. It prints the
-agency id. Ctrl-C removes everything.
+agency id. Ctrl-C removes everything; to reset, stop it and start it again.
+Open the pages once before presenting, because the first load of each is slow.
 
 `BSCJ_STUB_PROVIDERS=1` is what makes tenant scheduling work: without it the
 session leaves Google Calendar, Redis and Resend unconfigured (so no calendar
@@ -49,7 +68,7 @@ Sign out between roles (button top right). The demo workbook is
 | 1 | Admin · `/admin/organisations/<agency id>` | In "Their headings" type `PC` against postcode and `Email` against landlord_email; Save profile. | "Import profile saved". |
 | 2 | Agency 1 · `/portal/portfolio/import` | Upload the workbook. | "8 of 8 columns used"; title row shown as skipped; **3 to be added**. |
 | 3 | Same | Confirm. | Added 3. Click **Import another file**: the upload form returns. |
-| 4 | Same | Upload the workbook again. | 0 to add, 3 already match; Confirm disabled. |
+| 4 | Same | Upload the workbook again. | 0 to add, 3 unchanged. The button reads **Confirm and remember this upload**: confirming adds nothing and records this upload as the latest. |
 | 5 | Same | Upload a file whose `PC` heading is now "Postal code" and `Email` is "Landlord email". | Warning "does not match its saved settings" naming `PC`, `Email`. |
 | 6 | Same | Upload a workbook with two sheets. | "Which sheet holds the portfolio?" — **nothing pre-selected**, button disabled until you pick. |
 | 7 | Same | Upload a damaged `.xlsx`, then an old `.xls`. | Plain-English refusal each time; the form stays usable. |
@@ -58,17 +77,17 @@ Sign out between roles (button top right). The demo workbook is
 | 10 | Tenant · `/schedule` | Reference + postcode `WV7 7BB`. (A wrong postcode gives a generic refusal and the phone number.) Choose a date, a time, **Confirm this appointment**. | "Your appointment is booked". Double-clicking Confirm books once. |
 | 11 | Admin · `/admin/jobs/<id>` | Allocate to "Fixture Engineer". | Status Allocated; appointment and calendar sync shown. |
 | 12 | Admin · `/admin/staff/<engineer id>` | Enter a clearly fictional certificate profile (company, address, Gas Safe, ID). | "Saved". |
-| 13 | Engineer · `/engineer/jobs/<id>` | **I'm on site**, then **Create gas safety record**. If a draft was started before step 12 it lists what changed — **Update these 6 details**. | Installer block filled. |
-| 14 | Engineer · record | Fill the appliance row, safety outcomes, cert number (use `TEST-NOT-VALID-…`), next-due date, **set the date before signing** (changing it clears the signature), then **Sign**, then **Submit for review**. | "Submitted — waiting for the office… It is not issued yet." |
+| 13 | Engineer · `/engineer` (the day's list), then the job | **I'm on site**, then **Create gas safety record**. If a draft was started before step 12 it lists what changed — **Update these 6 details**. | Installer block filled. |
+| 14 | Engineer · record | Fill the appliance row, safety outcomes, cert number (start it `DEMO-NOT-VALID-`: that prefix is what prints the DEMONSTRATION banner and watermark), next-due date, **the landlord's address** (blank for this customer; without it step 16 is refused), **set the date before signing** (changing it clears the signature), then **Sign**, then **Submit for review**. | "Submitted — waiting for the office… It is not issued yet." |
 | 15 | Engineer · job | **Work is done**. | Status Done. |
 | 16 | Admin · same job | Note "1 waiting for review… the agency cannot see these". Click **Open the PDF to review it** (this enables release), enter the certificate number, inspection date and next-due date exactly as printed, **Release this certificate**. | ISSUED / CURRENT. |
-| 17 | Agency 1 · `/portal/jobs/<id>` and the property | Open the certificate; check the property's Compliance box. | PDF opens; "CP12 expires 2027-10-04 · From the gas safety record BSCJ released". |
+| 17 | Agency 1 · `/portal/jobs/<id>` and the property | Open the certificate; check the property's Compliance box. | PDF opens; the CP12 due date you entered, "From the gas safety record BSCJ released". |
 | 18 | Agency 2 | Fetch the same document, job and property URLs. | 404 for all three (anonymous gets 401). |
 | 19 | Admin · `/admin/settings` | Enter clearly fictional business details. | "Saved". |
 | 20 | Admin · job → Raise an invoice | Enter a fictional billing address; Save draft; type `ISSUE`; Issue invoice. | `BSCJ-001000`, no edit controls; the job offers no second invoice until this one is voided. |
 | 21 | Agency 1 · `/portal/invoices` | Open it. | Outstanding, PDF opens, **Billed to** names the landlord. |
-| 22 | Admin · invoice | Mark as paid (date + note). | Admin and agency both show Paid. |
-| 23 | Admin · invoice | **Void this invoice** (a reason is required), then **Raise an invoice** again on the job and issue it. | Old number stays, marked Void with its reason; the new one gets the next number; the agency lists only the live one. While one is live the job offers no second. |
+| 22 | Admin · invoice | **Void this invoice** (a reason is required), then **Raise an invoice** again on the job and issue it. Do this before step 23: an invoice with a payment recorded cannot be voided. | Old number stays, marked Void with its reason; the new one gets the next number; the agency lists only the live one. While one is live the job offers no second. |
+| 23 | Admin · new invoice | Mark as paid (date + note). | Admin and agency both show Paid; **Void this invoice** is no longer offered. |
 | 24 | Admin · job | Under "Send this certificate" tick one recipient, **Queue the email**, run the outbox worker. | One message with the PDF to that recipient only; their checkbox is then disabled; wording says "accepted… not proof of delivery". |
 
 ### The agency's renewals view (agency 1)
@@ -147,14 +166,22 @@ did, or book one from the agency side (step 9) and do not let the tenant book it
 
 ### Landlord address left blank
 
-On **Submit for review**, if the landlord address or postcode is blank the
-generator says so once and offers **Submit as it stands** (or type them into
-the Customer / Landlord box). If submitted blank, the admin job page shows
-a "Not answered on the record" note beside the release control (landlord address/postcode, received-by name, each appliance's unanswered checks and unentered everyday readings; blanks, not errors, nothing turned into N/A, release not blocked; anything the server would have required is listed separately as "Missing, and normally required before submission"). Nothing is required and
-the property address is never used in its place.
+The engineer can submit a record with the landlord's address blank, but **the
+office cannot release it**: the release button refuses, and the record has to go
+back with **Something is wrong — send it back to the engineer**. The phone editor
+says so and offers **Send as it stands**; the A4 sheet offers **Submit as it
+stands**. A missing postcode alone does not stop the release.
+
+Other blanks (received-by name, unentered everyday readings) appear in "Not
+answered on the record" beside the release control and do not stop it. Anything the
+server would require today is listed separately as "Missing under the current
+rules". The property address is never used in place of the landlord's.
+
+Showing this on purpose is a good demonstration of the review step: leave the
+address blank at step 14, let step 16 refuse it, return it, and correct it.
 
 ## What this script does not claim
 
-Every step above was walked on 5 October 2026, with stubbed providers, so "accepted by the email provider" means the stub accepted it. See
+Providers are stubbed, so "accepted by the email provider" means the stub accepted it. See
 `docs/READINESS_MATRIX.md` for what is observed live versus only demonstrated
 locally, and for the open product questions.
