@@ -36,6 +36,41 @@ body {
   color: var(--color-navy-900);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  /* A word longer than its line breaks instead of leaving the screen. */
+  overflow-wrap: break-word;
+}
+
+/*
+  Large text on a phone. `rem` here is the reader's own default text size, so a
+  normal 320px phone (20rem) never matches and the usual layout is untouched.
+*/
+@media (max-width: 17rem) {
+  h1,
+  h2,
+  h3 {
+    hyphens: auto;
+  }
+}
+
+/*
+  Two columns while both have room for their longest word, one when they do
+  not. Sized from the text, so it responds to enlarged text at any width.
+*/
+@layer components {
+  .grid-pairs {
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, max(var(--pair-min, 8.5rem), calc(50% - 0.5rem))), 1fr)
+    );
+  }
+
+  /* Buttons side by side: they narrow first, and take a new line only when a word would not fit. */
+  @media (min-width: 40rem) {
+    .action-row > * {
+      flex: 1 1 min-content;
+      max-width: max-content;
+    }
+  }
 }
 
 /*

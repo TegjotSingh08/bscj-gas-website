@@ -9,7 +9,7 @@ except where noted. No live service was contacted, no slot was selected on a liv
 | Production build, B2B on and off | Both succeed |
 | Layout and axe (WCAG A and AA rules), 15 pages at 320, 375, 768, 1024, 1279, 1280 and 1440 px (axe at 375 and 1440) | No sideways overflow. One remaining report: the contrast of the orange word in the logo, which WCAG exempts |
 | Keyboard | Skip link, menu open, Escape and focus return, visible focus on every stop of three pages |
-| Large text | Fine at 125% and with WCAG text spacing. **At 200% browser text size on a 375 px phone, `/`, `/request-a-demo` and `/book` still scroll sideways** |
+| Large text | Home, demo request and `/book` at 200%, two methods, 320 to 1280 px: nothing scrolls sideways or is clipped. `/book` was checked with the calendar unavailable, **not the later booking steps**. At normal size, 98 of 105 page captures are identical to before; the other 7 (640 px) differ only by a few pixels in button widths |
 | Booking driver on fixtures (`next dev`) | 18 of 18: hold, book, confirm, duplicate, availability, QR address, trailing slash, every internal link |
 | Booking in a real browser on fixtures (`next dev`) | Completes at 375 px from `/book?src=qr` and at 1280 px from the menu; one calendar entry each |
 | B2B off | Every B2B page and the agency share image are 404; 7 sitemap addresses |

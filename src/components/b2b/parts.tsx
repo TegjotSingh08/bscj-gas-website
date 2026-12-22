@@ -44,12 +44,12 @@ export function Hero({
     <section className="premium-hero relative overflow-hidden pb-16 pt-14 sm:pb-24 sm:pt-20">
       <div className="premium-grid pointer-events-none absolute inset-0" aria-hidden="true" />
       <div
-        className={`relative mx-auto max-w-7xl px-4 sm:px-6 ${aside ? "grid items-center gap-12 lg:grid-cols-[1.05fr_1fr] lg:gap-16" : ""}`}
+        className={`relative mx-auto max-w-7xl px-4 sm:px-6 ${aside ? "grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.05fr_1fr] lg:gap-16" : ""}`}
       >
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-flame-400 backdrop-blur">
+          <p className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-flame-400 backdrop-blur">
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-flame-500" />
-            {eyebrow}
+            <span className="min-w-0">{eyebrow}</span>
           </p>
           <h1 className="mt-6 max-w-3xl text-balance text-[2.5rem] font-extrabold leading-[1.05] tracking-tight text-white sm:text-6xl">
             {first}
@@ -75,7 +75,7 @@ export function Hero({
 
 export function PrimaryActions({ secondary = true }: { secondary?: boolean }) {
   return (
-    <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+    <div className="action-row mt-10 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
       <Link
         href="/request-a-demo"
         data-analytics-id="b2b-request-demo"
@@ -164,7 +164,7 @@ export function Cards({
 }) {
   return (
     <ul
-      className={`mt-12 grid gap-5 sm:grid-cols-2 ${columns === 3 ? "lg:grid-cols-3" : ""}`}
+      className={`mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 ${columns === 3 ? "lg:grid-cols-3" : ""}`}
     >
       {items.map((item, index) => (
         <li
@@ -301,7 +301,7 @@ export function DemoCta({
         <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-navy-100 sm:text-lg">
           {body}
         </p>
-        <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
+        <div className="action-row mt-10 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
           <Link
             href="/request-a-demo"
             data-analytics-id="b2b-cta-demo"
@@ -342,7 +342,7 @@ const panel =
  */
 export function WhoDoesWhat() {
   return (
-    <div className="mt-12 grid gap-5 md:grid-cols-2">
+    <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-2">
       <div className={`${panel} border-t-4 border-flame-500`}>
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-flame-600">
           Service and relationship
@@ -378,7 +378,7 @@ export function WhoDoesWhat() {
  */
 export function Availability() {
   return (
-    <div className="mt-12 grid gap-5 md:grid-cols-2">
+    <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-2">
       <div className={`${panel} border-t-4 border-trust-600`}>
         <h3 className="text-xl font-bold text-navy-900">Use today</h3>
         <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-navy-700">
@@ -413,11 +413,11 @@ const TRUST = [
 export function TrustStrip() {
   return (
     <section aria-label="What you can rely on" className="border-b border-navy-100 bg-white">
-      <ul className="mx-auto grid max-w-7xl gap-px px-4 py-2 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+      <ul className="mx-auto grid max-w-7xl grid-cols-1 gap-px px-4 py-2 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         {TRUST.map((item) => (
           <li key={item.title} className="flex items-start gap-3 px-2 py-5 lg:px-5">
             <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-trust-50 text-xs font-bold text-trust-600">✓</span>
-            <span>
+            <span className="min-w-0">
               <span className="block text-sm font-bold text-navy-900">{item.title}</span>
               <span className="mt-0.5 block text-xs leading-relaxed text-navy-700">{item.body}</span>
             </span>

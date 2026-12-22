@@ -66,7 +66,7 @@ export function HomeB2B() {
       </Band>
 
       <Band tone="tint">
-        <div className="grid items-center gap-10 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2">
           <div>
             <Heading
               title="The portal is the mechanism, not the product"

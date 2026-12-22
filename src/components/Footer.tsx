@@ -4,7 +4,7 @@ import { availability, business, serviceAreaCopy, serviceAreas, legal } from "@/
 export function Footer({ b2b = false }: { b2b?: boolean }) {
   return (
     <footer className="mt-20 border-t border-navy-100 bg-navy-900 text-navy-100">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <p className="text-lg font-extrabold text-white">
             BSCJ <span className="text-flame-400">Gas &amp; Heating</span>
@@ -67,7 +67,7 @@ export function Footer({ b2b = false }: { b2b?: boolean }) {
           <h2 className="text-sm font-bold uppercase tracking-wide text-white">
             Areas Covered
           </h2>
-          <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm text-navy-200">
+          <ul className="grid-pairs mt-4 grid [--pair-min:6rem] [overflow-wrap:normal] gap-x-4 gap-y-2 text-sm text-navy-200">
             {serviceAreas.map((area) => (
               <li key={area}>{area}</li>
             ))}

@@ -162,8 +162,8 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
   return (
     <header className="sticky top-0 z-40 border-b border-navy-100 bg-white/95 backdrop-blur">
       <div className={`mx-auto flex items-center justify-between gap-2 px-4 py-2.5 sm:py-3 ${b2b ? "max-w-7xl flex-wrap sm:px-6" : "max-w-6xl"}`}>
-        <Link href="/" className={`flex min-w-0 flex-col leading-tight ${b2b ? "shrink-0" : ""}`}>
-          <span className="truncate text-base font-extrabold tracking-tight text-navy-900 sm:text-lg">
+        <Link href="/" className={`flex min-w-0 flex-col leading-tight ${b2b ? "max-w-full shrink-0" : ""}`}>
+          <span className="text-base font-extrabold tracking-tight text-navy-900 sm:text-lg">
             BSCJ <span className="text-brand-mark">Gas &amp; Heating</span>
           </span>
           {/*
@@ -199,7 +199,7 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
           )}
         </nav>
 
-        <div className={`flex items-center gap-2 ${b2b ? "ml-auto max-w-full" : "shrink-0"}`}>
+        <div className={`flex items-center gap-2 ${b2b ? "ml-auto max-w-full flex-wrap justify-end" : "shrink-0"}`}>
           {b2b && (
             <>
               <Link

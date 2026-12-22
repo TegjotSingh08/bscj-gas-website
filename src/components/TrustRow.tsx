@@ -28,7 +28,7 @@ const trustPoints = [
 
 export function TrustRow() {
   return (
-    <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <ul className="grid grid-pairs gap-3 lg:grid-cols-4">
       {trustPoints.map((point) => (
         <li
           key={point.title}

@@ -78,7 +78,7 @@ export default function BookPage() {
       </section>
 
       <section className="mx-auto max-w-5xl px-4 pb-12 pt-8 sm:pb-16">
-        <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-3">
           <div className="rounded-2xl border border-navy-100 bg-white p-6">
             <h2 className="text-lg font-bold text-navy-900">
               Before you book

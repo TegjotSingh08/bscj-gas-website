@@ -42,7 +42,7 @@ export default function RequestDemoPage() {
         title="See the BSCJ portal for yourself"
         lede="A short walkthrough, using fictional demonstration data, followed by a conversation about how it would fit your lettings."
       >
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+        <div className="action-row mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <a href={mailto} data-analytics-id="demo-email" className="rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-navy-900 hover:bg-flame-400">
             Email us to arrange a demo
           </a>
