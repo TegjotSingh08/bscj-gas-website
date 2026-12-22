@@ -1,5 +1,10 @@
 # Session checkpoint — product-readiness pass (5 October 2026)
 
+> **22 December 2026: read this first.** The pilot has been serving `f010415` on a 16-change database since
+> 16 December 2026, so statements below that the deployed pilot is `f3d7c74` are out of date. The choice
+> between going back and going forward is in `docs/PILOT_RECOVERY.md`. Current position of everything:
+> `docs/SESSION_HANDOVER_2026-12-22.md`.
+
 > **Update 26 October 2026.** Added vacant-property access (commit `8f2259c`, migration `0016`, unapplied on the pilot) and the phone certificate editor (no migration). See `docs/B2B_COMPLETION.md`. Stage B real-email acceptance is still pending the owner's approvals. Nothing pushed or deployed; deployed pilot remains `f3d7c74`.
 
 ## 11 December 2026 — dates, address correction, card and send limits, large-month verification (local only)

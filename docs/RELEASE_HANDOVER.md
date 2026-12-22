@@ -1,5 +1,10 @@
 # Release handover
 
+> **22 December 2026: read this first.** The pilot has been serving `f010415` on a 16-change database since
+> 16 December 2026, so statements below that the deployed pilot is `f3d7c74` are out of date. The choice
+> between going back and going forward is in `docs/PILOT_RECOVERY.md`. Current position of everything:
+> `docs/SESSION_HANDOVER_2026-12-22.md`.
+
 Written 5 October 2026 against the branch head recorded in
 `docs/SESSION_CHECKPOINT.md`. **Nothing here has been pushed, deployed or
 applied to any live database by the author.** Every step below is for the owner.
