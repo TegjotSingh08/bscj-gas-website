@@ -34,6 +34,7 @@ mock.module("@/lib/email/send", {
 const { setDbForTesting } = await import("../../src/lib/db/client");
 const { persistWebsiteBooking } = await import("../../src/lib/jobs/persist-booking");
 const { drainOutbox, LEASE_SECONDS, MAX_ATTEMPTS, retryFailedNotification } = await import("../../src/lib/notifications/outbox");
+const { authenticateUser, currentIdentity } = await import("../../src/lib/auth/app-user");
 const { seed } = await import("../support/fixtures");
 
 const PILOT_APPLIED = 16;
@@ -140,6 +141,11 @@ after(async () => {
 });
 
 describe("the current build on the 16-migration schema", () => {
+  test("nobody can sign in, and an open session stops resolving, the office included", async () => {
+    await assert.rejects(() => authenticateUser("admin@fixture.example.invalid", "any"));
+    await assert.rejects(() => currentIdentity(actorUserId));
+  });
+
   test("a website booking is not recorded, and says so rather than half-writing", async () => {
     const held = await fingerprint(conn);
     const result = await persistWebsiteBooking(booking("11111111-1111-4111-8111-111111111111"));
@@ -189,6 +195,7 @@ describe("migrating forward, then going back to the restore point", () => {
     await migrate(conn.db as never, { migrationsFolder: path.resolve("drizzle") });
     const saved = await persistWebsiteBooking(booking("22222222-2222-4222-8222-222222222222"));
     assert.equal(saved.status, "created", "the same call works once the schema matches");
+    assert.equal((await currentIdentity(actorUserId))?.role, "admin", "and so does an open session");
     assert.equal((await retryFailedNotification({ id: messageId, actorUserId })).ok, true);
     assert.deepEqual(await message(), { state: "pending", attempts: 0, last_error: null });
     await conn.close();
