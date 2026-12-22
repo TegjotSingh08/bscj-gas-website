@@ -1,0 +1,26 @@
+# What was checked, 22 December 2026
+
+Branch `work/marketing-claims-quality`, from `711c498`. All local, on macOS, against a production build
+except where noted. No live service was contacted, no slot was selected on a live site and no message was sent.
+
+| Check | Result |
+| --- | --- |
+| Unit tests, types, lint | 800 of 800, clean, clean |
+| Production build, B2B on and off | Both succeed |
+| Layout and axe (WCAG A and AA rules), 15 pages at 320, 375, 768, 1024, 1279, 1280 and 1440 px (axe at 375 and 1440) | No sideways overflow. One remaining report: the contrast of the orange word in the logo, which WCAG exempts |
+| Keyboard | Skip link, menu open, Escape and focus return, visible focus on every stop of three pages |
+| Large text | Fine at 125% and with WCAG text spacing. **At 200% browser text size on a 375 px phone, `/`, `/request-a-demo` and `/book` still scroll sideways** |
+| Booking driver on fixtures (`next dev`) | 18 of 18: hold, book, confirm, duplicate, availability, QR address, trailing slash, every internal link |
+| Booking in a real browser on fixtures (`next dev`) | Completes at 375 px from `/book?src=qr` and at 1280 px from the menu; one calendar entry each |
+| B2B off | Every B2B page and the agency share image are 404; 7 sitemap addresses |
+| B2B on | 14 sitemap addresses; portal, office, engineer, scheduling and account addresses are 404; `/agency-login` is not indexed |
+| Speed: 390 px, 1.6 Mbps, 150 ms delay, 4× slower processor, middle of 3 runs, local server | Main content in about 0.73 s on `/`, `/letting-agents`, `/portfolio-management` and `/book`; layout shift 0.033, 0, 0 and 0.094 |
+
+**Booking files are unchanged** from `711c498`: `src/lib/booking`, `src/app/api`, `src/app/book`,
+`src/lib/google`, `src/lib/kv`, `src/lib/business.ts`, `next.config.ts`, `package.json` and the lockfile have no
+differences. Six booking components changed colour classes only.
+
+**Not checked:** a screen reader, a physical phone, Safari or Firefox, or anything on Vercel. Automated tools
+find only some accessibility problems, so this is not a claim of full compliance.
+
+Before and after: [`evidence/`](evidence/) (home and letting agents, phone and desktop).

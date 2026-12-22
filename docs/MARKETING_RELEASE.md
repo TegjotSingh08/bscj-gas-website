@@ -1,11 +1,55 @@
 # Marketing-only release (branch `release/marketing-only`)
 
-Built from `origin/main` (`ea3ccdd`, which matches the live site as observed) plus the B2B public site and the public legal-identity change. **It contains no portal, admin, engineer, tenant, payment, database or webhook code**, so there is nothing V2 to hide. Not pushed, not deployed.
+Built from `origin/main` (`ea3ccdd`, which matches the live site as observed) plus the B2B public site and the public legal-identity change. **It contains no portal, admin, engineer, tenant, payment, database or webhook code**, so there is nothing V2 to hide.
+
+> **Status, 22 December 2026.** `711c498` was pushed as `release/marketing-only` and has a Preview, which the
+> owner likes. It is **not on the public site**, which still serves `ea3ccdd`. Corrections to claims, phone
+> layout and readability are in the local branch `work/marketing-claims-quality`, not pushed. Read
+> "Publishing it" below first; older sections are kept as history. Evidence: `docs/session-2026-12-22/`.
+
+## Publishing it (not done, needs the owner's approval)
+
+**1. Decide.** Approve the corrected branch, answer the four questions in `docs/session-2026-12-22/CLAIMS.md`
+(none has to block release except insurance wording if you want it back), and pick the day.
+
+**2. Set the terms date, on the release day, just before the final build.**
+- Change one line: `TERMS_VERSION` in `src/lib/booking/terms.ts`, to that day (`YYYY-MM-DD`).
+- The version and the visible "in effect from" date on `/terms`, the banner on the old terms, the booking
+  form, the calendar note and the confirmation email all read that line, so they cannot disagree.
+- Leave `PREVIOUS_TERMS_VERSION` (`2026-08-31`) and `src/app/terms/2026-08-31/` alone: they match what is live.
+- `lastUpdated` in `src/lib/business.ts` is separate. It dates the privacy page only; change it only if the
+  privacy wording changes.
+- Run `npm test`, `npm run typecheck`, `npm run lint`, then the build. Open `/terms` and read the date.
+- If the release slips a day, do this step again.
+
+**3. Check what will be merged.** On GitHub, `main` must still be `ea3ccdd`. If it has moved, stop and look.
+- Merge **the release branch into GitHub's `main`**. Do not push the `main` on this computer: it holds the
+  extra commit `6bd7c91` (hours to 22:00, limit of 10), which is not approved.
+- `git merge-base --is-ancestor 6bd7c91 <release commit>` must fail, and
+  `git diff ea3ccdd <release commit> -- src/lib/booking/config.ts src/lib/google src/lib/kv src/app/api` must be
+  empty.
+- No V2 files: `git ls-tree -r --name-only <release commit> | grep -E 'drizzle|vercel.json|app/(admin|portal|engineer)'`
+  must print nothing.
+
+**4. Turn on the B2B pages first.** Vercel, `bscj-gas-website`, Settings, Environment Variables: add
+`BSCJ_AGENCY_PAGE` = `1` for **Production**. It is read during the build, so it must be there before the merge.
+Leave `BSCJ_PORTAL_URL` unset.
+
+**5. Merge**, and wait for the Production deployment to be Ready.
+
+**6. Look, without booking.** The four `/book` addresses under "Today's live behaviour" behave the same; scan a
+printed card; the homepage shows the new design; `/terms` shows today's date; `/sitemap.xml` has 14 addresses;
+`/portal` is 404. Do not select a time: that places a real hold.
+
+**7. If anything is wrong:** Vercel, Deployments, the `ea3ccdd` Production deployment, Instant Rollback. There is
+no database, so nothing else needs undoing. Then remove the variable before any rebuild.
+
+**8. A real test booking and cancellation** need separate approval.
 
 ## What is in it (about 20 files, mostly new B2B ones)
 - B2B pages and components (`src/app/{letting-agents,portfolio-management,how-it-works,gas-safety-and-boiler-servicing,landlords-and-homeowners,request-a-demo,commercial-enquiries,agency-login}`, `src/components/b2b`, four demonstration screenshots in `public/demo`), published only with `BSCJ_AGENCY_PAGE=1` **at build time**. Without it every B2B route is 404 and the homepage is the existing one.
 - Header, footer, homepage, About and sitemap switch on the same flag.
-- Legal identity (owner decision 29 November 2026): `business.ts` (BSCJ SOLUTIONS LTD, 17513104, London registered office, no Gas Safe number), structured data (no address, no credential), contact, terms, booking page and confirmation-email wording ("a Gas Safe registered engineer"), `TERMS_VERSION` 2026-11-29. These are the same small diffs already on the V2 branch.
+- Legal identity (owner decision 29 November 2026): `business.ts` (BSCJ SOLUTIONS LTD, 17513104, London registered office, no Gas Safe number), structured data (no address, no credential), contact, terms, booking page and confirmation-email wording ("a Gas Safe registered engineer"), `TERMS_VERSION` (first 2026-11-29, now the release date: see above). These are the same small diffs already on the V2 branch.
 - Does **not** include the unpushed local `main` commit `6bd7c91` "Extend booking hours and enforce daily limit": it changes live booking behaviour (hours to 22:00, daily limit) and is a separate owner decision. A variant including it is the local branch `release/marketing-only-on-main-plus-6bd7c91`.
 
 ## Not in it
