@@ -171,7 +171,7 @@ export function ReleaseCertificate({
 
         {landlordDetails === "known_missing" && (
           <p role="note" className="rounded-xl border border-flame-500 bg-flame-400/10 p-3 text-sm text-navy-900 sm:col-span-2">
-            <strong>This record has no landlord name or address, so it cannot be released.</strong> Use “Something is wrong — send it back to
+            <strong>This record is missing the landlord&apos;s name or address, so it cannot be released.</strong> Use “Something is wrong — send it back to
             the engineer” below. The corrected record will carry them; a tick-box cannot override a known gap.
           </p>
         )}

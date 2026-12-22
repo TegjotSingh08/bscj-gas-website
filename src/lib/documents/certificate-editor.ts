@@ -306,7 +306,9 @@ export function reviewIssues(
   if (!has("landlordAddress") || !has("landlordPostcode")) {
     issues.push({
       id: "landlord-address",
-      message: "The landlord's address or postcode is blank. BSCJ does not hold it: type it if you have it, or submit as it stands.",
+      message: has("landlordAddress")
+        ? "The landlord's postcode is blank. BSCJ does not hold it: type it if you have it, or submit as it stands."
+        : "The landlord's address is blank. BSCJ does not hold it, so type it if you have it. You can still submit, but the office cannot release the certificate without it.",
       step: "details",
       target: has("landlordAddress") ? "landlordPostcode" : "landlordAddress",
       blocking: false,

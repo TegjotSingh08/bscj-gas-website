@@ -92,7 +92,7 @@ const NOT_FOUND = "That job could not be found.";
 const NO_DATABASE = "The database is not available.";
 /** A generated record whose submitted data lacks the landlord's (or an identified agent's) name or address. */
 const LANDLORD_DETAILS_KNOWN_MISSING =
-  "This record has no landlord name or address, so it cannot be released. Send it back to the engineer: the corrected record will carry them. A tick-box cannot override a known gap, and the inspected property's address is not a substitute.";
+  "This record is missing the landlord's name or address, so it cannot be released. Send it back to the engineer: the corrected record will carry them. A tick-box cannot override a known gap, and the inspected property's address is not a substitute.";
 
 /** An uploaded document: its contents cannot be read from structured data, so the reviewer must verify them. */
 const LANDLORD_DETAILS_UNVERIFIED =

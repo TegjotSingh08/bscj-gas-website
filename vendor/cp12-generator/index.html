@@ -2206,7 +2206,7 @@ async function connectedSubmit(){
           '<p>' + escapeHtml(blanks.join(' and ')) + ' ' + (blanks.length === 1 ? 'is' : 'are') +
           ' empty on this record. BSCJ does not hold these for a customer, so they are ' +
           'yours to type in the Customer / Landlord box if you have them.</p>' +
-          '<p>If they genuinely are not known, you can submit as it stands \u2014 the office will see they were left blank.</p>' +
+          '<p>' + (qs('landlordAddress').value.trim() ? 'If it genuinely is not known, you can submit as it stands \u2014 the office will see it was left blank.' : 'You can submit as it stands, but the office cannot release the certificate without the landlord\u2019s address and will return it to you.') + '</p>' +
           '<p><button type="button" id="btnSubmitBlankAddress">Submit as it stands</button></p>');
         const go = qs('btnSubmitBlankAddress');
         if(go) go.addEventListener('click', () => {

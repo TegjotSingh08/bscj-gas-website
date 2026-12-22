@@ -718,7 +718,7 @@ export function CertificateEditor({
             {submit.phase === "confirm_address" && (
               <div role="alert" className="mt-4 rounded-2xl border-2 border-flame-500 bg-flame-400/10 p-4 text-sm text-navy-900">
                 <p className="font-extrabold">The landlord&apos;s address or postcode is blank</p>
-                <p className="mt-1">BSCJ does not hold these. If they really are not known you can send it as it stands; they will print blank, and the office is told they were left blank.</p>
+                <p className="mt-1">BSCJ does not hold these. {get("landlordAddress") ? "If the postcode really is not known you can send the record as it stands; it will print blank, and the office is told." : "You can send the record as it stands, but the office cannot release the certificate without the landlord's address and will return it to you."}</p>
                 <div className="mt-3 grid gap-2">
                   <button type="button" onClick={() => void submitForReview(true)} className="min-h-12 rounded-xl bg-navy-900 px-4 text-sm font-extrabold text-white">Send as it stands</button>
                   <button type="button" onClick={() => { setSubmit({ phase: "idle" }); goStep("details"); pendingFocus.current = get("landlordAddress") ? "landlordPostcode" : "landlordAddress"; }} className="min-h-12 rounded-xl border-2 border-navy-900 px-4 text-sm font-extrabold text-navy-900">Go and type them</button>

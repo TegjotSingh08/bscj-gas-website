@@ -94,6 +94,25 @@ describe("the editor and the server agree on what blocks a submission", () => {
   });
 });
 
+describe("a blank landlord address is explained the way the office will treat it", () => {
+  // The release rule refuses a record with no landlord name or address. Telling
+  // the engineer it could simply be sent left them waiting for a return.
+  const message = (fields: Record<string, string>) =>
+    reviewIssues(fields, { issued: true, received: true }).find((i) => i.id === "landlord-address");
+
+  test("no address: it can be submitted, and says it cannot be released", () => {
+    const issue = message({ ...complete(), landlordAddress: "", landlordPostcode: "WV99 1AA" });
+    assert.equal(issue?.blocking, false);
+    assert.match(issue?.message ?? "", /cannot release/);
+  });
+
+  test("only the postcode: no such warning, because it does not stop a release", () => {
+    const issue = message({ ...complete(), landlordAddress: "1 Fictional Road", landlordPostcode: "" });
+    assert.ok(issue);
+    assert.doesNotMatch(issue.message, /cannot release/);
+  });
+});
+
 describe("no result is assumed", () => {
   test("a new appliance starts with nothing: every check is asked for and none is defaulted", () => {
     const fields: CertificateDraftFields = { ...complete() };

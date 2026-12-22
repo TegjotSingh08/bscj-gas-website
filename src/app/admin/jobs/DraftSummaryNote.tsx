@@ -4,8 +4,9 @@ import type { DraftSummary } from "@/lib/documents/draft-summary";
  * Beside the release control: what the record does not say. Two lists, kept
  * apart. What the server would refuse today is "missing under the current rules";
  * other blanks are "not answered", which is not an error and not a pass — the
- * engineer is the one who can say whether it applies. Nothing here blocks the
- * release.
+ * engineer is the one who can say whether it applies. The one blank that stops a
+ * release is the landlord's name or address, and the note says so: the rule
+ * itself lives in `lib/documents/certificates.ts`.
  */
 export function DraftSummaryNote({ summary, filename }: { summary: DraftSummary; filename: string }) {
   if (summary.empty) return null;
@@ -46,7 +47,10 @@ export function DraftSummaryNote({ summary, filename }: { summary: DraftSummary;
           <p className="font-bold">Not answered on the record</p>
           <p className="mt-1 text-xs text-navy-700">
             These are blanks, not errors and not passes: nothing has been assumed or turned into N/A. Whether each one applies is the
-            engineer&apos;s call, so raise it with them before you release if it matters. This does not block the release.
+            engineer&apos;s call, so raise it with them before you release if it matters.{" "}
+            {summary.landlordDetailsMissing
+              ? "The missing landlord name or address does stop the release; the other blanks do not."
+              : "This does not block the release."}
           </p>
           {u.appliances.map((a) => (
             <div key={a.row} className="mt-2">
