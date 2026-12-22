@@ -172,7 +172,7 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
             than simply not saying it.
           */}
           <span className="text-[11px] font-medium text-navy-600 sm:text-xs">
-            {b2b ? "Gas safety & portfolio platform" : "Gas Safe registered engineer"}
+            {b2b ? "Gas safety & portfolio services" : "Gas Safe registered engineer"}
             <span className="hidden min-[380px]:inline"> · Wolverhampton</span>
           </span>
         </Link>

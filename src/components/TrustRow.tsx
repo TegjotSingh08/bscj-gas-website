@@ -3,19 +3,22 @@ import { business, cp12 } from "@/lib/business";
 /**
  * Only verified facts from docs/business-details.md appear here.
  * There are no customer reviews yet, so no ratings are shown anywhere.
+ *
+ * No insurance claim: "Fully insured" was recorded before BSCJ SOLUTIONS LTD
+ * became the contracting business, and cover in its name is not yet confirmed.
  */
 const trustPoints = [
   {
-    title: "Gas Safe Registered",
-    detail: "Qualified gas engineer",
+    title: "Gas Safe registered engineer",
+    detail: "Ask to see the ID card",
   },
   {
     title: `${business.yearsExperience} Years' Experience`,
     detail: "In the gas industry",
   },
   {
-    title: "Fully Insured",
-    detail: "Family-run business",
+    title: "Family-run business",
+    detail: "Local to Wolverhampton",
   },
   {
     title: `Fixed ${cp12.priceTotalDisplay}`,

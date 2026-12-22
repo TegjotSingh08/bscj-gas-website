@@ -44,7 +44,7 @@ export default function LandlordsPage() {
       <Band tone="tint" narrow>
         <Heading
           title="Managing several properties?"
-          lede="If you let more than a handful of properties, the BSCJ portfolio portal may suit you better than booking one at a time."
+          lede="Talk to us about arranging the work together rather than booking one property at a time. We can also show you the portal we have built for portfolios."
         />
         <p className="mt-4 text-sm">
           <Link href="/request-a-demo" className="font-bold text-flame-700 underline underline-offset-4">Request a demonstration →</Link>

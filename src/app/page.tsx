@@ -12,6 +12,7 @@ import {
   sameDayMessaging,
 } from "@/lib/business";
 import { HomeB2B } from "@/components/b2b/HomeB2B";
+import { pageOpenGraph } from "@/lib/metadata";
 import { b2bSitePublished } from "@/lib/config/publication";
 import { JsonLd, faqSchema, serviceSchema } from "@/lib/schema";
 
@@ -20,12 +21,13 @@ export function generateMetadata(): Metadata {
   return {
     title: { absolute: "Gas safety and portfolio management for estate agencies | BSCJ" },
     description:
-      "Your entire property portfolio. One gas safety solution. Gas safety inspections and boiler servicing with a dedicated portfolio management platform, for estate agencies, property managers and landlord portfolios.",
+      "Gas safety inspections and boiler servicing for estate agencies, property managers and landlord portfolios, with one point of contact and a portfolio platform we can show you.",
     alternates: { canonical: "/" },
     openGraph: {
+      ...pageOpenGraph("/"),
       title: "Your entire property portfolio. One gas safety solution. | BSCJ",
       description:
-        "Gas safety inspections and boiler servicing with a dedicated portfolio management platform.",
+        "Gas safety inspections and boiler servicing for managed properties, with one point of contact.",
     },
   };
 }

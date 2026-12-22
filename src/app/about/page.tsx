@@ -8,12 +8,21 @@ import { JsonLd, breadcrumbSchema } from "@/lib/schema";
 import { b2bSitePublished } from "@/lib/config/publication";
 import { AboutB2B } from "@/components/b2b/AboutB2B";
 
-export const metadata: Metadata = {
-  title: "About Us — Gas Safe Registered Engineer in Wolverhampton",
-  description: `${business.name} is a family-run gas business in Wolverhampton with a Gas Safe registered engineer. ${business.yearsExperience} years in the industry.`,
-  alternates: { canonical: "/about" },
-  openGraph: pageOpenGraph("/about"),
-};
+export function generateMetadata(): Metadata {
+  return {
+    ...(b2bSitePublished()
+      ? {
+          title: "About us",
+          description: `${business.name} arranges gas safety inspections and boiler servicing for agencies, landlords and homeowners, with work carried out by Gas Safe registered engineers.`,
+        }
+      : {
+          title: "About Us — Gas Safe Registered Engineer in Wolverhampton",
+          description: `${business.name} is a family-run gas business in Wolverhampton with a Gas Safe registered engineer. ${business.yearsExperience} years in the industry.`,
+        }),
+    alternates: { canonical: "/about" },
+    openGraph: pageOpenGraph("/about"),
+  };
+}
 
 export default function AboutPage() {
   if (b2bSitePublished()) return <AboutB2B />;
@@ -65,9 +74,6 @@ export default function AboutPage() {
           . The engineer carries a Gas Safe ID card — ask to see it, and check
           the back to confirm the work being done is covered. We would rather you
           checked.
-        </p>
-        <p className="mt-4 text-base leading-relaxed text-navy-800">
-          The business is fully insured.
         </p>
 
         <h2 className="mt-12 text-3xl font-extrabold text-navy-900">

@@ -942,6 +942,37 @@ describe("the agency-facing site (B2B release)", () => {
     assert.deepEqual(offenders, []);
   });
 
+  test("no B2B file links straight to a portal route this release does not serve", () => {
+    const offenders = b2bFiles
+      .filter(([, c]) => /href="\/(portal|admin|engineer|schedule|account)\b/.test(c))
+      .map(([f]) => f);
+    assert.deepEqual(offenders, []);
+  });
+
+  test("software and billing that are not in service are not sold as though they were", () => {
+    // Monthly billing, card payment and reminders are not offered. The portal
+    // is something BSCJ shows people, so nobody is told they can log in to it.
+    const offenders = b2bFiles
+      .filter(([, c]) =>
+        /monthly (consolidated )?(invoic|billing)|pay (online )?by card|automatic (reminder|renewal)|coming soon|you can (actually )?log in|in your portal|start(ed)? (today|immediately)|never (miss|be surprised)/i.test(c),
+      )
+      .map(([f]) => f);
+    assert.deepEqual(offenders, []);
+  });
+
+  test("every page that shows a portal screenshot labels it as demonstration data", () => {
+    const parts = copy.get("src/components/b2b/parts.tsx") ?? "";
+    assert.match(parts, /Demonstration data\./);
+    const raw = b2bFiles.filter(([f, c]) => c.includes("/demo/") && !f.endsWith("parts.tsx"));
+    assert.ok(raw.length > 0, "the screenshots should still be in use");
+    for (const [file, c] of raw) {
+      const shots = c.match(/src="\/demo\//g)?.length ?? 0;
+      const labelled = c.match(/<Screenshot\b/g)?.length ?? 0;
+      assert.equal(labelled, shots, `${file} shows a demo image outside <Screenshot>`);
+      assert.match(c, /[Ff]ictional/);
+    }
+  });
+
   test("no B2B file invents customers, testimonials, statistics or savings", () => {
     const offenders = b2bFiles
       .filter(([, c]) => /testimonial|trusted by|\d+\+? (agencies|agents|customers|properties managed)|% (saving|cheaper)|case study/i.test(c))

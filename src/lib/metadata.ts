@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { business, cp12 } from "./business";
+import { b2bSitePublished } from "./config/publication";
 
 /**
  * The share image, described the way the root layout's auto-generated entry
@@ -15,6 +16,36 @@ const SHARE_IMAGE = {
   type: "image/png",
   alt: `${business.name} — Gas Safety Certificate Wolverhampton ${cp12.priceDisplay}`,
 } as const;
+
+/**
+ * The share image for the agency-facing pages. The certificate card above is
+ * right for /book and the CP12 page, and wrong for a page about portfolios.
+ */
+export const AGENCY_SHARE_IMAGE = {
+  url: "/share/agencies",
+  width: 1200,
+  height: 630,
+  type: "image/png",
+  alt: `${business.name} — gas safety for property portfolios`,
+} as const;
+
+/** The agency-facing pages; everything else keeps the certificate card. */
+const AGENCY_PATHS: ReadonlySet<string> = new Set([
+  "/letting-agents",
+  "/portfolio-management",
+  "/how-it-works",
+  "/gas-safety-and-boiler-servicing",
+  "/request-a-demo",
+  "/commercial-enquiries",
+  "/agency-login",
+]);
+
+function shareImageFor(path: string) {
+  const agency =
+    AGENCY_PATHS.has(path) ||
+    (b2bSitePublished() && (path === "/" || path === "/about"));
+  return agency ? AGENCY_SHARE_IMAGE : SHARE_IMAGE;
+}
 
 /**
  * Per-page Open Graph.
@@ -41,6 +72,6 @@ export function pageOpenGraph(path: string): Metadata["openGraph"] {
     url: path,
     // Declared explicitly because the file-convention image is not carried
     // across when a route supplies its own openGraph block.
-    images: [SHARE_IMAGE],
+    images: [shareImageFor(path)],
   };
 }

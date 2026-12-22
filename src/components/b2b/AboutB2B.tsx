@@ -8,17 +8,18 @@ export function AboutB2B() {
     <>
       <Hero
         eyebrow="About BSCJ"
-        title="Engineering and technology, run as one business"
-        lede={`${business.legalName} operates the BSCJ platform and looks after the customer relationship. Work is carried out by Gas Safe registered engineers.`}
+        title="Engineering and technology, brought together"
+        lede={`${business.legalName} runs BSCJ and looks after the customer relationship. Work is carried out by Gas Safe registered engineers.`}
       />
       <Band narrow>
         <Heading title="Why we built it this way" />
         <p className="mt-4 text-base leading-relaxed text-navy-800">
           Gas safety for a portfolio is mostly coordination: who is due, who has
           been contacted, whether the tenant can attend, where the certificate
-          went and whether the invoice matches. We built a portal to make that
-          visible and coordinate the engineering ourselves, so there is one
-          party to speak to when something needs to change.
+          went and whether the invoice matches. We have built a portal to make
+          that visible, which we can show you, and we coordinate the
+          engineering ourselves, so there is one party to speak to when
+          something needs to change.
         </p>
         <p className="mt-4 text-base leading-relaxed text-navy-800">
           We aim for personal, long-term working relationships with the agencies

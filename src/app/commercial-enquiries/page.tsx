@@ -15,8 +15,8 @@ export const metadata: Metadata = {
 
 const TOPICS = [
   { title: "Portfolio pricing", body: "Pricing for a managed portfolio is agreed with you directly. We do not publish agency rates." },
-  { title: "Service arrangements", body: "Per-job requests, or monthly consolidated invoicing by agreement. Arrangements are set around how you work." },
-  { title: "Onboarding", body: "We set up your account and portfolio with you from your own export. Accounts are opened by BSCJ." },
+  { title: "Service arrangements", body: "Individual jobs or an ongoing arrangement. How work is requested and invoiced is agreed with you before we start." },
+  { title: "Onboarding", body: "We start from the property list you already have. Portal accounts are opened by BSCJ, by arrangement." },
   { title: "Long-term relationship", body: "One accountable contact, rather than a different supplier each time." },
 ] as const;
 

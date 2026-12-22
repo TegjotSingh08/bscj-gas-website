@@ -1,28 +1,21 @@
 import Link from "next/link";
 
-import { Band, Cards, DemoCta, Heading, Hero, PrimaryActions, Screenshot, WhoDoesWhat } from "./parts";
+import { Band, Cards, DemoCta, Heading, Hero, PrimaryActions, Screenshot, TrustStrip, WhoDoesWhat } from "./parts";
 
 const BENEFITS = [
-  { title: "Convenience", body: "One supplier, one portal and one point of contact for gas safety across every property you manage." },
-  { title: "Flexible service arrangements", body: "Per-job requests today, with monthly consolidated invoicing available by agreement. Arrangements are set around how your lettings team works." },
-  { title: "Less administration", body: "No retyping into supplier templates. Send the export you already produce and we set it up with you once." },
-  { title: "Simpler tenant appointments", body: "The tenant chooses their own appointment from a private link, against real availability. Where a property is empty, access is arranged for you." },
-  { title: "Centralised portfolios", body: "Properties, landlords, tenants, certificates and history in one place, with each agency seeing only its own records." },
-  { title: "Renewals in view", body: "Overdue, due soon and no date on file, from the certificate itself rather than a diary entry." },
-] as const;
-
-const TRUST = [
-  { title: "Gas Safe registered engineers", body: "Work carried out by Gas Safe registered engineers." },
-  { title: "Published fixed prices", body: "Clear prices for individual bookings, agreed directly for portfolios." },
-  { title: "Reviewed before release", body: "Every certificate checked by BSCJ before you see it." },
-  { title: "One accountable business", body: "One point of contact for the work and the paperwork." },
+  { title: "One point of contact", body: "One business to call about gas safety across the properties you manage, from the first request to the certificate." },
+  { title: "Flexible service arrangements", body: "Ask for one property at a time, or talk to us about the whole portfolio. Pricing and invoicing are agreed with you directly." },
+  { title: "Less administration", body: "Send the property list you already export. There is no supplier template to fill in first." },
+  { title: "Simpler tenant appointments", body: "We arrange a time with the tenant. Where a property is empty, we agree access with you." },
+  { title: "Centralised portfolios", body: "The BSCJ portal brings properties, landlords, certificates and invoices together. Ask us to show you how." },
+  { title: "Renewals in view", body: "In the demonstration, see how overdue, due soon and missing certificate dates appear across a whole portfolio." },
 ] as const;
 
 const PORTAL = [
-  "Inspection scheduling and job progress, from request to completed visit",
-  "Digital certificates, released only after BSCJ has reviewed them",
+  "Overdue and upcoming renewals across a portfolio",
+  "Job progress, from the first request to the completed visit",
+  "Certificates reviewed by BSCJ before they are released to the agency",
   "Invoices kept against the job they belong to",
-  "Portfolio pricing agreed with you directly, alongside our published fixed prices",
 ] as const;
 
 export function HomeB2B() {
@@ -32,7 +25,7 @@ export function HomeB2B() {
         eyebrow="For agencies, property managers and landlords"
         title="Your entire property portfolio. One gas safety solution."
         accentSecondSentence
-        lede="BSCJ combines gas safety inspections and boiler servicing with a dedicated portfolio management platform, so the engineering and the paperwork are handled by one accountable business."
+        lede="BSCJ arranges gas safety inspections and boiler servicing for managed properties, with one accountable business looking after the work and the paperwork. We can also show you the portfolio platform we have built for agencies."
         aside={
           <Screenshot
             src="/demo/dashboard-desktop.jpg"
@@ -62,24 +55,12 @@ export function HomeB2B() {
         </div>
       </Hero>
 
-      <section aria-label="What you can rely on" className="border-b border-navy-100 bg-white">
-        <ul className="mx-auto grid max-w-7xl gap-px px-4 py-2 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
-          {TRUST.map((item) => (
-            <li key={item.title} className="flex items-start gap-3 px-2 py-5 lg:px-5">
-              <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-trust-50 text-xs font-bold text-trust-600">✓</span>
-              <span>
-                <span className="block text-sm font-bold text-navy-900">{item.title}</span>
-                <span className="mt-0.5 block text-xs leading-relaxed text-navy-700">{item.body}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <TrustStrip />
 
       <Band>
         <Heading
-          title="Real engineering, run through a real platform"
-          lede="Most compliance software leaves the work to someone else, and most engineers leave you the admin. BSCJ does both: gas safety and boiler servicing carried out properly, and the portfolio tools that make them easy to manage."
+          title="Real engineering, with portfolio tools to match"
+          lede="Software does not carry out an inspection, and an inspection on its own does not organise a portfolio. BSCJ brings the two together: gas safety and boiler servicing you can arrange today, and portfolio tools we can show you."
         />
         <Cards items={BENEFITS} />
       </Band>
@@ -89,7 +70,7 @@ export function HomeB2B() {
           <div>
             <Heading
               title="The portal is the mechanism, not the product"
-              lede="What you are buying is certificates completed on time and a lettings team that stops chasing. The portal is how that stays visible."
+              lede="What matters is that the work is done and the record is easy to find. The portal is how we bring that together for a portfolio. In a demonstration you will see:"
             />
             <ul className="mt-8 space-y-4 text-base leading-relaxed text-navy-800">
               {PORTAL.map((item) => (

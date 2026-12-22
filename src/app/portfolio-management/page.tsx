@@ -7,7 +7,7 @@ import { pageOpenGraph } from "@/lib/metadata";
 export const metadata: Metadata = {
   title: "Portfolio management for gas safety",
   description:
-    "One place for your properties, landlords, certificates, invoices and upcoming renewals, backed by the engineers who carry out the work.",
+    "See how the BSCJ portal brings properties, landlords, certificates, invoices and upcoming renewals together, and what you can arrange with us today.",
   alternates: { canonical: "/portfolio-management" },
   openGraph: pageOpenGraph("/portfolio-management"),
 };
@@ -15,10 +15,10 @@ export const metadata: Metadata = {
 const FEATURES = [
   { title: "Centralised property portfolio", body: "Every property with its landlord, tenant, occupancy and certificate history on one page. Each agency sees only its own records." },
   { title: "Upcoming renewals", body: "Overdue, due within a range you choose, and properties with no date on file, with work already in hand shown beside each." },
-  { title: "Inspection scheduling", body: "Request work for a property and see the price first. Tenants choose their own appointment, or access is arranged for you." },
+  { title: "Inspection scheduling", body: "Request work for a property and see the price first. Tenants choose a time from a private link, or access is agreed with the agency." },
   { title: "Job progress tracking", body: "Plain status words that say what happens next, from request received to completed." },
-  { title: "Digital certificates", body: "The released certificate sits on the job. BSCJ reviews it before release, so what reaches you has been read." },
-  { title: "Centralised invoices", body: "Each invoice is kept against its job, with its status visible to your team." },
+  { title: "Digital certificates", body: "The certificate sits on its job, and is reviewed by BSCJ before it is released to the agency." },
+  { title: "Centralised invoices", body: "Each invoice is kept against its job, with its status shown beside it." },
 ] as const;
 
 export default function PortfolioManagementPage() {
@@ -27,14 +27,14 @@ export default function PortfolioManagementPage() {
     <>
       <Hero
         eyebrow="Portfolio management"
-        title="One portal for the gas safety side of your portfolio"
-        lede="Properties, landlords, upcoming renewals, jobs, certificates and invoices together, with the engineering done by the same business."
+        title="One place for the gas safety side of your portfolio"
+        lede="See how the BSCJ portal brings properties, landlords, renewals, jobs, certificates and invoices together. We will walk you through it, and arrange the gas safety work itself."
       >
         <PrimaryActions />
       </Hero>
 
       <Band>
-        <Heading title="What the portal does" />
+        <Heading title="What we can show you" lede="Each of these is part of the portal demonstration, using a fictional agency." />
         <Cards items={FEATURES} />
       </Band>
 
@@ -55,8 +55,8 @@ export default function PortfolioManagementPage() {
 
       <Band>
         <Heading
-          title="Set up once, from the spreadsheet you already have"
-          lede="Send the export you produce today. We read it with you once and record how your columns are understood. Later uploads show a row-by-row preview, and nothing is saved or booked until you confirm."
+          title="It starts from the spreadsheet you already have"
+          lede="You do not reformat anything. We read your export with you and record what each column means. The demonstration shows what happens next: a row-by-row preview, with nothing saved or booked until it is confirmed."
         />
         <p className="mt-4 text-sm text-navy-800">
           See <Link href="/how-it-works" className="font-bold text-flame-700 underline underline-offset-4">how BSCJ works</Link> for the full sequence.
@@ -65,8 +65,8 @@ export default function PortfolioManagementPage() {
 
       <Band tone="tint">
         <Heading
-          title="What is available, and what is not yet"
-          lede="We only describe what exists. This is the position today."
+          title="What you can use today, and what we can show you"
+          lede="The gas safety work is available now. Portal accounts are opened by BSCJ, by arrangement."
         />
         <Availability />
       </Band>

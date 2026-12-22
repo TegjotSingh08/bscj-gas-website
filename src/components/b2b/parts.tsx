@@ -329,7 +329,7 @@ const panel =
 
 /**
  * Who you deal with. BSCJ Gas & Heating is the service brand; BSCJ SOLUTIONS
- * LTD is the legal business operating the platform and the customer
+ * LTD is the legal business behind the service and the customer
  * relationship. No other business is named, and no registration or insurance
  * is attributed to BSCJ SOLUTIONS LTD.
  */
@@ -344,9 +344,8 @@ export function WhoDoesWhat() {
           {business.name}
         </h3>
         <p className="mt-3 text-sm leading-relaxed text-navy-700">
-          {business.legalName} operates the BSCJ portal, schedules the work,
-          reviews certificates before release, issues invoices and is your
-          single point of contact.
+          {business.legalName} arranges the work, sends your certificates and
+          invoices, and is your single point of contact.
         </p>
       </div>
       <div className={`${panel} border-t-4 border-navy-900`}>
@@ -365,30 +364,59 @@ export function WhoDoesWhat() {
   );
 }
 
-/** What can be used today and what cannot, stated plainly. */
+/**
+ * What a customer can use today, beside what BSCJ can show them. The portal is
+ * described only as something demonstrated: no agency has a live account, so
+ * nothing here may read as a service an agency can switch on by itself.
+ */
 export function Availability() {
   return (
     <div className="mt-12 grid gap-5 md:grid-cols-2">
       <div className={`${panel} border-t-4 border-trust-600`}>
-        <h3 className="text-xl font-bold text-navy-900">Available to demonstrate</h3>
+        <h3 className="text-xl font-bold text-navy-900">Use today</h3>
         <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-navy-700">
-          <li>Agency accounts, each seeing only its own portfolio</li>
-          <li>Property and landlord records; spreadsheet import with a preview</li>
-          <li>Renewals view: overdue, due soon, and no date on file</li>
-          <li>Requesting work, with the price shown first</li>
-          <li>Tenant self-scheduling by private link; access arranged for vacant properties</li>
-          <li>Job progress, released certificates and invoices on each job</li>
+          <li>Gas safety inspections (CP12) and annual boiler servicing</li>
+          <li>Online booking for individual properties, at published fixed prices</li>
+          <li>Work across several properties, arranged by phone, WhatsApp or email</li>
+          <li>Digital certificates emailed the same day</li>
         </ul>
       </div>
       <div className={`${panel} border-t-4 border-flame-500`}>
-        <h3 className="text-xl font-bold text-navy-900">Not available yet</h3>
+        <h3 className="text-xl font-bold text-navy-900">See in a demonstration</h3>
         <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-navy-700">
-          <li>Online card payment: invoices state how they are paid</li>
-          <li>Monthly consolidated invoicing, available by agreement once released</li>
-          <li>Open self-registration: accounts are opened by BSCJ, by arrangement</li>
-          <li>Automatic tenant reminders: work is requested deliberately</li>
+          <li>Agency accounts, each seeing only its own portfolio</li>
+          <li>Property and landlord records, with a preview before anything is imported</li>
+          <li>Renewals: overdue, due soon, and no date on file</li>
+          <li>Requesting work, with the price shown first</li>
+          <li>Tenants choosing an appointment from a private link</li>
+          <li>Job progress, certificates and invoices on each job</li>
         </ul>
       </div>
     </div>
+  );
+}
+
+const TRUST = [
+  { title: "Gas Safe registered engineers", body: "Work carried out by Gas Safe registered engineers." },
+  { title: "Published fixed prices", body: "Clear prices for individual bookings, agreed directly for portfolios." },
+  { title: "Digital certificates", body: "Emailed the same day, as well as the copy completed at the property." },
+  { title: "One accountable business", body: "One point of contact for the work and the paperwork." },
+] as const;
+
+export function TrustStrip() {
+  return (
+    <section aria-label="What you can rely on" className="border-b border-navy-100 bg-white">
+      <ul className="mx-auto grid max-w-7xl gap-px px-4 py-2 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+        {TRUST.map((item) => (
+          <li key={item.title} className="flex items-start gap-3 px-2 py-5 lg:px-5">
+            <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-trust-50 text-xs font-bold text-trust-600">✓</span>
+            <span>
+              <span className="block text-sm font-bold text-navy-900">{item.title}</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-navy-700">{item.body}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
