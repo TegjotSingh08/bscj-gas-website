@@ -25,7 +25,7 @@ and after) and `docs/MARKETING_RELEASE.md`. `~/Projects/bscj-gas-website` and
 ## Decisions for the owner
 
 1. **Pilot: go back or go forward?** `docs/PILOT_RECOVERY.md`. Recommended: back now, forward later.
-   Worth deciding before 23 December, 02:32 UTC, **if anyone may have booked on the pilot address**.
+   Going back is prepared and awaits approval. No sign of a booking at risk, but the pilot's Redis is unread.
 2. **Publish the new website?** Steps in `docs/MARKETING_RELEASE.md` on the marketing branch.
 3. **Four claims to confirm**, including insurance: `docs/session-2026-12-22/CLAIMS.md`.
 4. **Privacy page** wording is out of date on the live site too: same file.
@@ -51,7 +51,8 @@ visual check; bring them across when the website is merged into this branch.
 | Before any change (`85adf19`) | Unit 2,715, integration 693, types, lint, build: all passed |
 | After the code fixes | Unit 2,720, integration 698 plus the one added afterwards, types, lint, build: all passed |
 | Browser rehearsal, stand-in providers, fictional data | Sign-in, import, repeat import, booking, tenant scheduling, engineer record, correction, release, renewal, agency separation, invoice, void, payment, certificate email: passed |
-| Old pilot build on the new database | Passed, apart from two checks that count database changes |
+| Old pilot build on the new database | 17 of its 21 integration files passed, apart from two checks that count database changes |
+| Later, with the invoice and certificate fixes | Unit 2,724 of 2,724, types, lint (one old warning). **Integration and build not run again**; 698 is the last full integration run, and the one later test was run only with its own file (6 of 6) |
 
 Local PostgreSQL 18 and macOS only. "Works locally" is not "ready for real customers".
 
@@ -62,8 +63,8 @@ certificate reviewed by the engineer; a database restore in Neon. Each needs its
 
 ## Known and left alone
 
-- At 200% browser text size on a small phone, the new home, demo request and booking pages scroll sideways.
-- The invoice prints an empty "Due:" when no date is set. Single-job payment terms are still undecided.
+- 200% text: fixed on the marketing branch only. The booking steps after the first screen were not checked at 200%.
+- Single-job payment terms are still undecided. The invoice now leaves out "Due:" when no date is set.
 - Local `main` holds `6bd7c91` (longer hours, higher limit). Not approved, not in either branch as new work;
   the system branch has always contained it.
 

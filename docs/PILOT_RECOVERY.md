@@ -21,17 +21,27 @@ a different project and is not affected.
 data and needs one decision. B is a release of six weeks of work and deserves its own day. The
 choice is the owner's and has not been made.
 
-## Time limit: 23 December 2026, 02:32 UTC
+## Recovery notes: what is known (checked 22 December, about 18:40 UTC)
 
-When a booking made on the pilot's own `/book` page cannot be written to the database, the
-appointment still goes in the calendar and the customer is still confirmed. The only automatic way
-back is a note in Redis that **expires after 7 days** (`PENDING_TTL_SECONDS`,
-`src/lib/jobs/booking-recovery.ts`). Notes left on 16 December start expiring on 23 December.
+If a booking on the pilot's `/book` cannot be written to the database, the appointment still goes in the
+calendar, the customer is still confirmed, and a note is left in the pilot's Redis for 7 days.
 
-- It matters **only if somebody booked on the pilot address** since 16 December. That is not known.
-  Printed cards and the public site go to a different project, so it is unlikely.
-- After expiry nothing is lost from the calendar, but the job has to be re-entered by hand.
-- To find out: look in the pilot's Google Calendar for BSCJ bookings created since 16 December.
+- **The 7 days start when that note is written**, moments after that booking, not at the deployment. So
+  23 December, 02:32 UTC is only the **earliest possible** expiry. **No actual expiry time is verified.**
+- **Whether any note exists is not verified.** The pilot's Redis cannot be read from this machine. The store
+  this machine is set up for holds no notes, but it is recorded as a different one.
+- **No sign of one.** The pilot's public availability shows every slot on every open day free from
+  23 December to 21 January. A booking made since 16 December would have to be for 16 to 22 December, or
+  have been removed from the calendar.
+- **To settle it (owner, looking only):** Upstash, database `bscj-v2-pilot`, Data Browser, search
+  `booking-unpersisted:*`. None found: nothing is at risk. If there are any, note the number and the time left,
+  change nothing, and approve one step: removing the expiry (`PERSIST`) from those keys. They hold customer
+  details, so they must be deleted once the jobs are recorded.
+
+**Calendar.** The pilot is recorded as having its own calendar, seen by the owner on 21 September
+(`docs/PILOT_RUNBOOK.md`). The pilot job's calendar entry is not in the calendar this machine is set up for,
+which fits. **Neither proves today's setting**, which only Vercel shows. Matching availability on the two
+sites proves nothing: both diaries are empty for the period.
 
 ## What the mismatch does
 
@@ -45,11 +55,14 @@ Reproduced on a disposable database by `test/integration/pilot-recovery.test.ts`
    **Neither A nor B sends those messages by itself afterwards.**
 4. **They cannot be retried** until the schema matches.
 
-**This limits what can have been written since 16 December.** With sign-in failing, no office, agency
-or engineer change can have been saved by that build. What is left is attempt counts on queued
-messages, and calendar entries and Redis notes from any booking on the pilot's `/book`. That is why
-going back is low risk. It is inferred from the code and a local reproduction, **not seen on the
-pilot**; step 3 below confirms the build first.
+**Failed sign-in does not prove that nothing was written.** These need no sign-in: `/book` and slot holds
+(calendar, email, Redis), the 15-minute job (billing upkeep, then messages), tenants' appointment links and
+the payment webhook (off unless payment keys are set).
+
+**What the pilot database shows** (read-only, counts and times only, 22 December 18:39 UTC): 16 changes applied;
+1 job, 1 draft invoice, no certificates. No creation or update time is later than 26 October. Four
+messages, all sent, **none waiting**. This cannot show deletions, a change that did not update its time, or
+anything held in Redis, the calendar or email.
 
 **After either route, check for stranded messages** (read-only):
 
@@ -69,7 +82,7 @@ one at a time: a message queued before 16 December may no longer be true.
 | --- | --- |
 | Does the upgrade from 16 to 22 apply only the six, and leave existing rows alone? | Yes. `migration-upgrade.test.ts`, seeded database staged at 16, using the real `db:migrate` command |
 | Does each of the six have a working reversal? | Yes, same file. They remove data: see below |
-| Does the old build work on the new schema? | Yes. `f3d7c74`'s own integration tests (17 of its 21 files) were run on all 22 changes. Everything passed except two checks that assert the old count of 16 changes. The migration, journey and onboarding files were not part of this run |
+| Does the old build work on the new schema? | Partly shown. `f3d7c74`'s own integration tests (17 of its 21 files) were run on all 22 changes. Everything passed except two checks that assert the old count of 16 changes. The migration, journey and onboarding files were not part of this run |
 | Does a restore point bring everything back? | Yes, every row of every table matched by checksum. A booking taken after the restore point was gone, as expected |
 
 **Limits.** A small fictional database on local PostgreSQL 18, not Neon, with no traffic. The local
@@ -107,27 +120,39 @@ in them. Restore the database branch instead.
    `invoice`, `certificate` and `outbound_email` with the primary. **It is not a restore point until
    those match.** `pre-stage-a-2026-10-22` is too old to use.
 
-## A. Go back
+## A. Go back: exact plan, awaiting approval
 
-**Approval needed:** changing the pilot's Production deployment.
+| | |
+| --- | --- |
+| Vercel project | `bscj-v2-pilot` (not `bscj-gas-website`) |
+| Now | `f010415`, `bscj-v2-pilot-efmfcboz3-tegjotsingh08.vercel.app`, 16 December 02:32 UTC |
+| Target | `f3d7c7463a02f0f69faa9714a560025d2e30215e`, `bscj-v2-pilot-mncj25j9b-tegjotsingh08.vercel.app`, 22 October 03:24 UTC |
 
-1. Vercel, `bscj-v2-pilot`, Deployments: find the Ready Production deployment of `f3d7c74`
-   (22 October 2026). If it is no longer there, **stop**: a rebuild of that commit is a new deployment
-   and needs its own approval.
-2. Use **Instant Rollback** to it. Vercel then stops promoting new pushes automatically until that is
-   undone, which is wanted here.
-3. Checks, looking only:
-   - `/admin/login` and `/portal/login` load; sign in as the office; **Jobs**, one job, **Invoices** and
-     **Agencies** open without an error.
-   - `BSCJ_PILOT=1 npm run db:status`, **run from a checkout of `f3d7c74`**: 16 applied, "Up to date".
-   - Run the stranded-message query above.
-   - **Reconciliation** in the office lists "Bookings not recorded here". Looking is safe. Running the
-     reconciliation writes the missing jobs, so do that as a separate, deliberate step, before the
-     notes expire.
-4. **Stop and put it back** if sign-in fails or Jobs shows an error. The fault is then something else.
+From GitHub's deployment record. The target still exists and is the Production deployment immediately before
+the current one, so every Vercel plan can roll back to it. The Vercel dashboard itself was not seen.
 
-The worker starts sending again as soon as A completes, so any job message with attempts left **will go
-out on the next run**. Read the waiting list first if that matters.
+**What it does not do.** It changes which build is served. It does not undo database changes (none were made),
+data, calendar entries, emails or Redis notes. It uses the settings stored with the October build.
+**It contains none of this branch's fixes:** not the stranded-message fix (`2d785e3`), `noindex`, the
+landlord-address wording, the invoice "Due:" line or the certificate banner.
+
+**Before:** (1) written approval on the day; (2) the Redis check above; (3) Vercel shows the two deployments
+in the table, otherwise stop; (4) the restore point; (5) `db:status` still shows 16; (6) note whether Cron Jobs
+is enabled, as the rollback keeps that setting.
+
+**Messages.** None are waiting, so none should be sent. Count again just before: anything waiting with
+attempts left goes out within 15 minutes. One already at five attempts stays stuck under this build.
+
+**Do it:** project overview, **Instant Rollback**, choose the target, check project and commit, **Confirm Rollback**.
+Later pushes then stop going live by themselves until a deployment is promoted.
+
+**Success, looking only:** `/admin/login` loads and the owner signs in; Jobs, the one job, Invoices and Agencies
+open; `/book` shows dates (choose nothing); `BSCJ_PILOT=1 npm run db:status` from a checkout of `f3d7c74` says
+16 applied, "Up to date"; the message count is unchanged after 20 minutes. Do not press Run on Reconciliation:
+it writes, and needs its own approval.
+
+**If it fails:** record the error. Production tile, **Manage**, promote `efmfcboz3`: this brings back the
+sign-in fault and lets new pushes go live again. Do not migrate or restore the database in response.
 
 ## B. Go forward
 
@@ -149,7 +174,7 @@ Run from a clean checkout of the commit to be deployed: `<release commit>`.
 confirm with `db:status` and change nothing else), or step 5 or 6 differs from what is expected.
 
 **If the new build misbehaves after step 7:** put `f3d7c74` back as in A and leave the database at 22.
-That combination is tested. Restore the database only if records are wrong, because it discards
+That combination is only partly tested (see above). Restore the database only if records are wrong, because it discards
 everything written since the restore point. If vacant-property work or a monthly invoice already
 exists, do not go back: fix forward.
 
