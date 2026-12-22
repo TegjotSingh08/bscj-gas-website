@@ -36,7 +36,7 @@ import { JsonLd, breadcrumbSchema } from "@/lib/schema";
 
 export const metadata: Metadata = {
   title: "Estate agencies and property managers — gas safety, managed",
-  description: "CP12 gas safety certificates and boiler servicing for letting agents and portfolio landlords in Wolverhampton. One point of contact, appointments arranged with your tenants, and work by Gas Safe registered engineers.",
+  description: "CP12 certificates and boiler servicing for letting agents and portfolio landlords in Wolverhampton, with appointments arranged and one point of contact.",
   alternates: { canonical: "/letting-agents" },
   openGraph: pageOpenGraph("/letting-agents"),
   /*
