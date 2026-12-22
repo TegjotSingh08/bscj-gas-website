@@ -64,6 +64,24 @@ export function marketingOnlyRewrites(env: NodeJS.ProcessEnv = process.env) {
   ]);
 }
 
+/**
+ * The pilot's own address, asked to stay out of search results.
+ *
+ * The pilot serves the same public pages as the real site at an address nobody
+ * should find first. The rule is tied to that exact host, so it needs no
+ * environment variable and cannot apply to `www.bscj-solutions.com`, whichever
+ * project or branch is serving it. `robots.txt` still allows crawling on
+ * purpose: a page that may not be fetched is a page whose `noindex` is never
+ * read. This is a request to search engines, **not access control**.
+ */
+export const PILOT_HOST = "bscj-v2-pilot.vercel.app";
+
+export const pilotNoIndex = {
+  source: "/:path*",
+  has: [{ type: "host" as const, value: PILOT_HOST.replaceAll(".", "\\.") }],
+  headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+};
+
 const nextConfig: NextConfig = {
   async rewrites() {
     return { beforeFiles: marketingOnlyRewrites(), afterFiles: [], fallback: [] };
@@ -94,6 +112,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      pilotNoIndex,
       /*
         The one place that may be framed, and only by this origin: the phone
         certificate editor draws the certificate (preview and PDF) with the
