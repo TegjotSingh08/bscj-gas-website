@@ -380,7 +380,8 @@ export function paintInvoiceBranded(input: InvoiceRenderInput, p: Painter): stri
   };
   detail("Invoice no:", data.number, cardTop - 42);
   detail("Date:", data.date, cardTop - 62);
-  detail("Due:", data.dueDate, cardTop - 82);
+  // No due date is set until payment terms are configured. An empty "Due:" asks the reader a question we cannot answer.
+  if (data.dueDate) detail("Due:", data.dueDate, cardTop - 82);
 
   // Service address strip
   if (stripH > 0) {

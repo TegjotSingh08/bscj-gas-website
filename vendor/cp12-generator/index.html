@@ -1469,6 +1469,14 @@ async function downloadPdf(){
 }
 
 /**
+ * Is this a fictional record? Its number starts DEMO-NOT-VALID (the demonstration) or
+ * TEST-NOT-VALID (test specimens), which no real number does. Both must say so on the page.
+ */
+function isSpecimenNumber(value){
+  return /^(?:DEMO|TEST)-NOT-VALID/i.test(String(value||'').trim());
+}
+
+/**
  * Draws the sheet and returns the jsPDF document.
  *
  * Factored out of `downloadPdf` unchanged — same clone, same scale, same page
@@ -1489,12 +1497,11 @@ async function renderCertificatePdf(){
   try{
     let canvas = await html2canvas(host.firstChild, {scale:3, backgroundColor:'#ffffff'});
     /*
-      Demonstration output only. A certificate whose number starts with DEMO-NOT-VALID (the
-      fictional demonstration records; no real number can) is stamped on every page. Anything
-      else is drawn exactly as before.
+      Demonstration and test output only: see isSpecimenNumber. Anything else is drawn exactly
+      as before.
     */
     const certNoEl = qs('certNo');
-    if(certNoEl && /^DEMO-NOT-VALID/i.test(String(certNoEl.value||'').trim())){
+    if(certNoEl && isSpecimenNumber(certNoEl.value)){
       /* Banners go in added strips above and below the sheet, so no field is covered. */
       const W = canvas.width, u = W / 1000, band = Math.round(36*u);
       const out = document.createElement('canvas');

@@ -146,6 +146,21 @@ describe("the branded invoice (layout 2)", () => {
     assert.match(pdf, /\(Gas Safety Certificate \\\(CP12\\\) unit 1\) Tj/, "text is real text, so it is selectable");
   });
 
+  test("a due date is printed when there is one, and no empty Due line or invented deadline when there is not", () => {
+    assert.match(text(input()), /Due: 02\/12\/2026/);
+    for (const layout of [1, 2] as const) {
+      for (const over of [{}, { draft: true }, { voided: true }]) {
+        const i = input({ layout }, { ...over, dueDate: null });
+        const t = text(i);
+        assert.doesNotMatch(t, /\bDue\b/i, `layout ${layout}`);
+        assert.match(t, /BSCJ-001001/);
+        assert.match(t, /18\/11\/2026/);
+        assert.equal((t.match(/\d{2}\/\d{2}\/\d{4}/g) ?? []).length, 1, "the invoice date is the only date");
+        assert.doesNotMatch(Buffer.from(renderInvoicePdf(i).bytes).toString("latin1"), /\(Due/);
+      }
+    }
+  });
+
   test("a monthly invoice shows its billing period in place of a single service address", () => {
     const t = text(input({}, { billingPeriod: "November 2026 (01/11/2026 to 30/11/2026)", propertyLine: null }));
     assert.match(t, /BILLING PERIOD.*November 2026 \(01\/11\/2026 to 30\/11\/2026\)/);
