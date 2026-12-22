@@ -21,7 +21,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 
-const PORT = 3101;
+const PORT = Number(process.env.BSCJ_CHECK_PORT ?? 3101);
 const BASE = `http://127.0.0.1:${PORT}`;
 const dir = mkdtempSync(path.join(tmpdir(), "bscj-mo-"));
 const STATE = path.join(dir, "state.json");
@@ -147,6 +147,41 @@ try {
     const html = await (await fetch(BASE + "/agency-login")).text();
     assert.ok(!html.includes("/portal/login"), "links to /portal/login");
     assert.ok(html.includes("by arrangement"), "no by-arrangement wording");
+  });
+
+  // ---- Printed QR cards ----------------------------------------------------
+  await check("the printed /book address opens the booking page directly, tagged or not", async () => {
+    for (const p of ["/book", "/book?src=qr", "/book?product=cp12&src=qr"]) {
+      const r = await fetch(BASE + p, { redirect: "manual" });
+      assert.equal(r.status, 200, `${p} -> ${r.status}`);
+      const html = await r.text();
+      assert.match(html, /<h1/, `${p} has no heading`);
+      assert.ok(!/type="password"/.test(html), `${p} asks for a password`);
+    }
+  });
+  await check("a trailing slash redirects to /book and keeps the query", async () => {
+    const r = await fetch(BASE + "/book/?src=qr", { redirect: "manual" });
+    assert.equal(r.status, 308);
+    const to = new URL(r.headers.get("location"), BASE);
+    assert.equal(to.pathname + to.search, "/book?src=qr");
+  });
+  await check("every internal link on every public page leads somewhere", async () => {
+    const pages = ["/", "/letting-agents", "/portfolio-management", "/how-it-works", "/gas-safety-and-boiler-servicing", "/landlords-and-homeowners", "/request-a-demo", "/commercial-enquiries", "/agency-login", "/about", "/contact", "/gas-safety-certificate-wolverhampton", "/terms", "/terms/2026-08-31", "/privacy", "/book"];
+    const links = new Set();
+    for (const p of pages) {
+      const html = await (await fetch(BASE + p)).text();
+      for (const [, href] of html.matchAll(/<a[^>]+href="([^"]+)"/g)) {
+        if (href.startsWith("/")) links.add(href.split("#")[0] || "/");
+        else if (href.startsWith("tel:")) assert.match(href, /^tel:\+44\d{10}$/, `${p}: ${href}`);
+        else if (href.startsWith("mailto:")) assert.match(href, /^mailto:[a-z]+@bscj-solutions\.com(\?|$)/, `${p}: ${href}`);
+        else if (href.includes("wa.me")) assert.match(href, /^https:\/\/wa\.me\/44\d{10}/, `${p}: ${href}`);
+      }
+      assert.ok(html.includes('href="/book"'), `${p} has no way to book`);
+    }
+    for (const href of links) {
+      const r = await fetch(BASE + href, { redirect: "manual" });
+      assert.equal(r.status, 200, `${href} -> ${r.status}`);
+    }
   });
 
   // ---- B2C: availability and postcode -------------------------------------

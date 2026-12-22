@@ -441,7 +441,10 @@ describe("the fixed mobile action bar", () => {
   });
 
   test("every action is labelled for a screen reader", () => {
-    assert.equal((bar.match(/aria-label=/g) ?? []).length, 3);
+    // Three actions, and the bar itself, which is a labelled landmark.
+    assert.match(bar, /<nav aria-label="Book or contact us"/);
+    const actions = bar.replace(/<nav aria-label="[^"]*"/, "<nav");
+    assert.equal((actions.match(/aria-label=/g) ?? []).length, 3);
   });
 
   test("icons are inline SVG, not emoji", () => {
