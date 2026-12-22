@@ -41,6 +41,8 @@ export function reason(code: string | null): string {
       return "the job no longer needs it: an appointment is already booked, or the work is done";
     case "exception_cleared":
       return "the booking now meets the deadline";
+    case "interrupted":
+      return "the last attempt did not finish, so we cannot tell whether it was sent; check with them, then retry by hand if needed";
     case "timeout":
       return "the provider did not answer in time";
     case "rate_limited":

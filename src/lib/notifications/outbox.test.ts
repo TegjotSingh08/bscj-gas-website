@@ -223,6 +223,18 @@ function makeDb() {
  * Returns the rows it changed, so `returning()` is honest about emptiness.
  */
 function applyAll(values: Record<string, unknown>): Row[] {
+  /*
+    The sweep for interrupted messages, restated like the eligibility rule above:
+    pending, out of attempts, past its lease. `pilot-recovery.test.ts` runs the
+    real statement against PostgreSQL.
+  */
+  if (values.lastError === "interrupted") {
+    const cutoff = Date.now() - LEASE_SECONDS * 1000;
+    const spent = rows.filter((r) => r.state === "pending" && r.attempts >= 5 && r.updatedAt.getTime() < cutoff);
+    for (const row of spent) Object.assign(row, values);
+    return spent;
+  }
+
   const next = values.attempts;
   const onlyAttempts =
     typeof next === "number" &&

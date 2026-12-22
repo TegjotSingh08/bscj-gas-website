@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gt, inArray, isNotNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNotNull, lt, notInArray, or, sql } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { getDb } from "@/lib/db/client";
@@ -255,6 +255,8 @@ export async function drainOutbox(
 
   const report: DrainReport = { ...EMPTY };
 
+  await giveUpOnInterrupted(db);
+
   let rows: {
     id: string;
     jobId: string | null;
@@ -344,6 +346,36 @@ export async function drainOutbox(
   }
 
   return report;
+}
+
+/**
+ * Marks as `failed` a message whose last allowed attempt never finished.
+ *
+ * An attempt is spent before the send. If the process dies, or a query throws,
+ * during the fifth, the row stays `pending` with nothing left: the select in
+ * `drainOutbox` skips it for good and `retryFailedNotification` refuses it
+ * because it is not `failed`. Nobody could ever send it, and the screen went on
+ * calling it queued. `failed` is what the state already means — attempted the
+ * maximum number of times, needs a person. Nothing is sent here.
+ *
+ * The lease guard keeps a fifth attempt that is still in flight out of reach.
+ */
+async function giveUpOnInterrupted(db: NonNullable<ReturnType<typeof getDb>>): Promise<void> {
+  try {
+    await db
+      .update(outboundEmails)
+      .set({ state: "failed", lastError: "interrupted", updatedAt: new Date() })
+      .where(
+        and(
+          inArray(outboundEmails.kind, ALL_KINDS),
+          eq(outboundEmails.state, "pending"),
+          gte(outboundEmails.attempts, MAX_ATTEMPTS),
+          lt(outboundEmails.updatedAt, new Date(Date.now() - LEASE_SECONDS * 1000)),
+        ),
+      );
+  } catch {
+    // The next run tries again. It must not stop messages that can still go.
+  }
 }
 
 /**
