@@ -108,10 +108,13 @@ async function main() {
   });
 
   const shutdown = async () => {
+    // First, and synchronously: the embedded server has its own signal handler,
+    // which can end this process before the awaits below finish. A pid file left
+    // behind would make the next `demo:stop` signal whatever now has that number.
+    rmSync(DEMO_PID_FILE, { force: true });
     console.log("\nStopping…");
     await stopServer();
     await stop();
-    rmSync(DEMO_PID_FILE, { force: true });
     process.exit(0);
   };
   process.on("SIGINT", shutdown);
