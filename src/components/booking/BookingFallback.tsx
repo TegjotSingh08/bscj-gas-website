@@ -24,7 +24,7 @@ export function BookingFallback({ onRetry }: { onRetry: () => void }) {
         use any of these and we will get you in.
       </p>
 
-      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
         <a
           href={calendarDirectUrl}
           target="_blank"

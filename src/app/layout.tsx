@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     default: `Gas Safety Certificate Wolverhampton ${cp12.priceDisplay} | ${business.name}`,
     template: `%s | ${business.name}`,
   },
-  description: `Fixed-price ${cp12.priceDisplay} gas safety certificates (CP12) in Wolverhampton from a Gas Safe registered engineer. Book online, pay after completion, digital certificate emailed the same day.`,
+  description: `Fixed-price ${cp12.priceDisplay} gas safety certificates (CP12) in Wolverhampton from a Gas Safe registered engineer. Book online, pay after completion, digital certificate by email.`,
   applicationName: business.name,
   authors: [{ name: business.legalName }],
   openGraph: {

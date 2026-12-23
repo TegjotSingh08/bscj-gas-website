@@ -632,6 +632,18 @@ describe("the commercial offer is stated accurately", () => {
     );
   });
 
+  test("no years of experience, insurance or same-day certificate is promised: none is confirmed", () => {
+    // Same-day *appointments* by phone are a separate, approved message, so the
+    // rule is about certificates and copies. `insurance` is not used at all.
+    const promises =
+      /years?.{0,12}experience|yearsExperience|years in the (gas )?industry|\binsured\b|\binsurance\b|(certificate|copy)[^.;]{0,60}\bsame[- ]day\b|same[- ]day (digital|certificate|copy)/i;
+    const archived = /src\/app\/terms\/2026-08-31\//;
+    assert.deepEqual(
+      [...copy].filter(([file, c]) => !archived.test(file) && promises.test(c.replace(/\s+/g, " "))).map(([file]) => file),
+      [],
+    );
+  });
+
   test("the offer is not positioned as budget work", () => {
     assert.deepEqual(
       filesContaining(["cut-price", "bargain", "discount gas", "cheap certificate"]),

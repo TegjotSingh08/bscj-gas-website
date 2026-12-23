@@ -74,7 +74,7 @@ export function PricingCards() {
               "Full safety check by a Gas Safe registered engineer",
               "No separate CP12 call-out charge",
               "Physical certificate completed at your property",
-              "Digital copy emailed the same day, free of charge",
+              "Digital copy emailed to you, free of charge",
               `Typically takes about ${certificate.durationMinutes} minutes`,
               `${cp12.payment} — nothing to pay upfront`,
             ]}

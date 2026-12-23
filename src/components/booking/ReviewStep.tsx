@@ -24,7 +24,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5 border-b border-navy-100 py-3 last:border-0 sm:flex-row sm:justify-between sm:gap-6">
       <dt className="text-sm font-semibold text-navy-600">{label}</dt>
-      <dd className="text-sm font-bold text-navy-900 sm:text-right">{value}</dd>
+      <dd className="min-w-0 text-sm font-bold text-navy-900 sm:text-right">{value}</dd>
     </div>
   );
 }
@@ -132,7 +132,7 @@ export function ReviewStep({
         Nothing is booked until you confirm.
       </p>
 
-      <div className="mt-4 rounded-2xl border-2 border-navy-900 bg-white p-5 sm:p-6">
+      <div className="mt-4 rounded-2xl border-2 border-navy-900 bg-white p-[min(1.25rem,6.25vw)] max-[17rem]:px-1 sm:p-6">
         <p className="text-xs font-bold uppercase tracking-wider text-flame-600">
           {product.name}
         </p>
@@ -148,7 +148,7 @@ export function ReviewStep({
           thing most worth getting wrong, and the customer is the only reliable
           check on it — no free service can prove a house exists at a postcode.
         */}
-        <div className="mt-5 rounded-xl border-2 border-navy-200 bg-navy-50 p-5">
+        <div className="mt-5 rounded-xl border-2 border-navy-200 bg-navy-50 p-[min(1.25rem,6.25vw)]">
           <p className="text-xs font-bold uppercase tracking-wider text-navy-600">
             Property
           </p>
@@ -188,8 +188,8 @@ export function ReviewStep({
           ) : null}
         </dl>
 
-        <div className="mt-5 rounded-xl bg-navy-900 px-5 py-4">
-          <div className="flex items-baseline justify-between gap-4">
+        <div className="mt-5 rounded-xl bg-navy-900 px-[min(1.25rem,6.25vw)] py-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
             <span className="text-sm font-bold text-navy-100">Total to pay</span>
             <span className="text-3xl font-extrabold text-flame-400">
               £{price.total}

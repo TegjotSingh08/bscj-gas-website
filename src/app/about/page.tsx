@@ -17,7 +17,7 @@ export function generateMetadata(): Metadata {
         }
       : {
           title: "About Us — Gas Safe Registered Engineer in Wolverhampton",
-          description: `${business.name} is a family-run gas business in Wolverhampton with a Gas Safe registered engineer. ${business.yearsExperience} years in the industry.`,
+          description: `${business.name} is a family-run gas business in Wolverhampton with a Gas Safe registered engineer.`,
         }),
     alternates: { canonical: "/about" },
     openGraph: pageOpenGraph("/about"),
@@ -50,8 +50,7 @@ export default function AboutPage() {
       <article className="mx-auto max-w-3xl px-4 py-16">
         <h2 className="text-3xl font-extrabold text-navy-900">Who you are dealing with</h2>
         <p className="mt-4 text-base leading-relaxed text-navy-800">
-          Your gas safety check is carried out by a Gas Safe registered engineer
-          with {business.yearsExperience} years in the gas industry. You are not
+          Your gas safety check is carried out by a Gas Safe registered engineer. You are not
           being passed to a call centre or a subcontractor you have never heard
           of — you deal with the engineer who turns up at your door.
         </p>

@@ -45,10 +45,24 @@ body {
   normal 320px phone (20rem) never matches and the usual layout is untouched.
 */
 @media (max-width: 17rem) {
+  body {
+    hyphens: auto;
+    hyphenate-limit-chars: 8 3 3;
+  }
   h1,
   h2,
   h3 {
-    hyphens: auto;
+    hyphenate-limit-chars: 6 3 3;
+  }
+  /* A hyphen that is not really there would misstate an email or an address. */
+  dd,
+  a[href^="mailto:"],
+  .break-words {
+    hyphens: manual;
+  }
+  /* It wraps to three rows here: fixed in place it would cover a third of the screen. */
+  header.sticky {
+    position: static;
   }
 }
 

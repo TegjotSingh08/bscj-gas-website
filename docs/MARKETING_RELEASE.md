@@ -9,8 +9,8 @@ Built from `origin/main` (`ea3ccdd`, which matches the live site as observed) pl
 
 ## Publishing it (not done, needs the owner's approval)
 
-**1. Decide.** Approve the corrected branch, answer the four questions in `docs/session-2026-12-22/CLAIMS.md`
-(none has to block release except insurance wording if you want it back), and pick the day.
+**1. Decide.** Approve the corrected branch, answer the five questions in `docs/session-2026-12-22/CLAIMS.md`
+(the unsupported claims are already off the pages; question 3, who contacts tenants, affects wording that is still published), and pick the day.
 
 **2. Set the terms date, on the release day, just before the final build.**
 - Change one line: `TERMS_VERSION` in `src/lib/booking/terms.ts`, to that day (`YYYY-MM-DD`).

@@ -16,7 +16,7 @@ export function CTABand({
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-navy-100">
           {body ??
-            `Fixed ${cp12.priceDisplay} price, ${cp12.payment.toLowerCase()}, and your digital certificate emailed the same day.`}
+            `Fixed ${cp12.priceDisplay} price, ${cp12.payment.toLowerCase()}, and your digital certificate by email.`}
         </p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <Link

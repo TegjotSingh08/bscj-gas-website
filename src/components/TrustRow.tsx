@@ -1,8 +1,10 @@
-import { business, cp12 } from "@/lib/business";
+import { cp12 } from "@/lib/business";
 
 /**
  * Only verified facts from docs/business-details.md appear here.
  * There are no customer reviews yet, so no ratings are shown anywhere.
+ *
+ * No years of experience: nobody has confirmed whose they would be.
  *
  * No insurance claim: "Fully insured" was recorded before BSCJ SOLUTIONS LTD
  * became the contracting business, and cover in its name is not yet confirmed.
@@ -13,8 +15,8 @@ const trustPoints = [
     detail: "Ask to see the ID card",
   },
   {
-    title: `${business.yearsExperience} Years' Experience`,
-    detail: "In the gas industry",
+    title: "Digital certificate",
+    detail: "Emailed to you, no extra cost",
   },
   {
     title: "Family-run business",

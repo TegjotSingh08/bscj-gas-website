@@ -48,8 +48,8 @@ export default function BookPage() {
 
           {/* The reassurance a phone needs, in one line. */}
           <p className="mt-1.5 text-sm text-navy-100 sm:hidden">
-            Gas Safe registered engineer · {business.yearsExperience} years&rsquo;
-            experience · nothing to pay now
+            Gas Safe registered engineer · family-run business ·
+            nothing to pay now
           </p>
 
           <p className="mt-4 hidden max-w-2xl text-lg leading-relaxed text-navy-100 sm:block">
@@ -78,8 +78,8 @@ export default function BookPage() {
       </section>
 
       <section className="mx-auto max-w-5xl px-4 pb-12 pt-8 sm:pb-16">
-        <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-3">
-          <div className="rounded-2xl border border-navy-100 bg-white p-6">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
+          <div className="rounded-2xl border border-navy-100 bg-white p-[min(1.5rem,7.5vw)]">
             <h2 className="text-lg font-bold text-navy-900">
               Before you book
             </h2>
@@ -101,7 +101,7 @@ export default function BookPage() {
             </ul>
           </div>
 
-          <div className="rounded-2xl border border-navy-100 bg-white p-6">
+          <div className="rounded-2xl border border-navy-100 bg-white p-[min(1.5rem,7.5vw)]">
             <h2 className="text-lg font-bold text-navy-900">
               Changing your booking
             </h2>
@@ -133,7 +133,7 @@ export default function BookPage() {
             </ul>
           </div>
 
-          <div className="rounded-2xl border border-navy-100 bg-white p-6">
+          <div className="rounded-2xl border border-navy-100 bg-white p-[min(1.5rem,7.5vw)]">
             <h2 className="text-lg font-bold text-navy-900">
               Rather not book online?
             </h2>
@@ -144,7 +144,7 @@ export default function BookPage() {
               <a
                 href={business.phoneHref}
                 data-analytics-id="bookpage-call"
-                className="rounded-lg bg-navy-800 px-4 py-3 text-center text-sm font-bold text-white hover:bg-navy-900"
+                className="rounded-lg bg-navy-800 px-[min(1rem,5vw)] py-3 text-center text-sm font-bold text-white hover:bg-navy-900"
               >
                 Call {business.phoneDisplay}
               </a>
@@ -153,7 +153,7 @@ export default function BookPage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 data-analytics-id="bookpage-whatsapp"
-                className="rounded-lg border-2 border-trust-600 px-4 py-3 text-center text-sm font-bold text-trust-600"
+                className="rounded-lg border-2 border-trust-600 px-[min(1rem,5vw)] py-3 text-center text-sm font-bold text-trust-600"
               >
                 WhatsApp us
               </a>

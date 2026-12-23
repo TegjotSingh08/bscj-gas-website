@@ -133,7 +133,7 @@ function PrivateCustomerHome() {
               "No separate call-out fee",
               "No deposit",
               cp12.payment,
-              "Same-day digital copy",
+              "Digital copy by email",
               `Extra appliances ${cp12.extraApplianceDisplay} each`,
             ].map((point) => (
               <li key={point} className="flex items-center gap-1.5">
@@ -279,7 +279,7 @@ function PrivateCustomerHome() {
                 "Give us your tenant's name and number at the booking stage and we arrange access directly with them",
                 "Tell us about parking or key access up front so the visit is not wasted",
                 "Evening slots up to 20:00, so tenants do not need time off work",
-                "Digital certificate emailed the same day — forward it straight to your tenant",
+                "Digital certificate by email — forward it straight to your tenant",
                 "Managing several properties? Book each one from the same calendar, or call and we will set them up together",
               ].map((item) => (
                 <li key={item} className="flex gap-3">
@@ -355,7 +355,7 @@ function PrivateCustomerHome() {
               },
               {
                 title: "One engineer, not a call centre",
-                body: `The same Gas Safe registered engineer does the work, with ${business.yearsExperience} years in the gas industry behind them. You deal with the person who turns up.`,
+                body: "The same Gas Safe registered engineer does the work. You deal with the person who turns up.",
               },
             ].map((item) => (
               <div

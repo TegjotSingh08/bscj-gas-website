@@ -37,7 +37,7 @@ export function ServiceChoice({
   disabled?: boolean;
 }) {
   return (
-    <fieldset disabled={disabled} className="disabled:opacity-60">
+    <fieldset disabled={disabled} className="min-w-0 disabled:opacity-60">
       <legend className="text-sm font-bold text-navy-900">
         Choose your service
       </legend>
@@ -50,7 +50,7 @@ export function ServiceChoice({
           return (
             <label
               key={product.id}
-              className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 px-3.5 py-3 transition-colors ${
+              className={`flex cursor-pointer flex-wrap items-center gap-3 rounded-xl border-2 px-3.5 py-3 transition-colors ${
                 selected
                   ? "border-flame-500 bg-flame-400/10"
                   : "border-navy-200 bg-white hover:border-navy-400"
@@ -66,7 +66,7 @@ export function ServiceChoice({
                 className="h-5 w-5 shrink-0 border-2 border-navy-300"
               />
 
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 basis-[5.5rem]">
                 <span className="block text-[11px] font-bold uppercase leading-tight tracking-wider text-navy-600">
                   {product.name}
                 </span>
@@ -93,7 +93,7 @@ export function ServiceChoice({
               </span>
 
               {/* The dominant element on the row. */}
-              <span className="shrink-0 text-right">
+              <span className="ml-auto shrink-0 text-right">
                 <span className="block text-3xl font-extrabold leading-none tracking-tight text-navy-900">
                   {product.priceDisplay}
                 </span>

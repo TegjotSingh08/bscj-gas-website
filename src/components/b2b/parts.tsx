@@ -385,7 +385,7 @@ export function Availability() {
           <li>Gas safety inspections (CP12) and annual boiler servicing</li>
           <li>Online booking for individual properties, at published fixed prices</li>
           <li>Work across several properties, arranged by phone, WhatsApp or email</li>
-          <li>Digital certificates emailed the same day</li>
+          <li>Digital certificates by email</li>
         </ul>
       </div>
       <div className={`${panel} border-t-4 border-flame-500`}>
@@ -406,14 +406,14 @@ export function Availability() {
 const TRUST = [
   { title: "Gas Safe registered engineers", body: "Work carried out by Gas Safe registered engineers." },
   { title: "Published fixed prices", body: "Clear prices for individual bookings, agreed directly for portfolios." },
-  { title: "Digital certificates", body: "Emailed the same day, as well as the copy completed at the property." },
+  { title: "Digital certificates", body: "Sent by email, as well as the copy completed at the property." },
   { title: "One accountable business", body: "One point of contact for the work and the paperwork." },
 ] as const;
 
 export function TrustStrip() {
   return (
     <section aria-label="What you can rely on" className="border-b border-navy-100 bg-white">
-      <ul className="mx-auto grid max-w-7xl grid-cols-1 gap-px px-4 py-2 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+      <ul className="mx-auto grid max-w-7xl grid-cols-1 gap-px px-4 py-2 sm:grid-cols-2 sm:px-6 lg:grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
         {TRUST.map((item) => (
           <li key={item.title} className="flex items-start gap-3 px-2 py-5 lg:px-5">
             <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-trust-50 text-xs font-bold text-trust-600">✓</span>

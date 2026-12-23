@@ -23,7 +23,7 @@ export function StepIndicator({
   onGoTo: (step: 1 | 2 | 3 | 4) => void;
 }) {
   return (
-    <ol className="flex items-center gap-1 sm:gap-3">
+    <ol className="flex flex-wrap items-center gap-1 sm:gap-3">
       {steps.map((step) => {
         const state =
           step.number === current
@@ -33,10 +33,12 @@ export function StepIndicator({
               : "upcoming";
 
         return (
-          // `min-w-0` matters: a flex item defaults to min-width:auto and so
-          // refuses to shrink below its content, which pushed "Confirm" past
-          // the right edge at 320px however narrow the row got.
-          <li key={step.number} className="flex min-w-0 flex-1 items-center">
+          // A set minimum matters: a flex item defaults to min-width:auto and
+          // so refuses to shrink below its content, which pushed "Confirm"
+          // past the right edge at 320px. 3.5rem fits all four in a row there,
+          // and with enlarged text they wrap to two rows instead of cutting
+          // the labels short.
+          <li key={step.number} className="flex min-w-14 flex-1 items-center">
             <button
               type="button"
               onClick={() => state === "done" && onGoTo(step.number)}

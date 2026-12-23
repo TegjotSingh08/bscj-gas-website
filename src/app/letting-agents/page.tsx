@@ -49,7 +49,7 @@ const SERVICES = [
   { title: "Gas safety certificates", body: "Landlord gas safety inspections (CP12) for the properties you manage, carried out by a Gas Safe registered engineer." },
   { title: "Annual boiler servicing", body: "On its own, or in the same visit as the gas safety certificate." },
   { title: "Appointments arranged for you", body: "We arrange a time with the tenant. If a property is empty, or you would rather arrange access, we work from your instructions." },
-  { title: "Certificates sent the same day", body: `${cp12.certificateDelivery}.` },
+  { title: "Digital certificates", body: `${cp12.certificateDelivery}.` },
 ] as const;
 
 const PRICES = [

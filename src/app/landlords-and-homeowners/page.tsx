@@ -9,7 +9,7 @@ import { pageOpenGraph } from "@/lib/metadata";
 export const metadata: Metadata = {
   title: "Landlords and homeowners — book online",
   description:
-    "Book a fixed-price gas safety certificate or annual boiler service online in Wolverhampton. Pay after completion, digital certificate emailed the same day.",
+    "Book a fixed-price gas safety certificate or annual boiler service online in Wolverhampton. Pay after completion, digital certificate by email.",
   alternates: { canonical: "/landlords-and-homeowners" },
   openGraph: pageOpenGraph("/landlords-and-homeowners"),
 };
@@ -21,7 +21,7 @@ export default function LandlordsPage() {
       <Hero
         eyebrow="Private landlords and homeowners"
         title="Book your own gas safety certificate or boiler service"
-        lede="No account and no portfolio needed. Choose a time online, pay after completion, and receive your digital certificate by email the same day."
+        lede="No account and no portfolio needed. Choose a time online, pay after completion, and receive your digital certificate by email."
       >
         <div className="mt-8">
           <Link href="/book" data-analytics-id="landlords-book" className="inline-block rounded-xl bg-flame-500 px-8 py-4 text-base font-bold text-navy-900 hover:bg-flame-400">

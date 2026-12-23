@@ -34,9 +34,7 @@ export const business = {
    * The name stays in docs/business-details.md as an internal record only.
    * See the assertion in src/lib/public-content.test.ts.
    */
-  yearsExperience: 10,
   familyRun: true,
-  insured: true,
 } as const;
 
 export const cp12 = {
@@ -62,8 +60,9 @@ export const cp12 = {
     "That is the total price for the inspection and your certificate, and there is no separate call-out fee. If we find more gas appliances than you told us about, or anything that needs repair, we will explain the cost and agree it with you before doing any extra work.",
   durationMinutes: 45,
   payment: "Pay after completion",
+  /** No delivery time: "the same day" was a promise with nothing to show it is always met. */
   certificateDelivery:
-    "Physical certificate completed at your property, with a digital copy emailed the same day free of charge",
+    "Physical certificate completed at your property, with a digital copy emailed to you free of charge",
 } as const;
 
 /**

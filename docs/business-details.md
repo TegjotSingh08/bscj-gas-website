@@ -24,7 +24,8 @@
   level, or as "a Gas Safe registered engineer". The application never needs
   the name, so it is not held in `src/lib/business.ts`, not in configuration
   and not in an environment variable.
-- Verified years of experience: 10 Years in the industry
+- Years of experience: 10 Years in the industry (**not to be published**, 23 December 2026: whose experience it is
+  has not been confirmed)
 
 ## CP12 Service
 
@@ -33,7 +34,7 @@
 - Additional appliance price: £15/appliance
 - VAT (INTERNAL ONLY, do not publish): the £45 is VAT inclusive. Decided 19 August 2026 that the website must present the price simply as "£45 total" and must not use VAT wording anywhere public. Do not add VAT wording back without an explicit instruction.
 - Typical appointment duration: 45 minutes
-- Certificate delivery time: Physical Certificate completed at property - digital certificate emailed same day free of charge
+- Certificate delivery time: Physical Certificate completed at property - digital certificate emailed same day free of charge (**do not publish "same day"**, 23 December 2026: not confirmed as always met. Public wording is "emailed to you free of charge")
 - Payment method: Pay after completion
 - What the £45 covers (CONFIRMED 24 August 2026): the gas safety inspection and
   the resulting record. The charge is for CARRYING OUT the inspection, so it is
@@ -275,8 +276,8 @@ first, then in `business.ts`, then bump `TERMS_VERSION`.
 
 - Gas Safe registered: Yes
 - Gas Safe number: 632741
-- Fully insured: Yes
-- Years of experience: 10 Years in Gas industry 
+- Fully insured: Yes (**not to be published**, 23 December 2026: no insurance in BSCJ SOLUTIONS LTD's name has been confirmed)
+- Years of experience: 10 Years in Gas industry (**not to be published**, see above)
 - Family-run business: Yes
 - Current verified review rating: N/A - build up once reviews start rolling in
 - Current verified review count: N/A - build up once reviews start rolling in

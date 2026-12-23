@@ -22,7 +22,7 @@ import {
 
 export const metadata: Metadata = {
   title: `Gas Safety Certificate Wolverhampton ${cp12.priceDisplay} | CP12 Landlord Certificate`,
-  description: `Fixed-price ${cp12.priceDisplay} gas safety certificate (CP12) in Wolverhampton. Gas Safe registered engineer, ${cp12.payment.toLowerCase()}, digital certificate emailed the same day. Book online.`,
+  description: `Fixed-price ${cp12.priceDisplay} gas safety certificate (CP12) in Wolverhampton. Gas Safe registered engineer, ${cp12.payment.toLowerCase()}, digital certificate by email. Book online.`,
   alternates: { canonical: "/gas-safety-certificate-wolverhampton" },
   openGraph: {
     ...pageOpenGraph("/gas-safety-certificate-wolverhampton"),

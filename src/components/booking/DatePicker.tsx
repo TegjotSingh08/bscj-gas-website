@@ -169,13 +169,13 @@ export function DatePicker({
         </p>
       )}
 
-      <div className="mt-3 rounded-2xl border border-navy-100 bg-white p-3 shadow-sm sm:mt-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2">
+      <div className="mt-3 rounded-2xl border border-navy-100 bg-white p-[min(0.75rem,3.75vw)] shadow-sm sm:mt-4 sm:p-5">
+        <div className="flex items-center justify-between gap-[min(0.5rem,2.5vw)]">
           <button
             type="button"
             onClick={() => shiftMonth(-1)}
             disabled={!canGoPrevious}
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-navy-200 text-lg font-bold text-navy-800 disabled:opacity-30"
+            className="flex h-11 w-11 min-w-[min(2.75rem,10vw)] items-center justify-center rounded-lg border border-navy-200 text-lg font-bold text-navy-800 disabled:opacity-30"
             aria-label="Previous month"
           >
             ‹
@@ -190,14 +190,14 @@ export function DatePicker({
             type="button"
             onClick={() => shiftMonth(1)}
             disabled={!canGoNext}
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-navy-200 text-lg font-bold text-navy-800 disabled:opacity-30"
+            className="flex h-11 w-11 min-w-[min(2.75rem,10vw)] items-center justify-center rounded-lg border border-navy-200 text-lg font-bold text-navy-800 disabled:opacity-30"
             aria-label="Next month"
           >
             ›
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-7 gap-1 text-center sm:gap-1.5">
+        <div className="mt-4 grid grid-cols-7 gap-[min(0.25rem,1.25vw)] text-center sm:gap-1.5">
           {WEEKDAY_LABELS.map((label) => (
             <span
               key={label}
