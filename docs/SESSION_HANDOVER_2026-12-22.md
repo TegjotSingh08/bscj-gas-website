@@ -1,4 +1,4 @@
-# Session handover, 22 December 2026
+# Session handover, 22 December 2026 (updated 23 December 2026)
 
 The one current summary. Nothing was pushed, deployed, migrated, sent or changed on any live system.
 
@@ -25,10 +25,15 @@ and after) and `docs/MARKETING_RELEASE.md`. `~/Projects/bscj-gas-website` and
 ## Decisions for the owner
 
 1. **Pilot: go back or go forward?** `docs/PILOT_RECOVERY.md`. Recommended: back now, forward later.
-   Going back is prepared and awaits approval. No sign of a booking at risk, but the pilot's Redis is unread.
+   Going back is prepared and awaits approval. Whether the broken build
+   missed any booking is **unknown**: free availability does not rule it out, the pilot's Redis and calendar setting
+   have not been seen, and notes from its first days may already have expired.
 2. **Publish the new website?** Steps in `docs/MARKETING_RELEASE.md` on the marketing branch.
-3. **Four claims to confirm**, including insurance: `docs/session-2026-12-22/CLAIMS.md`.
-4. **Privacy page** wording is out of date on the live site too: same file.
+3. **Claims**: years of experience, same-day certificates and insurance are off the new website. Who contacts
+   tenants, and how, is still to be decided: `docs/session-2026-12-22/CLAIMS.md`. **This branch's own public pages
+   still carry the old claims** until the website is merged into it.
+4. **Privacy page** wording is out of date on the live site too: differences, proposed wording and the
+   facts to confirm are in `docs/session-2026-12-22/PRIVACY.md`.
 5. **Certificate blanks.** A certificate can be released with make, model, flue type or "landlord's appliance"
    blank, and the office is not told. Whether any must be filled in is for the engineer to say. Not changed.
 
@@ -52,7 +57,9 @@ visual check; bring them across when the website is merged into this branch.
 | After the code fixes | Unit 2,720, integration 698 plus the one added afterwards, types, lint, build: all passed |
 | Browser rehearsal, stand-in providers, fictional data | Sign-in, import, repeat import, booking, tenant scheduling, engineer record, correction, release, renewal, agency separation, invoice, void, payment, certificate email: passed |
 | Old pilot build on the new database | 17 of its 21 integration files passed, apart from two checks that count database changes |
-| Later, with the invoice and certificate fixes | Unit 2,724 of 2,724, types, lint (one old warning). **Integration and build not run again**; 698 is the last full integration run, and the one later test was run only with its own file (6 of 6) |
+| Later, with the invoice and certificate fixes | Unit 2,724 of 2,724, types, lint (one old warning). 698 is the last full integration run, and the one later test was run only with its own file (6 of 6) |
+| 23 December 2026, on the code of `aa7c1fc` | Production build passed. Invoice and document unit tests 341 of 341. The 11 integration files on invoices, billing, certificates, engineers and pilot recovery: 223 of 223. The full integration set was **not** rerun: the latest changes touch only how the two PDFs are drawn, and no schema, query or stored record |
+| Certificate PDFs, 23 December 2026, invented data | `TEST-NOT-VALID` and `DEMO-NOT-VALID` both carry the warning bands and watermark. An ordinary number has none, and its page image is identical to the one drawn before the change |
 
 Local PostgreSQL 18 and macOS only. "Works locally" is not "ready for real customers".
 
@@ -63,7 +70,7 @@ certificate reviewed by the engineer; a database restore in Neon. Each needs its
 
 ## Known and left alone
 
-- 200% text: fixed on the marketing branch only. The booking steps after the first screen were not checked at 200%.
+- 200% text: fixed on the marketing branch only, now including every booking step.
 - Single-job payment terms are still undecided. The invoice now leaves out "Due:" when no date is set.
 - Local `main` holds `6bd7c91` (longer hours, higher limit). Not approved, not in either branch as new work;
   the system branch has always contained it.

@@ -1,6 +1,7 @@
 # Pilot recovery: go back or go forward
 
-**22 December 2026. Prepared for a decision. Nothing here has been run against the pilot.**
+**Prepared 22 December 2026, corrected 23 December 2026, for a decision. The plan has not been carried out.
+The pilot has only been looked at, read-only.**
 
 The pilot (`bscj-v2-pilot.vercel.app`) has been serving a build that expects 22 database
 changes from a database that has 16. This has been so since **16 December 2026, 02:32 UTC**, when
@@ -13,35 +14,44 @@ a different project and is not affected.
 | --- | --- | --- |
 | What changes | Which build is served. The database is not touched. | The database gains `0016` to `0021`; the build stays or is replaced by a newer one. |
 | How quickly the mismatch ends | At once | After a restore point, the migration and its checks |
-| Main risk | Low. The schema is exactly the one that build was written for. | More steps, on the only copy of the pilot's records |
-| Undo | Promote `f010415` again (returns the fault) | Old build on the new schema works (tested below); a database restore loses anything written since |
-| You also get | The office, portal and queue as they were before 16 December | Everything built since: vacant properties, monthly billing, repeat imports, phone certificate form |
+| Main risk | It is the build that ran on this schema until 16 December 2026, but it has not been re-tested on the pilot, and its stored settings, Redis and calendar have not been seen | More steps, on the only copy of the pilot's records |
+| Undo | Promote `f010415` again (returns the fault) | Putting the old build on the new schema is only partly tested (below); a database restore loses anything written since |
+| You also get | The office, portal and queue as they were before 16 December 2026 | Everything built since: vacant properties, monthly billing, repeat imports, phone certificate form |
 
 **Recommendation: A first, then B later as a planned release.** A ends the fault without touching
 data and needs one decision. B is a release of six weeks of work and deserves its own day. The
 choice is the owner's and has not been made.
 
-## Recovery notes: what is known (checked 22 December, about 18:40 UTC)
+## Recovery notes and calendar: both unknown (checked 22 December 2026, 18:40 UTC)
 
-If a booking on the pilot's `/book` cannot be written to the database, the appointment still goes in the
-calendar, the customer is still confirmed, and a note is left in the pilot's Redis for 7 days.
+If a booking on the pilot's `/book` cannot be written to the database, the code still puts the appointment in
+the calendar and confirms the customer. It then tries to leave a note in the pilot's Redis for 7 days.
 
-- **The 7 days start when that note is written**, moments after that booking, not at the deployment. So
-  23 December, 02:32 UTC is only the **earliest possible** expiry. **No actual expiry time is verified.**
-- **Whether any note exists is not verified.** The pilot's Redis cannot be read from this machine. The store
-  this machine is set up for holds no notes, but it is recorded as a different one.
-- **No sign of one.** The pilot's public availability shows every slot on every open day free from
-  23 December to 21 January. A booking made since 16 December would have to be for 16 to 22 December, or
-  have been removed from the calendar.
-- **To settle it (owner, looking only):** Upstash, database `bscj-v2-pilot`, Data Browser, search
-  `booking-unpersisted:*`. None found: nothing is at risk. If there are any, note the number and the time left,
-  change nothing, and approve one step: removing the expiry (`PERSIST`) from those keys. They hold customer
-  details, so they must be deleted once the jobs are recorded.
+- **Whether any note exists, or ever existed, is unknown.** The pilot's Redis cannot be read from this machine.
+  The store this machine is set up for holds no notes, but it is recorded as a different one, so that says
+  nothing about the pilot.
+- **Some notes may already have gone.** Each lasts 7 days from when it was written, moments after its booking.
+  The first that the broken build could have left would have expired from **23 December 2026, 02:32 UTC**, which
+  has passed. Each later one goes 7 days after its own booking. No actual expiry time is verified.
+- **Free availability is not evidence that no booking was made.** On 22 December 2026 the pilot showed every
+  slot on open days free from 23 December 2026 to 21 January 2027. That does not exclude a booking that failed,
+  one that was never recorded, one for a date before 23 December 2026, one removed from the calendar, or one
+  written to a calendar other than the one the page reads.
+- **To look (owner, changing nothing):** Upstash, database `bscj-v2-pilot`, Data Browser, search
+  `booking-unpersisted:*`.
+  - **If there are any:** note the number and the time left on each, and approve one step, removing the expiry
+    (`PERSIST`) from those keys. They hold customer details, so they must be deleted once the jobs are recorded.
+  - **If there are none:** that only shows none is there now. It does not show that none ever was: a note may
+    have expired, been removed, or never been saved.
+- **To check for a missed booking, whatever Redis shows (owner, looking only):** compare the pilot's calendar and
+  the booking notification emails from 16 December 2026, 02:32 UTC onwards with the jobs in the office. An
+  appointment or email with no job is one that was not recorded. A booking that failed before reaching the
+  calendar leaves neither, so this cannot find every case.
 
-**Calendar.** The pilot is recorded as having its own calendar, seen by the owner on 21 September
-(`docs/PILOT_RUNBOOK.md`). The pilot job's calendar entry is not in the calendar this machine is set up for,
-which fits. **Neither proves today's setting**, which only Vercel shows. Matching availability on the two
-sites proves nothing: both diaries are empty for the period.
+**Which calendar the pilot uses is unknown.** It is recorded as having its own, seen by the owner on
+21 September 2026 (`docs/PILOT_RUNBOOK.md`). On 22 December 2026 the pilot job's calendar entry was not found in
+the calendar this machine is set up for, which fits but proves nothing. Today's setting is visible only in Vercel.
+Matching availability on the two sites does not settle it either.
 
 ## What the mismatch does
 
@@ -59,10 +69,10 @@ Reproduced on a disposable database by `test/integration/pilot-recovery.test.ts`
 (calendar, email, Redis), the 15-minute job (billing upkeep, then messages), tenants' appointment links and
 the payment webhook (off unless payment keys are set).
 
-**What the pilot database shows** (read-only, counts and times only, 22 December 18:39 UTC): 16 changes applied;
-1 job, 1 draft invoice, no certificates. No creation or update time is later than 26 October. Four
+**What the pilot database shows** (read-only, counts and times only, 22 December 2026, 18:39 UTC): 16 changes applied;
+1 job, 1 draft invoice, no certificates. No creation or update time is later than 26 October 2026. Four
 messages, all sent, **none waiting**. This cannot show deletions, a change that did not update its time, or
-anything held in Redis, the calendar or email.
+anything held in Redis, the calendar or email. A booking the database refused leaves no trace here.
 
 **After either route, check for stranded messages** (read-only):
 
@@ -74,7 +84,7 @@ where state = 'pending' and attempts >= 5 order by created_at;
 If there are none, nothing more is needed. If there are some: a build containing commit `2d785e3`
 marks them failed on its next run, and the office can then press **Try sending it again** on each, under Reconciliation. Under
 `f3d7c74` they stay invisible to the worker, so contact those people directly or wait for B. Decide
-one at a time: a message queued before 16 December may no longer be true.
+one at a time: a message queued before 16 December 2026 may no longer be true.
 
 ## What was tested locally
 
@@ -122,25 +132,29 @@ in them. Restore the database branch instead.
 
 ## A. Go back: exact plan, awaiting approval
 
+**Ready, not carried out.** It needs the owner's separate written approval.
+
 | | |
 | --- | --- |
 | Vercel project | `bscj-v2-pilot` (not `bscj-gas-website`) |
-| Now | `f010415`, `bscj-v2-pilot-efmfcboz3-tegjotsingh08.vercel.app`, 16 December 02:32 UTC |
-| Target | `f3d7c7463a02f0f69faa9714a560025d2e30215e`, `bscj-v2-pilot-mncj25j9b-tegjotsingh08.vercel.app`, 22 October 03:24 UTC |
+| Now | `f010415`, `bscj-v2-pilot-efmfcboz3-tegjotsingh08.vercel.app`, 16 December 2026, 02:32 UTC |
+| Target | `f3d7c7463a02f0f69faa9714a560025d2e30215e`, `bscj-v2-pilot-mncj25j9b-tegjotsingh08.vercel.app`, 22 October 2026, 03:24 UTC |
 
-From GitHub's deployment record. The target still exists and is the Production deployment immediately before
+From GitHub's deployment record, checked again 23 December 2026, 16:17 UTC: no newer Production deployment, and
+the target's address still answers. It is the Production deployment immediately before
 the current one, so every Vercel plan can roll back to it. The Vercel dashboard itself was not seen.
 
 **What it does not do.** It changes which build is served. It does not undo database changes (none were made),
 data, calendar entries, emails or Redis notes. It uses the settings stored with the October build.
 **It contains none of this branch's fixes:** not the stranded-message fix (`2d785e3`), `noindex`, the
 landlord-address wording, the invoice "Due:" line or the certificate banner.
+**It does not recover a missed booking.** Expired notes cannot be brought back.
 
 **Before:** (1) written approval on the day; (2) the Redis check above; (3) Vercel shows the two deployments
 in the table, otherwise stop; (4) the restore point; (5) `db:status` still shows 16; (6) note whether Cron Jobs
 is enabled, as the rollback keeps that setting.
 
-**Messages.** None are waiting, so none should be sent. Count again just before: anything waiting with
+**Messages.** None were waiting on 22 December 2026, 18:39 UTC, so none should be sent. Count again just before: anything waiting with
 attempts left goes out within 15 minutes. One already at five attempts stays stuck under this build.
 
 **Do it:** project overview, **Instant Rollback**, choose the target, check project and commit, **Confirm Rollback**.
