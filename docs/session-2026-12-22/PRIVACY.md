@@ -103,3 +103,7 @@ The owner confirmed that BSCJ contacts tenants to arrange appointments. The page
 arrange access", which matches. Still to confirm: **[how tenants are contacted (phone, text, WhatsApp, email), who does
 it, and where any record of those calls or messages is kept]**. The agency system also stores key-collection details and
 access codes. That is not part of this website, and must be added to the page before agencies use it.
+
+The office dashboard being built separately adds two things to that list, neither live: a page that reads website
+bookings back from Google Calendar for the office, and a record of how a call to a tenant went (one of four fixed
+answers, no free text). They are listed in `docs/OWNER_DASHBOARD.md` on the system branch.
