@@ -21,11 +21,11 @@ export default function LandlordsPage() {
       <Hero
         eyebrow="Private landlords and homeowners"
         title="Book your own gas safety certificate or boiler service"
-        lede="No account and no portfolio needed. Choose a time online, pay after completion, and receive your digital certificate by email."
+        lede="No account and no portfolio needed. Choose a certificate, a boiler service or both, pick a time online, pay after completion, and receive your digital certificate by email."
       >
         <div className="mt-8">
           <Link href="/book" data-analytics-id="landlords-book" className="inline-block rounded-xl bg-flame-500 px-8 py-4 text-base font-bold text-navy-900 hover:bg-flame-400">
-            Book online
+            Book a gas safety check
           </Link>
         </div>
       </Hero>

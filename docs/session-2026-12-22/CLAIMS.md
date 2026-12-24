@@ -60,15 +60,18 @@ and `src/lib/faqs.ts:60`). It is a different statement, approved on 19 August 20
 
 ## Still published, waiting for a decision
 
-**Who contacts tenants, and how.** The wording is unchanged because the practice is not known. Nothing in the
-website contacts a tenant: it only passes the name and number to BSCJ.
+**Who contacts tenants.** Confirmed by the owner on 24 December 2026: BSCJ contacts tenants and arranges appointments
+directly. The agency pages now say so in those words. Nothing in this website contacts a tenant: it only passes the name
+and number to BSCJ, who do it. Tenants choosing their own time, and agencies entering keys or codes themselves, are
+shown only as part of a demonstration. The Terms still contradict this in section 8: see
+`TERMS_TENANT_ACCESS_PROPOSAL.md`.
 
 | File and line | It says |
 | --- | --- |
-| `src/components/b2b/HomeB2B.tsx:9` | "We arrange a time with the tenant" |
-| `src/app/how-it-works/page.tsx:19` | "We arrange a time with the tenant" |
-| `src/app/letting-agents/page.tsx:51` | "We arrange a time with the tenant" |
-| `src/app/letting-agents/page.tsx:64` | "We contact a tenant to arrange access… We do not market to them" |
+| `src/components/b2b/HomeB2B.tsx:9` | "BSCJ contacts the tenant and arranges the appointment" (24 December) |
+| `src/app/how-it-works/page.tsx:19` | The same, then "we agree keys or an access code with you" (24 December) |
+| `src/app/letting-agents/page.tsx:51` | The same, then "we agree keys or an access code with you" (24 December) |
+| `src/app/letting-agents/page.tsx:64` | "BSCJ contacts the tenant about the work you asked for. We do not market to them" (24 December) |
 | `src/app/page.tsx:279` (agency page off) | "we arrange access directly with them" |
 | `src/app/gas-safety-certificate-wolverhampton/page.tsx:249` | "so we can arrange the visit directly with them" |
 | `src/components/booking/DetailsForm.tsx:298` | "So we can arrange access directly with them" |
@@ -87,7 +90,7 @@ the agency page off, as on the live site today. They hold only if one engineer d
 | --- | --- | --- |
 | 1 | Whose ten years, and can it be shown? | Whether an experience line can return, saying whose it is |
 | 2 | Is there a delivery time for the digital certificate that is always met? | Whether a time can be promised again |
-| 3 | Who contacts tenants today, how, and does that apply to agency jobs? | The tenant wording above, and the difference inside the Terms |
+| 3 | Answered on 24 December: BSCJ contacts tenants. Still open: do you approve the Terms correction? | `TERMS_TENANT_ACCESS_PROPOSAL.md` |
 | 4 | Is there insurance in BSCJ SOLUTIONS LTD's name? | Whether an insurance line can return |
 | 5 | Is one engineer doing all the work, and is that person part of BSCJ? | The two lines above, and the privacy page |
 

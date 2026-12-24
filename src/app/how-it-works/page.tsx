@@ -16,7 +16,7 @@ const STEPS = [
   { title: "A conversation about your lettings", body: "We start with how you manage gas safety today: who chases, how tenants are contacted, how empty properties are handled." },
   { title: "You send us the properties", body: "Send the list or export you already have. You do not need to reformat it, and sending it does not book anything." },
   { title: "You choose the work", body: "You decide which properties need an inspection or a boiler service, and the price is agreed before anything is booked." },
-  { title: "We arrange the appointment", body: "We arrange a time with the tenant. If the property is empty, or you would rather arrange access, we work from your instructions." },
+  { title: "We arrange the appointment", body: "BSCJ contacts the tenant and arranges the appointment. If the property is empty, or you would rather arrange access yourself, we agree keys or an access code with you." },
   { title: "The engineer attends", body: "A Gas Safe registered engineer carries out the work at the property." },
   { title: "You receive the certificate", body: `${cp12.certificateDelivery}.` },
 ] as const;

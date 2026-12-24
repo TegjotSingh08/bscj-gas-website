@@ -68,11 +68,12 @@ export function StickyMobileCTA() {
   const onBookingPage = pathname === "/book";
 
   const cell =
-    "flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-bold leading-none";
+    "flex min-h-14 flex-col items-center justify-center gap-0.5 text-center text-[11px] font-bold leading-none";
 
   return (
     <nav aria-label="Book or contact us" className="fixed inset-x-0 bottom-0 z-50 border-t border-navy-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(11,27,48,0.10)] md:hidden">
-      <div className="grid grid-cols-3">
+      {/* The booking cell is wider so its label can say what is being booked. */}
+      <div className="grid grid-cols-[1fr_1fr_1.7fr]">
         <a
           href={business.phoneHref}
           data-analytics-id="sticky-call"
@@ -96,7 +97,7 @@ export function StickyMobileCTA() {
         <Link
           href="/book"
           data-analytics-id="sticky-book"
-          aria-label="Book a gas safety certificate online"
+          aria-label="Book a gas safety check online"
           aria-current={onBookingPage ? "page" : undefined}
           className={`${cell} ${
             onBookingPage
@@ -105,7 +106,7 @@ export function StickyMobileCTA() {
           }`}
         >
           <CalendarIcon />
-          Book
+          Book a gas safety check
         </Link>
       </div>
     </nav>

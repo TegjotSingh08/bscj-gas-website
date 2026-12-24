@@ -48,7 +48,7 @@ export const metadata: Metadata = {
 const SERVICES = [
   { title: "Gas safety certificates", body: "Landlord gas safety inspections (CP12) for the properties you manage, carried out by a Gas Safe registered engineer." },
   { title: "Annual boiler servicing", body: "On its own, or in the same visit as the gas safety certificate." },
-  { title: "Appointments arranged for you", body: "We arrange a time with the tenant. If a property is empty, or you would rather arrange access, we work from your instructions." },
+  { title: "Appointments arranged for you", body: "BSCJ contacts the tenant and arranges the appointment. If a property is empty, or you would rather arrange access yourself, we agree keys or an access code with you." },
   { title: "Digital certificates", body: `${cp12.certificateDelivery}.` },
 ] as const;
 
@@ -61,7 +61,7 @@ const PRICES = [
 const CAREFUL = [
   { title: "The legal duty stays with the landlord", body: "We carry out the work and record it. The gas safety obligation under the regulations belongs to the landlord, and nothing we do transfers it." },
   { title: "Nothing is booked without you asking", body: "Sending us a property list does not raise jobs, contact tenants or cost anything. Work happens when you request it." },
-  { title: "Tenants hear from us about their appointment", body: "We contact a tenant to arrange access for the work you asked for. We do not market to them." },
+  { title: "Tenants hear from us about their appointment", body: "BSCJ contacts the tenant about the work you asked for. We do not market to them. An adult still needs to be there to let the engineer in, unless other access is agreed." },
 ] as const;
 
 const secondary =
@@ -85,7 +85,7 @@ export default function LettingAgentsPage() {
         title="Your gas safety certificates, managed properly"
         lede="Tell us which properties you manage and what needs doing. We arrange the appointments, a Gas Safe registered engineer carries out the work, and you deal with one business throughout."
       >
-        <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+        <div className="action-row mt-10 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Link
             href="/request-a-demo"
             data-analytics-id="agents-demo"

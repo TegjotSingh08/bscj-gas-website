@@ -48,7 +48,7 @@ export function PricingCards() {
 
   return (
     <>
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* 1 — the entry offer, and the one the hero sends people here for. */}
         <div className="flex flex-col rounded-2xl border-2 border-flame-500 bg-white p-6 shadow-lg">
           <p className="text-xs font-bold uppercase tracking-wider text-flame-600">
@@ -57,7 +57,7 @@ export function PricingCards() {
           <h3 className="mt-2 text-lg font-extrabold text-navy-900">
             {certificate.name}
           </h3>
-          <p className="mt-3 flex items-baseline gap-2">
+          <p className="mt-3 flex flex-wrap items-baseline gap-2">
             <span className="text-5xl font-extrabold leading-none tracking-tight text-navy-900">
               {certificate.priceDisplay}
             </span>
@@ -96,7 +96,7 @@ export function PricingCards() {
           <h3 className="mt-2 text-lg font-extrabold text-navy-900">
             {service.name}
           </h3>
-          <p className="mt-3 flex items-baseline gap-2">
+          <p className="mt-3 flex flex-wrap items-baseline gap-2">
             <span className="text-5xl font-extrabold leading-none tracking-tight text-navy-900">
               {service.priceDisplay}
             </span>
@@ -140,7 +140,7 @@ export function PricingCards() {
           <h3 className="mt-2 text-lg font-extrabold text-navy-900">
             {bundle.name}
           </h3>
-          <p className="mt-3 flex items-baseline gap-2">
+          <p className="mt-3 flex flex-wrap items-baseline gap-2">
             <span className="text-5xl font-extrabold leading-none tracking-tight text-navy-900">
               {bundle.priceDisplay}
             </span>

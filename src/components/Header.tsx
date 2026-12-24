@@ -38,7 +38,7 @@ const navLinks = [
 
 /**
  * The agency-facing navigation, used only when the B2B site is published.
- * Private-customer booking stays one tap away ("Book a certificate"), and the
+ * Private-customer booking stays one tap away ("Book a gas safety check"), and the
  * two actions an agency wants — see it, or sign in — are always visible.
  */
 const b2bNavLinks = [
@@ -177,7 +177,7 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
           </span>
         </Link>
 
-        <nav className={`hidden items-center gap-5 ${b2b ? "xl:flex" : "md:flex"}`} aria-label="Main">
+        <nav className={`hidden items-center ${b2b ? "max-w-full flex-wrap gap-x-4 xl:flex 2xl:gap-x-5" : "gap-5 md:flex"}`} aria-label="Main">
           {shownOnDesktop.map((link) => (
             <Link
               key={link.href}
@@ -191,10 +191,10 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
           {b2b && (
             <Link
               href="/book"
-              data-analytics-id="header-book-certificate"
+              data-analytics-id="header-book-check"
               className="whitespace-nowrap py-3 text-sm font-bold text-flame-600 hover:text-flame-700"
             >
-              Book a certificate
+              Book a gas safety check
             </Link>
           )}
         </nav>
@@ -202,6 +202,17 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
         <div className={`flex items-center gap-2 ${b2b ? "ml-auto max-w-full flex-wrap justify-end" : "shrink-0"}`}>
           {b2b && (
             <>
+              {/*
+                Between the phone bar (below 768px) and the full navigation
+                (from 1280px) the header had no way to book at all.
+              */}
+              <Link
+                href="/book"
+                data-analytics-id="header-book-check"
+                className="hidden min-h-11 items-center whitespace-nowrap px-2 text-sm font-bold text-flame-700 underline-offset-4 hover:underline min-[860px]:inline-flex xl:hidden"
+              >
+                Book a gas safety check
+              </Link>
               <Link
                 href="/agency-login"
                 data-analytics-id="header-agency-login"
@@ -256,6 +267,19 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
         className={`border-t border-navy-100 bg-white ${b2b ? "xl:hidden" : "md:hidden"}`}
       >
         <nav aria-label="Mobile" className="mx-auto max-w-6xl px-4 py-2">
+          {b2b && (
+            <Link
+              href="/book"
+              onClick={() => setOpen(false)}
+              data-analytics-id="menu-book-check"
+              className="my-2 flex min-h-14 flex-col justify-center rounded-lg border-2 border-flame-500 bg-flame-500/10 px-4 py-2 text-base font-bold text-navy-900"
+            >
+              Book a gas safety check
+              <span className="text-sm font-medium text-navy-700">
+                For homeowners and individual landlords
+              </span>
+            </Link>
+          )}
           <ul>
             {links.map((link) => (
               <li key={link.href}>
@@ -269,17 +293,6 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
                 </Link>
               </li>
             ))}
-            {b2b && (
-              <li>
-                <Link
-                  href="/book"
-                  onClick={() => setOpen(false)}
-                  className="flex min-h-12 items-center text-base font-bold text-navy-800"
-                >
-                  Book a certificate (individual customers)
-                </Link>
-              </li>
-            )}
           </ul>
           {b2b && (
             <div className="grid gap-2 pb-3 pt-1">

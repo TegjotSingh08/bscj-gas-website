@@ -96,3 +96,10 @@ arrange access for the work you booked". How tenants are contacted depends on qu
 
 **Before the portal is used:** revisit the page. The portal also uses Neon (records), Vercel Blob (files), Stripe
 (payments), Twilio (text messages, if turned on) and 7-day recovery notes in Upstash that contain customer details.
+
+## Added 24 December 2026
+
+The owner confirmed that BSCJ contacts tenants to arrange appointments. The page says tenant details are used "only to
+arrange access", which matches. Still to confirm: **[how tenants are contacted (phone, text, WhatsApp, email), who does
+it, and where any record of those calls or messages is kept]**. The agency system also stores key-collection details and
+access codes. That is not part of this website, and must be added to the page before agencies use it.

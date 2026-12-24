@@ -18,7 +18,7 @@ export function CTABand({
           {body ??
             `Fixed ${cp12.priceDisplay} price, ${cp12.payment.toLowerCase()}, and your digital certificate by email.`}
         </p>
-        <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+        <div className="action-row mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
           <Link
             href="/book"
             data-analytics-id="ctaband-book"
