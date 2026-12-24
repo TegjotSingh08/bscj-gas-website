@@ -14,9 +14,7 @@ import { LateBookingNotice } from "@/components/jobs/LateBookingNotice";
 import { JobMessages } from "@/components/jobs/JobMessages";
 import { JobTimeline } from "@/components/jobs/JobTimeline";
 import {
-  ClientPill,
   DeadlineNote,
-  StatusPill,
 } from "@/components/jobs/JobLabels";
 import {
   ATTENTION_LABELS,
@@ -51,6 +49,12 @@ import { RaiseInvoice } from "../RaiseInvoice";
 import { JobBillingHold } from "../JobBillingHold";
 import { activeHoldsFor } from "@/lib/billing/holds";
 import { InvoiceStatusPill } from "../../invoices/StatusPill";
+import { Badge, OpsHeader } from "@/components/ops/ui";
+import { StatusBadge } from "@/components/ops/StatusBadge";
+import { CONTACT_OUTCOMES } from "@/lib/jobs/arrange";
+import { arrangeStepFor } from "@/lib/jobs/arrange-queries";
+import { jobFacts } from "@/lib/jobs/list-facts";
+import { LogContact } from "../LogContact";
 import { AdminNav } from "../../AdminNav";
 import { AppointmentControls } from "../AppointmentControls";
 import { AccessCard } from "@/components/access/AccessCard";
@@ -84,6 +88,15 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
       <dd className="mt-0.5 text-sm text-navy-900 sm:col-span-2 sm:mt-0">
         {value ?? "—"}
       </dd>
+    </div>
+  );
+}
+
+function StateCell({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="ops-panel min-w-0 px-4 py-3">
+      <dt className="ops-muted text-xs font-semibold">{label}</dt>
+      <dd className="mt-1.5">{children}</dd>
     </div>
   );
 }
@@ -251,6 +264,10 @@ export default async function AdminJobPage({
 
   // Office view: everything, including key-safe details.
   const access = await getJobAccess(job.id, { kind: "office" });
+  const [states, arrange] = await Promise.all([
+    jobFacts([job.id]).then((all) => all?.get(job.id) ?? null),
+    arrangeStepFor(scope, job.id),
+  ]);
   const accessEditable = ["draft", "tenant_outreach", "awaiting_tenant", "awaiting_scheduling", "scheduled", "engineer_assigned"].includes(
     job.lifecycleStatus,
   );
@@ -258,22 +275,43 @@ export default async function AdminJobPage({
   return (
     <>
       <AdminNav userName={user.name} current="jobs" />
-      <main className="mx-auto max-w-3xl px-4 py-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-extrabold text-navy-900">
-              {job.reference}
-            </h1>
-            <StatusPill status={status} />
-            <ClientPill organisationName={organisationName} />
-          </div>
-          <Link
-            href="/admin/jobs"
-            className="text-sm font-bold text-flame-700 underline"
-          >
-            Back to jobs
-          </Link>
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 lg:pt-8">
+        <Link href="/admin/jobs" className="ops-link inline-flex min-h-9 items-center text-sm">Back to jobs</Link>
+        <div className="mt-1">
+          <OpsHeader
+            title={job.reference}
+            intro={
+              <>
+                {product.name}, {money(job.priceTotalPence)}, for {organisationName ?? customer?.name ?? "a private customer"}
+                {property && <span className="block">{[property.houseOrName, property.street].filter(Boolean).join(" ")}, {property.postcode}</span>}
+              </>
+            }
+          />
         </div>
+
+        {/* Six separate facts. None of them implies another. */}
+        <dl className="ops-tiles mt-5" data-testid="job-states">
+          <StateCell label="Visit"><StatusBadge status={status} /></StateCell>
+          <StateCell label="Appointment">
+            <span className="text-sm font-bold">{job.appointmentStart ? job.appointmentStart.toLocaleString("en-GB", { timeZone: bookingConfig.timeZone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "No time agreed"}</span>
+          </StateCell>
+          <StateCell label="Certificate">{states ? <Badge tone={states.certificate.tone}>{states.certificate.label}</Badge> : "Unavailable"}</StateCell>
+          <StateCell label="Invoice">{states ? <Badge tone={states.invoice.tone}>{states.invoice.label}</Badge> : "Unavailable"}</StateCell>
+          <StateCell label="Payment">{states ? <Badge tone={states.payment.tone}>{states.payment.label}</Badge> : "Unavailable"}</StateCell>
+          <StateCell label="Access">{states ? <Badge tone={states.access.tone}>{states.access.label}</Badge> : "Unavailable"}</StateCell>
+        </dl>
+
+        {arrange && (
+          <section className="ops-panel mt-4 p-5" aria-labelledby="next-step" data-step={arrange.step.code}>
+            <h2 id="next-step" className="text-base font-extrabold">{arrange.step.title}</h2>
+            <p className="mt-1 text-sm leading-relaxed">{arrange.step.next}</p>
+            {arrange.tenantPhone && (
+              <p className="mt-2 text-sm">Tenant: {arrange.tenantName ?? "name not given"}, <a href={`tel:${arrange.tenantPhone.replace(/\s/g, "")}`} className="ops-link">{arrange.tenantPhone}</a></p>
+            )}
+            {arrange.lastContact && <p className="ops-muted mt-1 text-sm">Last call: {CONTACT_OUTCOMES[arrange.lastContact].toLowerCase()}</p>}
+            {arrange.tenantPhone && <LogContact jobId={job.id} reference={job.reference} />}
+          </section>
+        )}
 
         {attention.length > 0 && (
           <section
@@ -306,6 +344,8 @@ export default async function AdminJobPage({
           />
         )}
 
+        <div className="ops-fit"><div className="ops-columns" data-stacked>
+        <div className="min-w-0">
         <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Who is on it</h2>
           <dl className="mt-2">
@@ -678,7 +718,7 @@ export default async function AdminJobPage({
                     >
                       {invoice.number ?? "Draft"}
                     </Link>
-                    <span className="ml-3 text-navy-700">
+                    <span className="ml-3 inline-block text-navy-700">
                       {invoice.periodStart
                         ? `Monthly, ${monthLabel(invoice.periodStart)} (all jobs): ${formatPence(invoice.totalPence)}`
                         : formatPence(invoice.totalPence)}
@@ -728,10 +768,12 @@ export default async function AdminJobPage({
         </section>
 
         <JobMessages notifications={notifications} jobReference={job.reference}>
-          {/* No tenant is invited for a job whose access was arranged without one. */}
-          {!access && <ResendInvitation jobId={job.id} />}
+          {/* Only where a tenant still has something to choose. The action refuses the rest anyway. */}
+          {!access && job.tenancyId && ["tenant_outreach", "awaiting_tenant", "scheduled"].includes(status) && <ResendInvitation jobId={job.id} />}
         </JobMessages>
+        </div>
 
+        <div className="min-w-0">
         <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">Customer</h2>
           <dl className="mt-2">
@@ -837,6 +879,8 @@ export default async function AdminJobPage({
             <Row label="Recorded" value={when(job.createdAt)} />
           </dl>
         </section>
+        </div>
+        </div></div>
       </main>
     </>
   );

@@ -106,6 +106,8 @@ function eventResource(event) {
     id: event.id,
     status: event.status,
     summary: event.summary,
+    description: event.description,
+    created: event.created,
     start: { dateTime: event.start, timeZone: "Europe/London" },
     end: { dateTime: event.end, timeZone: "Europe/London" },
     extendedProperties: { private: { bscjBooking: "1" } },
@@ -144,7 +146,7 @@ function handleCalendar(url, init, state) {
     const min = new Date(url.searchParams.get("timeMin")).getTime();
     const max = new Date(url.searchParams.get("timeMax")).getTime();
     const items = [...events.values()]
-      .filter((event) => event.status !== "cancelled")
+      .filter((event) => event.status !== "cancelled" || url.searchParams.get("showDeleted") === "true")
       .filter((event) => {
         const start = new Date(event.start).getTime();
         return start >= min && start <= max;

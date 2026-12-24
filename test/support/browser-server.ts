@@ -121,6 +121,7 @@ export function isolatedEnvironment(): NodeJS.ProcessEnv {
     GOOGLE_SERVICE_ACCOUNT_EMAIL: "",
     GOOGLE_PRIVATE_KEY: "",
     GOOGLE_CALENDAR_ID: "",
+    BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID: "",
     UPSTASH_REDIS_REST_URL: "",
     UPSTASH_REDIS_REST_TOKEN: "",
     RESEND_API_KEY: "",

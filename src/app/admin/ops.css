@@ -1,0 +1,228 @@
+/*
+  The office's own look: dark navy with a restrained orange accent.
+
+  Imported by `src/app/admin/layout.tsx` only, and every rule sits under
+  `.ops-shell`, so nothing here can reach the public site, the booking pages,
+  the agency portal, the engineer's phone screens, a certificate or an invoice.
+
+  Two parts:
+  1. the tokens, and a remap of the light utility classes the existing office
+     screens are written in, so all of them change together and no page has to
+     be rewritten to match;
+  2. the components in `src/components/ops`.
+
+  Everything about colour is inside `@media screen`: a printed office page
+  falls back to dark text on white.
+
+  Contrast was calculated for the pairs in use (WCAG AA). Two tokens needed a
+  companion because the given value is too close to a panel to carry small text:
+  `--ops-error` (#EF4444) is 4.2:1 on a panel, so it colours dots and borders
+  and `--ops-error-text` carries words; and `--ops-border` is decorative, so
+  controls use `--ops-edge`, which is above 3:1. `ops-theme.test.ts` checks them.
+*/
+
+.ops-shell {
+  --ops-bg: #0b1423;
+  --ops-sidebar: #0d192a;
+  --ops-panel: #142238;
+  --ops-panel-2: #1c2d44;
+  --ops-border: #2b3b52;
+  --ops-edge: #6b7f99;
+  --ops-accent: #ff922b;
+  --ops-accent-hover: #ffa64f;
+  --ops-text: #f1f5f9;
+  --ops-text-2: #9cafc7;
+  --ops-success: #22c55e;
+  --ops-warning: #f59e0b;
+  --ops-error: #ef4444;
+  --ops-error-text: #fca5a5;
+  --ops-on-accent: #0b1423;
+  font-variant-numeric: tabular-nums;
+}
+
+@media screen {
+  body:has(.ops-shell) { background: #0b1423; }
+
+  .ops-shell {
+    color-scheme: dark;
+    background: var(--ops-bg);
+    color: var(--ops-text);
+
+    /* The theme's own variables, so text, rings and tints follow without being listed. */
+    --color-navy-900: var(--ops-text);
+    --color-navy-800: #dfe7f0;
+    --color-navy-700: #c3d0df;
+    --color-navy-600: var(--ops-text-2);
+    --color-navy-200: var(--ops-border);
+    --color-navy-100: var(--ops-border);
+    --color-navy-50: var(--ops-panel-2);
+    --color-edge: var(--ops-edge);
+    --color-paper: var(--ops-bg);
+    --color-flame-400: var(--ops-accent-hover);
+    --color-flame-500: var(--ops-accent);
+    --color-flame-600: var(--ops-accent);
+    --color-flame-700: #ffa64f;
+    --color-flame-800: #ffbe7d;
+    --color-trust-600: var(--ops-success);
+    --color-trust-50: #14332f;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  }
+
+  /* Surfaces. The variables above are for text, so every filled surface is named here. */
+  .ops-shell .bg-white { background-color: var(--ops-panel); }
+  .ops-shell .bg-navy-50 { background-color: var(--ops-panel-2); }
+  .ops-shell .bg-navy-100, .ops-shell .bg-navy-200 { background-color: #26384f; }
+  .ops-shell .bg-navy-600, .ops-shell .bg-navy-800, .ops-shell .bg-navy-900 { background-color: #2f4560; }
+  .ops-shell main.bg-navy-900 { background-color: var(--ops-bg); }
+  .ops-shell .hover\:bg-navy-50:hover { background-color: var(--ops-panel-2); }
+  .ops-shell .hover\:bg-navy-100:hover { background-color: #26384f; }
+  .ops-shell :is(.hover\:bg-navy-700, .hover\:bg-navy-800, .hover\:bg-navy-900):hover { background-color: #3a5474; }
+
+  /* Dark words on orange, whatever class the button happens to use. */
+  .ops-shell :is(.bg-flame-400, .bg-flame-500, .bg-flame-600),
+  .ops-shell .hover\:bg-flame-500:hover { color: var(--ops-on-accent); }
+  .ops-shell .hover\:bg-flame-600:hover { background-color: var(--ops-accent-hover); }
+
+  .ops-shell :is(.text-navy-100, .text-navy-200, .text-navy-300, .text-navy-400, .text-navy-500) { color: var(--ops-text-2); }
+  .ops-shell .placeholder\:text-navy-400::placeholder { color: var(--ops-text-2); }
+  .ops-shell :is(.border-navy-200, .border-navy-100, .border-navy-300, .border-navy-400) { border-color: var(--ops-border); }
+  .ops-shell .border-navy-900 { border-color: var(--ops-edge); }
+  .ops-shell :is(.hover\:border-navy-600, .hover\:border-navy-400):hover { border-color: var(--ops-text-2); }
+  .ops-shell .divide-navy-100 > :not(:last-child) { border-color: var(--ops-border); }
+
+  /* Buttons and links that act as controls need a visible edge. */
+  .ops-shell :is(button, a, label, summary):is(.border-navy-200, .border-navy-300) { border-color: var(--ops-edge); }
+
+  .ops-shell :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea) {
+    border-color: var(--ops-edge);
+    background-color: var(--ops-bg);
+    color: var(--ops-text);
+  }
+  .ops-shell :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea):focus {
+    border-color: var(--ops-accent);
+    box-shadow: 0 0 0 3px rgb(255 146 43 / 0.35);
+    outline: none;
+  }
+  .ops-shell [aria-invalid="true"] { border-color: var(--ops-error); }
+  .ops-shell :is(input[type="radio"], input[type="checkbox"]) { accent-color: var(--ops-accent); width: 1.15rem; height: 1.15rem; }
+  .ops-shell button:disabled { cursor: not-allowed; opacity: 0.6; }
+  .ops-shell :focus-visible { outline: 3px solid var(--ops-accent); outline-offset: 2px; }
+}
+
+/* ------------------------------------------------------------------ shell */
+
+.ops-shell .ops-skip {
+  position: absolute; left: 0.75rem; top: -6rem; z-index: 60;
+  border-radius: 0.5rem; background: var(--ops-accent); color: var(--ops-on-accent);
+  padding: 0.75rem 1rem; font-weight: 800; font-size: 0.875rem;
+}
+.ops-shell .ops-skip:focus { top: 0.75rem; }
+
+.ops-shell .ops-nav { background: var(--ops-sidebar); border-bottom: 1px solid var(--ops-border); color: var(--ops-text); }
+.ops-shell .ops-nav-group { padding: 1rem 0.75rem 0.25rem; font-size: 0.75rem; font-weight: 700; color: var(--ops-text-2); }
+.ops-shell .ops-nav-link {
+  display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem;
+  border-radius: 0.625rem; padding: 0.5rem 0.75rem;
+  font-size: 0.875rem; font-weight: 600; color: #c3d0df;
+}
+.ops-shell .ops-nav-link:hover { background: var(--ops-panel); color: var(--ops-text); }
+.ops-shell .ops-nav-link[aria-current="page"] {
+  background: var(--ops-panel-2); color: var(--ops-text); font-weight: 800;
+  box-shadow: inset 3px 0 0 var(--ops-accent);
+}
+.ops-shell .ops-nav-link[aria-current="page"] svg { color: var(--ops-accent); }
+.ops-shell .ops-menu > summary { list-style: none; cursor: pointer; }
+.ops-shell .ops-menu > summary::-webkit-details-marker { display: none; }
+.ops-shell .ops-practice { background: #3a2a12; color: #ffe2bf; border-bottom: 1px solid #6b4a1a; }
+
+@media screen and (min-width: 64rem) {
+  .ops-shell:has(.ops-nav) { padding-left: 15.5rem; }
+  .ops-shell .ops-nav {
+    position: fixed; inset: 0 auto 0 0; width: 15.5rem; overflow-y: auto;
+    border-bottom: 0; border-right: 1px solid var(--ops-border);
+  }
+}
+@media screen and (max-width: 63.99rem) {
+  .ops-shell .ops-nav { position: sticky; top: 0; z-index: 40; }
+  html:has(.ops-shell) { scroll-padding-top: 5rem; }
+}
+@media print { .ops-shell .ops-nav { display: none; } }
+
+/* ------------------------------------------------------------- components */
+
+.ops-shell .ops-panel { border: 1px solid var(--ops-border); border-radius: 0.875rem; background: var(--ops-panel); }
+.ops-shell .ops-inset { border-radius: 0.625rem; background: var(--ops-panel-2); }
+.ops-shell .ops-muted { color: var(--ops-text-2); }
+.ops-shell .ops-rule > * + * { border-top: 1px solid var(--ops-border); }
+.ops-shell .ops-link { font-weight: 700; color: var(--ops-text); text-decoration: underline; text-decoration-color: var(--ops-accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.ops-shell .ops-link:hover { color: var(--ops-accent-hover); }
+.ops-shell a.ops-row:hover, .ops-shell a.ops-panel:hover { border-color: var(--ops-edge); background: var(--ops-panel-2); }
+
+.ops-shell .ops-button {
+  display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: 0.5rem;
+  border-radius: 0.625rem; border: 1px solid var(--ops-edge); padding: 0.5rem 1rem;
+  font-size: 0.875rem; font-weight: 700; color: var(--ops-text); background: transparent; cursor: pointer;
+}
+.ops-shell .ops-button:hover { background: var(--ops-panel-2); }
+.ops-shell .ops-button[data-variant="primary"] { border-color: var(--ops-accent); background: var(--ops-accent); color: var(--ops-on-accent); font-weight: 800; }
+.ops-shell .ops-button[data-variant="primary"]:hover { background: var(--ops-accent-hover); }
+
+/* A dot and words. The colour is never the only thing that says it. */
+.ops-shell .ops-badge {
+  --tone: var(--ops-text-2);
+  display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  background: color-mix(in srgb, var(--tone) 12%, var(--ops-panel));
+  padding: 0.15rem 0.6rem; font-size: 0.75rem; font-weight: 700; line-height: 1.35; color: var(--ops-text);
+}
+.ops-shell .ops-badge::before { content: ""; flex: none; width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--tone); }
+.ops-shell .ops-badge[data-tone="good"] { --tone: var(--ops-success); }
+.ops-shell .ops-badge[data-tone="warn"] { --tone: var(--ops-warning); }
+.ops-shell .ops-badge[data-tone="bad"] { --tone: var(--ops-error); }
+.ops-shell .ops-badge[data-tone="info"] { --tone: #7dabe8; }
+
+.ops-shell .ops-chip { display: inline-flex; min-height: 2.5rem; align-items: center; border-radius: 999px; border: 1px solid var(--ops-edge); padding: 0.35rem 0.95rem; font-size: 0.875rem; font-weight: 600; color: #c3d0df; }
+.ops-shell .ops-chip:hover { background: var(--ops-panel-2); color: var(--ops-text); }
+.ops-shell .ops-chip[aria-current="page"] { border-color: var(--ops-accent); background: var(--ops-panel-2); color: var(--ops-text); font-weight: 800; }
+
+.ops-shell .ops-meter { height: 0.625rem; border-radius: 999px; background: var(--ops-bg); overflow: hidden; }
+.ops-shell .ops-meter > span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--ops-accent); }
+.ops-shell .ops-bars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; }
+.ops-shell .ops-bar { display: flex; height: 5rem; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--ops-border); }
+.ops-shell .ops-bar > span { display: block; width: 1.5rem; border-radius: 4px 4px 0 0; background: #7dabe8; }
+.ops-shell li[data-now="true"] .ops-bar > span { background: var(--ops-accent); }
+
+.ops-shell table.ops-table { width: 100%; text-align: left; font-size: 0.875rem; }
+.ops-shell .ops-table th { padding: 0.75rem; font-size: 0.75rem; font-weight: 700; color: var(--ops-text-2); border-bottom: 1px solid var(--ops-border); vertical-align: bottom; }
+.ops-shell .ops-table td { padding: 0.875rem 0.75rem; border-bottom: 1px solid var(--ops-border); vertical-align: top; }
+.ops-shell .ops-table tbody tr:last-child td { border-bottom: 0; }
+.ops-shell .ops-table tbody tr:hover { background: var(--ops-panel-2); }
+
+/* A status is one short phrase; in the table and the summary strip it stays on one line where it fits. */
+.ops-shell .ops-table .ops-badge { white-space: nowrap; }
+.ops-shell .ops-table th:first-child, .ops-shell .ops-table td:first-child { width: 1%; }
+
+/*
+  Small cards side by side for as long as they fit. The minimum is in rem, so
+  enlarged text drops to one column by itself instead of being squeezed.
+*/
+.ops-shell .ops-tiles { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.ops-shell .ops-tiles[data-wide] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+
+/*
+  Room is measured in the page's own text size (rem, inside the container), so
+  somebody with enlarged text gets the stacked layout instead of a table that
+  runs off the side.
+*/
+.ops-shell .ops-fit { container-type: inline-size; }
+.ops-shell .ops-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.ops-shell .ops-columns[data-stacked] { row-gap: 0; }
+.ops-shell .ops-if-wide { display: none; }
+@container (min-width: 60rem) {
+  .ops-shell .ops-columns { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+  .ops-shell .ops-if-wide { display: block; }
+  .ops-shell .ops-if-narrow { display: none; }
+}
+.ops-shell main .grid > * { min-width: 0; }
+.ops-shell main .rounded-full.whitespace-nowrap { white-space: normal; }
+.ops-shell main { overflow-wrap: break-word; }

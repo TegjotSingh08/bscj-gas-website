@@ -648,3 +648,83 @@ export async function deleteEvent(
   }
   return "deleted";
 }
+
+// ---------------------------------------------------------------------------
+// Website bookings, read back for the office
+// ---------------------------------------------------------------------------
+
+/** One calendar entry with the text the website wrote on it. */
+export type WebsiteBookingEvent = {
+  id: string;
+  status: string;
+  description: string;
+  start: Date | null;
+  end: Date | null;
+  createdAt: Date | null;
+};
+
+/** The line every website booking's description ends with, V1 and V2 alike. */
+const WEBSITE_MARK = /^Booking source: website$/m;
+
+/**
+ * Website bookings as the calendar holds them. **GET only.**
+ *
+ * The website that is live today keeps no database: the calendar entry is the
+ * only complete record of a booking it took. This reads those entries so the
+ * office can see them; nothing here writes, moves or deletes one.
+ *
+ * `BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID` names the calendar to read when the
+ * public site books into a different one from this deployment's own. It is only
+ * ever read, and without it the deployment's own calendar is used.
+ *
+ * Raises when Google cannot be asked. An empty answer must mean "none".
+ */
+export async function fetchWebsiteBookingEvents(timeMin: Date, timeMax: Date): Promise<WebsiteBookingEvent[]> {
+  const credentials = readCredentials();
+  const calendarId = process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID?.trim() || credentials.calendarId;
+  const token = await getAccessToken(credentials);
+
+  const found: WebsiteBookingEvent[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < 20; page += 1) {
+    const params = new URLSearchParams({
+      timeMin: timeMin.toISOString(),
+      timeMax: timeMax.toISOString(),
+      singleEvents: "true",
+      // A cancelled booking is part of the history, and is labelled as cancelled.
+      showDeleted: "true",
+      maxResults: "250",
+      fields: "items(id,status,description,start,end,created),nextPageToken",
+    });
+    if (pageToken) params.set("pageToken", pageToken);
+    const response = await fetch(`${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events?${params}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!response.ok) throw new CalendarApiError("Could not read website bookings from Google Calendar.", response.status);
+
+    const data = (await response.json()) as {
+      items?: (CalendarEventItem & { description?: string; created?: string; end?: { dateTime?: string } })[];
+      nextPageToken?: string;
+    };
+    if (data.items !== undefined && !Array.isArray(data.items)) {
+      throw new CalendarApiError("Google Calendar returned an unreadable event list.", 502);
+    }
+    for (const item of data.items ?? []) {
+      if (!item.id || !WEBSITE_MARK.test(item.description ?? "")) continue;
+      const created = item.created ? new Date(item.created) : null;
+      found.push({
+        id: item.id,
+        status: item.status ?? "confirmed",
+        description: item.description!,
+        start: parseEventTime(item.start),
+        end: parseEventTime(item.end),
+        createdAt: created && !Number.isNaN(created.getTime()) ? created : null,
+      });
+    }
+    if (!data.nextPageToken) return found;
+    pageToken = data.nextPageToken;
+  }
+  // A list cut short would read as a complete one.
+  throw new CalendarApiError("There are more calendar entries than can be read at once.", 502);
+}

@@ -1,3 +1,4 @@
+import { CONTACT_OUTCOMES, isContactOutcome } from "@/lib/jobs/arrange";
 import type { TimelineEntry } from "@/lib/jobs/queries";
 
 /**
@@ -18,7 +19,7 @@ import type { TimelineEntry } from "@/lib/jobs/queries";
  */
 
 /** What each recorded kind is called in front of a person. */
-const KIND_LABELS: Readonly<Record<string, string>> = {
+export const KIND_LABELS: Readonly<Record<string, string>> = {
   "job.created": "Job recorded",
   "job.note": "Note added",
   "job.engineer_assigned": "Engineer allocated",
@@ -55,6 +56,7 @@ const KIND_LABELS: Readonly<Record<string, string>> = {
   "access.collection_confirmed": "Key collection confirmed",
   "access.updated": "Access details updated",
   "notification.retried": "Message sent again",
+  "tenant.contact_logged": "Contact with the tenant recorded",
 };
 
 /** Who did it, from the stored actor string. */
@@ -92,6 +94,10 @@ function detailLine(entry: TimelineEntry, timeZone: string): string | null {
     const previous = at(d.previousStart);
     if (start && previous) return `Moved from ${previous} to ${start}`;
     if (start) return start;
+  }
+
+  if (entry.kind === "tenant.contact_logged" && isContactOutcome(d.outcome)) {
+    return CONTACT_OUTCOMES[d.outcome];
   }
 
   if (entry.kind === "job.completed" && d.noteRecorded === true) {

@@ -18,11 +18,16 @@ import { invoiceJobs, invoiceLines, invoices } from "@/lib/db/schema";
 
 type Db = NonNullable<ReturnType<typeof getDb>>;
 
-const LINKED = sql.raw(`(
-  ci.primary_job_id = "job"."id"
-  or exists (select 1 from invoice_line cl where cl.invoice_id = ci.id and cl.job_id = "job"."id")
-  or exists (select 1 from invoice_job cc where cc.invoice_id = ci.id and cc.job_id = "job"."id")
+const linkedAs = (invoice: string) => sql.raw(`(
+  ${invoice}.primary_job_id = "job"."id"
+  or exists (select 1 from invoice_line cl where cl.invoice_id = ${invoice}.id and cl.job_id = "job"."id")
+  or exists (select 1 from invoice_job cc where cc.invoice_id = ${invoice}.id and cc.job_id = "job"."id")
 )`);
+
+const LINKED = linkedAs("ci");
+
+/** For joining `invoice` to the `job` rows it charges, by the same rule. Says nothing about the invoice's status. */
+export const INVOICE_CHARGES_JOB = linkedAs('"invoice"');
 
 /** A draft, issued, sent or paid invoice charges this job. A voided one does not. */
 export function jobOnLiveInvoice(): SQL<boolean> {
@@ -32,6 +37,11 @@ export function jobOnLiveInvoice(): SQL<boolean> {
 /** An invoice that has actually been issued charges this job. */
 export function jobOnIssuedInvoice(): SQL<boolean> {
   return sql<boolean>`exists (select 1 from invoice ci where ci.status in ('issued', 'sent', 'paid') and ${LINKED})`;
+}
+
+/** An issued invoice charges this job and has not been paid. */
+export function jobOnUnpaidInvoice(): SQL<boolean> {
+  return sql<boolean>`exists (select 1 from invoice ci where ci.status in ('issued', 'sent') and ${LINKED})`;
 }
 
 /**

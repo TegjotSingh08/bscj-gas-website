@@ -22,6 +22,8 @@
     "browser:session": "node --experimental-strip-types --import ./scripts/test-resolver.mjs test/support/browser-session.ts",
     "demo": "node --conditions=react-server --experimental-strip-types --import ./scripts/test-resolver.mjs test/support/demo-session.ts",
     "demo:reset": "kill -USR2 $(cat \"${TMPDIR:-/tmp}/bscj-demo.pid\") && echo 'Restore requested; watch the demo terminal.'",
+    "owner:local": "node --conditions=react-server --experimental-strip-types --import ./scripts/test-resolver.mjs test/support/owner-session.ts",
+    "bookings:plan": "node --conditions=react-server --experimental-strip-types --import ./scripts/test-resolver.mjs scripts/plan-website-bookings.ts",
     "demo:stop": "kill $(cat \"${TMPDIR:-/tmp}/bscj-demo.pid\")",
     "demo:capture": "node scripts/demo-capture.mjs"
   },

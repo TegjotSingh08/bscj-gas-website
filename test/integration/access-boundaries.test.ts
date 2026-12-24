@@ -122,6 +122,8 @@ describe("an agency user cannot reach an admin page", () => {
     "/admin/reconcile",
     "/admin/due",
     "/admin/jobs",
+    "/admin/arrange",
+    "/admin/website-bookings",
     /* The engineers' certificate profiles — BSCJ's record of who inspects. */
     "/admin/staff",
   ];

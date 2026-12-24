@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ScrollCue } from "@/components/ui/ScrollCue";
+import { Badge, CouldNotRead, Empty, OpsHeader } from "@/components/ops/ui";
+import { StatusBadge } from "@/components/ops/StatusBadge";
+import { jobFacts, type JobFacts, type StateLabel } from "@/lib/jobs/list-facts";
 import { requireAdmin } from "@/lib/auth/session";
 import { listJobs, listEngineers, type JobListRow } from "@/lib/jobs/queries";
 import { productFor } from "@/lib/booking/products";
@@ -19,13 +21,7 @@ import {
   type JobFilters,
   type JobView,
 } from "@/lib/jobs/filters";
-import {
-  AttentionChips,
-  ClientPill,
-  DeadlineNote,
-  StatusPill,
-  STATUS_LABELS,
-} from "@/components/jobs/JobLabels";
+import { AttentionChips, DeadlineNote, STATUS_LABELS } from "@/components/jobs/JobLabels";
 import { AdminNav } from "../AdminNav";
 
 export const metadata: Metadata = {
@@ -74,12 +70,13 @@ export default async function AdminJobsPage({
     listJobs(scope, filters),
     listEngineers(scope),
   ]);
+  const facts = page ? await jobFacts(page.rows.map((row) => row.id)) : null;
 
   return (
     <>
       <AdminNav userName={user.name} current="jobs" />
-      <main className="mx-auto max-w-6xl px-4 py-8">
-        <h1 className="text-2xl font-extrabold text-navy-900">Jobs</h1>
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 lg:pt-8">
+        <OpsHeader title="Jobs" intro="The visit, the certificate, the invoice and the payment are shown separately, because one being finished says nothing about the others." />
 
         {page === null ? (
           <p className="mt-6 rounded-xl bg-white px-4 py-3 text-sm text-navy-700">
@@ -114,14 +111,15 @@ export default async function AdminJobsPage({
             </p>
 
             {page.total === 0 ? (
-              <p className="mt-4 rounded-2xl border-2 border-navy-200 bg-white px-5 py-4 text-sm text-navy-700">
+              <div className="mt-4"><Empty>
                 {isFiltered(filters)
                   ? "No job matches those filters. Try clearing them."
                   : "No jobs recorded yet. A booking taken on the website appears here once its calendar event has been written."}
-              </p>
+              </Empty></div>
             ) : (
               <>
-                <JobTable rows={page.rows} />
+                {facts === null && <div className="mt-4"><CouldNotRead what="Certificates, invoices, payments and access" /></div>}
+                <JobTable rows={page.rows} facts={facts} />
                 <Pager filters={filters} page={page.page} total={page.total} />
               </>
             )}
@@ -143,32 +141,25 @@ const VIEW_LABELS: Readonly<Record<JobView, string>> = {
   unassigned: "Nobody allocated",
   attention: "Needs attention",
   certificate_review: "Certificate to review",
+  certificate_awaiting: "Certificate not sent in",
+  to_invoice: "Done, not invoiced",
+  unpaid: "Unpaid",
   closed: "Closed",
 };
 
 /** The questions somebody opens this page with. Links, so each is a URL. */
 function Views({ filters }: { filters: JobFilters }) {
   return (
-    <nav className="mt-4 -mx-4" aria-label="Views">
-      <ScrollCue label="views" currentKey={filters.view}>
-      <ul className="flex gap-2">
+    <nav className="mt-5" aria-label="Views">
+      <ul className="flex flex-wrap gap-2">
         {JOB_VIEWS.map((view) => (
           <li key={view}>
-            <Link
-              href={jobListHref(filters, { view })}
-              aria-current={filters.view === view ? "page" : undefined}
-              className={
-                filters.view === view
-                  ? "inline-block whitespace-nowrap rounded-full bg-navy-900 px-4 py-2 text-sm font-bold text-white"
-                  : "inline-block whitespace-nowrap rounded-full border-2 border-navy-200 bg-white px-4 py-2 text-sm font-bold text-navy-700 hover:border-flame-500"
-              }
-            >
+            <Link href={jobListHref(filters, { view })} aria-current={filters.view === view ? "page" : undefined} className="ops-chip">
               {VIEW_LABELS[view]}
             </Link>
           </li>
         ))}
       </ul>
-      </ScrollCue>
     </nav>
   );
 }
@@ -188,13 +179,13 @@ function Controls({
   engineers: { id: string; name: string }[];
 }) {
   const field =
-    "w-full rounded-xl border-2 border-navy-200 bg-white px-3 py-2 text-sm font-semibold text-navy-900 focus:border-flame-500";
+    "min-h-11 w-full rounded-xl border px-3 py-2 text-sm";
 
   return (
     <form
       method="get"
       action="/admin/jobs"
-      className="mt-4 grid gap-3 rounded-2xl border-2 border-navy-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
+      className="ops-panel ops-tiles mt-4 p-4"
     >
       {filters.view !== "all" && (
         <input type="hidden" name="view" value={filters.view} />
@@ -203,7 +194,7 @@ function Controls({
       <div className="sm:col-span-2">
         <label
           htmlFor="q"
-          className="block text-xs font-bold uppercase tracking-wide text-navy-600"
+          className="ops-muted block text-sm font-semibold"
         >
           Search
         </label>
@@ -220,7 +211,7 @@ function Controls({
       <div>
         <label
           htmlFor="client"
-          className="block text-xs font-bold uppercase tracking-wide text-navy-600"
+          className="ops-muted block text-sm font-semibold"
         >
           Who it is for
         </label>
@@ -239,7 +230,7 @@ function Controls({
       <div>
         <label
           htmlFor="status"
-          className="block text-xs font-bold uppercase tracking-wide text-navy-600"
+          className="ops-muted block text-sm font-semibold"
         >
           Stage
         </label>
@@ -261,7 +252,7 @@ function Controls({
       <div>
         <label
           htmlFor="engineer"
-          className="block text-xs font-bold uppercase tracking-wide text-navy-600"
+          className="ops-muted block text-sm font-semibold"
         >
           Engineer
         </label>
@@ -281,10 +272,10 @@ function Controls({
         </select>
       </div>
 
-      <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-5">
+      <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-5">
         <button
           type="submit"
-          className="rounded-xl bg-flame-500 px-5 py-2.5 text-sm font-extrabold text-navy-900 hover:bg-flame-400"
+          className="ops-button" data-variant="primary"
         >
           Apply
         </button>
@@ -295,7 +286,7 @@ function Controls({
             status: null,
             engineer: ENGINEER_ANY,
           })}
-          className="rounded-xl border-2 border-navy-200 px-5 py-2.5 text-sm font-bold text-navy-700 hover:border-flame-500"
+          className="ops-button"
         >
           Reset filters
         </Link>
@@ -304,89 +295,131 @@ function Controls({
   );
 }
 
-function JobTable({ rows }: { rows: JobListRow[] }) {
-  const when = (value: Date | null) =>
-    value
-      ? value.toLocaleString("en-GB", {
-          timeZone: bookingConfig.timeZone,
-          dateStyle: "medium",
-          timeStyle: "short",
-        })
-      : "—";
+const appointment = (value: Date | null) =>
+  value
+    ? value.toLocaleString("en-GB", { timeZone: bookingConfig.timeZone, weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    : "No time agreed";
 
+const price = (pence: number) => `£${(pence / 100).toFixed(2)}`;
+
+function State({ state }: { state: StateLabel | undefined }) {
+  return state ? <Badge tone={state.tone}>{state.label}</Badge> : <span className="ops-muted">Unavailable</span>;
+}
+
+function Who({ job }: { job: JobListRow }) {
   return (
     <>
-    <div role="region" aria-label="Jobs. Scroll sideways for stage and appointment." tabIndex={0} className="mt-4 overflow-x-auto rounded-2xl border-2 border-navy-200 bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-flame-500/50">
-      <table className="w-full min-w-[56rem] text-left text-sm">
-        <thead className="bg-navy-50 text-xs uppercase tracking-wide text-navy-600">
-          <tr>
-            <th className="px-4 py-3 font-bold">Reference</th>
-            <th className="px-4 py-3 font-bold">Customer</th>
-            <th className="px-4 py-3 font-bold">For</th>
-            <th className="px-4 py-3 font-bold">Service</th>
-            <th className="px-4 py-3 font-bold">Appointment</th>
-            <th className="px-4 py-3 font-bold">Where</th>
-            <th className="px-4 py-3 font-bold">Engineer</th>
-            <th className="px-4 py-3 font-bold">Stage</th>
-            <th className="px-4 py-3 text-right font-bold">Total</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-navy-100">
-          {rows.map((job) => (
-            <tr key={job.id} className="align-top hover:bg-navy-50">
-              <td className="px-4 py-3">
-                <Link
-                  href={`/admin/jobs/${job.id}`}
-                  className="font-bold text-flame-700 underline"
-                >
-                  {job.reference}
-                </Link>
-                <AttentionChips reasons={job.attention} />
-              </td>
-              <td className="px-4 py-3 text-navy-900">
-                {job.customerName ?? "—"}
-              </td>
-              <td className="px-4 py-3">
-                <ClientPill organisationName={job.organisationName} />
-              </td>
-              <td className="px-4 py-3 text-navy-700">
-                {productFor(job.productId).subjectName}
-              </td>
-              <td className="px-4 py-3 text-navy-700">
-                <span className="whitespace-nowrap">
-                  {when(job.appointmentStart)}
-                </span>
-                <span className="block">
-                  <DeadlineNote
-                    risk={job.risk}
-                    completeByDate={job.completeByDate}
-                  />
-                </span>
-              </td>
-              <td className="px-4 py-3 text-navy-700">
-                <span className="font-semibold">{job.postcode ?? "—"}</span>
-                {job.town && (
-                  <span className="block text-xs text-navy-600">{job.town}</span>
-                )}
-              </td>
-              <td className="px-4 py-3 text-navy-700">
-                {job.engineerName ?? (
-                  <span className="text-navy-600">Nobody yet</span>
-                )}
-              </td>
-              <td className="px-4 py-3">
-                <StatusPill status={job.lifecycleStatus} />
-              </td>
-              <td className="px-4 py-3 text-right font-bold text-navy-900">
-                £{(job.priceTotalPence / 100).toFixed(2)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p className="mt-2 text-xs text-navy-600 md:hidden">Scroll the table sideways for stage, appointment and engineer.</p>
+      <span className="block font-semibold">{job.customerName ?? "No name recorded"}</span>
+      <span className="ops-muted block">{job.organisationName ?? "Private"}</span>
     </>
+  );
+}
+
+function Where({ job, facts }: { job: JobListRow; facts: JobFacts | undefined }) {
+  return (
+    <>
+      <span className="block">{facts?.address}</span>
+      <span className="ops-muted block">{[job.town, job.postcode].filter(Boolean).join(", ") || "No address recorded"}</span>
+    </>
+  );
+}
+
+/**
+ * A table where there is room for one, and a card per job where there is not.
+ * The same facts either way, so nothing is only reachable by scrolling sideways.
+ */
+function JobTable({ rows, facts }: { rows: JobListRow[]; facts: Map<string, JobFacts> | null }) {
+  return (
+    <div className="ops-fit">
+      <div className="ops-panel ops-if-wide mt-4">
+        <table className="ops-table">
+          <caption className="sr-only">Jobs, with the state of each visit, certificate, invoice, payment and access</caption>
+          <thead>
+            <tr>
+              <th scope="col">Job</th>
+              <th scope="col">Customer</th>
+              <th scope="col">Property</th>
+              <th scope="col">Service</th>
+              <th scope="col">Visit</th>
+              <th scope="col">Certificate</th>
+              <th scope="col">Invoice and payment</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((job) => {
+              const f = facts?.get(job.id);
+              return (
+                <tr key={job.id}>
+                  <td>
+                    <Link href={`/admin/jobs/${job.id}`} className="ops-link whitespace-nowrap">{job.reference}</Link>
+                    {job.attention.length > 0 && <span className="mt-2 block max-w-44"><AttentionChips reasons={job.attention} /></span>}
+                  </td>
+                  <td><Who job={job} /></td>
+                  <td>
+                    <Where job={job} facts={f} />
+                    <span className="ops-muted mt-1 block text-xs">Access: {f ? f.access.label : "unavailable"}</span>
+                  </td>
+                  <td>
+                    <span className="block">{productFor(job.productId).subjectName}</span>
+                    <span className="block font-bold">{price(job.priceTotalPence)}</span>
+                  </td>
+                  <td>
+                    <StatusBadge status={job.lifecycleStatus} />
+                    <span className="mt-1.5 block">{appointment(job.appointmentStart)}</span>
+                    <span className="ops-muted block">{job.engineerName ?? "No engineer yet"}</span>
+                    <DeadlineNote risk={job.risk} completeByDate={job.completeByDate} />
+                  </td>
+                  <td><State state={f?.certificate} /></td>
+                  <td>
+                    <span className="flex flex-col items-start gap-1.5">
+                      <State state={f?.invoice} />
+                      {f && (f.invoice.id !== null || job.lifecycleStatus === "completed") && <State state={f.payment} />}
+                      {f?.invoice.id && <Link href={`/admin/invoices/${f.invoice.id}`} className="ops-link text-xs">{f.invoice.number ?? "Open the draft"}</Link>}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <ul className="ops-if-narrow mt-4 grid gap-3 md:grid-cols-2">
+        {rows.map((job) => {
+          const f = facts?.get(job.id);
+          return (
+            <li key={job.id} className="ops-panel min-w-0 p-4 text-sm">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <Link href={`/admin/jobs/${job.id}`} className="ops-link text-base">{job.reference}</Link>
+                <StatusBadge status={job.lifecycleStatus} />
+              </div>
+              {job.attention.length > 0 && <div className="mt-2"><AttentionChips reasons={job.attention} /></div>}
+              <p className="mt-2 font-bold">{appointment(job.appointmentStart)}</p>
+              <DeadlineNote risk={job.risk} completeByDate={job.completeByDate} />
+              <p className="ops-muted">{job.engineerName ?? "No engineer yet"}</p>
+              <div className="mt-2"><Who job={job} /></div>
+              <div className="mt-2"><Where job={job} facts={f} /></div>
+              <p className="mt-2">{productFor(job.productId).subjectName}, <strong>{price(job.priceTotalPence)}</strong></p>
+              <dl className="mt-3 grid gap-2 border-t border-navy-200 pt-3">
+                <Fact label="Certificate"><State state={f?.certificate} /></Fact>
+                <Fact label="Invoice"><State state={f?.invoice} /></Fact>
+                <Fact label="Payment"><State state={f?.payment} /></Fact>
+                <Fact label="Access"><State state={f?.access} /></Fact>
+              </dl>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <dt className="ops-muted">{label}</dt>
+      <dd>{children}</dd>
+    </div>
   );
 }
 
@@ -424,7 +457,7 @@ function Pager({
             <Link
               href={jobListHref(filters, { page: page - 1 })}
               rel="prev"
-              className="rounded-xl border-2 border-navy-200 bg-white px-4 py-2 text-sm font-bold text-navy-900 hover:border-flame-500"
+              className="ops-button"
             >
               ← Previous
             </Link>
@@ -437,7 +470,7 @@ function Pager({
             <Link
               href={jobListHref(filters, { page: page + 1 })}
               rel="next"
-              className="rounded-xl border-2 border-navy-200 bg-white px-4 py-2 text-sm font-bold text-navy-900 hover:border-flame-500"
+              className="ops-button"
             >
               Next →
             </Link>

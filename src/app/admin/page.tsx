@@ -1,378 +1,339 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
+import { Badge, CouldNotRead, Empty, Metric, OpsHeader, OpsPanel } from "@/components/ops/ui";
+import { StatusBadge } from "@/components/ops/StatusBadge";
+import { ATTENTION_LABELS } from "@/lib/jobs/attention";
 import { requireAdmin } from "@/lib/auth/session";
-import { isDatabaseConfigured } from "@/lib/db/client";
-import { jobTotals, type JobTotals } from "@/lib/jobs/queries";
-import { readOutboxSummary } from "@/lib/notifications/outbox";
-import { countPendingReview } from "@/lib/documents/certificates";
-import { STATUS_LABELS } from "@/components/jobs/JobLabels";
-import { JOB_LIFECYCLE_STATUSES } from "@/lib/jobs/lifecycle";
+import { bookingConfig } from "@/lib/booking/config";
+import { productFor } from "@/lib/booking/products";
+import { isoDateInZone, timeLabelInZone } from "@/lib/booking/time";
+import { MONTHLY_RECEIVED_TARGET_PENCE } from "@/lib/ops/money";
+import { readOverview, SCHEDULE_DAYS, type Overview } from "@/lib/ops/overview";
+import { readWebsiteBookings } from "@/lib/ops/website-bookings";
+import { KIND_LABELS } from "@/components/jobs/JobTimeline";
 import { AdminNav } from "./AdminNav";
 
 export const metadata: Metadata = {
-  title: "Dashboard",
+  title: "Overview",
   robots: { index: false, follow: false, nocache: true },
 };
 
 export const dynamic = "force-dynamic";
 
-/**
- * What is on, and what needs somebody.
- *
- * Two rules shape this page.
- *
- * **Every number is clickable.** A figure nobody can open is a figure nobody
- * can check, and a dashboard that cannot be checked gets distrusted at the
- * first surprise. Each tile links to the job list filtered to exactly the
- * rows it counted, so "7 need attention" and the seven jobs are the same
- * query rather than two that might disagree.
- *
- * **Private and agency work are shown apart.** It is the distinction BSCJ
- * actually runs on: a homeowner who booked a £45 CP12 off the website and an
- * agency's twelfth property this month are different work, with different
- * people to chase, and one combined figure hides which kind is growing.
- */
-export default async function AdminDashboardPage() {
-  const { user, scope } = await requireAdmin();
+const TZ = bookingConfig.timeZone;
+const pounds = (pence: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: pence % 100 ? 2 : 0 }).format(pence / 100);
+const dayLabel = (iso: string, style: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }) =>
+  new Intl.DateTimeFormat("en-GB", { ...style, timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+const monthName = (month: string, style: "long" | "short" = "long") => dayLabel(`${month}-01`, { month: style });
+const jobsWord = (n: number) => `${n} ${n === 1 ? "job" : "jobs"}`;
+const invoicesWord = (n: number) => `${n} ${n === 1 ? "invoice" : "invoices"}`;
 
-  const [totals, outbox, pendingCertificates] = await Promise.all([
-    jobTotals(scope),
-    readOutboxSummary(),
-    countPendingReview(),
-  ]);
+/**
+ * The owner's overview.
+ *
+ * Three rules shape it.
+ *
+ * - **Every count opens the rows it counted**, through the job list's own
+ *   query, so a figure and its list cannot disagree.
+ * - **Work and money are different things.** Booked, completed, issued,
+ *   outstanding and received each have their own name and definition on the
+ *   page. Nothing adds them together.
+ * - **What could not be read says so.** A block that failed shows
+ *   "Unavailable". A zero is only ever a counted zero.
+ */
+export default async function AdminOverviewPage() {
+  const { user, scope } = await requireAdmin();
+  const o = await readOverview(scope);
 
   return (
     <>
       <AdminNav userName={user.name} current="dashboard" />
-      <main className="mx-auto max-w-6xl px-4 py-8">
-        <h1 className="text-2xl font-extrabold text-navy-900 sm:text-3xl">
-          Dashboard
-        </h1>
-
-        {totals === null ? (
-          <p className="mt-6 rounded-2xl border-2 border-navy-200 bg-white px-5 py-4 text-sm text-navy-700">
-            The database is{" "}
-            {isDatabaseConfigured() ? "unavailable" : "not configured"}, so
-            nothing can be counted. The public booking flow is unaffected: it
-            writes to Google Calendar first and a database failure cannot fail
-            a booking.
-          </p>
-        ) : (
-          <>
-            <Today totals={totals} />
-            <Attention
-              totals={totals}
-              outbox={outbox}
-              pendingCertificates={pendingCertificates}
-            />
-            <Split totals={totals} />
-            <Pipeline totals={totals} />
-          </>
-        )}
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 lg:pt-8">
+        <OpsHeader
+          title="Overview"
+          intro={o ? dayLabel(o.today, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : undefined}
+          actions={
+            <>
+              <Link href="/admin/arrange" className="ops-button">To arrange</Link>
+              <Link href="/admin/jobs" className="ops-button" data-variant="primary">All jobs</Link>
+            </>
+          }
+        />
+        {o === null ? <div className="mt-6"><CouldNotRead what="The overview" /></div> : <Body o={o} />}
       </main>
     </>
   );
 }
 
-// ---------------------------------------------------------------------------
-
-/** A number, what it counts, and the list that shows it. */
-function Tile({
-  label,
-  value,
-  href,
-  note,
-  emphasis,
-}: {
-  label: string;
-  value: number;
-  href: string;
-  note?: string;
-  emphasis?: boolean;
-}) {
+function Body({ o }: { o: Overview }) {
+  const waiting = o.arrange?.filter((row) => row.step.owner === "office").length ?? null;
+  const todays = o.schedule?.filter((job) => isoDateInZone(job.start, TZ) === o.today) ?? null;
   return (
-    <Link
-      href={href}
-      className={`block rounded-2xl border-2 bg-white px-4 py-4 transition-colors hover:border-flame-500 ${
-        emphasis && value > 0 ? "border-flame-500" : "border-navy-200"
-      }`}
-    >
-      <p className="text-xs font-bold uppercase tracking-wide text-navy-600">
-        {label}
-      </p>
-      <p className="mt-1 text-3xl font-extrabold text-navy-900">{value}</p>
-      {note && <p className="mt-1 text-xs text-navy-600">{note}</p>}
-    </Link>
+    <>
+      <section aria-label="Today at a glance" className="ops-tiles mt-6">
+        <Metric label="Today’s visits" value={todays?.length ?? null} note="Appointments on today’s date, not cancelled" href="/admin/jobs?view=today" />
+        <Metric label="Needs attention" value={o.attention?.total ?? null} note="A message failed, a date is at risk or the diary is out of step" href="/admin/jobs?view=attention" tone={o.attention?.total ? "warn" : undefined} />
+        <Metric label="To arrange" value={waiting} note="Visits where the next move is the office’s" href="/admin/arrange" tone={waiting ? "warn" : undefined} />
+        <Metric label="Certificates to review" value={o.certificatesToReview} note={o.certificatesAwaited === null ? "Jobs with a record waiting to be opened" : `${o.certificatesAwaited} more not sent in by the engineer yet`} href="/admin/jobs?view=certificate_review" tone={o.certificatesToReview ? "warn" : undefined} />
+      </section>
+
+      <div className="ops-fit mt-4"><div className="ops-columns">
+        <div className="grid min-w-0 content-start gap-4">
+          <Schedule o={o} />
+          <Money o={o} />
+        </div>
+        <div className="grid min-w-0 content-start gap-4">
+          <Attention o={o} />
+          <Renewals o={o} />
+          <Activity o={o} />
+        </div>
+      </div></div>
+
+      <Work o={o} />
+    </>
   );
 }
 
-function Today({ totals }: { totals: JobTotals }) {
+function Schedule({ o }: { o: Overview }) {
+  const days = new Map<string, NonNullable<Overview["schedule"]>>();
+  for (const job of o.schedule ?? []) {
+    const key = isoDateInZone(job.start, TZ);
+    days.set(key, [...(days.get(key) ?? []), job]);
+  }
   return (
-    <section className="mt-6">
-      <h2 className="sr-only">Today</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile
-          label="Today"
-          value={totals.today}
-          href="/admin/jobs?view=today"
-          note="Appointments on today’s date"
-        />
-        <Tile
-          label="Open"
-          value={totals.open}
-          href="/admin/jobs?view=open"
-          note="Neither done nor cancelled"
-        />
-        <Tile
-          label="Nobody allocated"
-          value={totals.unassigned}
-          href="/admin/jobs?view=unassigned"
-          note="Has a time, has no engineer"
-          emphasis
-        />
-        <Tile
-          label="Needs attention"
-          value={totals.attention}
-          href="/admin/jobs?view=attention"
-          note="Something is waiting on a person"
-          emphasis
-        />
-      </div>
-    </section>
-  );
-}
-
-/**
- * The queue, and the one thing this page deliberately cannot count.
- *
- * Bookings that exist in the calendar but were never recorded here live in
- * the reservation store, not in Postgres, and reading it can fail. The
- * reconciliation page already reports that honestly — "unknown rather than
- * absent" — so this links there instead of quietly showing a zero that might
- * be a read failure.
- */
-function Attention({
-  totals,
-  outbox,
-  pendingCertificates,
-}: {
-  totals: JobTotals;
-  outbox: { pending: number; failed: number; missingRecipient: number };
-  /** Certificates submitted or uploaded and not yet reviewed, across every job. */
-  pendingCertificates: number;
-}) {
-  const quiet =
-    totals.attention === 0 && outbox.failed === 0 && pendingCertificates === 0;
-
-  return (
-    <section className="mt-8 rounded-2xl border-2 border-navy-200 bg-white p-5">
-      <h2 className="text-lg font-extrabold text-navy-900">Needs attention</h2>
-      {quiet ? (
-        <p className="mt-2 text-sm text-navy-700">
-          Nothing is waiting on a person that this page can see.
-        </p>
+    <OpsPanel title={`Next ${SCHEDULE_DAYS} days`} id="schedule" action={{ href: "/admin/jobs?view=upcoming", label: "All upcoming" }}>
+      {o.schedule === null ? (
+        <CouldNotRead what="The schedule" />
+      ) : o.schedule.length === 0 ? (
+        <Empty>No appointments in the next {SCHEDULE_DAYS} days.</Empty>
       ) : (
-        <ul className="mt-3 grid gap-2 text-sm text-navy-800">
-          {totals.attention > 0 && (
-            <li>
-              <Link
-                href="/admin/jobs?view=attention"
-                className="font-bold text-flame-700 underline"
-              >
-                {totals.attention}{" "}
-                {totals.attention === 1 ? "job needs" : "jobs need"} somebody
-              </Link>{" "}
-              — a calendar entry not written, a message given up on, a deadline
-              at risk, or a remedial awaiting approval.
-            </li>
-          )}
-          {pendingCertificates > 0 && (
-            <li>
-              <Link
-                href="/admin/jobs?view=certificate_review"
-                className="font-bold text-flame-700 underline"
-              >
-                {pendingCertificates}{" "}
-                {pendingCertificates === 1 ? "certificate" : "certificates"} to
-                review
-              </Link>{" "}
-              — uploaded or submitted by an engineer, not yet opened.
-            </li>
-          )}
-          {outbox.failed > 0 && (
-            <li>
-              {outbox.failed} {outbox.failed === 1 ? "message" : "messages"}{" "}
-              given up on after every retry.
-            </li>
-          )}
-          {outbox.missingRecipient > 0 && (
-            <li className="font-bold text-flame-700">
-              {outbox.missingRecipient} cannot be sent at all: no address is
-              configured for that recipient.
-            </li>
-          )}
-        </ul>
+        <div className="grid gap-4">
+          {[...days].map(([date, list]) => (
+            <div key={date}>
+              <h3 className="text-sm font-bold">
+                {date === o.today ? "Today" : dayLabel(date)} <span className="ops-muted font-semibold">{jobsWord(list.length)}</span>
+              </h3>
+              <ul className="mt-2 grid gap-2">
+                {list.map((job) => (
+                  <li key={job.id}>
+                    <Link href={`/admin/jobs/${job.id}`} className="ops-inset ops-row grid gap-x-4 gap-y-1 border border-transparent px-4 py-3 text-sm sm:grid-cols-[3.5rem_minmax(0,1fr)_auto]">
+                      <span className="text-base font-extrabold">{timeLabelInZone(job.start, TZ)}</span>
+                      <span className="min-w-0">
+                        <span className="block font-bold [overflow-wrap:anywhere]">{job.address || "No address recorded"}</span>
+                        <span className="ops-muted block">
+                          {productFor(job.productId).subjectName} for {job.organisationName ?? job.customerName ?? "an unnamed customer"}, {pounds(job.pricePence)}
+                        </span>
+                        {job.engineerName && <span className="ops-muted block">Allocated to {job.engineerName}</span>}
+                      </span>
+                      <span className="flex flex-wrap items-start gap-2 sm:justify-end">
+                        {!job.engineerName && job.status !== "completed" && <Badge tone="warn">No engineer yet</Badge>}
+                        <StatusBadge status={job.status} />
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       )}
-      <p className="mt-4 text-xs text-navy-600">
-        Bookings that exist in the calendar but were never recorded here are
-        not counted on this page — they live in the reservation store, and a
-        failed read there must not show as a zero.{" "}
-        <Link href="/admin/reconcile" className="font-bold text-flame-700 underline">
-          Reconciliation
-        </Link>{" "}
-        reports them, and says so when it cannot.
-      </p>
-    </section>
+    </OpsPanel>
   );
 }
 
-/**
- * The whole book of work, and the two kinds it is made of.
- *
- * The total is shown **with** the split rather than somewhere else on the
- * page, because the two figures below it are exactly its parts: a job either
- * belongs to an agency or it does not, so `private + agency` is `all` and a
- * reader can check the page by adding it up. Putting the total in the row of
- * tiles above would have invited reading it as a fourth bucket alongside
- * "today" and "open", which overlap each other and would not add to anything.
- *
- * All three counts come from **one pass over the same scoped rows** in
- * `jobTotals` — `COUNT(*)`, and two conditional counts on
- * `agent_organisation_id IS NULL` / `IS NOT NULL`. Same `WHERE`, mutually
- * exclusive, exhaustive: nothing is counted twice and nothing is missed. The
- * identity is asserted in `jobTotals`' own tests rather than trusted here.
- */
-function Split({ totals }: { totals: JobTotals }) {
+function Figure({ label, value, detail, href, tone }: { label: string; value: string; detail: string; href?: string; tone?: "bad" }) {
   return (
-    <section className="mt-8">
-      <h2 className="text-lg font-extrabold text-navy-900">Who the work is for</h2>
-      <p className="mt-1 text-sm text-navy-700">
-        Private is a customer who booked on the website. Agency work is
-        commissioned by a letting agent and belongs to their organisation.
-        Every job is one or the other, so the two add up to the total.
-      </p>
-
-      <div className="mt-3 rounded-2xl border-2 border-navy-200 bg-white p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-navy-600">
-              All jobs
-            </p>
-            <p className="mt-1 text-4xl font-extrabold text-navy-900">
-              {totals.all}
-            </p>
-          </div>
-          <p className="text-sm text-navy-700">
-            {totals.open} open · {totals.completed} done ·{" "}
-            {totals.cancelled} cancelled
-          </p>
-        </div>
-        <p className="mt-3 text-sm">
-          <Link href="/admin/jobs" className="font-bold text-flame-700 underline">
-            Every job recorded
-          </Link>
-        </p>
-      </div>
-
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border-2 border-navy-200 bg-white p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-trust-600">
-            Private
-          </p>
-          <p className="mt-1 text-3xl font-extrabold text-navy-900">
-            {totals.private}
-          </p>
-          <p className="mt-1 text-sm text-navy-700">
-            {totals.privateOpen} still open
-          </p>
-          <p className="mt-3 flex gap-3 text-sm">
-            <Link
-              href="/admin/jobs?client=private"
-              className="font-bold text-flame-700 underline"
-            >
-              All
-            </Link>
-            <Link
-              href="/admin/jobs?client=private&view=open"
-              className="font-bold text-flame-700 underline"
-            >
-              Open
-            </Link>
-          </p>
-        </div>
-        <div className="rounded-2xl border-2 border-navy-200 bg-white p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-navy-600">
-            Agency
-          </p>
-          <p className="mt-1 text-3xl font-extrabold text-navy-900">
-            {totals.agency}
-          </p>
-          <p className="mt-1 text-sm text-navy-700">
-            {totals.agencyOpen} still open
-          </p>
-          <p className="mt-3 flex gap-3 text-sm">
-            <Link
-              href="/admin/jobs?client=agency"
-              className="font-bold text-flame-700 underline"
-            >
-              All
-            </Link>
-            <Link
-              href="/admin/jobs?client=agency&view=open"
-              className="font-bold text-flame-700 underline"
-            >
-              Open
-            </Link>
-          </p>
-        </div>
-      </div>
-    </section>
+    <div className="ops-inset min-w-0 p-4">
+      <dt className="ops-muted text-sm font-semibold">{label}</dt>
+      <dd className="mt-1">
+        <span className="flex flex-wrap items-center gap-2 text-2xl font-extrabold tracking-tight">
+          {href ? <Link href={href} className="ops-link">{value}</Link> : value}
+          {tone && <Badge tone="bad">Overdue</Badge>}
+        </span>
+        <span className="ops-muted mt-1 block text-xs leading-relaxed">{detail}</span>
+      </dd>
+    </div>
   );
 }
 
-/** Where the open work has got to. Empty statuses are left out. */
-function Pipeline({ totals }: { totals: JobTotals }) {
-  const rows = JOB_LIFECYCLE_STATUSES.filter(
-    (status) => (totals.byStatus[status] ?? 0) > 0,
-  );
-
+function Money({ o }: { o: Overview }) {
+  const { money, values } = o;
+  const received = money?.received.pence ?? 0;
+  const share = Math.min(100, (received / MONTHLY_RECEIVED_TARGET_PENCE) * 100);
+  const peak = Math.max(1, ...(money?.receivedByMonth.map((m) => m.pence) ?? []));
   return (
-    <section className="mt-8 rounded-2xl border-2 border-navy-200 bg-white p-5">
-      <h2 className="text-lg font-extrabold text-navy-900">Open work by stage</h2>
-      {rows.length === 0 ? (
-        <p className="mt-2 text-sm text-navy-700">
-          Nothing open. {totals.completed} done, {totals.cancelled} cancelled.
-        </p>
+    <OpsPanel title={`Money in ${monthName(o.month)}`} id="money" action={{ href: "/admin/invoices", label: "Invoices" }}>
+      {money === null ? (
+        <CouldNotRead what="Invoices and payments" />
       ) : (
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-          {rows.map((status) => (
-            <li key={status}>
-              <Link
-                href={`/admin/jobs?status=${status}`}
-                className="flex items-baseline justify-between gap-3 rounded-xl bg-navy-50 px-4 py-2 hover:bg-navy-100"
-              >
-                <span className="text-sm font-semibold text-navy-800">
-                  {STATUS_LABELS[status]}
+        <>
+          <p className="ops-muted text-sm font-semibold">Recorded payments received</p>
+          <p className="mt-1 text-4xl font-extrabold tracking-tight" data-testid="received">{pounds(received)}</p>
+          <div className="ops-meter mt-3" role="img" aria-label={`${pounds(received)} of the ${pounds(MONTHLY_RECEIVED_TARGET_PENCE)} monthly target`}>
+            <span style={{ width: `${share}%` }} />
+          </div>
+          <p className="ops-muted mt-2 text-xs leading-relaxed">
+            {received >= MONTHLY_RECEIVED_TARGET_PENCE
+              ? `The ${pounds(MONTHLY_RECEIVED_TARGET_PENCE)} target is met.`
+              : `${pounds(MONTHLY_RECEIVED_TARGET_PENCE - received)} short of the ${pounds(MONTHLY_RECEIVED_TARGET_PENCE)} target.`}{" "}
+            Counts only payments recorded against an invoice here, by the day they arrived, less refunds. Booked and completed work is not counted.
+          </p>
+
+          <h3 className="mt-5 text-sm font-bold">Received by month</h3>
+          <ol className="ops-bars mt-2" data-testid="received-by-month">
+            {money.receivedByMonth.map((m, i) => (
+              <li key={m.month} data-now={i === money.receivedByMonth.length - 1} className="min-w-0 text-center text-xs" title={`${monthName(m.month)}: ${pounds(m.pence)}`}>
+                <span className="ops-bar" aria-hidden>
+                  <span style={{ height: m.pence === 0 ? 0 : `${Math.max(4, (m.pence / peak) * 100)}%` }} />
                 </span>
-                <span className="text-lg font-extrabold text-navy-900">
-                  {totals.byStatus[status]}
-                </span>
-              </Link>
+                <span className="mt-1 block font-bold">{pounds(m.pence)}</span>
+                <span className="ops-muted block">{monthName(m.month, "short")}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+
+      <dl className="ops-tiles mt-5" data-wide>
+        {values && <Figure label="Booked, not finished" value={pounds(values.booked.pence)} detail={`Agreed price of ${jobsWord(values.booked.count)} with an appointment. Nothing is owed yet.`} />}
+        {values && <Figure label="Completed this month" value={pounds(values.completed.pence)} detail={`Agreed price of ${jobsWord(values.completed.count)} finished this month. Work done, not money in.`} />}
+        {values && <Figure label="Done, not invoiced" value={pounds(values.toInvoice.pence)} detail={`${jobsWord(values.toInvoice.count)}, from any month, on no invoice.`} href="/admin/jobs?view=to_invoice" />}
+        {money && <Figure label="Invoices issued this month" value={pounds(money.issued.pence)} detail={`${invoicesWord(money.issued.count)}, not counting voided ones. Asked for, not paid.`} />}
+        {money && <Figure label="Still to be paid" value={pounds(money.outstanding.pence)} detail={`${invoicesWord(money.outstanding.count)} issued, from any month.`} href="/admin/jobs?view=unpaid" />}
+        {money && <Figure label="Past the due date" value={pounds(money.overdue.pence)} detail={`${invoicesWord(money.overdue.count)}. Part of “still to be paid”.`} tone={money.overdue.count ? "bad" : undefined} />}
+      </dl>
+      {values === null && <div className="mt-3"><CouldNotRead what="Job values" /></div>}
+
+      <div className="ops-muted mt-4 grid gap-1 text-xs leading-relaxed">
+        <p className="font-bold">What these figures leave out</p>
+        <p>Work done or paid for outside this system, including website bookings that were never recorded here. Costs, wages and tax.</p>
+        {money && money.leftOut.paidWithoutDate > 0 && <p>{invoicesWord(money.leftOut.paidWithoutDate)} marked paid with no payment date.</p>}
+        {money && money.leftOut.testModePayments > 0 && <p>{money.leftOut.testModePayments} test card payments, which are not real money.</p>}
+        {money && money.leftOut.unappliedPayments > 0 && <p>{money.leftOut.unappliedPayments} card payments that did not match what was owed. See Billing.</p>}
+        {values && values.completedWithoutDate > 0 && <p>{jobsWord(values.completedWithoutDate)} marked done with no finish time.</p>}
+        <Suspense fallback={<p>Checking website bookings…</p>}>
+          <WebsiteGap />
+        </Suspense>
+      </div>
+    </OpsPanel>
+  );
+}
+
+/** Read apart from the rest: the calendar is slower than the database and must not hold the page up. */
+async function WebsiteGap() {
+  const found = await readWebsiteBookings();
+  const link = <Link href="/admin/website-bookings" className="ops-link">Website bookings</Link>;
+  if (found.status !== "ok") return <p>Website bookings could not be compared with this system. {link}</p>;
+  const missing = found.rows.filter((row) => ["needs_review", "incomplete", "possible_duplicate"].includes(row.decision)).length;
+  return <p>{missing === 0 ? "Every website booking in the calendar is recorded here." : `${missing} website ${missing === 1 ? "booking is" : "bookings are"} in the calendar but not recorded here.`} {link}</p>;
+}
+
+function Attention({ o }: { o: Overview }) {
+  const { attention, failedMessages } = o;
+  return (
+    <OpsPanel title="Needs attention" id="attention" action={{ href: "/admin/jobs?view=attention", label: "See all" }}>
+      {attention === null ? (
+        <CouldNotRead what="The attention list" />
+      ) : attention.total === 0 ? (
+        <Empty>No job needs somebody right now.</Empty>
+      ) : (
+        <ul className="ops-rule">
+          {attention.rows.map((job) => (
+            <li key={job.id} className="py-3 first:pt-0 last:pb-0">
+              <Link href={`/admin/jobs/${job.id}`} className="ops-link text-sm">{job.reference}</Link>
+              <span className="ops-muted ml-2 text-sm">{job.organisationName ?? job.customerName}</span>
+              <span className="mt-2 flex flex-wrap gap-1.5">
+                {job.attention.map((reason) => <Badge key={reason} tone={reason === "deadline_overdue" ? "bad" : "warn"}>{ATTENTION_LABELS[reason]}</Badge>)}
+              </span>
             </li>
           ))}
         </ul>
       )}
-      {/*
-        Only the link. The done and cancelled figures are stated once, beside
-        the total they belong to — repeating them here invited the reading
-        that they were a second, separately-derived pair.
-      */}
-      <p className="mt-4 text-sm text-navy-700">
-        <Link href="/admin/jobs?view=closed" className="font-bold text-flame-700 underline">
-          See closed jobs
-        </Link>
+      <p className="ops-muted mt-3 text-xs leading-relaxed">
+        {failedMessages === null ? "Undelivered messages could not be counted." : failedMessages === 0 ? "No message has been given up on." : `${failedMessages} ${failedMessages === 1 ? "message has" : "messages have"} been given up on.`}{" "}
+        <Link href="/admin/reconcile" className="ops-link">Reconciliation</Link>
       </p>
-    </section>
+    </OpsPanel>
+  );
+}
+
+function Renewals({ o }: { o: Overview }) {
+  const r = o.renewals;
+  return (
+    <OpsPanel title="Renewals, next 60 days" id="renewals" action={{ href: "/admin/due", label: "See all" }}>
+      {r === null ? (
+        <CouldNotRead what="Renewal dates" />
+      ) : (
+        <>
+          <p className="flex flex-wrap gap-2">
+            <Badge tone={r.summary.overdue ? "bad" : "neutral"}>{r.summary.overdue} overdue</Badge>
+            <Badge tone={r.summary.inRange ? "info" : "neutral"}>{r.summary.inRange} due</Badge>
+            <Badge>{r.summary.unknown} with no date</Badge>
+          </p>
+          {r.rows.length > 0 && (
+            <ul className="ops-rule mt-3 text-sm">
+              {r.rows.map((row) => (
+                <li key={row.key} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2.5 last:pb-0">
+                  <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{[row.houseOrName, row.street].filter(Boolean).join(" ")}, {row.postcode}</span>
+                  <span className="ops-muted">{row.dueDate ? `${row.dueDate < o.today ? "Was due" : "Due"} ${dayLabel(row.dueDate, { day: "numeric", month: "short" })}` : "No date on file"}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </OpsPanel>
+  );
+}
+
+function Activity({ o }: { o: Overview }) {
+  return (
+    <OpsPanel title="Recent activity" id="activity">
+      {o.activity === null ? (
+        <CouldNotRead what="Recent activity" />
+      ) : o.activity.length === 0 ? (
+        <Empty>Nothing has been recorded yet.</Empty>
+      ) : (
+        <ol className="ops-rule text-sm">
+          {o.activity.map((entry) => (
+            <li key={entry.id} className="py-2.5 first:pt-0 last:pb-0">
+              <span className="font-semibold">{KIND_LABELS[entry.kind] ?? entry.kind}</span>{" "}
+              {entry.jobId && <Link href={`/admin/jobs/${entry.jobId}`} className="ops-link">{entry.reference}</Link>}
+              <span className="ops-muted block text-xs">
+                {entry.createdAt.toLocaleString("en-GB", { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                {entry.actorName ? `, ${entry.actorName}` : entry.actor === "tenant" ? ", the tenant" : ""}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </OpsPanel>
+  );
+}
+
+/**
+ * The whole book of work and the two kinds it is made of. A job belongs to an
+ * agency or it does not, so private and agency add up to the total, and all
+ * three come from one pass over the same rows in `jobTotals`.
+ */
+function Work({ o }: { o: Overview }) {
+  const { totals } = o;
+  return (
+    <OpsPanel title="All recorded work" id="work" className="mt-4" note="Private work is booked on the website. Agency work is requested by a letting agent.">
+      {totals === null ? (
+        <CouldNotRead what="Job totals" />
+      ) : (
+        <div className="ops-tiles">
+          <Metric label="All jobs" value={totals.all} note="Private and agency together" href="/admin/jobs" />
+          <Metric label="Open" value={totals.open} note="Not done and not cancelled" href="/admin/jobs?view=open" />
+          <Metric label="Closed" value={totals.completed + totals.cancelled} note={`${totals.completed} done, ${totals.cancelled} cancelled`} href="/admin/jobs?view=closed" />
+          <Metric label="Private" value={totals.private} note={`${totals.privateOpen} still open`} href="/admin/jobs?client=private" />
+          <Metric label="Agency" value={totals.agency} note={`${totals.agencyOpen} still open`} href="/admin/jobs?client=agency" />
+          <Metric label="Visits with no engineer" value={totals.unassigned} note="Has a time, has nobody on it" href="/admin/jobs?view=unassigned" tone={totals.unassigned ? "warn" : undefined} />
+        </div>
+      )}
+    </OpsPanel>
   );
 }

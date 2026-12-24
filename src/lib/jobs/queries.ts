@@ -48,6 +48,8 @@ import {
   likePattern,
   type JobFilters,
 } from "./filters";
+import { includesGasSafetyRecord, products } from "@/lib/booking/products";
+import { jobOnLiveInvoice, jobOnUnpaidInvoice } from "@/lib/invoices/claims";
 import { jobDeadlineRisk } from "./derived";
 import { TERMINAL_STATUSES, type JobLifecycleStatus } from "./lifecycle";
 
@@ -147,6 +149,23 @@ function attentionCondition(today: string): SQL {
   )!;
 }
 
+/**
+ * A gas safety record is due and there is nothing to review yet: the engineer
+ * is on site or finished, none has been released, and none is waiting in the
+ * review queue. A record sent back for correction counts as awaited again.
+ */
+export function certificateAwaitingCondition(): SQL {
+  return and(
+    inArray(jobs.lifecycleStatus, ["in_progress", "completed", "remedial_required"]),
+    inArray(jobs.productId, Object.keys(products).filter(includesGasSafetyRecord)),
+    sql`not exists (select 1 from "certificate" c where c.job_id = ${jobs.id})`,
+    sql`not exists (
+      select 1 from "document" d
+      where d.job_id = ${jobs.id} and d.kind = 'certificate' and d.returned_at is null
+    )`,
+  )!;
+}
+
 /** Plain date arithmetic on `YYYY-MM-DD`, for a bound in a `WHERE`. */
 function addDays(isoDate: string, days: number): string {
   const [year, month, day] = isoDate.split("-").map(Number);
@@ -239,8 +258,20 @@ function filterConditions(
         LEFT JOIN "certificate" ON "certificate"."document_id" = "document"."id"
         WHERE "document"."job_id" = ${jobs.id}
           AND "document"."kind" = 'certificate'
+          AND "document"."returned_at" IS NULL
           AND "certificate"."id" IS NULL
       )`);
+      break;
+    case "certificate_awaiting":
+      conditions.push(certificateAwaitingCondition());
+      break;
+    case "to_invoice":
+      conditions.push(
+        and(eq(jobs.lifecycleStatus, "completed"), sql`not ${jobOnLiveInvoice()}`),
+      );
+      break;
+    case "unpaid":
+      conditions.push(jobOnUnpaidInvoice());
       break;
     case "closed":
       conditions.push(inArray(jobs.lifecycleStatus, [...TERMINAL_STATUSES]));

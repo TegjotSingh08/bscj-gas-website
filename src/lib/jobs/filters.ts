@@ -63,6 +63,12 @@ export const JOB_VIEWS = [
    * a handful in a morning.
    */
   "certificate_review",
+  /** On site or done, a gas safety record is due, and none has been released or sent in. */
+  "certificate_awaiting",
+  /** Done, and on no invoice (a voided one does not count). */
+  "to_invoice",
+  /** On an issued or sent invoice that is not paid. */
+  "unpaid",
   /** Finished, either way. */
   "closed",
 ] as const;

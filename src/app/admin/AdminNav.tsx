@@ -1,22 +1,25 @@
 import Link from "next/link";
 
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { Wordmark } from "@/components/ui/Wordmark";
 import { SignOutButton } from "./SignOutButton";
 
 /**
- * The admin header.
+ * The office navigation: a sidebar from laptop width, a menu below it.
  *
  * A server component: it renders what `requireAdmin()` has already resolved
- * rather than fetching anything of its own, so no page pays for it twice.
+ * rather than fetching anything of its own, so no page pays for it twice. The
+ * small-screen menu is a native `<details>`, which works from the keyboard and
+ * without JavaScript, and closes by itself because each page renders its own.
  *
- * It exists because the admin area had grown five pages that each invented
- * their own heading and their own way back — which is fine for one screen and
- * unusable for a tool somebody works in all day.
+ * Every entry opens a working screen. Nothing is listed ahead of being built.
  */
 export type AdminSection =
   | "dashboard"
   | "due"
   | "jobs"
+  | "arrange"
+  | "website"
   | "invoices"
   | "billing"
   | "organisations"
@@ -25,6 +28,56 @@ export type AdminSection =
   | "settings"
   | "day";
 
+type Item = { href: string; label: string; key: AdminSection; icon: IconName };
+
+const GROUPS: { name: string; items: Item[] }[] = [
+  {
+    name: "Work",
+    items: [
+      { href: "/admin", label: "Overview", key: "dashboard", icon: "dashboard" },
+      { href: "/admin/jobs", label: "Jobs", key: "jobs", icon: "clipboard" },
+      { href: "/admin/arrange", label: "To arrange", key: "arrange", icon: "phone" },
+      { href: "/admin/due", label: "Renewals due", key: "due", icon: "refresh" },
+      { href: "/admin/website-bookings", label: "Website bookings", key: "website", icon: "calendar" },
+    ],
+  },
+  {
+    name: "Money",
+    items: [
+      { href: "/admin/invoices", label: "Invoices", key: "invoices", icon: "receipt" },
+      { href: "/admin/billing", label: "Billing", key: "billing", icon: "check" },
+    ],
+  },
+  {
+    name: "People and set-up",
+    items: [
+      { href: "/admin/organisations", label: "Agencies", key: "organisations", icon: "building" },
+      { href: "/admin/staff", label: "Engineers", key: "staff", icon: "users" },
+      { href: "/engineer", label: "Engineer’s day", key: "day", icon: "home" },
+      { href: "/admin/reconcile", label: "Reconciliation", key: "reconcile", icon: "alert" },
+      { href: "/admin/settings", label: "Business details", key: "settings", icon: "shield" },
+    ],
+  },
+];
+
+function Links({ current }: { current: AdminSection }) {
+  return GROUPS.map((group) => (
+    <div key={group.name}>
+      <p className="ops-nav-group">{group.name}</p>
+      <ul>
+        {group.items.map((item) => (
+          <li key={item.key}>
+            <Link href={item.href} aria-current={current === item.key ? "page" : undefined} className="ops-nav-link">
+              <Icon name={item.icon} className="h-5 w-5 shrink-0" />
+              {item.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ));
+}
+
 export function AdminNav({
   userName,
   current,
@@ -32,55 +85,47 @@ export function AdminNav({
   userName: string;
   current: AdminSection;
 }) {
-  const links = [
-    { href: "/admin", label: "Dashboard", key: "dashboard" },
-    { href: "/admin/due", label: "Renewals due", key: "due" },
-    { href: "/admin/jobs", label: "Jobs", key: "jobs" },
-    { href: "/admin/invoices", label: "Invoices", key: "invoices" },
-    { href: "/admin/billing", label: "Billing", key: "billing" },
-    { href: "/admin/organisations", label: "Agencies", key: "organisations" },
-    { href: "/admin/reconcile", label: "Reconciliation", key: "reconcile" },
-    { href: "/admin/staff", label: "Engineers", key: "staff" },
-    { href: "/engineer", label: "Engineer’s day", key: "day" },
-    { href: "/admin/settings", label: "Business details", key: "settings" },
-  ] as const;
-
   return (
-    <header className="bg-navy-900 text-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 pt-4">
-        <div className="flex items-center gap-4">
-          <Link href="/admin" aria-label="BSCJ Gas & Heating — office dashboard" className="rounded-lg">
+    <>
+      <a href="#ops-content" className="ops-skip">
+        Skip to content
+      </a>
+      <header className="ops-nav">
+        {/* Laptop and wider. */}
+        <div className="hidden min-h-full flex-col p-3 lg:flex">
+          <Link href="/admin" aria-label="BSCJ Gas & Heating — office overview" className="mb-1 rounded-lg px-2 py-3">
             <Wordmark />
           </Link>
-          <span className="hidden rounded-full bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-navy-200 sm:inline">
-            Office
-          </span>
+          <nav aria-label="Office">
+            <Links current={current} />
+          </nav>
+          <div className="mt-auto px-2 pb-2 pt-6">
+            <p className="ops-muted mb-2 text-sm [overflow-wrap:anywhere]">{userName}</p>
+            <SignOutButton variant="onDark" />
+          </div>
         </div>
-        <div className="flex items-center gap-4">
-          <span className="hidden text-sm text-navy-200 sm:inline">{userName}</span>
-          <SignOutButton variant="onDark" />
-        </div>
-      </div>
-      <nav aria-label="Office" className="mx-auto mt-3 max-w-6xl px-2 sm:px-4">
-        {/* Wraps on a narrow screen rather than hiding destinations behind a sideways scroll. */}
-        <ul className="flex flex-wrap gap-x-1 md:flex-nowrap md:overflow-x-auto">
-          {links.map((link) => (
-            <li key={link.key} className="shrink-0">
-              <Link
-                href={link.href}
-                aria-current={current === link.key ? "page" : undefined}
-                className={
-                  current === link.key
-                    ? "inline-flex min-h-11 items-center whitespace-nowrap border-b-4 border-flame-500 px-3 text-sm font-extrabold text-white sm:px-4"
-                    : "inline-flex min-h-11 items-center whitespace-nowrap border-b-4 border-transparent px-3 text-sm font-bold text-navy-200 hover:text-white sm:px-4"
-                }
-              >
-                {link.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </header>
+
+        {/* Below it. */}
+        <details className="ops-menu lg:hidden">
+          <summary className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2">
+            <Wordmark />
+            <span className="ops-button">
+              <Icon name="menu" className="h-5 w-5" />
+              Menu
+            </span>
+          </summary>
+          <div className="max-h-[75vh] overflow-y-auto border-t border-navy-200 px-3 pb-4">
+            <nav aria-label="Office">
+              <Links current={current} />
+            </nav>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 px-3">
+              <p className="ops-muted text-sm [overflow-wrap:anywhere]">{userName}</p>
+              <SignOutButton variant="onDark" />
+            </div>
+          </div>
+        </details>
+      </header>
+      <div id="ops-content" tabIndex={-1} className="focus:outline-none" />
+    </>
   );
 }
