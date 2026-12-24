@@ -23,6 +23,17 @@ import type { AccessMethod, Occupancy } from "@/lib/access/model";
 const fieldClass =
   "mt-1 block w-full rounded-xl border-2 border-navy-200 px-4 py-3 text-base text-navy-900 focus:border-flame-500 focus:outline-none";
 
+/**
+ * What BSCJ will do with the contact details on file. The booking link goes by
+ * email only, so it is not promised to a tenant who has no address.
+ */
+export function arrangeWithTenant(tenant: { name: string | null; email: string | null } | null): string {
+  const who = tenant?.name?.trim() || "the tenant on file";
+  return tenant?.email?.trim()
+    ? `BSCJ emails ${who} a private link to choose a time. You do not need to arrange it.`
+    : `BSCJ contacts ${who} directly to agree a time. There is no email address on file, so no booking link is sent.`;
+}
+
 export type AccessChoice = "tenant" | AccessMethod | "";
 
 const OPTIONS: { value: AccessMethod; title: string; hint: string }[] = [
@@ -149,8 +160,8 @@ export function AccessSection({
           <label className={choice === "tenant" ? "flex cursor-pointer items-start gap-3 rounded-xl border-2 border-flame-500 bg-flame-400/5 p-4" : "flex cursor-pointer items-start gap-3 rounded-xl border-2 border-navy-200 p-4"}>
             <input type="radio" form="access-ui-only" name="access-choice-ui" value="tenant" checked={choice === "tenant"} onChange={() => onChoice("tenant")} className="mt-1" />
             <span>
-              <span className="block text-sm font-bold text-navy-900">The tenant chooses a time</span>
-              <span className="block text-xs text-navy-600">We invite {tenant?.name ?? "the tenant on file"} to pick a slot. This is the usual route for an occupied property.</span>
+              <span className="block text-sm font-bold text-navy-900">Contact the tenant to arrange a time</span>
+              <span className="block text-xs text-navy-600">{arrangeWithTenant(tenant)}</span>
             </span>
           </label>
         )}

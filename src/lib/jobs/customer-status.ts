@@ -17,7 +17,7 @@ export function describeCustomerStatus(
       return {
         title: "Request received — arranging the appointment",
         detail: tenantEmailMissing
-          ? "We have no email address for the tenant, so nothing has been sent to them yet."
+          ? "We have no email address for the tenant, so no booking link was sent. BSCJ will contact them directly to agree a time, and the appointment will appear here once it is set."
           : invited
           ? "We will contact the tenant to choose a time that suits them, and the appointment will appear here once it is set."
           : "We will be in touch to arrange access.",

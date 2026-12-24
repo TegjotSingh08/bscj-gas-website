@@ -163,7 +163,7 @@ export default async function AgencyJobPage({
               job.lifecycleStatus,
             ) && (
               <p className="mt-2 text-sm text-navy-800">
-                <strong>To fix this:</strong> add the tenant&rsquo;s email on{" "}
+                <strong>To let them choose online:</strong> add the tenant&rsquo;s email on{" "}
                 <Link
                   href={`/portal/portfolio/${property.id}`}
                   className="font-bold text-navy-900 underline"
