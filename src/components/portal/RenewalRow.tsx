@@ -19,7 +19,7 @@ export function RenewalRow({ row, today, className = "", landlordLabel = false, 
   const stripe = row.bucket === "overdue" ? "bg-flame-500" : row.bucket === "in_range" ? "bg-navy-600" : "bg-navy-200";
   const about = (
     <div className="min-w-0">
-      <Link href={`/portal/portfolio/${row.propertyId}`} className="break-words text-base font-extrabold text-navy-900 hover:text-flame-700">
+      <Link href={`/portal/portfolio/${row.propertyId}`} className="text-base [overflow-wrap:anywhere] font-extrabold text-navy-900 hover:text-flame-700">
         {row.houseOrName} {row.street}, {row.postcode}
       </Link>
       <p className="mt-0.5 text-sm text-navy-700">
@@ -36,13 +36,13 @@ export function RenewalRow({ row, today, className = "", landlordLabel = false, 
     <li className={`relative flex flex-col gap-3 border-t border-navy-100 py-5 pl-5 first:border-t-0 sm:flex-row sm:items-center sm:justify-between ${className}`}>
       <span aria-hidden className={`absolute bottom-5 left-0 top-5 w-1 rounded-full ${stripe}`} />
       {select ? <div className="flex min-w-0 items-start gap-1">{select}{about}</div> : about}
-      <div className="shrink-0 sm:text-right">
+      <div className="max-w-full sm:shrink-0 sm:text-right">
         {row.jobs.length > 0 ? (
           <ul className="text-sm text-navy-800">
             {row.jobs.map((job) => (
               <li key={job.id}>
                 {renewalWorkLabel(job.status)} ·{" "}
-                <Link href={`/portal/jobs/${job.id}`} className="whitespace-nowrap font-bold text-navy-900 underline decoration-flame-500 decoration-2 underline-offset-4">
+                <Link href={`/portal/jobs/${job.id}`} className="font-bold text-navy-900 underline decoration-flame-500 decoration-2 underline-offset-4">
                   {job.reference}
                 </Link>
               </li>

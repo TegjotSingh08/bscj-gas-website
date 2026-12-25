@@ -227,7 +227,7 @@ export default async function AdminOrganisationPage({
                 key={user.id}
                 className="flex flex-wrap items-center justify-between gap-3 py-3"
               >
-                <div>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
                   <p className="text-sm font-bold text-navy-900">
                     {user.name}{" "}
                     <span className="font-normal text-navy-600">

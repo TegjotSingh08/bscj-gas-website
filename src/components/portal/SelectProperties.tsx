@@ -82,7 +82,8 @@ export function SelectProperties({ children }: { children: ReactNode }) {
 
       {children}
 
-      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 mt-6 flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card ring-1 ring-navy-900/15 sm:flex-row sm:items-center sm:justify-between lg:bottom-4">
+      {/* It follows the page only once something is ticked, so it never covers a list nobody is choosing from. */}
+      <div className={`${chosen > 0 ? "sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 lg:bottom-4" : ""} mt-6 flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card ring-1 ring-navy-900/15 sm:flex-row sm:items-center sm:justify-between`}>
         <p role="status" className="text-sm font-bold text-navy-900">
           {chosen} {chosen === 1 ? "property" : "properties"} selected.{" "}
           {over && <span className="text-flame-700">The most in one request is {BATCH_LIMIT}. Untick {chosen - BATCH_LIMIT}.</span>}

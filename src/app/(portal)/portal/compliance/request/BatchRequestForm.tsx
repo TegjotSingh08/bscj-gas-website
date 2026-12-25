@@ -134,7 +134,7 @@ export function BatchRequestForm({
       {settled.size > 0 && <Results outcomes={[...settled.values()]} service={quote.name} />}
 
       <section className={cardClass}>
-        <fieldset>
+        <fieldset className="min-w-0">
           <legend className="text-lg font-extrabold tracking-tight text-navy-900">Service for every property</legend>
           <div className="mt-3 space-y-2">
             {grid.map((q) => (
@@ -149,7 +149,7 @@ export function BatchRequestForm({
           </div>
         </fieldset>
 
-        <fieldset className="mt-6">
+        <fieldset className="mt-6 min-w-0">
           <legend className="text-lg font-extrabold tracking-tight text-navy-900">Needed by</legend>
           <div className="mt-2">
             {(["asap", "deadline"] as const).map((value) => (

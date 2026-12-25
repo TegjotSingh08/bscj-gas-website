@@ -28,7 +28,7 @@ For the person running the office. Each row says where to look, what to do, and 
 | **Nobody can sign in** | Usually the code and database do not match after a release | See `PILOT_RECOVERY.md`. Do not take bookings on the pilot until fixed | Reset passwords |
 | **The engineer finds more work is needed** | The job stays open, so it cannot be finished or invoiced | On the job, **Further work found**: enter an estimate, ask the agency (or record a private customer's answer), then ring them. Nothing is emailed. Mark it done or withdraw it to let the job close | Leave it for weeks. If the work will wait, withdraw it and book it as its own job |
 | **An agency says a price is wrong** | A job keeps the price it was booked at | **Agencies**, open it, **Prices**. A new price applies to new jobs only | Expect it to change jobs already booked |
-| **An agency asks for its records** | It can take them itself | **Records** in its portal, or the two downloads on its page in Agencies | Email certificates one by one |
+| **An agency asks for its records** | It can take them itself | **Renewals, Download records** in its portal, or the two downloads on its page in Agencies | Email certificates one by one |
 | **An invoice will not send itself for a job you added from the website calendar** | It is on hold on purpose, in case it was already paid | Check, then release the hold on the job page | Release it without checking |
 | **The website shows no times** | Google Calendar or Redis cannot be read | The booking page offers another way to book. Check both services' status | Turn off checks to force a booking |
 

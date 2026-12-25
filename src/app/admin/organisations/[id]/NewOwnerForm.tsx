@@ -34,9 +34,10 @@ export function NewOwnerForm({ organisationId }: { organisationId: string }) {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field name="name" label="Full name" required error={state.errors?.name} />
+        <Field name="name" id="owner-name" label="Full name" required error={state.errors?.name} />
         <Field
           name="email"
+          id="owner-email"
           label="Email"
           type="email"
           required

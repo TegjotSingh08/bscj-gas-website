@@ -89,7 +89,7 @@ export default async function RenewalsPage({
           actions={<LinkButton href="/portal/records">Download records</LinkButton>}
         />
 
-        <form method="get" className="mt-6 grid grid-cols-2 items-end gap-3 rounded-3xl bg-white p-5 shadow-card ring-1 ring-navy-900/5 sm:flex sm:p-6">
+        <form method="get" className="mt-6 grid grid-cols-2 items-end gap-3 rounded-3xl bg-white p-5 shadow-card ring-1 ring-navy-900/5 sm:flex sm:flex-wrap sm:p-6">
           <label className="text-sm font-bold text-navy-900">
             Due from
             <input type="date" name="from" defaultValue={range.from} className="mt-1 block min-h-12 w-full rounded-xl border border-edge px-3 py-2 text-base font-normal text-navy-900" />

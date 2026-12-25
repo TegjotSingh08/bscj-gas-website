@@ -165,11 +165,11 @@ export function ImportProfileForm({
       </div>
 
       <div className="mt-5">
-        <label htmlFor="notes" className="block text-xs font-bold text-navy-900">
+        <label htmlFor="import-notes" className="block text-xs font-bold text-navy-900">
           What you noticed about their export
         </label>
         <textarea
-          id="notes"
+          id="import-notes"
           name="notes"
           rows={3}
           defaultValue={profile.notes}

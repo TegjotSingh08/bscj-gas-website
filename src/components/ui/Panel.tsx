@@ -33,8 +33,8 @@ export function Panel({
       className={`rounded-3xl ${navy ? "bg-navy-900 text-white" : "bg-white shadow-card ring-1 ring-navy-900/5"} ${className}`}
     >
       {(title || action) && (
-        <header className="flex items-start justify-between gap-4 px-5 pt-5 sm:px-7 sm:pt-6">
-          <div className="min-w-0">
+        <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pt-5 sm:px-7 sm:pt-6">
+          <div className="min-w-0 flex-1 basis-40">
             {title && (
               <h2 id={headingId} className={`text-lg font-extrabold tracking-tight sm:text-xl ${navy ? "text-white" : "text-navy-900"}`}>
                 {title}
@@ -45,7 +45,7 @@ export function Panel({
           {action && (
             <Link
               href={action.href}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg px-1 py-2 text-sm font-bold text-navy-900 hover:text-flame-700"
+              className="inline-flex max-w-full items-center gap-1 rounded-lg px-1 py-2 text-sm font-bold text-navy-900 hover:text-flame-700"
             >
               {action.label}
               <Icon name="arrow" className="h-4 w-4" />
@@ -82,13 +82,13 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
+    <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+      <div className="min-w-0 sm:flex-1 sm:basis-72">
         {eyebrow && <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-flame-700">{eyebrow}</p>}
         <h1 className="mt-1 text-3xl font-black tracking-tight text-navy-900 sm:text-4xl">{title}</h1>
         {intro && <p className="mt-2 max-w-2xl text-base leading-relaxed text-navy-700">{intro}</p>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-3">{actions}</div>}
+      {actions && <div className="flex max-w-full shrink-0 flex-wrap gap-3">{actions}</div>}
     </div>
   );
 }

@@ -101,7 +101,7 @@ export default async function PortalDashboardPage() {
         />
 
         {noProperties ? (
-          <div className="mt-8 grid gap-6 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
             <Panel title="Start with your properties" className="lg:col-span-2" headingId="start">
               <EmptyState
                 title="No properties yet"
@@ -154,7 +154,7 @@ export default async function PortalDashboardPage() {
               </StatStrip>
             </div>
 
-            <div className="mt-8 grid gap-8 lg:grid-cols-5">
+            <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-5">
               <Panel
                 title="Renewals needing attention"
                 description="Upcoming and overdue certificate renewals."
@@ -187,8 +187,8 @@ export default async function PortalDashboardPage() {
 
               {/* Job activity: a timeline, deliberately unlike the renewal rows. */}
               <section aria-labelledby="jobs" className="lg:col-span-2">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1 basis-40">
                     <h2 id="jobs" className="text-lg font-extrabold tracking-tight text-navy-900 sm:text-xl">
                       Job activity
                     </h2>
@@ -239,7 +239,7 @@ export default async function PortalDashboardPage() {
                 {summary === null ? (
                   <Unavailable>Your portfolio is temporarily unavailable.</Unavailable>
                 ) : (
-                  <dl className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+                  <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(6.5rem,100%),1fr))] gap-6 sm:grid-cols-4">
                     <Stat label="Properties" value={summary.properties} />
                     <Stat label="Landlords" value={summary.landlords} />
                     <Stat label="With a tenant" value={summary.withTenant} />

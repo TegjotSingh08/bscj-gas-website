@@ -97,8 +97,8 @@ export function PortalNav({
 
       {/* ---------- Phone and tablet: top bar ---------- */}
       <header className="sticky top-0 z-30 bg-navy-900 text-white lg:hidden">
-        <div className="mx-auto flex min-h-16 max-w-3xl items-center justify-between gap-3 px-4">
-          <Link href="/portal" aria-label="BSCJ Gas & Heating — dashboard" className="shrink-0 rounded-lg">
+        <div className="mx-auto flex min-h-16 max-w-3xl flex-wrap items-center justify-between gap-x-3 px-4">
+          <Link href="/portal" aria-label="BSCJ Gas & Heating — dashboard" className="max-w-full rounded-lg">
             <Wordmark />
           </Link>
           <div className="min-w-0 text-right">
@@ -113,11 +113,11 @@ export function PortalNav({
         aria-label="Portal"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-navy-900 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <ul className="mx-auto flex max-w-xl">
+        <ul className="mx-auto flex max-w-xl flex-wrap">
           {LINKS.filter((l) => PRIMARY.includes(l.key)).map((link) => {
             const isCurrent = current === link.key;
             return (
-              <li key={link.key} className="flex flex-1">
+              <li key={link.key} className="flex min-w-fit flex-1">
                 <Link
                   href={link.href}
                   aria-current={isCurrent ? "page" : undefined}
@@ -130,7 +130,7 @@ export function PortalNav({
               </li>
             );
           })}
-          <li className="flex flex-1">
+          <li className="flex min-w-fit flex-1">
             <PortalMenu
               items={more.map((l) => ({ href: l.href, label: l.label, icon: l.icon, current: current === l.key }))}
               active={more.some((l) => l.key === current)}

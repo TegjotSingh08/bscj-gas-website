@@ -56,7 +56,7 @@ export function AssignEngineer({
       {canAssign && (
         <form action={action} className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="jobId" value={jobId} />
-          <div className="min-w-[14rem] flex-1">
+          <div className="min-w-[min(14rem,100%)] flex-1">
             <label
               htmlFor="engineerId"
               className="block text-xs font-bold uppercase tracking-wide text-navy-600"

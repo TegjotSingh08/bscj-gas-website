@@ -21,7 +21,7 @@ export function EngineerHeader({
 }) {
   return (
     <header className="bg-navy-900 text-white">
-      <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
+      <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
           <p className="text-[0.7rem] font-bold uppercase tracking-[0.14em] text-flame-400">BSCJ Gas &amp; Heating</p>
           {back ? (

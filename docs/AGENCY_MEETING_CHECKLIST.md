@@ -72,5 +72,5 @@ None of these exist in the code; the product refuses to invent them.
 5. **Payer.** Confirm who is invoiced (default: the landlord). Make sure each landlord has a billing address, or decide who supplies it.
 6. **Terms and invoicing.** Business details, payment terms and "how to pay" entered (Admin → Business details); automatic invoicing stays off until the owner turns it on for this agency.
 7. **Tenant contact path.** Tenants without an email: agree phone-and-reference, or the agency adds addresses. Office booking is available when nobody can self-schedule.
-8. **Access test.** The agency signs in on a phone, opens Portfolio, Renewals, requests one real job, and sees it in Jobs. Show them how to tick several properties at once, and **Records**, where they download their register and certificates. A second agency must not see it.
+8. **Access test.** The agency signs in on a phone, opens Portfolio, Renewals, requests one real job, and sees it in Jobs. Show them how to tick several properties at once, and **Renewals, Download records**, where they download their register and certificates. A second agency must not see it.
 9. **First certificate.** BSCJ reviews and releases it (never a test document); confirm the agency can open it.

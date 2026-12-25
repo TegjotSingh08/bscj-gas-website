@@ -10,6 +10,7 @@ export const submitClass =
 
 export function Field({
   name,
+  id = name,
   label,
   type = "text",
   required = false,
@@ -18,6 +19,8 @@ export function Field({
   defaultValue,
 }: {
   name: string;
+  /** Needed only where another form on the same page has a field of this name. */
+  id?: string;
   label: string;
   type?: string;
   required?: boolean;
@@ -27,23 +30,23 @@ export function Field({
 }) {
   return (
     <div>
-      <label htmlFor={name} className="block text-sm font-bold text-navy-900">
+      <label htmlFor={id} className="block text-sm font-bold text-navy-900">
         {label}
         {required && <span className="text-flame-700"> *</span>}
       </label>
       <input
-        id={name}
+        id={id}
         name={name}
         type={type}
         required={required}
         defaultValue={defaultValue ?? undefined}
         autoComplete={autoComplete}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${name}-error` : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         className={fieldClass}
       />
       {error && (
-        <p id={`${name}-error`} className="mt-1 text-xs font-semibold text-flame-700">
+        <p id={`${id}-error`} className="mt-1 text-xs font-semibold text-flame-700">
           {error}
         </p>
       )}
