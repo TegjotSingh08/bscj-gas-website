@@ -1,7 +1,7 @@
 # Pilot recovery: go back or go forward
 
-**Prepared 22 December 2026, updated 25 December 2026. The plan has not been carried out.
-The pilot has only been looked at, read-only.**
+**Prepared 22 December 2026, updated 25 December 2026. The first half of the plan
+(section B1) was carried out on 25 December 2026. Nothing else has been changed.**
 
 The pilot (`bscj-v2-pilot.vercel.app`) has been serving a build that expects 22 database
 changes from a database that has 16. This has been so since **16 December 2026, 02:32 UTC**, when
@@ -176,7 +176,16 @@ active. The upgrade, the reversals and a restore were rehearsed again that day o
 **Two halves, each useful alone.** The build now on the pilot already expects 22 changes, so B1 by itself should bring sign-in back.
 B2 then brings the new dashboard.
 
-### B1. Match the database to the build
+### B1 is done: 25 December 2026, 03:11 UTC
+
+The owner confirmed Production was `f010415` and that the restore point `pre-0016-2026-12-25` matched, then approved it.
+The six changes were applied without error. Afterwards: 22 applied, 34 tables, the release check said "Nothing left
+behind", and the counts were unchanged (1 job, 1 draft invoice, 0 certificates, 4 sent messages, 4 accounts). The pages
+answer. **The owner still has to confirm that signing in works.** Keep the restore point until B2 is accepted.
+
+What was planned, for the record:
+
+#### B1. Match the database to the build
 
 | | Who | Step | Go on only if |
 | --- | --- | --- | --- |

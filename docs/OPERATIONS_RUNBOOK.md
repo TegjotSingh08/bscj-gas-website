@@ -1,0 +1,37 @@
+# When something goes wrong
+
+For the person running the office. Each row says where to look, what to do, and what not to do.
+
+## Every working day
+
+1. **Overview:** today's visits, then **Needs attention**, then **To arrange**.
+2. **Certificates to review:** open the PDF, compare it with the job, then release it or return it with a reason.
+3. **Reconciliation:** it should list nothing. Anything there is a message, calendar entry or certificate that got stuck.
+
+## Problems
+
+| What you see | What it means | Do this | Do not |
+| --- | --- | --- | --- |
+| **A message could not be sent** | An email was refused, or tried five times | Open the job. Correct the address, then **Try sending it again** under Reconciliation. Ring the person if the visit is close | Press it repeatedly. If it may have arrived, ring first |
+| **Diary out of step** | The job is booked but Google Calendar was not updated | Reconciliation, **Run**. If it still fails, check the calendar is shared with the service account | Type the visit into the calendar by hand as well: that makes two |
+| **Tenant has no email** | No booking link can be sent | **To arrange:** ring them, record how it went, then book the time on the job page | Tell the agency a link was sent |
+| **Tenant cannot be reached** | You have rung and written | Record each call. Ask the agency for better details or another way in | Send the engineer without an agreed way in |
+| **Tenant has moved out** | The job belongs to somebody who has left | The agency replaces the tenant on the property, then gives the job to the new one | Overwrite the old tenant's name |
+| **A visit must be cancelled** | The office cancels it on the job page | Tell the tenant and the agency. Whether an email is offered is shown on the page | Delete the calendar entry by hand |
+| **The certificate is wrong, not released yet** | It is still under review | **Return for correction** with a reason. The engineer corrects and signs again | Release it to save time |
+| **The certificate is wrong and already released** | The customer may have it | Release a corrected version, and tell the people who have the old one | Delete anything |
+| **The invoice is wrong** | An issued invoice cannot be edited | Void it with a reason and issue another. Both numbers are kept | Reuse a number |
+| **A payment was recorded by mistake** | | Stop and ask for help before issuing anything else | Void a paid invoice to hide it |
+| **An engineer leaves, or a phone is lost** | Somebody may still be able to sign in | Reset the password at once. Move their open jobs to somebody else | Share accounts |
+| **Nobody can sign in** | Usually the code and database do not match after a release | See `PILOT_RECOVERY.md`. Do not take bookings on the pilot until fixed | Reset passwords |
+| **The website shows no times** | Google Calendar or Redis cannot be read | The booking page offers another way to book. Check both services' status | Turn off checks to force a booking |
+
+## What nobody can undo
+
+Sending an email, releasing a certificate, issuing an invoice number, and restoring the database (which loses everything
+written since the restore point). Pause before each one.
+
+## If personal details go to the wrong person
+
+Write down what was sent, to whom and when. Ask them to delete it. Tell the owner the same day: some incidents must be
+reported to the ICO within 72 hours of finding out, and the owner decides that with advice.
