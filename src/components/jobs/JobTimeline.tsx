@@ -100,6 +100,16 @@ function detailLine(entry: TimelineEntry, timeZone: string): string | null {
     return CONTACT_OUTCOMES[d.outcome];
   }
 
+  // Added by the office from the public website's calendar, not by the booking itself.
+  if (d.source === "website_calendar") {
+    if (entry.kind === "job.created") {
+      const booked = at(d.bookedAt);
+      return `Added from the website calendar.${booked ? ` The customer booked it on ${booked}.` : ""}`;
+    }
+    const finished = at(d.completedAt);
+    if (entry.kind === "job.completed" && finished) return `Finished ${finished}, as the office gave it when adding the booking.`;
+  }
+
   if (entry.kind === "job.completed" && d.noteRecorded === true) {
     return "An account of the visit was recorded on the job.";
   }

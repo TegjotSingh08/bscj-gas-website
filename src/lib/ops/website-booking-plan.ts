@@ -7,9 +7,9 @@
  * matches it to a job **by identifier only**, and says what an import would
  * and would not know.
  *
- * It is a dry run and there is no other mode: no function here, or in the
- * command that prints it, writes a job, a customer, an invoice, a payment, a
- * certificate or a message.
+ * It only compares: no function here, or in the command that prints it,
+ * writes a job, a customer, an invoice, a payment, a certificate or a message.
+ * Adding one reviewed booking is `website-booking-add.ts`.
  *
  * **Never matched on price, service or date.** Two customers pay £45 on the
  * same day; only the calendar entry's own id, and the booking reference that

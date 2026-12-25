@@ -72,6 +72,7 @@ try, how long to keep call records, and when to give a job back to the agency.
 | What | Who sees it | Where it is kept |
 | --- | --- | --- |
 | Website bookings page reads name, phone, email, address, tenant and notes from Google Calendar, and shows name, address, service, price and dates | Office | Nowhere new. Read each time the page opens |
+| The review page for one website booking shows the whole calendar entry | Administrators | Nowhere, until it is added. Then in the ordinary customer, property, tenant and job records |
 | Call record: which job, which of four answers, who recorded it, when. No free text | Office | `activity` and `audit_event`, with no automatic deletion |
 | To arrange shows the tenant's name and phone while they are being asked | Office | Already held in `tenancy` |
 
