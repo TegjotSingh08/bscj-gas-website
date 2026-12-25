@@ -49,7 +49,7 @@ export function FurtherWork({
         <>
           <p className="text-sm leading-relaxed">
             {isAgency
-              ? "The agency answers in its portal. Nothing is emailed or texted, so ring them if it is urgent."
+              ? "The agency answers in its portal. Nothing is emailed by itself: use “Tell the agency” on this page, or ring them if it is urgent."
               : "This is a private customer. Ring them, then record their answer here."}{" "}
             Approving something does not book a visit. Once approved work is marked as done, it goes on this job’s
             draft invoice at the approved amount, for the office to check.

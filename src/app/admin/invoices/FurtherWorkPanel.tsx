@@ -97,7 +97,7 @@ export function FurtherWorkPanel({
 
 function Sum({ label, pence, strong }: { label: string; pence: number; strong?: boolean }) {
   return (
-    <div className={`flex justify-between gap-3 py-0.5 ${strong ? "font-extrabold" : ""}`}>
+    <div className={`flex flex-wrap justify-between gap-x-3 py-0.5 ${strong ? "font-extrabold" : ""}`}>
       <dt>{label}</dt>
       <dd className="tabular-nums">{formatPence(pence)}</dd>
     </div>

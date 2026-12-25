@@ -185,7 +185,7 @@ export default async function AdminInvoicePage({
           </p>
         )}
 
-        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_32rem]">
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
           {/* -- Left: the work ------------------------------------------ */}
           <div>
             {editable && monthly ? (

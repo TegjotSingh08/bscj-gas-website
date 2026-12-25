@@ -217,6 +217,8 @@ export function isolatedEnvironment(): NodeJS.ProcessEnv {
       GOOGLE_SERVICE_ACCOUNT_EMAIL: "fixture@example.invalid",
       GOOGLE_PRIVATE_KEY: privateKey,
       GOOGLE_CALENDAR_ID: "fixture-calendar",
+      // Two calendars, as on the pilot: website bookings are read from one this office does not write to.
+      BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID: "fixture-website-calendar",
       UPSTASH_REDIS_REST_URL: "https://fixture-redis.invalid",
       UPSTASH_REDIS_REST_TOKEN: "fixture-token",
       RESEND_API_KEY: "fixture-resend-key",

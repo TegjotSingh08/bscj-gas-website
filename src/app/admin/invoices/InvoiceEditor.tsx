@@ -229,9 +229,9 @@ export function InvoiceEditor({
             return (
               <div
                 key={line.key}
-                className="grid gap-3 rounded-xl bg-navy-50 p-3 sm:grid-cols-[1fr_5rem_7rem_6rem]"
+                className="grid gap-3 rounded-xl bg-navy-50 p-3 sm:grid-cols-3"
               >
-                <div>
+                <div className="min-w-0 sm:col-span-full">
                   <label
                     htmlFor={`line-${index}-description`}
                     className="block text-xs font-bold uppercase tracking-wide text-navy-600"
@@ -341,12 +341,12 @@ export function InvoiceEditor({
         {/* The comparison with what the job was quoted. */}
         <div className="mt-4 border-t-2 border-navy-100 pt-3 text-sm">
           {furtherWorkLines > 0 && (
-            <div className="flex items-baseline justify-between" data-testid="further-work-total">
+            <div className="flex flex-wrap items-baseline justify-between" data-testid="further-work-total">
               <span className="font-bold text-navy-600">Approved further work, listed below</span>
               <span className="font-bold text-navy-900">{formatPence(furtherWorkPence)}</span>
             </div>
           )}
-          <div className="flex items-baseline justify-between">
+          <div className="flex flex-wrap items-baseline justify-between">
             <span className="font-bold text-navy-600">Invoice total</span>
             <span
               className="text-lg font-extrabold text-navy-900"
@@ -356,7 +356,7 @@ export function InvoiceEditor({
             </span>
           </div>
           {quotedTotalPence !== null && (
-            <div className="mt-1 flex items-baseline justify-between text-xs">
+            <div className="mt-1 flex flex-wrap items-baseline justify-between text-xs">
               <span className="text-navy-600">
                 Job was quoted {formatPence(quotedTotalPence)}
               </span>

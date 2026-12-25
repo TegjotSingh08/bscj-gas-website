@@ -61,8 +61,8 @@ export default async function FollowUpPage({ searchParams }: { searchParams: Pro
                 {agencies.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
               </select>
             </label>
-            <label className="text-sm font-bold">Due from<input type="date" name="from" defaultValue={range.from} className="mt-1 block min-h-11 max-w-full rounded-lg border border-edge bg-white px-3 text-base font-normal" /></label>
-            <label className="text-sm font-bold">Due to<input type="date" name="to" defaultValue={range.to} className="mt-1 block min-h-11 max-w-full rounded-lg border border-edge bg-white px-3 text-base font-normal" /></label>
+            <label className="min-w-0 max-w-full text-sm font-bold">Due from<input type="date" name="from" defaultValue={range.from} className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-edge bg-white px-3 text-base font-normal" /></label>
+            <label className="min-w-0 max-w-full text-sm font-bold">Due to<input type="date" name="to" defaultValue={range.to} className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-edge bg-white px-3 text-base font-normal" /></label>
             <button type="submit" className="ops-button" data-variant="primary">Show</button>
           </form>
         )}
@@ -108,7 +108,7 @@ function Row({ row, today }: { row: FollowUpRow; today: string }) {
   const ready = !row.missing && row.jobs.length === 0;
   return (
     <li className="ops-panel flex gap-3 p-4 sm:p-5" data-bucket={row.bucket}>
-      {ready ? <PropertyTick id={row.propertyId} label={address} open={false} /> : <span aria-hidden className="-ml-2 w-11 shrink-0" />}
+      {ready ? <PropertyTick id={row.propertyId} label={address} open={false} /> : <span aria-hidden className="-ml-2 hidden w-11 shrink-0 sm:block" />}
       <div className="grid min-w-0 flex-1 gap-x-6 gap-y-2 text-sm lg:grid-cols-2">
         <div className="min-w-0">
           <p className="text-base font-bold [overflow-wrap:anywhere]">{address}</p>

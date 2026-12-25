@@ -155,7 +155,7 @@ export const ATTENTION_NOTES: Readonly<Record<AttentionReason, string>> = {
   deadline_overdue: "The date the customer asked for has passed.",
   deadline_urgent: "The date the customer asked for is within the week.",
   remedial_awaiting_approval:
-    "The agency has been asked in its portal and has not answered. Nothing was emailed or texted, so ring them if it is urgent.",
+    "The agency has been asked in its portal and has not answered. Nothing is emailed by itself: use “Tell the agency” on this page, or ring them if it is urgent.",
   remedial_not_asked:
     "The engineer found something. Put an estimate on it and ask, in the Further work section below.",
 };
