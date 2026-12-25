@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, eq, isNull } from "drizzle-orm";
+import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import { agentOrganisations, appUsers, jobs } from "@/lib/db/schema";
@@ -240,6 +240,11 @@ export async function setOrganisationActive(
  * "suspended" would mean "cannot sign in, unless they happen to be holding a
  * link we sent last week". Redemption re-checks the account anyway, so this is
  * belt and braces — but it is the belt that makes the rule readable.
+ *
+ * It also ends their sessions for good. Being inactive already refuses them,
+ * but a session is only refused while that lasts: without the bump, letting
+ * somebody back in the same day would also let back in the lost laptop they
+ * were suspended for.
  */
 export async function setOrganisationUserActive(
   organisationId: string,
@@ -252,7 +257,7 @@ export async function setOrganisationUserActive(
   try {
     await db
       .update(appUsers)
-      .set({ isActive, updatedAt: new Date() })
+      .set({ isActive, updatedAt: new Date(), ...(isActive ? {} : { sessionVersion: sql`${appUsers.sessionVersion} + 1` }) })
       // Scoped to the organisation as well as the id, so a mistyped user id
       // cannot deactivate somebody in another agency — or a member of staff.
       .where(

@@ -40,5 +40,7 @@ declare module "next-auth/jwt" {
     role?: AppRole;
     organisationId?: string | null;
     sessionVersion?: number;
+    /** When the password was checked, in seconds. Set once, never refreshed. */
+    signedInAt?: number;
   }
 }

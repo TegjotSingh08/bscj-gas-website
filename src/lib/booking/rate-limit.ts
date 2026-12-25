@@ -105,4 +105,12 @@ export const rateLimits = {
   paymentStart: { limit: 15, windowSeconds: 600 },
   /** Asking for a reset email. Deliberately tight: it sends somebody mail. */
   passwordResetRequest: { limit: 5, windowSeconds: 600 },
+  /** Sign-in attempts from one place, whoever they claim to be. A shared office sits behind one address. */
+  signInCaller: { limit: 60, windowSeconds: 600 },
+  /** Sign-in attempts from one place at one account. A second step makes each sign-in two. */
+  signInAccount: { limit: 20, windowSeconds: 600 },
+  /** Authenticator codes for one account, from anywhere, at sign-in and in the office together. */
+  secondStepCode: { limit: 10, windowSeconds: 900 },
+  /** Typing the password again to change the second step. */
+  secondStepPassword: { limit: 10, windowSeconds: 900 },
 } as const;

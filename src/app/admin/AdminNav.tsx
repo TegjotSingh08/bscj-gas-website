@@ -26,6 +26,7 @@ export type AdminSection =
   | "staff"
   | "reconcile"
   | "settings"
+  | "security"
   | "day";
 
 type Item = { href: string; label: string; key: AdminSection; icon: IconName };
@@ -56,6 +57,7 @@ const GROUPS: { name: string; items: Item[] }[] = [
       { href: "/engineer", label: "Engineer’s day", key: "day", icon: "home" },
       { href: "/admin/reconcile", label: "Reconciliation", key: "reconcile", icon: "alert" },
       { href: "/admin/settings", label: "Business details", key: "settings", icon: "shield" },
+      { href: "/admin/security", label: "Sign-in security", key: "security", icon: "key" },
     ],
   },
 ];
