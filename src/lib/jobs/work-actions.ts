@@ -1,7 +1,7 @@
 import { autoInvoiceAfterCompletion } from "@/lib/billing/automation";
 import "server-only";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { assertCan } from "@/lib/auth/roles";
@@ -10,6 +10,7 @@ import type { Session } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { activities, appUsers, jobs } from "@/lib/db/schema";
 import { assertTransition, type JobLifecycleStatus } from "./lifecycle";
+import { hasOpenRemedial } from "./remedial-actions";
 import {
   canAssign,
   canComplete,
@@ -374,32 +375,43 @@ export async function completeWork(input: {
   const job = await loadJob(session.scope, jobId);
   if (!job) return { ok: false, error: NOT_FOUND };
 
-  if (!canComplete(job.facts, session.user.id)) {
+  const openRemedial = await hasOpenRemedial(job.id);
+  if (openRemedial === null) return { ok: false, error: "We could not check this job for further work. Try again." };
+  const facts = { ...job.facts, hasOpenRemedial: openRemedial };
+  if (!canComplete(facts, session.user.id)) {
     return {
       ok: false,
-      error: completeRefusal(job.facts, session.user.id) ?? NOT_FOUND,
+      error: completeRefusal(facts, session.user.id) ?? NOT_FOUND,
     };
   }
 
   assertTransition(job.lifecycleStatus, "completed");
   const completedAt = new Date();
 
-  const updated = await db
-    .update(jobs)
-    .set({
-      lifecycleStatus: "completed",
-      completedAt,
-      completionNotes: note.value,
-      updatedAt: completedAt,
-    })
-    .where(
-      and(
-        eq(jobs.id, job.id),
-        eq(jobs.lifecycleStatus, "in_progress"),
-        eq(jobs.assignedEngineerId, session.user.id),
-      ),
-    )
-    .returning({ id: jobs.id });
+  /*
+    The job row is locked first, so the check for further work sees an item
+    recorded or asked again a moment ago: both of those take the same lock.
+  */
+  const [, updated] = await db.batch([
+    db.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, job.id)).for("update"),
+    db
+      .update(jobs)
+      .set({
+        lifecycleStatus: "completed",
+        completedAt,
+        completionNotes: note.value,
+        updatedAt: completedAt,
+      })
+      .where(
+        and(
+          eq(jobs.id, job.id),
+          eq(jobs.lifecycleStatus, job.lifecycleStatus),
+          eq(jobs.assignedEngineerId, session.user.id),
+          sql`not exists (select 1 from remedial r where r.job_id = ${jobs.id} and r.status in ('recorded', 'awaiting_approval', 'approved'))`,
+        ),
+      )
+      .returning({ id: jobs.id }),
+  ]);
 
   if (updated.length === 0) return { ok: false, error: MOVED };
 

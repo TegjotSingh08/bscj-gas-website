@@ -1,3 +1,4 @@
+import { formatPence } from "@/lib/invoices/model";
 import { CONTACT_OUTCOMES, isContactOutcome } from "@/lib/jobs/arrange";
 import type { TimelineEntry } from "@/lib/jobs/queries";
 
@@ -57,6 +58,14 @@ export const KIND_LABELS: Readonly<Record<string, string>> = {
   "access.updated": "Access details updated",
   "notification.retried": "Message sent again",
   "tenant.contact_logged": "Contact with the tenant recorded",
+  "remedial.recorded": "Further work recorded by the engineer",
+  "remedial.estimated": "Further work: estimate set",
+  "remedial.asked": "Further work: agency asked",
+  "remedial.asked_again": "Further work: asked again at a new estimate",
+  "remedial.approved": "Further work approved",
+  "remedial.declined": "Further work declined",
+  "remedial.done": "Further work marked as done",
+  "remedial.withdrawn": "Further work withdrawn",
 };
 
 /** Who did it, from the stored actor string. */
@@ -98,6 +107,12 @@ function detailLine(entry: TimelineEntry, timeZone: string): string | null {
 
   if (entry.kind === "tenant.contact_logged" && isContactOutcome(d.outcome)) {
     return CONTACT_OUTCOMES[d.outcome];
+  }
+
+  if (entry.kind.startsWith("remedial.") && typeof d.item === "number") {
+    const amount = typeof d.estimatePence === "number" ? `, ${formatPence(d.estimatePence)}` : "";
+    const onVisit = d.doneOnVisit === true ? ", done on the visit" : "";
+    return `Item ${d.item}${amount}${onVisit}`;
   }
 
   if (entry.kind === "job.completed" && d.noteRecorded === true) {
