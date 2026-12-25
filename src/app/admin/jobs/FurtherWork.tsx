@@ -21,7 +21,8 @@ const TONES: Readonly<Record<RemedialState, Tone>> = {
 
 /**
  * What the engineer found, and what has been agreed about it. An approval here
- * is only an approval: no visit is booked and nothing reaches the invoice.
+ * is only an approval: no visit is booked, and nothing reaches a draft invoice
+ * until the work is marked as done.
  */
 export function FurtherWork({
   jobId,
@@ -50,7 +51,8 @@ export function FurtherWork({
             {isAgency
               ? "The agency answers in its portal. Nothing is emailed or texted, so ring them if it is urgent."
               : "This is a private customer. Ring them, then record their answer here."}{" "}
-            Amounts here are not on this job’s invoice yet, and approving something does not book a visit.
+            Approving something does not book a visit. Once approved work is marked as done, it goes on this job’s
+            draft invoice at the approved amount, for the office to check.
           </p>
           <ul className="ops-rule mt-3">
             {items.map((item) => (
@@ -107,6 +109,9 @@ function Item({ jobId, item, isAgency, finished, today, timeZone }: { jobId: str
         </p>
       )}
       {item.declinedReason && <p className="mt-1 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">Reason: {item.declinedReason}</p>}
+      {item.state === "done" || item.state === "done_on_visit" ? (
+        <p className="mt-1 text-sm" data-testid="further-work-invoice">Invoice: {item.billing ?? "could not be checked. Reload the page."}</p>
+      ) : null}
       {item.askedAgain && <p className="mt-1 text-sm">Asked again as a later item below.</p>}
 
       {priceable && (

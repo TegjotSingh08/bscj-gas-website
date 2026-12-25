@@ -17,6 +17,7 @@ import {
   queueInvoiceEmail,
   requeueInvoiceEmail,
 } from "@/lib/invoices/delivery";
+import { addFurtherWork, removeFurtherWork } from "@/lib/invoices/further-work";
 import { setInvoiceAddress } from "@/lib/invoices/address-corrections";
 import { MAX_LINES, type LineInput } from "@/lib/invoices/model";
 import {
@@ -114,6 +115,8 @@ function linesFrom(form: FormData): LineInput[] {
       description,
       quantity: form.get(`line-${index}-quantity`),
       unitPrice: form.get(`line-${index}-unitPrice`),
+      // The form never sends one. A line that names approved further work is refused, not quietly rewritten.
+      remedialId: form.get(`line-${index}-remedialId`),
     });
   }
 
@@ -271,6 +274,25 @@ export async function resendInvoiceAction(
 
   refresh(invoiceId);
   return toState(result);
+}
+
+/** One piece of approved further work, put on a draft or taken off it. The amount is the server's. */
+async function changeFurtherWork(form: FormData, change: typeof addFurtherWork): Promise<ActionState> {
+  const session = await requireAdmin();
+  const invoiceId = String(form.get("invoiceId") ?? "");
+  if (!invoiceId) return { error: "No invoice was named." };
+  const result = await change({ session, invoiceId, remedialId: String(form.get("remedialId") ?? "") });
+  refresh(invoiceId);
+  revalidatePath("/admin/invoices/monthly");
+  return toState(result);
+}
+
+export async function addFurtherWorkAction(_previous: ActionState, form: FormData): Promise<ActionState> {
+  return changeFurtherWork(form, addFurtherWork);
+}
+
+export async function removeFurtherWorkAction(_previous: ActionState, form: FormData): Promise<ActionState> {
+  return changeFurtherWork(form, removeFurtherWork);
 }
 
 /** Preparing one agency's invoice for one finished month. Creates a draft and nothing else: nothing is issued. */

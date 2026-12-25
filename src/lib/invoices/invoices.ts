@@ -20,10 +20,12 @@ import {
   documents,
   invoiceJobs,
   invoiceLines,
+  invoiceRemedials,
   invoices,
   jobs,
   properties,
 } from "@/lib/db/schema";
+import { ATTENTION_CODES, jobAttentionKey, resolveAttention } from "@/lib/billing/attention";
 import { productFor, isProductId } from "@/lib/booking/products";
 import { parsePriceSnapshot } from "@/lib/pricing/snapshot";
 import {
@@ -51,7 +53,8 @@ import { serviceAddressFacts } from "./address-corrections";
 import { allocateInvoiceNumber } from "./allocate";
 import { parseCorrection } from "./service-address";
 import { businessDate, printedIssueDate } from "./dates";
-import { PAID_VOID_REFUSAL, invoiceHasPaymentHistory, jobOnLiveInvoice, liveInvoicesForJobs, lockInvoice, releaseVoidedClaims, requireInvoiceState } from "./claims";
+import { PAID_VOID_REFUSAL, invoiceHasPaymentHistory, jobOnLiveInvoice, liveInvoicesForJobs, lockInvoice, releaseVoidedClaims, releaseVoidedRemedialClaims, requireInvoiceState } from "./claims";
+import { furtherWorkForJobs, furtherWorkProblems, requireFurtherWorkUnchanged, unchargedLines, type FurtherWorkLine } from "./further-work";
 import { monthlyBillingFor, monthlyDraftProblems } from "./monthly";
 import { MONTHLY_DUE_DAYS, MONTHLY_PAYMENT_TERMS, periodLabel } from "./monthly-model";
 import {
@@ -60,9 +63,11 @@ import {
   dueDateFrom,
   EMPTY_BILLING_ADDRESS,
   formatInvoiceDate,
+  furtherWorkPenceOf,
   isEditable,
   isIssued,
   issueBlockers,
+  MAX_LINES,
   parseBillingAddress,
   subtotalOf,
   validateBillingAddress,
@@ -227,6 +232,8 @@ export type InvoiceLineRow = {
   unitPricePence: number;
   totalPence: number;
   jobId: string | null;
+  /** The approved further work this line charges, when it charges one. */
+  remedialId: string | null;
   sortOrder: number;
 };
 
@@ -428,6 +435,7 @@ export async function loadInvoice(
       unitPricePence: invoiceLines.unitPricePence,
       totalPence: invoiceLines.totalPence,
       jobId: invoiceLines.jobId,
+      remedialId: invoiceLines.remedialId,
       sortOrder: invoiceLines.sortOrder,
     })
     .from(invoiceLines)
@@ -712,6 +720,9 @@ export async function eligiblePayers(jobId: string): Promise<EligiblePayer[]> {
  * decision nobody has asked for, and the lifecycle already records when it
  * did.
  *
+ * Approved further work that has been done goes on as lines of its own, at the
+ * approved figures. The quote stays the job's own price.
+ *
  * The duplicate check is the partial unique index, not a read: two
  * administrators pressing this at the same moment is exactly the case a
  * read-then-write does not cover.
@@ -777,7 +788,15 @@ export async function createInvoiceDraftAs(
   }
 
   const lines = draftLinesFor(job);
-  const subtotalPence = subtotalOf(lines);
+  let further: FurtherWorkLine[];
+  try {
+    // An invoice holds so many lines; anything past that is shown on the draft as left off.
+    further = unchargedLines(await furtherWorkForJobs(db, [job.id])).slice(0, MAX_LINES - lines.length);
+  } catch {
+    return { ok: false, error: "The further work on this job could not be read, so no draft was made. Try again." };
+  }
+  const furtherWorkPence = further.reduce((sum, item) => sum + item.pence, 0);
+  const subtotalPence = subtotalOf(lines) + furtherWorkPence;
 
   /*
     VAT is applied at draft time from the *current* position and again at
@@ -810,8 +829,14 @@ export async function createInvoiceDraftAs(
       releaseVoidedClaims(db, [job.id]),
       // The claim: refused by its primary key if another live invoice took this job a moment ago.
       db.insert(invoiceJobs).values({ jobId: job.id, invoiceId }),
-      db.insert(invoiceLines).values(
-        lines.map((line) => ({
+      ...(further.length > 0
+        ? [
+            releaseVoidedRemedialClaims(db, [job.id]),
+            db.insert(invoiceRemedials).values(further.map((item) => ({ remedialId: item.remedialId, invoiceId }))),
+          ]
+        : []),
+      db.insert(invoiceLines).values([
+        ...lines.map((line) => ({
           invoiceId,
           jobId: line.jobId,
           description: line.description,
@@ -820,14 +845,24 @@ export async function createInvoiceDraftAs(
           totalPence: line.totalPence,
           sortOrder: line.sortOrder,
         })),
-      ),
+        ...further.map((item, index) => ({
+          invoiceId,
+          jobId: job.id,
+          remedialId: item.remedialId,
+          description: item.description,
+          quantity: 1,
+          unitPricePence: item.pence,
+          totalPence: item.pence,
+          sortOrder: lines.length + index,
+        })),
+      ]),
       db.insert(activities).values({
         jobId: job.id,
         propertyId: job.propertyId,
         agentOrganisationId: job.agentOrganisationId,
         kind: "invoice.drafted",
         actor: timelineActor(actor),
-        detail: { totalPence: totals.totalPence, quotedPence: job.priceTotalPence },
+        detail: { totalPence: totals.totalPence, quotedPence: job.priceTotalPence, ...(further.length > 0 ? { furtherWorkPence } : {}) },
       }),
     ] as unknown as Parameters<typeof db.batch>[0]);
   } catch (error) {
@@ -846,7 +881,7 @@ export async function createInvoiceDraftAs(
     kind: "invoice.drafted",
     subjectType: "invoice",
     subjectId: invoiceId,
-    detail: { reference: job.reference, totalPence: totals.totalPence },
+    detail: { reference: job.reference, totalPence: totals.totalPence, ...(further.length > 0 ? { furtherWork: further.length, furtherWorkPence } : {}) },
   });
 
   return { ok: true, message: "Draft created.", invoiceId };
@@ -950,6 +985,7 @@ export async function updateInvoiceDraft(input: {
       agentOrganisationId: invoices.agentOrganisationId,
       quotedTotalPence: invoices.quotedTotalPence,
       periodStart: invoices.periodStart,
+      revision: invoices.revision,
     })
     .from(invoices)
     .where(eq(invoices.id, invoiceId))
@@ -971,6 +1007,13 @@ export async function updateInvoiceDraft(input: {
     };
   }
 
+  // Approved further work stays exactly as it is, whatever the form carries. Read after the revision it is guarded by.
+  const kept = await db
+    .select()
+    .from(invoiceLines)
+    .where(and(eq(invoiceLines.invoiceId, invoiceId), sql`${invoiceLines.remedialId} is not null`))
+    .orderBy(invoiceLines.sortOrder, invoiceLines.id);
+
   const validated = validateLines(input.lines);
   const address = validateBillingAddress(input.billingAddressText, input.billingPostcode);
 
@@ -978,6 +1021,9 @@ export async function updateInvoiceDraft(input: {
     ...(validated.ok ? {} : validated.errors),
     ...(address.ok ? {} : address.errors),
   };
+  if (validated.ok && validated.lines.length + kept.length > MAX_LINES) {
+    errors.lines = `An invoice takes at most ${MAX_LINES} lines, and ${kept.length} of them ${kept.length === 1 ? "is" : "are"} approved further work.`;
+  }
 
   // The payer has to be one of the job's own related customers. A posted id
   // is a claim, not a permission.
@@ -1001,7 +1047,7 @@ export async function updateInvoiceDraft(input: {
     return { ok: false, error: "Some of that could not be saved." };
   }
 
-  const subtotalPence = subtotalOf(validated.lines);
+  const subtotalPence = subtotalOf([...validated.lines, ...kept]);
   const vat = await getVatPosition();
   const totals = invoiceTotals(subtotalPence, vat);
 
@@ -1009,10 +1055,10 @@ export async function updateInvoiceDraft(input: {
     await db.batch([
       // Still a draft when the write lands, or none of it lands: lines and billing address included.
       lockInvoice(db, invoiceId),
-      requireInvoiceState(db, invoiceId, { status: "draft" }),
+      requireInvoiceState(db, invoiceId, { status: "draft", revision: existing.revision }),
       db.delete(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId)),
-      db.insert(invoiceLines).values(
-        validated.lines.map((line) => ({
+      db.insert(invoiceLines).values([
+        ...validated.lines.map((line) => ({
           invoiceId,
           // Never the form's claim: a single-job invoice's lines are about its job.
           jobId: existing.primaryJobId,
@@ -1022,7 +1068,8 @@ export async function updateInvoiceDraft(input: {
           totalPence: line.totalPence,
           sortOrder: line.sortOrder,
         })),
-      ),
+        ...kept.map((line, index) => ({ ...line, sortOrder: validated.lines.length + index })),
+      ]),
       db
         .update(invoices)
         .set({
@@ -1049,7 +1096,7 @@ export async function updateInvoiceDraft(input: {
     return { ok: false, error: "That could not be saved." };
   }
 
-  const comparison = compareWithQuote(existing.quotedTotalPence, totals.totalPence);
+  const comparison = compareWithQuote(existing.quotedTotalPence, totals.totalPence, subtotalOf(kept));
 
   await recordAudit({
     actorUserId: session.user.id,
@@ -1058,7 +1105,7 @@ export async function updateInvoiceDraft(input: {
     subjectType: "invoice",
     subjectId: invoiceId,
     detail: {
-      lines: validated.lines.length,
+      lines: validated.lines.length + kept.length,
       totalPence: totals.totalPence,
       quotedPence: existing.quotedTotalPence,
       adjusted: comparison?.adjusted ?? false,
@@ -1248,7 +1295,7 @@ async function reviewTokenFor(invoice: LoadedInvoice, config: InvoiceConfigurati
         invoice.revision,
         invoice.periodStart,
         invoice.periodEnd,
-        invoice.lines.map((l) => [l.jobId, l.description, l.quantity, l.unitPricePence, l.totalPence]),
+        invoice.lines.map((l) => [l.jobId, l.remedialId, l.description, l.quantity, l.unitPricePence, l.totalPence]),
         [invoice.subtotalPence, invoice.vatPence, invoice.totalPence],
         [invoice.payerCompany ?? invoice.payerName, billingAddressLines(invoice.billingAddress)],
         [config.identity, config.terms, config.vat],
@@ -1274,6 +1321,10 @@ async function blockersFor(invoice: LoadedInvoice, config: InvoiceConfiguration,
   if (invoice.periodStart && invoice.status === "draft") {
     const problems = await monthlyDraftProblems({ ...invoice, periodStart: invoice.periodStart }, now);
     if (problems.length > 0) blockers.push({ code: "monthly", message: problems.join(" ") });
+  }
+  if (invoice.status === "draft") {
+    const problems = await furtherWorkProblems(invoice);
+    if (problems.length > 0) blockers.push({ code: "further_work", message: problems.join(" ") });
   }
   return blockers;
 }
@@ -1376,6 +1427,11 @@ export async function issueInvoiceAs(
   // Never by the system: a monthly invoice is issued by a person who has just reviewed it.
   if (invoice.periodStart && !actor.userId) {
     return { ok: false, error: "A monthly invoice is only issued by the office, after review." };
+  }
+
+  // Nor anything with further work on it: whether that is charged is for a person to check.
+  if (!actor.userId && invoice.lines.some((line) => line.remedialId !== null)) {
+    return { ok: false, error: "An invoice with approved further work is only issued by the office." };
   }
 
   const config = await configurationFor(invoice);
@@ -1547,6 +1603,7 @@ export async function issueInvoiceAs(
       */
       lockInvoice(db, invoiceId),
       requireInvoiceState(db, invoiceId, { status: "draft", revision: invoice.revision }),
+      ...(invoice.lines.some((line) => line.remedialId !== null) ? [requireFurtherWorkUnchanged(db, invoiceId)] : []),
       db.insert(documents).values({
         id: documentId,
         jobId: invoice.primaryJobId,
@@ -1574,7 +1631,7 @@ export async function issueInvoiceAs(
         .where(eq(invoices.id, invoiceId)),
       // One timeline entry per job charged: one for a single-job invoice.
       db.insert(activities).values(
-        (invoice.periodStart ? invoice.lines.map((line) => line.jobId) : [invoice.primaryJobId]).map((jobId) => ({
+        (invoice.periodStart ? [...new Set(invoice.lines.map((line) => line.jobId))] : [invoice.primaryJobId]).map((jobId) => ({
           jobId,
           agentOrganisationId: invoice.agentOrganisationId,
           kind: "invoice.issued",
@@ -1592,7 +1649,9 @@ export async function issueInvoiceAs(
     };
   }
 
-  const comparison = compareWithQuote(invoice.quotedTotalPence, invoice.totalPence);
+  const comparison = compareWithQuote(invoice.quotedTotalPence, invoice.totalPence, furtherWorkPenceOf(invoice.lines));
+  // The office has now decided what this job is charged, further work included.
+  if (invoice.primaryJobId) await resolveAttention(jobAttentionKey(invoice.primaryJobId, ATTENTION_CODES.furtherWork));
 
   await recordAudit({
     actorUserId: actor.userId,
@@ -1852,6 +1911,15 @@ export async function voidInvoice(input: {
           sql`exists (select 1 from invoice vi where vi.id = ${invoiceId} and vi.status = 'void')`,
         ),
       ),
+    // Further work is released with its job. Its line keeps `remedial_id`, as evidence of what was charged.
+    db
+      .delete(invoiceRemedials)
+      .where(
+        and(
+          eq(invoiceRemedials.invoiceId, invoiceId),
+          sql`exists (select 1 from invoice vi where vi.id = ${invoiceId} and vi.status = 'void')`,
+        ),
+      ),
   ] as unknown as Parameters<typeof db.batch>[0])) as unknown as [
     unknown,
     { id: string; number: string | null; jobId: string | null }[],
@@ -1868,7 +1936,7 @@ export async function voidInvoice(input: {
     // On a monthly invoice, every job it charged hears that it was withdrawn.
     const charged = updated.jobId
       ? [updated.jobId]
-      : (await db.select({ jobId: invoiceLines.jobId }).from(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId))).map(
+      : (await db.selectDistinct({ jobId: invoiceLines.jobId }).from(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId))).map(
           (line) => line.jobId,
         );
     await db.insert(activities).values(

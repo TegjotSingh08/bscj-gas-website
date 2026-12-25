@@ -1,12 +1,13 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { getDb } from "@/lib/db/client";
 import {
   activities,
   customers,
+  invoiceLines,
   invoices,
   jobs,
   outboundEmails,
@@ -19,6 +20,7 @@ import {
   SYSTEM_ACTOR,
   type Actor,
 } from "@/lib/invoices/invoices";
+import { jobNeedsOfficeInvoice } from "@/lib/invoices/further-work";
 import { jobBilledMonthly, jobOnLiveInvoice, liveInvoicesForJobs } from "@/lib/invoices/claims";
 import { hasBillingAddress, parseBillingAddress } from "@/lib/invoices/model";
 import { monthlyBillingFor } from "@/lib/invoices/monthly";
@@ -52,6 +54,9 @@ import { categoryOf, type BillingAutomation, type BillingCategory } from "./sett
  *
  * **It never touches monthly billing.** A job billed monthly to its agency is
  * skipped: that invoice is prepared, reviewed and issued by a person.
+ *
+ * **It never charges further work.** A job with work approved and done, or done
+ * on the visit, is left for the office with a reason, whoever pressed what.
  *
  * **It never decides anything commercial.** It does not choose who pays (the
  * job's own billing customer is used), does not set a price (the job's agreed
@@ -88,6 +93,7 @@ const LIVE = ["draft", "issued", "sent", "paid"] as const;
 const FIXABLE_KEYS = [
   ATTENTION_CODES.notReady,
   ATTENTION_CODES.priceChanged,
+  ATTENTION_CODES.furtherWork,
   ATTENTION_CODES.draftExists,
   ATTENTION_CODES.automationFailed,
 ] as const;
@@ -175,7 +181,13 @@ export async function autoInvoiceJob(
   if (live && live.status !== "draft") {
     // Already issued (by this module on an earlier pass, or by a person). The
     // only thing left that this module owns is the email.
-    const queued = await queueEmailIfAutomated(db, job.id, live.id, live.createdBy === null);
+    // One carrying further work was checked and issued by a person, so it is theirs to send.
+    const [further] = await db
+      .select({ id: invoiceLines.id })
+      .from(invoiceLines)
+      .where(and(eq(invoiceLines.invoiceId, live.id), isNotNull(invoiceLines.remedialId)))
+      .limit(1);
+    const queued = await queueEmailIfAutomated(db, job.id, live.id, live.createdBy === null && !further);
     if (queued !== "not_ours") await resolveJobAttention(job.id);
     return queued === "not_ours"
       ? { status: "skipped", reason: "already_invoiced" }
@@ -199,6 +211,17 @@ export async function autoInvoiceJob(
   if (!live && (await liveInvoicesForJobs(db, [job.id])).length > 0) {
     await resolveJobAttention(job.id);
     return { status: "skipped", reason: "already_invoiced" };
+  }
+
+  // -- Further work: approved or not, what is charged is for a person ------
+  if (await jobNeedsOfficeInvoice(db, job.id)) {
+    return attention(
+      job.id,
+      ATTENTION_CODES.furtherWork,
+      live
+        ? "This job has further work, so its draft has not been issued automatically. Open the draft, check what is charged, and issue it yourself."
+        : "This job has further work, so it has not been invoiced automatically. Raise the invoice from the job page, check what is charged, and issue it yourself.",
+    );
   }
 
   // -- Is everything it needs present? -------------------------------------
@@ -493,7 +516,9 @@ export async function runBillingSweep(limit = 25): Promise<BillingSweepReport> {
             // an issued invoice whose email was never queued.
             sql`exists (select 1 from ${invoices} where ${invoices.primaryJobId} = ${jobs.id} and ${invoices.createdBy} is null and (
                   (${invoices.status} = 'draft' and not ${jobBilledMonthly()})
-                  or (${invoices.status} in ('issued', 'sent') and not exists (
+                  or (${invoices.status} in ('issued', 'sent')
+                      and not exists (select 1 from invoice_line fl where fl.invoice_id = ${invoices.id} and fl.remedial_id is not null)
+                      and not exists (
                         select 1 from ${outboundEmails}
                          where ${outboundEmails.kind} = ${OUTBOX_KINDS.invoice}
                            and ${outboundEmails.jobId} = ${jobs.id}))))`,

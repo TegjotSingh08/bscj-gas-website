@@ -14,7 +14,8 @@ export function FurtherWork({ jobId, items, finished }: { jobId: string; items: 
     <section aria-labelledby="further-work" className="mt-6 rounded-3xl bg-white p-5 shadow-card ring-1 ring-navy-900/5 sm:p-7">
       <h2 id="further-work" className="text-lg font-extrabold tracking-tight text-navy-900">Further work found</h2>
       <p className="mt-1 text-sm leading-relaxed text-navy-700">
-        What the engineer recorded, and what you have agreed. Amounts here are not on this job&rsquo;s invoice yet.
+        What the engineer recorded, and what you have agreed. Once work you approved has been done, it is invoiced at
+        the amount you approved.
       </p>
       <ul className="mt-2 divide-y divide-navy-100">
         {items.map((item) => (

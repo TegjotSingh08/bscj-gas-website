@@ -73,6 +73,8 @@ export function InvoiceEditor({
   billingAddress,
   billingPostcode,
   quotedTotalPence,
+  furtherWorkPence,
+  furtherWorkLines,
 }: {
   invoiceId: string;
   lines: InvoiceLineRow[];
@@ -81,6 +83,9 @@ export function InvoiceEditor({
   billingAddress: string;
   billingPostcode: string;
   quotedTotalPence: number | null;
+  /** Approved further work already on the draft. Shown in the total and never edited or posted here. */
+  furtherWorkPence: number;
+  furtherWorkLines: number;
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(
     saveDraftAction,
@@ -90,12 +95,13 @@ export function InvoiceEditor({
 
   const errors = state.errors ?? {};
 
-  const runningTotal = lines.reduce(
+  const editedTotal = lines.reduce(
     (sum, line) => sum + (previewTotal(line) ?? 0),
     0,
   );
+  const runningTotal = editedTotal + furtherWorkPence;
   const difference =
-    quotedTotalPence === null ? null : runningTotal - quotedTotalPence;
+    quotedTotalPence === null ? null : editedTotal - quotedTotalPence;
 
   const update = (index: number, patch: Partial<EditableLine>) => {
     setLines((current) =>
@@ -312,7 +318,7 @@ export function InvoiceEditor({
           })}
         </div>
 
-        {lines.length < MAX_LINES && (
+        {lines.length + furtherWorkLines < MAX_LINES && (
           <button
             type="button"
             onClick={() =>
@@ -334,6 +340,12 @@ export function InvoiceEditor({
 
         {/* The comparison with what the job was quoted. */}
         <div className="mt-4 border-t-2 border-navy-100 pt-3 text-sm">
+          {furtherWorkLines > 0 && (
+            <div className="flex items-baseline justify-between" data-testid="further-work-total">
+              <span className="font-bold text-navy-600">Approved further work, listed below</span>
+              <span className="font-bold text-navy-900">{formatPence(furtherWorkPence)}</span>
+            </div>
+          )}
           <div className="flex items-baseline justify-between">
             <span className="font-bold text-navy-600">Invoice total</span>
             <span

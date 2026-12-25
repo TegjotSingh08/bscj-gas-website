@@ -25,7 +25,7 @@ export const MONTHLY_DUE_DAYS = 14;
 /**
  * The most jobs one monthly invoice holds. This is the size tested from preparation to the stored PDF; rendering
  * copes with more, but the office's draft page carries every item twice over. A larger month continues on further
- * invoices.
+ * invoices. Approved further work takes a line of its own, so this is also the most lines one holds.
  */
 export const MAX_MONTHLY_JOBS = 200;
 
@@ -136,4 +136,14 @@ export function monthlyLineFor(job: MonthlyJobFacts): MonthlyLine {
     pricePence: job.priceTotalPence,
     description: `${address}\n${service}\nCompleted ${completed} · Job ${job.reference}`,
   };
+}
+
+/**
+ * Approved further work, written the way its job's own item is: the same address and completion line, with the work in
+ * place of the service. Null when the job's item is not in that shape.
+ */
+export function monthlyFurtherWorkDescription(jobDescription: string, furtherWork: string): string | null {
+  const parts = jobDescription.split("\n");
+  if (parts.length < 3 || !parts.at(-1)!.includes(" · Job ")) return null;
+  return [...parts.slice(0, -2), furtherWork, parts.at(-1)].join("\n");
 }

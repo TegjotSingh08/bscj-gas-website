@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 
 import type { getDb } from "@/lib/db/client";
-import { invoiceJobs, invoiceLines, invoices } from "@/lib/db/schema";
+import { invoiceJobs, invoiceLines, invoiceRemedials, invoices, remedials } from "@/lib/db/schema";
 
 /**
  * "Has this job been billed?", answered in one place.
@@ -110,6 +110,18 @@ export function releaseVoidedClaims(db: Db, jobIds: readonly string[]) {
       and(
         inArray(invoiceJobs.jobId, [...jobIds]),
         sql`exists (select 1 from invoice vi where vi.id = "invoice_job"."invoice_id" and vi.status = 'void')`,
+      ),
+    );
+}
+
+/** The same for further work: a claim an earlier build left on an invoice it voided. */
+export function releaseVoidedRemedialClaims(db: Db, jobIds: readonly string[]) {
+  return db
+    .delete(invoiceRemedials)
+    .where(
+      and(
+        inArray(invoiceRemedials.remedialId, db.select({ id: remedials.id }).from(remedials).where(inArray(remedials.jobId, [...jobIds]))),
+        sql`exists (select 1 from invoice vi where vi.id = "invoice_remedial"."invoice_id" and vi.status = 'void')`,
       ),
     );
 }
