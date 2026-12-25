@@ -199,6 +199,12 @@ Nobody uses the pilot from step 2 to step 5. **If step 3 reports an error, stop:
 
 ### B2. Put the new dashboard on it
 
+**Steps 6 and 7 done: 25 December 2026, 04:48 UTC.** The owner added `ACCESS_SECRET_KEY`, approved the release and pushed
+`a0ddcc1` from GitHub Desktop (Claude's session has no GitHub sign-in). Vercel completed it. Afterwards: public pages 200;
+office, agency and engineer pages send a signed-out visitor to sign in; downloads and the timed job refuse one; `noindex` is
+served; 22 of 22 changes; the same records as before; "Nothing left behind". `main` and the public site did not change.
+**Step 8, the owner's look at the new dashboard, is still to come.** Going back: Instant Rollback to `f010415`.
+
 | | Who | Step | Go on only if |
 | --- | --- | --- | --- |
 | 6 | Owner | **Before anyone turns on the sign-in code (`OPERATIONS_SECURITY.md`).** Vercel, `bscj-v2-pilot`, Production only: add `ACCESS_SECRET_KEY` as `RELEASE_HANDOVER.md` describes. Never overwrite one that exists | Saved |

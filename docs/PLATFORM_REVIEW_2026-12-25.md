@@ -7,7 +7,7 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 
 - **The system can take one small agency from first import to a paid invoice.** Every step is built and tested here.
 - **What holds up January is decisions and live checks, not features.** Most are the owner's and small: prices, terms, policies.
-- **Nothing built since `f010415` is on the pilot yet.** Its database is ready (22 of 22 changes, 25 December).
+- **The new version (`a0ddcc1`) went onto the pilot on 25 December.** The owner still has to look round it signed in.
 
 ## Progress by area
 
@@ -49,7 +49,7 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 | | Needs | Who |
 | --- | --- | --- |
 | 1 | ~~Sign-in on the pilot confirmed~~ Done, 25 December | |
-| 2 | Security key added, then the new version released to the pilot | Owner, then Claude once approved |
+| 2 | ~~Security key added, then the new version released to the pilot~~ Done, 25 December. Owner to look round it | Owner |
 | 3 | The agency's prices, or "list prices" | Owner |
 | 4 | Business details on the pilot: legal name, footer, how to pay | Owner |
 | 5 | Who is invoiced, and monthly terms agreed in writing | Owner and agency |
@@ -79,7 +79,6 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 | --- | --- | --- |
 | **Further work holds the job open** | A job is not finished, so not invoiced, until the extra work is done, declined or withdrawn | Settle it the same week. If it will take longer, withdraw it and book it as its own job |
 | **The second step is locked with the server key** | Adding `ACCESS_SECRET_KEY` after turning it on locks that account out | Add the key first. The way back is in `OPERATIONS_SECURITY.md` |
-| **The pilot is one step behind** | Its screens are the old ones until the next release | Take no bookings on it until step 2 above |
 | **Changes in the office do not reach the website's calendar** | A website booking moved in the office stays at the old time there, if the two calendars differ | Change both until the calendar is shared |
 | **One person knows the system** | A fault on a visit day has nobody else to deal with it | Keep `OPERATIONS_RUNBOOK.md` printed |
 
