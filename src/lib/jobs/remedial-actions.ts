@@ -465,7 +465,7 @@ export async function askAgency(input: { session: Session; remedialId: string; s
   if (updated.length === 0) return { ok: false, error: MOVED };
 
   await log(db, { session: input.session, job: item.job, remedialId: item.id, kind: "remedial.asked", detail: { estimatePence: item.estimatedCostPence } });
-  return { ok: true, message: "The agency can now answer in its portal. Nothing was emailed or texted, so ring them if it is urgent." };
+  return { ok: true, message: "The agency can now answer in its portal. Nothing was emailed or texted. You can email them from “Tell the agency” on this page, or ring them." };
 }
 
 /**
