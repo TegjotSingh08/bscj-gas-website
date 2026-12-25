@@ -27,6 +27,7 @@ import {
   type LateBookingFacts,
 } from "@/lib/email/late-booking";
 import {
+  renderAppointmentCancelledEmail,
   renderTenantAppointmentEmail,
   renderTenantInvitationEmail,
 } from "@/lib/email/tenant-scheduling";
@@ -67,6 +68,7 @@ import {
   appointmentFromKey,
   APPOINTMENT_SCOPED_KINDS,
   approvalFromKey,
+  cancellationFromKey,
   certificateFromKey,
   confirmationKey,
   invoiceApprovalFromKey,
@@ -133,6 +135,7 @@ const ALL_KINDS: string[] = [
   OUTBOX_KINDS.invitation,
   OUTBOX_KINDS.confirmation,
   OUTBOX_KINDS.lateBooking,
+  OUTBOX_KINDS.cancellation,
   OUTBOX_KINDS.certificate,
   OUTBOX_KINDS.invoice,
   OUTBOX_KINDS.invoiceReceipt,
@@ -487,7 +490,13 @@ async function deliverRow(row: ClaimedRow): Promise<RowOutcome> {
   const loaded = found as LoadedJob;
   const { job } = loaded;
 
-  // Called off, either way. Nothing about it is worth sending.
+  // Before the check below, which stands down everything about a cancelled job:
+  // for this one kind, the job being cancelled is the news.
+  if (row.kind === OUTBOX_KINDS.cancellation) {
+    return deliverCancellation(db, row, loaded);
+  }
+
+  // Called off, either way. Nothing else about it is worth sending.
   if (job.cancelledAt || job.lifecycleStatus === "cancelled") {
     return stand(db, row.id, "job_cancelled");
   }
@@ -1600,7 +1609,87 @@ async function deliverConfirmation(
       to,
       email,
       reference: job.reference,
-      idempotencySuffix: "appointment",
+      /*
+        The row, so each appointment is its own message to the provider. One
+        shared suffix per job made a confirmation of a *moved* time look like
+        the first one with changed content, which the provider refuses for 24
+        hours, and a time cancelled and booked again look already sent.
+      */
+      idempotencySuffix: `appointment-${row.id}`,
+    }),
+  );
+}
+
+/**
+ * Tells one person that the time they were given is cancelled.
+ *
+ * It describes the **past**, so unlike every other appointment message it is
+ * not compared with the job's current appointment for freshness, and the
+ * calendar has no say. What is re-checked:
+ *
+ * - **The same time booked again**: the cancellation is no longer true, and the
+ *   new confirmation is what they need. Stood down. A *different* new time
+ *   does not stop it: they were told the old one, and the email names it.
+ * - **The time has gone**: "do not wait in" is no use after the event.
+ * - **The person**: only whoever was told. A tenant who has moved out, or been
+ *   replaced on the job, is not sent it, and nor is the new one, who never
+ *   heard of that time.
+ * - **Their address and channel, as they are now.** Email only; a tenant who
+ *   has since chosen texts or the office is left for a person to ring.
+ */
+async function deliverCancellation(
+  db: NonNullable<ReturnType<typeof getDb>>,
+  row: ClaimedRow,
+  loaded: LoadedJob,
+): Promise<RowOutcome> {
+  const { job, property } = loaded;
+  const intent = cancellationFromKey(row.idempotencyKey);
+  if (!intent || intent.jobId !== job.id) return stand(db, row.id, "cancellation_key_unreadable");
+
+  if (job.appointmentStart?.getTime() === intent.appointmentStart.getTime()) {
+    return stand(db, row.id, "appointment_reinstated");
+  }
+  if (intent.appointmentStart.getTime() <= Date.now()) {
+    return stand(db, row.id, "cancelled_time_passed");
+  }
+
+  let to: string | null;
+  if (intent.audience === "tenant") {
+    if (job.tenancyId !== intent.personId || loaded.tenancyEndedOn) {
+      return stand(db, row.id, "told_tenant_replaced");
+    }
+    if (loaded.tenantChannel === "office" || loaded.tenantChannel === "sms") {
+      await failTerminal(db, row.id, loaded.tenantChannel === "office" ? "tenant_office_contact" : "tenant_prefers_text");
+      return "failed";
+    }
+    to = loaded.tenantEmail;
+  } else {
+    if (job.customerId !== intent.personId) return stand(db, row.id, "told_customer_replaced");
+    const [customer] = await db
+      .select({ email: customers.email })
+      .from(customers)
+      .where(eq(customers.id, intent.personId))
+      .limit(1);
+    to = customer?.email ?? null;
+  }
+  if (!(to ?? "").trim()) return await missing(db, row, `${intent.audience}_email_missing`);
+
+  return finish(
+    db,
+    row,
+    await sendOutboxEmail({
+      kind: "appointment-cancelled",
+      to: to!,
+      email: renderAppointmentCancelledEmail({
+        reference: job.reference,
+        address: addressOf(property),
+        postcode: property.postcode,
+        appointmentStart: intent.appointmentStart,
+        linkFollows: intent.linkFollows,
+        timeZone: bookingConfig.timeZone,
+      }),
+      reference: job.reference,
+      idempotencySuffix: `cancelled-${row.id}`,
     }),
   );
 }

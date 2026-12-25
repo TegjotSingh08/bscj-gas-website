@@ -21,6 +21,18 @@ export function reason(code: string | null): string {
       return "the provider refused the text";
     case "tenant_replaced":
       return "the tenant this job was raised for has moved out, and the job has not been given to the new tenant";
+    case "customer_email_missing":
+      return "no email address on file for the customer";
+    case "tenant_prefers_text":
+      return "this tenant chose text messages, and cancellations are not sent by text";
+    case "appointment_reinstated":
+      return "the same time was booked again, so it is no longer cancelled";
+    case "cancelled_time_passed":
+      return "the cancelled time had already passed";
+    case "told_tenant_replaced":
+      return "the tenant who was told that time is no longer on the job, and the new one was never told it";
+    case "told_customer_replaced":
+      return "the customer who was told that time is no longer on the job";
     case "agent_email_missing":
       return "no email address on file for the agency";
     case "bscj_email_missing":

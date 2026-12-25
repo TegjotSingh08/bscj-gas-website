@@ -41,6 +41,7 @@ export type QueueRow = {
 const KIND_LABELS: Record<string, string> = {
   "tenant-scheduling-invitation": "Invitation to book",
   "tenant-appointment-confirmation": "Appointment confirmation",
+  "tenant-appointment-cancelled": "Appointment cancellation",
   "late-booking-exception": "Late-booking alert",
   "certificate-release": "Certificate",
   "invoice-issue": "Invoice",

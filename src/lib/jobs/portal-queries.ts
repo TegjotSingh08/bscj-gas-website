@@ -1,9 +1,10 @@
 import "server-only";
 
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import {
+  activities,
   customers,
   jobs,
   properties,
@@ -110,8 +111,31 @@ export async function getAgencyJob(organisationId: string, id: string) {
         .limit(1)
     : [];
 
+  /*
+    An appointment that was called off, and only its time. The office's reason
+    is an internal note and is never selected for the agency.
+  */
+  const [calledOff] = row.job.appointmentStart
+    ? []
+    : await db
+        .select({ detail: activities.detail })
+        .from(activities)
+        .where(
+          and(
+            eq(activities.jobId, id),
+            eq(activities.agentOrganisationId, organisationId),
+            inArray(activities.kind, ["appointment.cancelled", "job.cancelled"]),
+          ),
+        )
+        .orderBy(desc(activities.createdAt))
+        .limit(1);
+  const previousStart = (calledOff?.detail as { previousStart?: unknown } | null | undefined)?.previousStart;
+  const cancelledAppointment =
+    typeof previousStart === "string" && !Number.isNaN(Date.parse(previousStart)) ? new Date(previousStart) : null;
+
   return {
     ...row,
+    cancelledAppointment,
     priceSnapshot: parsePriceSnapshot(row.job.priceSnapshot),
     invitation: invitation ?? null,
     tenantEmailMissing,

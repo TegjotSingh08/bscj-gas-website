@@ -174,6 +174,10 @@ export function describeError(lastError: string | null): string | null {
   switch (code) {
     case "superseded_by_appointment_change":
       return "The appointment moved before this went out. Nothing was sent, and that was right.";
+    case "tenant_office_contact":
+      return "This tenant is set to be contacted by the office. Ring them instead.";
+    case "tenant_prefers_text":
+      return "This tenant chose text messages, and cancellations are not sent by text. Ring them instead.";
     case "transport_not_configured":
       return "Email sending is not configured on this deployment, so nothing could be attempted.";
     case "app_origin_not_configured":

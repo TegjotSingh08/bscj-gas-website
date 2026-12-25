@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/auth/session";
 import { cancelAppointment, cancelJob } from "@/lib/scheduling/office";
-import type { OfficeCancelResult } from "@/lib/scheduling/office";
+import type { NoticeOutcome, OfficeCancelResult } from "@/lib/scheduling/office";
 
 /**
  * The office's two cancellations. A server action is a public endpoint with a
@@ -14,6 +14,18 @@ import type { OfficeCancelResult } from "@/lib/scheduling/office";
  */
 
 export type CancelState = { message?: string; error?: string };
+
+/** What was, or was not, said to the person expecting the visit. Never vague: the office acts on it. */
+function describeNotice(notice: NoticeOutcome): string {
+  const ring = notice.phone ? ` Ring them on ${notice.phone}.` : "";
+  if (notice.status === "queued") {
+    return `An email telling the ${notice.audience} is queued. Check Messages below to see that it was accepted${
+      notice.phone ? `, and ring ${notice.phone} if the visit was soon` : ""
+    }.`;
+  }
+  if (notice.status === "not_asked") return `Nothing has been sent to the ${notice.audience}.${ring}`;
+  return `${notice.asked ? "The cancellation email was not sent" : "Nobody has been emailed"}. ${notice.reason}${ring}`;
+}
 
 function describe(result: OfficeCancelResult, whole: boolean): CancelState {
   if (result.status === "not_found") return { error: "That job could not be found." };
@@ -30,7 +42,14 @@ function describe(result: OfficeCancelResult, whole: boolean): CancelState {
     parts.push("The calendar entry was removed.");
   }
   if (result.invitationQueued) parts.push("A fresh booking link is queued for the tenant.");
+  if (result.notice) parts.push(describeNotice(result.notice));
   return { message: parts.join(" ") };
+}
+
+/** The appointment the page was showing. Only ever compared, never used. */
+function shown(form: FormData): string | undefined {
+  const value = form.get("expectedStart");
+  return typeof value === "string" ? value : undefined;
 }
 
 export async function cancelAppointmentAction(
@@ -46,6 +65,8 @@ export async function cancelAppointmentAction(
       jobId,
       reason: form.get("reason"),
       sendFreshLink: form.get("sendFreshLink") === "on",
+      tellThem: form.get("tellThem") === "on",
+      expectedStart: shown(form),
     });
     revalidatePath(`/admin/jobs/${jobId}`);
     return describe(result, false);
@@ -66,7 +87,13 @@ export async function cancelJobAction(
     return { error: "Type CANCEL to confirm. Nothing was changed." };
   }
   try {
-    const result = await cancelJob({ session, jobId, reason: form.get("reason") });
+    const result = await cancelJob({
+      session,
+      jobId,
+      reason: form.get("reason"),
+      tellThem: form.get("tellThem") === "on",
+      expectedStart: shown(form),
+    });
     revalidatePath(`/admin/jobs/${jobId}`);
     revalidatePath("/admin/jobs");
     return describe(result, true);

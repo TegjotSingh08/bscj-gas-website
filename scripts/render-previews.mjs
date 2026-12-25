@@ -10,7 +10,7 @@
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 
-const { renderTenantInvitationEmail, renderTenantAppointmentEmail } =
+const { renderTenantInvitationEmail, renderTenantAppointmentEmail, renderAppointmentCancelledEmail } =
   await import("../src/lib/email/tenant-scheduling.ts");
 
 mkdirSync("previews", { recursive: true });
@@ -40,6 +40,14 @@ const emails = [
       ...common,
       appointmentStart: new Date("2026-10-02T09:30:00Z"),
       appointmentEnd: new Date("2026-10-02T10:15:00Z"),
+    }),
+  ],
+  [
+    "appointment-cancelled",
+    renderAppointmentCancelledEmail({
+      ...common,
+      appointmentStart: new Date("2026-10-02T09:30:00Z"),
+      linkFollows: false,
     }),
   ],
 ];

@@ -128,7 +128,7 @@ export function officeOption(action: OfficeAction, facts: OfficeJobFacts): Offic
           ? "The engineer is taken off the job."
           : "No engineer is allocated, so nobody's diary changes.",
         "The calendar entry is removed (retried automatically if the calendar is unavailable).",
-        "Anything queued about the old time and not yet sent is stood down. Nothing is sent about the cancellation itself — tell the tenant yourself, or choose to send a fresh booking link below.",
+        "Anything queued about the old time and not yet sent is stood down. Nobody is told about the cancellation itself unless you choose it below. The agency is never emailed about it: tell them yourself.",
       ],
     };
   }
@@ -150,7 +150,9 @@ export function officeOption(action: OfficeAction, facts: OfficeJobFacts): Offic
       facts.engineerAssigned
         ? "The engineer is taken off the job."
         : "No engineer is allocated.",
-      "Tenant links for the job stop working, and anything still queued for it is stood down. Nothing is sent to anybody about the cancellation — tell the agency and the tenant yourself.",
+      facts.hasAppointment
+        ? "Tenant links for the job stop working, and anything still queued for it is stood down. The agency is not emailed about the cancellation: tell them yourself. The person expecting the visit is told only if you choose it below."
+        : "Tenant links for the job stop working, and anything still queued for it is stood down. Nothing is sent to anybody about the cancellation: tell the agency and the tenant yourself.",
       "The agency sees the job as Cancelled.",
     ],
   };

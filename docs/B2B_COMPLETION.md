@@ -170,6 +170,6 @@ engineer identity, appointment lengths, same-day messaging).
 
 ## Operational limitations to state to an agency
 - One portfolio file at a time, ≤500 properties and 2 MB; CSV or .xlsx only. BSCJ sets the column mapping per agency.
-- Tenants reach appointments by email link or reference + postcode; BSCJ can book on their behalf. Nothing is sent about an office cancellation — the office tells the tenant and agency.
+- Tenants reach appointments by email link or reference + postcode; BSCJ can book on their behalf. When the office cancels, the tenant is emailed only if the office ticks the box; otherwise the office rings them. The agency is not emailed: its job page shows it.
 - A released certificate is corrected by releasing a new version. Renewal dates move only when BSCJ releases a certificate.
 - Online card payment is not available yet; invoices are paid as printed.

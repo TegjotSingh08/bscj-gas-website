@@ -7,6 +7,7 @@ import { TenantScheduler } from "@/app/(schedule)/schedule/appointment/TenantSch
 import type { DayAvailability } from "@/components/booking/BookingFlow";
 import type { Product } from "@/lib/booking/products";
 import type { DeadlineNotice } from "@/lib/scheduling/deadline";
+import type { NoticeDecision } from "@/lib/scheduling/cancellation-notice";
 import type { OfficeAction, OfficeOption } from "@/lib/scheduling/office-effects";
 
 import {
@@ -25,6 +26,9 @@ import {
  * word, because it cannot be undone.
  */
 
+const NOTICE_UNKNOWN =
+  "We could not check who was told about this appointment, so no cancellation email is offered. Tell them yourself.";
+
 type Panel = "schedule" | "cancel_appointment" | "cancel_job" | null;
 
 function Effects({ option }: { option: OfficeOption }) {
@@ -37,6 +41,71 @@ function Effects({ option }: { option: OfficeOption }) {
         <li key={effect}>{effect}</li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * Telling the person who is expecting the visit.
+ *
+ * Unticked until somebody ticks it, and it says what happens either way,
+ * because the cost of getting this wrong is a person waiting in all morning.
+ * Where no email can go it says why and gives the number instead.
+ */
+function TellThem({
+  notice,
+  when,
+  checked,
+  onChange,
+  linkOnly = false,
+}: {
+  notice: NoticeDecision;
+  when: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  /** A fresh booking link is being sent and this is not. */
+  linkOnly?: boolean;
+}) {
+  const number = notice.phone ? (
+    <a href={`tel:${notice.phone.replace(/\s/g, "")}`} className="inline-flex min-h-11 items-center font-bold underline">
+      {notice.phone}
+    </a>
+  ) : null;
+
+  if (!notice.offer) {
+    return (
+      <div className="mt-3 rounded-lg bg-navy-50 px-3 py-2 text-sm text-navy-900">
+        <p>
+          <strong>No cancellation email can be sent.</strong> {notice.reason}
+        </p>
+        {notice.audience && (number ? <p>Ring them: {number}</p> : <p>There is no phone number to give you here.</p>)}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3 text-sm text-navy-900">
+      <label className="flex min-h-11 items-center gap-2 font-bold">
+        <input
+          type="checkbox"
+          name="tellThem"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+          className="h-5 w-5 flex-none"
+        />
+        <span>
+          {notice.audience === "tenant"
+            ? "Email the tenant that this appointment is cancelled"
+            : "Email the customer who booked that this appointment is cancelled"}
+        </span>
+      </label>
+      <p className="text-navy-700">
+        If you tick this, one email is queued saying the visit on {when} is cancelled and how to contact us. It gives no
+        reason. It can take about 15 minutes to go, so ring as well if the visit is soon. If you leave this unticked,
+        ring them: nothing tells them the visit is off.
+        {linkOnly ? " The booking link does not say so either." : ""}
+      </p>
+      <p>{number ? <>Phone: {number}</> : "There is no phone number on file for them."}</p>
+    </div>
   );
 }
 
@@ -66,6 +135,8 @@ export function AppointmentControls({
   deadline,
   deadlineOverdue,
   reinvite,
+  notice,
+  existingLabel,
 }: {
   jobId: string;
   product: Product;
@@ -75,6 +146,10 @@ export function AppointmentControls({
   deadline: DeadlineNotice | null;
   deadlineOverdue: boolean;
   reinvite: { ok: boolean; reason?: string };
+  /** Null when it could not be worked out; then nothing is offered and the page says so. */
+  notice: NoticeDecision | null;
+  /** The current appointment in words, for the cancellation choice. */
+  existingLabel: string | null;
 }) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>(null);
@@ -86,6 +161,8 @@ export function AppointmentControls({
   */
   const [apptReason, setApptReason] = useState("");
   const [freshLink, setFreshLink] = useState(false);
+  const [tellAppt, setTellAppt] = useState(false);
+  const [tellJob, setTellJob] = useState(false);
   const [jobReason, setJobReason] = useState("");
   const [jobConfirm, setJobConfirm] = useState("");
   const [cancelAppt, cancelApptAction, cancelApptPending] = useActionState<CancelState, FormData>(
@@ -232,6 +309,19 @@ export function AppointmentControls({
                   {!reinvite.ok && reinvite.reason ? ` (unavailable: ${reinvite.reason})` : ""}
                 </span>
               </label>
+              <input type="hidden" name="expectedStart" value={existingStart ?? ""} />
+              {existingStart &&
+                (notice ? (
+                  <TellThem
+                    notice={notice}
+                    when={existingLabel ?? "that day"}
+                    checked={tellAppt}
+                    onChange={setTellAppt}
+                    linkOnly={freshLink && reinvite.ok && !tellAppt}
+                  />
+                ) : (
+                  <p className="mt-3 text-sm text-navy-900">{NOTICE_UNKNOWN}</p>
+                ))}
               <button
                 type="submit"
                 disabled={cancelApptPending}
@@ -278,6 +368,18 @@ export function AppointmentControls({
                     className="mt-1 block w-full rounded-lg border-2 border-navy-300 px-3 py-2 text-sm font-normal"
                   />
                 </label>
+                <input type="hidden" name="expectedStart" value={existingStart ?? ""} />
+                {existingStart &&
+                  (notice ? (
+                    <TellThem
+                      notice={notice}
+                      when={existingLabel ?? "that day"}
+                      checked={tellJob}
+                      onChange={setTellJob}
+                    />
+                  ) : (
+                    <p className="mt-3 text-sm text-navy-900">{NOTICE_UNKNOWN}</p>
+                  ))}
                 <label className="mt-3 block text-sm font-bold text-navy-900">
                   Type CANCEL to confirm
                   <input

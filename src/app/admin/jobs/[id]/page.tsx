@@ -61,7 +61,7 @@ import { AccessCard } from "@/components/access/AccessCard";
 import { accessInitialFromView, toLondonLocalInput } from "@/lib/access/form";
 import { getJobAccess } from "@/lib/access/service";
 import { ConfirmCollection, KeysButtons, SetAccess } from "../AccessControls";
-import { loadOfficeFacts } from "@/lib/scheduling/office";
+import { loadCancellationNotice, loadOfficeFacts } from "@/lib/scheduling/office";
 import { canReinvite, officeOptions } from "@/lib/scheduling/office-effects";
 import { loadAvailability } from "@/lib/booking/availability";
 import { fetchJobDeadline } from "@/lib/scheduling/deadline-lookup";
@@ -251,6 +251,10 @@ export default async function AdminJobPage({
   );
   const officeFacts = await loadOfficeFacts(job.id);
   const office = officeFacts ? officeOptions(officeFacts) : null;
+  /* Who would be told of a cancellation, and if nobody can be, why. A failed read offers nothing rather than guessing. */
+  const cancellationNotice = job.appointmentStart
+    ? await loadCancellationNotice(job.id).catch(() => null)
+    : null;
   const schedulable =
     office !== null &&
     isProductId(job.productId) &&
@@ -417,6 +421,8 @@ export default async function AdminJobPage({
               deadlineLookup ? isDeadlinePast(deadlineLookup.deadline, new Date()) : false
             }
             reinvite={canReinvite(officeFacts)}
+            notice={cancellationNotice?.decision ?? null}
+            existingLabel={when(job.appointmentStart)}
           />
         )}
 

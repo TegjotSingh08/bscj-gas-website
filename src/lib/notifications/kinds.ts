@@ -19,6 +19,15 @@ export const OUTBOX_KINDS = {
   confirmation: "tenant-appointment-confirmation",
   lateBooking: "late-booking-exception",
   /*
+    "Your appointment is cancelled", to the person who had been told that time.
+
+    Queued only when the office ticks the box, in the same transaction as the
+    cancellation. It is **not** appointment-scoped: that list is for messages
+    that stop being true when the appointment goes, and this one starts being
+    true then.
+  */
+  cancellation: "tenant-appointment-cancelled",
+  /*
     A released certificate, to one explicitly chosen recipient.
 
     Keyed on the certificate **version** and the recipient, so a corrected
@@ -129,6 +138,62 @@ export function lateBookingKey(
   recipient: OutboxRecipient,
 ): string {
   return `${OUTBOX_KINDS.lateBooking}:${jobId}:${appointmentStart.toISOString()}:${recipient}`;
+}
+
+/**
+ * One cancelled appointment, for one person.
+ *
+ * Everything the worker needs is frozen here, because by the time it runs the
+ * job may have a new appointment and even a new tenant: **which time** was
+ * cancelled, **who** had been told it (a row id, never an address), and
+ * whether a fresh booking link was queued with it. `cancelledAt` keeps a time
+ * that is cancelled, rebooked and cancelled again as two events.
+ */
+export type CancellationIntent = {
+  jobId: string;
+  audience: "tenant" | "customer";
+  /** The tenancy, or the customer, the notice is for. */
+  personId: string;
+  linkFollows: boolean;
+  appointmentStart: Date;
+  cancelledAt: Date;
+};
+
+export function cancellationKey(intent: CancellationIntent): string {
+  return [
+    OUTBOX_KINDS.cancellation,
+    intent.jobId,
+    intent.audience,
+    intent.personId,
+    intent.linkFollows ? "link" : "nolink",
+    intent.appointmentStart.getTime(),
+    intent.cancelledAt.getTime(),
+  ].join(":");
+}
+
+export function cancellationFromKey(key: string): CancellationIntent | null {
+  const parts = key.split(":");
+  if (parts.length !== 7 || parts[0] !== OUTBOX_KINDS.cancellation) return null;
+  const [, jobId, audience, personId, link, start, cancelled] = parts;
+  if (audience !== "tenant" && audience !== "customer") return null;
+  if (!jobId || !personId || !/^\d+$/.test(start) || !/^\d+$/.test(cancelled)) return null;
+  return {
+    jobId,
+    audience,
+    personId,
+    linkFollows: link === "link",
+    appointmentStart: new Date(Number(start)),
+    cancelledAt: new Date(Number(cancelled)),
+  };
+}
+
+export function cancellationRow(intent: CancellationIntent): OutboxRow {
+  return {
+    jobId: intent.jobId,
+    kind: OUTBOX_KINDS.cancellation,
+    recipient: intent.audience,
+    idempotencyKey: cancellationKey(intent),
+  };
 }
 
 /**

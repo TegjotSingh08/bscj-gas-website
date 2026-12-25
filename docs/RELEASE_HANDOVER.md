@@ -367,7 +367,7 @@ tenant's details** on the property.
 - **The office can arrange and cancel appointments** from the admin job page
   (book, move, cancel the appointment, cancel the job). Same availability, hold,
   daily cap and deadline rules as a tenant. Moving an allocated job takes the
-  engineer off it. Nothing is sent about a cancellation. Refused for work under
+  engineer off it. Nothing is sent about a cancellation unless the office ticks the cancellation email. Refused for work under
   way, finished work, a replaced tenant (until the agency gives the job over), and
   cancelling with a live invoice.
 - **A submitted record is no longer editable by the engineer** (stale tab, second
