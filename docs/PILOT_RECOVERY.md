@@ -203,7 +203,7 @@ Nobody uses the pilot from step 2 to step 5. **If step 3 reports an error, stop:
 `a0ddcc1` from GitHub Desktop (Claude's session has no GitHub sign-in). Vercel completed it. Afterwards: public pages 200;
 office, agency and engineer pages send a signed-out visitor to sign in; downloads and the timed job refuse one; `noindex` is
 served; 22 of 22 changes; the same records as before; "Nothing left behind". `main` and the public site did not change.
-**Step 8, the owner's look at the new dashboard, is still to come.** Going back: Instant Rollback to `f010415`.
+**Step 8 done the same day: the owner signed in and said the new dashboard looks right.** Going back: Instant Rollback to `f010415`.
 
 | | Who | Step | Go on only if |
 | --- | --- | --- | --- |

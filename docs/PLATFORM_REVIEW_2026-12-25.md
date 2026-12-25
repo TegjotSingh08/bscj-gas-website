@@ -7,7 +7,7 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 
 - **The system can take one small agency from first import to a paid invoice.** Every step is built and tested here.
 - **What holds up January is decisions and live checks, not features.** Most are the owner's and small: prices, terms, policies.
-- **The new version (`a0ddcc1`) went onto the pilot on 25 December.** The owner still has to look round it signed in.
+- **The new version (`a0ddcc1`) went onto the pilot on 25 December.** The owner signed in and accepted it the same day.
 
 ## Progress by area
 
@@ -49,7 +49,7 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 | | Needs | Who |
 | --- | --- | --- |
 | 1 | ~~Sign-in on the pilot confirmed~~ Done, 25 December | |
-| 2 | ~~Security key added, then the new version released to the pilot~~ Done, 25 December. Owner to look round it | Owner |
+| 2 | ~~Security key added, then the new version released to the pilot~~ Done and accepted, 25 December | |
 | 3 | The agency's prices, or "list prices" | Owner |
 | 4 | Business details on the pilot: legal name, footer, how to pay | Owner |
 | 5 | Who is invoiced, and monthly terms agreed in writing | Owner and agency |
