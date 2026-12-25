@@ -118,17 +118,49 @@ export function contactSummary(routes: readonly TenantRoute[]): string {
  * The ordinary route is a tenant on file whom BSCJ contacts. Everything else needs
  * somebody to say how we get in, so it is sent to its own form rather than guessed.
  */
-export function needsOwnForm(input: {
+export function needsOwnForm(input: AccessFacts): string | null {
+  const gap = accessGap(input);
+  return gap && AGENCY_GAP[gap];
+}
+
+type AccessFacts = {
   occupancy: string;
   tenant: { phone: string | null; email: string | null; channel: string } | null;
   lastVisitUsedKeys: boolean;
-}): string | null {
-  if (input.occupancy === "vacant") return "Marked as vacant, so tell us how we get in.";
-  if (!input.tenant) return "No tenant on file, so tell us how we get in.";
-  if (!input.tenant.phone && !input.tenant.email) return "No phone or email for the tenant, so tell us how we get in.";
-  if (input.tenant.channel === "office") return "You chose to contact this tenant yourself, so book it on its own form.";
-  if (input.lastVisitUsedKeys) return "Keys were used for the last job here, so tell us how we get in this time.";
+};
+
+/** What stops the ordinary route, as a fact. The words depend on who is reading. */
+export type AccessGap = "vacant" | "no_tenant" | "no_contact" | "agency_contacts" | "keys_last_time";
+
+export function accessGap(input: AccessFacts): AccessGap | null {
+  if (input.occupancy === "vacant") return "vacant";
+  if (!input.tenant) return "no_tenant";
+  if (!input.tenant.phone && !input.tenant.email) return "no_contact";
+  if (input.tenant.channel === "office") return "agency_contacts";
+  if (input.lastVisitUsedKeys) return "keys_last_time";
   return null;
+}
+
+const AGENCY_GAP: Readonly<Record<AccessGap, string>> = {
+  vacant: "Marked as vacant, so tell us how we get in.",
+  no_tenant: "No tenant on file, so tell us how we get in.",
+  no_contact: "No phone or email for the tenant, so tell us how we get in.",
+  agency_contacts: "You chose to contact this tenant yourself, so book it on its own form.",
+  keys_last_time: "Keys were used for the last job here, so tell us how we get in this time.",
+};
+
+/** The same, for the office: what to ask the agency for. */
+export const OFFICE_GAP: Readonly<Record<AccessGap, string>> = {
+  vacant: "Marked as vacant. Ask the agency how we get in.",
+  no_tenant: "No tenant on file. Ask the agency who lives there, or how we get in.",
+  no_contact: "No phone or email for the tenant. Ask the agency for one.",
+  agency_contacts: "The agency contacts this tenant itself. Ask it to request the visit.",
+  keys_last_time: "Keys were used last time. Ask the agency how we get in this time.",
+};
+
+/** Every date on file for a property, as one string, so a page can say which dates it was showing. */
+export function dueSignature(due: BatchRow["due"]): string {
+  return Object.entries(due).sort(([a], [b]) => a.localeCompare(b)).map(([product, date]) => `${product}=${date}`).join(";") || "none";
 }
 
 // ---------------------------------------------------------------------------
@@ -150,6 +182,8 @@ export type BatchRow = {
   route: TenantRoute;
   /** Set when this property has to be booked on its own form. */
   ownForm: string | null;
+  /** The same thing as a fact, for a reader who is not the agency. */
+  gap: AccessGap | null;
   /** The date on file, per single service. Absent means none is on file. */
   due: Partial<Record<ProductId, string>>;
   /** Open work that already does some of this service, per product that could be asked for. */

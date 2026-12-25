@@ -4,9 +4,11 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import {
+  OFFICE_GAP,
   ROUTE_WORDING,
   componentsOf,
   contactSummary,
+  dueSignature,
   encodeRow,
   type BatchOutcome,
   type BatchQuote,
@@ -17,6 +19,22 @@ import { products, type ProductId } from "@/lib/booking/products";
 import { dueWording } from "@/lib/portal/dashboard";
 import { Field, Notice, fieldClass, primaryClass } from "../../portfolio/form-parts";
 import { requestBatchAction, type BatchState } from "./actions";
+
+/** Set when it is the office asking, for an agency that asked it to. The rules and the prices are the same. */
+export type OfficeMode = {
+  organisationId: string;
+  action: (previous: BatchState, form: FormData) => Promise<BatchState>;
+  backHref: string;
+};
+
+/** Where the links go, and who is being spoken to. */
+type Reader = { jobHref: (id: string) => string; bookHref: ((propertyId: string) => string) | null; elsewhere: string };
+const AGENCY: Reader = {
+  jobHref: (id) => `/portal/jobs/${id}`,
+  bookHref: (id) => `/portal/portfolio/${id}/book`,
+  elsewhere: "Please ask BSCJ about this one.",
+};
+const OFFICE: Reader = { jobHref: (id) => `/admin/jobs/${id}`, bookHref: null, elsewhere: "It belongs to another customer’s record." };
 
 /**
  * Review, submit, and what happened, on one page.
@@ -45,6 +63,7 @@ export function BatchRequestForm({
   today,
   invoicePayer,
   agencyName,
+  office,
 }: {
   batchKey: string;
   rows: BatchRow[];
@@ -53,8 +72,12 @@ export function BatchRequestForm({
   today: string;
   invoicePayer: "landlord" | "agency";
   agencyName: string;
+  office?: OfficeMode;
 }) {
-  const [state, action, pending] = useActionState<BatchState, FormData>(requestBatchAction, { phase: "review" });
+  const [state, action, pending] = useActionState<BatchState, FormData>(office?.action ?? requestBatchAction, { phase: "review" });
+  const reader = office ? OFFICE : AGENCY;
+  const [askedBy, setAskedBy] = useState("");
+  const [askedOn, setAskedOn] = useState(today);
   const [productId, setProductId] = useState<ProductId>("cp12");
   const [timing, setTiming] = useState<"asap" | "deadline">("asap");
   const [completeBy, setCompleteBy] = useState("");
@@ -64,8 +87,8 @@ export function BatchRequestForm({
 
   // The answer replaces or sits above a long page, so take the person to it.
   useEffect(() => {
-    if (pending || (state.phase === "review" && !state.message && !state.dateError)) return;
-    const invalid = state.dateError ? document.getElementById("completeByDate") : null;
+    if (pending || (state.phase === "review" && !state.message && !state.dateError && !state.askedError)) return;
+    const invalid = state.dateError ? document.getElementById("completeByDate") : state.askedError ? document.getElementById("askedBy") : null;
     (invalid ?? top.current)?.focus();
   }, [state, pending]);
 
@@ -99,6 +122,16 @@ export function BatchRequestForm({
       {ids.map((id) => (
         <input key={id} type="hidden" name="row" value={encodeRow({ propertyId: id, applianceCount: countFor(id), seenPence: priceFor(id) })} />
       ))}
+      {office && (
+        <>
+          <input type="hidden" name="organisationId" value={office.organisationId} />
+          <input type="hidden" name="askedBy" value={askedBy} />
+          <input type="hidden" name="askedOn" value={askedOn} />
+          {rows.filter((row) => ids.includes(row.propertyId)).map((row) => (
+            <input key={row.propertyId} type="hidden" name="seenDue" value={`${row.propertyId}|${dueSignature(row.due)}`} />
+          ))}
+        </>
+      )}
     </>
   );
 
@@ -106,7 +139,7 @@ export function BatchRequestForm({
     return (
       <div ref={top} tabIndex={-1} className="mt-6 space-y-6 focus:outline-none">
         {state.message && <Notice tone="error">{state.message}</Notice>}
-        <Results outcomes={state.outcomes ?? []} service={quote.name} />
+        <Results outcomes={state.outcomes ?? []} service={quote.name} reader={reader} />
         {retryable.length > 0 && (
           <form action={action} className={cardClass}>
             {hidden}
@@ -117,8 +150,8 @@ export function BatchRequestForm({
           </form>
         )}
         <div className="flex flex-wrap gap-x-6">
-          <Link href="/portal/jobs" className={tapLinkClass}>See your jobs</Link>
-          <Link href="/portal/compliance" className={tapLinkClass}>Back to renewals</Link>
+          <Link href={office ? "/admin/arrange" : "/portal/jobs"} className={tapLinkClass}>{office ? "See visits to arrange" : "See your jobs"}</Link>
+          <Link href={office?.backHref ?? "/portal/compliance"} className={tapLinkClass}>Back to renewals</Link>
         </div>
       </div>
     );
@@ -131,7 +164,20 @@ export function BatchRequestForm({
         {state.message && <Notice tone="error">{state.message}</Notice>}
       </div>
 
-      {settled.size > 0 && <Results outcomes={[...settled.values()]} service={quote.name} />}
+      {settled.size > 0 && <Results outcomes={[...settled.values()]} service={quote.name} reader={reader} />}
+
+      {office && (
+        <section aria-labelledby="asked" className={cardClass}>
+          <h2 id="asked" className="text-lg font-extrabold tracking-tight text-navy-900">Who asked for this?</h2>
+          <p className="mt-1 text-sm text-navy-700">
+            This commits {agencyName} to paid work, so request it only when somebody there has asked. The name and day are kept on every job.
+          </p>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <Field name="askedBy" label="Name of the person at the agency" required value={askedBy} onValueChange={setAskedBy} error={state.askedError} />
+            <Field name="askedOn" label="Day they asked" type="date" required value={askedOn} onValueChange={setAskedOn} />
+          </div>
+        </section>
+      )}
 
       <section className={cardClass}>
         <fieldset className="min-w-0">
@@ -245,7 +291,7 @@ export function BatchRequestForm({
               <li key={row.propertyId} className="border-t border-navy-100 py-3 first:border-t-0">
                 <Address row={row} />
                 <p className="mt-1 text-sm text-navy-800">{dueText(row, productId, today)}</p>
-                <OpenJob open={row.openWork[productId]!} />
+                <OpenJob open={row.openWork[productId]!} reader={reader} />
               </li>
             ))}
           </ul>
@@ -254,16 +300,18 @@ export function BatchRequestForm({
 
       {separate.length > 0 && (
         <section aria-labelledby="separate" className={cardClass}>
-          <h2 id="separate" className="text-lg font-extrabold tracking-tight text-navy-900">Need their own form ({separate.length})</h2>
+          <h2 id="separate" className="text-lg font-extrabold tracking-tight text-navy-900">{office ? "Something is missing" : "Need their own form"} ({separate.length})</h2>
           <p className="mt-1 text-sm text-navy-700">These are not included in this request.</p>
           <ul className="mt-2">
             {separate.map((row) => (
               <li key={row.propertyId} className="border-t border-navy-100 py-3 first:border-t-0">
                 <Address row={row} />
-                <p className="mt-1 text-sm text-navy-800">{dueText(row, productId, today)}. {row.ownForm}</p>
-                <Link href={`/portal/portfolio/${row.propertyId}/book`} className={tapLinkClass}>
-                  Book this property<span className="sr-only">, {row.address}</span>
-                </Link>
+                <p className="mt-1 text-sm text-navy-800">{dueText(row, productId, today)}. {office && row.gap ? OFFICE_GAP[row.gap] : row.ownForm}</p>
+                {reader.bookHref && (
+                  <Link href={reader.bookHref(row.propertyId)} className={tapLinkClass}>
+                    Book this property<span className="sr-only">, {row.address}</span>
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
@@ -275,9 +323,11 @@ export function BatchRequestForm({
           <span className="text-sm font-bold">Total for {plural(chosen.length)}</span>
           <span className="text-3xl font-black tabular-nums tracking-tight">{money(total)}</span>
         </div>
-        <p className="mt-1 text-sm text-white/80">Your account prices, calculated by us. Payment is after completion.</p>
+        <p className="mt-1 text-sm text-white/80">{office ? `The prices ${agencyName} sees in its own portal.` : "Your account prices, calculated by us."} Payment is after completion.</p>
         <p className="mt-1 text-sm text-white/80">
-          {invoicePayer === "agency"
+          {office
+            ? `Each invoice is addressed to ${invoicePayer === "agency" ? agencyName : "that property’s landlord"}.`
+            : invoicePayer === "agency"
             ? `Invoices are addressed to your agency, ${agencyName}, as agreed with BSCJ.`
             : "Each invoice is addressed to that property's landlord, not to your agency, unless BSCJ has agreed otherwise with you before it is issued."}
         </p>
@@ -288,7 +338,7 @@ export function BatchRequestForm({
         <button type="submit" disabled={pending || chosen.length === 0} className={primaryClass}>
           {pending ? "Requesting…" : `Request work for ${plural(chosen.length)}`}
         </button>
-        <Link href="/portal/compliance" className={`${tapLinkClass} justify-center px-3`}>Cancel</Link>
+        <Link href={office?.backHref ?? "/portal/compliance"} className={`${tapLinkClass} justify-center px-3`}>Cancel</Link>
       </div>
       {pending && <p role="status" className="text-sm font-semibold text-navy-800">This can take a little while. Please keep the page open.</p>}
     </form>
@@ -314,13 +364,13 @@ function Address({ row }: { row: BatchRow }) {
   );
 }
 
-function OpenJob({ open }: { open: OpenWork }) {
+function OpenJob({ open, reader }: { open: OpenWork; reader: Reader }) {
   return open.job ? (
     <p className="text-sm text-navy-800">
-      {open.state} · <Link href={`/portal/jobs/${open.job.id}`} className={tapLinkClass}>{open.job.reference}</Link>
+      {open.state} · <Link href={reader.jobHref(open.job.id)} className={tapLinkClass}>{open.job.reference}</Link>
     </p>
   ) : (
-    <p className="mt-1 text-sm text-navy-800">{open.state}. Please ask BSCJ about this one.</p>
+    <p className="mt-1 text-sm text-navy-800">{open.state}. {reader.elsewhere}</p>
   );
 }
 
@@ -330,7 +380,7 @@ const GROUPS: { result: BatchOutcome["result"]; title: string }[] = [
   { result: "not_booked", title: "Not booked" },
 ];
 
-function Results({ outcomes, service }: { outcomes: BatchOutcome[]; service: string }) {
+function Results({ outcomes, service, reader }: { outcomes: BatchOutcome[]; service: string; reader: Reader }) {
   const n = (result: BatchOutcome["result"]) => outcomes.filter((o) => o.result === result).length;
   return (
     <section aria-labelledby="results" className={cardClass}>
@@ -349,9 +399,9 @@ function Results({ outcomes, service }: { outcomes: BatchOutcome[]; service: str
                 <li key={o.propertyId} className="border-t border-navy-100 py-3 first:border-t-0">
                   <p className="break-words text-sm font-bold text-navy-900">{o.address ?? "A property you chose"}</p>
                   {o.note && <p className="text-sm text-navy-800">{o.note}</p>}
-                  {o.job && <Link href={`/portal/jobs/${o.job.id}`} className={tapLinkClass}>{o.job.reference}</Link>}
-                  {o.ownForm && (
-                    <Link href={`/portal/portfolio/${o.propertyId}/book`} className={tapLinkClass}>
+                  {o.job && <Link href={reader.jobHref(o.job.id)} className={tapLinkClass}>{o.job.reference}</Link>}
+                  {o.ownForm && reader.bookHref && (
+                    <Link href={reader.bookHref(o.propertyId)} className={tapLinkClass}>
                       Book this property<span className="sr-only">, {o.address}</span>
                     </Link>
                   )}

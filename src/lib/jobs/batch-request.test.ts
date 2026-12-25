@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { contactSummary, encodeRow, needsOwnForm, parseRows, parseSelection, rowSubmissionKey, servicesOverlap, tenantRoute } from "./batch-request";
+import { OFFICE_GAP, accessGap, contactSummary, dueSignature, encodeRow, needsOwnForm, parseRows, parseSelection, rowSubmissionKey, servicesOverlap, tenantRoute } from "./batch-request";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -58,5 +58,27 @@ describe("how each tenant hears", () => {
     assert.match(needsOwnForm({ ...base, tenant: { ...tenant, phone: null } })!, /No phone or email/);
     assert.match(needsOwnForm({ ...base, tenant: { ...tenant, channel: "office" } })!, /yourself/);
     assert.match(needsOwnForm({ ...base, lastVisitUsedKeys: true })!, /Keys/);
+  });
+});
+
+describe("the office's reading of the same rules", () => {
+  test("a property needs its own form exactly when it has a gap, and every gap has words for the office", () => {
+    const tenant = { phone: "+447700900111", email: null, channel: "email" };
+    for (const occupancy of ["occupied", "vacant", "unconfirmed"]) {
+      for (const who of [null, tenant, { ...tenant, phone: null }, { ...tenant, channel: "office" }]) {
+        for (const lastVisitUsedKeys of [true, false]) {
+          const facts = { occupancy, tenant: who, lastVisitUsedKeys };
+          const gap = accessGap(facts);
+          assert.equal(gap === null, needsOwnForm(facts) === null);
+          if (gap) assert.ok(OFFICE_GAP[gap].length > 0);
+        }
+      }
+    }
+  });
+
+  test("the dates on file read the same in any order, and none is not blank", () => {
+    assert.equal(dueSignature({ cp12: "2027-01-03", "boiler-service": "2027-02-01" }), dueSignature({ "boiler-service": "2027-02-01", cp12: "2027-01-03" }));
+    assert.notEqual(dueSignature({ cp12: "2027-01-03" }), dueSignature({ cp12: "2027-01-04" }));
+    assert.equal(dueSignature({}), "none");
   });
 });

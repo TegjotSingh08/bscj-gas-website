@@ -21,6 +21,8 @@ export type BatchState = {
   phase: "review" | "done";
   message?: string;
   dateError?: string;
+  /** Office only: who at the agency asked was not given. */
+  askedError?: string;
   /** New figures, when the price moved after the page was drawn. */
   quotes?: BatchQuote[];
   outcomes?: BatchOutcome[];

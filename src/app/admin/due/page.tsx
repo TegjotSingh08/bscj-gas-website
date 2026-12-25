@@ -115,7 +115,11 @@ export default async function DueWorkPage({
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-navy-700">
           Renewals BSCJ tracks, one row per property and service, soonest first.
           Nothing on this page contacts anybody — it shows what needs arranging
-          and what is already in hand.
+          and what is already in hand.{" "}
+          <Link href="/admin/due/follow-up" className="font-bold text-navy-900 underline">
+            Follow up one agency
+          </Link>{" "}
+          to see what is missing and request work it has asked for.
         </p>
 
         {result === null ? (
@@ -257,10 +261,9 @@ export default async function DueWorkPage({
               One row per property <span className="font-bold">and service</span>
               : a house can owe a CP12 and a boiler service on different dates,
               and collapsing them would have to hide one. Work is requested by
-              the agency from their own portal, against the property — BSCJ does
-              not raise it on their behalf from here, so if something here needs
-              arranging, the agency is the route and their page is linked on each
-              row.
+              the agency from its own portal. BSCJ requests it only when somebody
+              at the agency has asked, from the follow-up page, where who asked is
+              recorded.
             </p>
           </>
         )}

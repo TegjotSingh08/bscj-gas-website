@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import {
@@ -19,7 +19,7 @@ import { accessRow } from "@/lib/access/service";
 import { billingCustomerForNewJob } from "@/lib/billing/invoice-payer";
 import { invitationRow } from "@/lib/notifications/kinds";
 import { generateJobReference } from "./reference";
-import { initialStatus } from "./lifecycle";
+import { initialStatus, TERMINAL_STATUSES } from "./lifecycle";
 import { createSchedulingToken } from "@/lib/scheduling/token";
 import { loadAgreement, readAgreement, type ResolvedAgreement } from "@/lib/pricing/agreement";
 import { resolvePrice } from "@/lib/pricing/resolve";
@@ -69,6 +69,13 @@ export type CreateAgentJobInput = {
    * possible when there is one.
    */
   access?: AccessInput;
+  /**
+   * Refuse if the property already has an open job for any of these products, decided in the same transaction as the
+   * insert. Without it two people asking at the same moment, on two different pages, could each make a job.
+   */
+  unlessOpenFor?: readonly string[];
+  /** Set when BSCJ raises the request because somebody at the agency asked it to. Kept on the job's timeline. */
+  instruction?: { askedBy: string; askedOn: string };
 };
 
 export type CreateAgentJobResult =
@@ -85,6 +92,8 @@ export type CreateAgentJobResult =
   | { status: "secrets_unavailable" }
   /** A retry of a submission that already succeeded. Nothing was written. */
   | { status: "exists"; jobId: string; reference: string }
+  /** An open job already covers it. Only answered where `unlessOpenFor` was given. */
+  | { status: "covered" }
   | { status: "not_found" }
   | { status: "not_configured" }
   | { status: "failed" };
@@ -241,6 +250,26 @@ export async function createAgentJob(
     const tenantWillSchedule = access ? false : tenantContact;
 
     const writes = [
+      /*
+        The property row is the queue: a second request for it waits here until
+        the first has been written, then finds the job it made. A batch cannot
+        branch, so finding one divides by zero and nothing is written.
+      */
+      ...(input.unlessOpenFor?.length
+        ? [
+            db.select({ id: properties.id }).from(properties).where(eq(properties.id, row.property.id)).for("update"),
+            db
+              .select({ clear: sql<number>`1 / (case when count(*) = 0 then 1 else 0 end)` })
+              .from(jobs)
+              .where(
+                and(
+                  eq(jobs.propertyId, row.property.id),
+                  inArray(jobs.productId, [...input.unlessOpenFor]),
+                  notInArray(jobs.lifecycleStatus, [...TERMINAL_STATUSES]),
+                ),
+              ),
+          ]
+        : []),
       db.insert(jobs).values({
         id: jobId,
         reference,
@@ -353,6 +382,7 @@ export async function createAgentJob(
           accessMethod: access?.method ?? null,
           // Business context, never the token and never a price the client sent.
           priceSource: priceSnapshot.source,
+          ...(input.instruction ? { raisedBy: "office", ...input.instruction } : {}),
         },
       }),
     ];
@@ -384,6 +414,7 @@ export async function createAgentJob(
     // loser reads the winner rather than reporting a failure.
     // (The driver's error can arrive bare or wrapped, with the code on its cause.)
     const failure = error as { code?: string; cause?: { code?: string } } | null;
+    if (input.unlessOpenFor?.length && (failure?.code ?? failure?.cause?.code) === "22012") return { status: "covered" };
     if ((failure?.code ?? failure?.cause?.code) === "23505") {
       const [winner] = await db
         .select({ id: jobs.id, reference: jobs.reference })

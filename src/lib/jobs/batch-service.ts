@@ -11,15 +11,18 @@ import { renewalWorkLabel } from "@/lib/portal/dashboard";
 import { readSmsConfig } from "@/lib/sms/config";
 import { normaliseUkMobile } from "@/lib/sms/mobile";
 import {
-  needsOwnForm,
-  rowSubmissionKey,
-  servicesOverlap,
-  tenantRoute,
+  accessGap,
   type BatchOutcome,
   type BatchQuote,
   type BatchRow,
+  dueSignature,
+  needsOwnForm,
+  OFFICE_GAP,
   type OpenWork,
+  rowSubmissionKey,
+  servicesOverlap,
   type SubmittedRow,
+  tenantRoute,
 } from "./batch-request";
 import { createAgentJob, quoteAgentJob, quoteAllAgentJobs, submissionIdempotencyKey } from "./create-agent-job";
 import { isTerminal, TERMINAL_STATUSES, type JobLifecycleStatus } from "./lifecycle";
@@ -128,6 +131,7 @@ export async function loadBatchRows(organisationId: string, propertyIds: readonl
       const tenant = row.tenancyId
         ? { phone: row.tenantPhone, email: row.tenantEmail, channel: row.tenantChannel ?? "email" }
         : null;
+      const lastVisitUsedKeys = Boolean(last?.method && KEY_METHODS.includes(last.method));
 
       rows.set(row.id, {
         propertyId: row.id,
@@ -140,11 +144,8 @@ export async function loadBatchRows(organisationId: string, propertyIds: readonl
           channel: tenant?.channel ?? "email",
           canText: textsOn && Boolean(row.smsPermissionAt && row.tenantPhone && normaliseUkMobile(row.tenantPhone)),
         }),
-        ownForm: needsOwnForm({
-          occupancy: row.occupancy,
-          tenant,
-          lastVisitUsedKeys: Boolean(last?.method && KEY_METHODS.includes(last.method)),
-        }),
+        ownForm: needsOwnForm({ occupancy: row.occupancy, tenant, lastVisitUsedKeys }),
+        gap: accessGap({ occupancy: row.occupancy, tenant, lastVisitUsedKeys }),
         due: row.dueProductId && row.dueDate ? { [row.dueProductId]: row.dueDate } : {},
         openWork,
       });
@@ -203,6 +204,11 @@ export type SubmitBatchInput = {
   requestedAsap: boolean;
   completeByDate: string | null;
   rows: readonly SubmittedRow[];
+  /**
+   * Given when BSCJ is asking on the agency's behalf. Who at the agency asked is kept on each job, and a property whose
+   * dates have moved since the page was drawn is left for a person to look at again.
+   */
+  office?: { askedBy: string; askedOn: string; seenDue: ReadonlyMap<string, string> };
 };
 
 export type SubmitBatchResult =
@@ -255,7 +261,7 @@ export async function submitBatch(
       });
       continue;
     }
-    const refused = property ? refusal(property, input.productId) : notFound(row.propertyId);
+    const refused = property ? (refusal(property, input) ?? datesMoved(property, input)) : notFound(row.propertyId);
     if (refused) outcomes.set(row.propertyId, refused);
     else waiting.push({ row, property: property! });
   }
@@ -307,6 +313,8 @@ export async function submitBatch(
         completeByDate: input.completeByDate,
         notes: null,
         submissionKey: rowSubmissionKey(input.batchKey, row.propertyId, input.productId),
+        unlessOpenFor: productList.filter((product) => servicesOverlap(input.productId, product.id)).map((product) => product.id),
+        instruction: input.office && { askedBy: input.office.askedBy, askedOn: input.office.askedOn },
       },
       actorUserId,
     );
@@ -321,12 +329,15 @@ export async function submitBatch(
         job: { id: result.jobId, reference: result.reference },
         note: "Already booked by this request, so it was not booked twice.",
       });
+    } else if (result.status === "covered") {
+      const now = await openWorkNow(db, organisationId, row.propertyId, input.productId);
+      outcomes.set(row.propertyId, now && now !== "unknown" ? coveredOutcome(property, now) : tryAgain(property));
     } else if (result.status === "not_found") {
       outcomes.set(row.propertyId, notFound(row.propertyId));
     } else if (result.status === "access_required") {
       outcomes.set(row.propertyId, {
         ...outcome(row.propertyId, property, "not_booked"),
-        note: "There is no longer a tenant we can contact, so tell us how we get in.",
+        note: input.office ? OFFICE_GAP.no_contact : "There is no longer a tenant we can contact, so tell us how we get in.",
         ownForm: true,
       });
     } else {
@@ -374,11 +385,20 @@ function coveredOutcome(property: BatchRow, open: OpenWork): BatchOutcome {
   };
 }
 
-function refusal(property: BatchRow, productId: ProductId): BatchOutcome | null {
+function refusal(property: BatchRow, { productId, office }: SubmitBatchInput): BatchOutcome | null {
   const open = property.openWork[productId];
   if (open) return coveredOutcome(property, open);
-  if (!property.ownForm) return null;
-  return { ...outcome(property.propertyId, property, "not_booked"), note: property.ownForm, ownForm: true };
+  if (!property.ownForm || !property.gap) return null;
+  return { ...outcome(property.propertyId, property, "not_booked"), note: office ? OFFICE_GAP[property.gap] : property.ownForm, ownForm: true };
+}
+
+/** A certificate released, or a date corrected, since the office looked. The visit may no longer be wanted. */
+function datesMoved(property: BatchRow, { office }: SubmitBatchInput): BatchOutcome | null {
+  if (!office || office.seenDue.get(property.propertyId) === dueSignature(property.due)) return null;
+  return {
+    ...outcome(property.propertyId, property, "not_booked"),
+    note: "Its renewal dates changed after this page was opened. Check it in the list again.",
+  };
 }
 
 /** What this batch itself has booked so far, for a run that stopped to show new prices. */

@@ -12,7 +12,7 @@ import { BATCH_LIMIT } from "@/lib/jobs/batch-request";
  * A property can appear twice on one page (two services due, or the phone and
  * laptop layouts), so its boxes are kept in step and it is counted once.
  */
-export function SelectProperties({ children }: { children: ReactNode }) {
+export function SelectProperties({ children, action = "/portal/compliance/request" }: { children: ReactNode; action?: string }) {
   const form = useRef<HTMLFormElement>(null);
   const [chosen, setChosen] = useState(0);
   const [note, setNote] = useState("");
@@ -59,7 +59,7 @@ export function SelectProperties({ children }: { children: ReactNode }) {
   return (
     <form
       ref={form}
-      action="/portal/compliance/request"
+      action={action}
       method="get"
       onChange={(event) => {
         const box = event.target as unknown as HTMLInputElement;
