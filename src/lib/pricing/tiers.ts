@@ -39,6 +39,21 @@ export const DEFAULT_VOLUME_TIERS: readonly VolumeTier[] = [
   { minJobs: 100, maxJobs: null },
 ];
 
+/**
+ * One price whatever the volume: the ordinary case for a small agency.
+ *
+ * Stored as a band from nought with no upper limit, so it needs no migration
+ * and `tierContains` already agrees with it. It starts at nought, not one, on
+ * purpose: "1 and above" is still a volume band and still waits for a
+ * commitment, as it always has.
+ */
+export const EVERY_VOLUME: VolumeTier = { minJobs: 0, maxJobs: null };
+
+/** Whether a band covers every volume, so no commitment is needed to know it applies. */
+export function coversEveryVolume(tier: VolumeTier): boolean {
+  return tier.minJobs === 0 && tier.maxJobs === null;
+}
+
 /** Whether a committed volume falls inside a band. Bounds are inclusive. */
 export function tierContains(tier: VolumeTier, committedJobs: number): boolean {
   if (committedJobs < tier.minJobs) return false;

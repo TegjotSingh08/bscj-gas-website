@@ -16,7 +16,7 @@
  */
 
 import { productFor, type ProductId } from "@/lib/booking/products";
-import { tierContains, type VolumeTier } from "./tiers";
+import { coversEveryVolume, tierContains, type VolumeTier } from "./tiers";
 
 /** The list price of a service, in pence. */
 export function listPricePence(productId: ProductId): number {
@@ -72,10 +72,13 @@ export type ResolveInput = {
  *    nobody can answer six months later.
  * 2. **The agreement line whose band contains the committed volume.** Exactly
  *    one line may match; overlapping bands are refused when the agreement is
- *    saved, not silently resolved here.
- * 3. **The list price.** An organisation with no agreement, no commitment, or
- *    no line for this service pays list. That fallback is what makes this
- *    whole mechanism safe to ship before a single tier figure is approved.
+ *    saved, not silently resolved here. A line that covers **every** volume
+ *    applies with or without a commitment, because no commitment could change
+ *    the answer. Any narrower band still needs one.
+ * 3. **The list price.** An organisation with no agreement, no line for this
+ *    service, or volume bands and no commitment pays list. That fallback is
+ *    what makes this whole mechanism safe to ship before a single tier figure
+ *    is approved.
  *
  * Never throws for missing configuration. Missing configuration means list
  * price, which is the honest answer and the one that cannot undercharge.
@@ -109,18 +112,14 @@ export function resolvePrice(input: ResolveInput): ResolvedPrice {
   }
 
   const committed = input.committedJobs;
-  if (!input.agreementId || !input.lines?.length || typeof committed !== "number") {
-    return base;
-  }
+  if (!input.agreementId || !input.lines?.length) return base;
 
-  const match = input.lines.find(
-    (line) =>
-      line.productId === input.productId &&
-      tierContains(
-        { minJobs: line.tierMinJobs, maxJobs: line.tierMaxJobs },
-        committed,
-      ),
-  );
+  const match = input.lines.find((line) => {
+    if (line.productId !== input.productId) return false;
+    const tier = { minJobs: line.tierMinJobs, maxJobs: line.tierMaxJobs };
+    if (coversEveryVolume(tier)) return true;
+    return typeof committed === "number" && tierContains(tier, committed);
+  });
 
   if (!match) return base;
 

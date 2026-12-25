@@ -207,6 +207,12 @@ export default async function AdminOrganisationPage({
       </section>
 
       <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <h2 className="text-sm font-extrabold text-navy-900">Prices</h2>
+        <p className="mt-1 text-sm text-navy-700">What this agency pays for each service, and the agreements behind it. With no agreement it pays the list price.</p>
+        <Link href={`/admin/organisations/${organisation.id}/prices`} className="ops-button mt-3">Agreed prices</Link>
+      </section>
+
+      <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
         <h2 className="text-sm font-extrabold text-navy-900">Users</h2>
 
         {users.length === 0 ? (
