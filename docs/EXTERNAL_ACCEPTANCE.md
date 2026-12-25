@@ -26,6 +26,10 @@ Emails to other people are refused and will show as failed while the first setti
 - **If it does not arrive in 20 minutes:** stop. Do not press send again; read the message's state first.
 - **Clean up:** keep the job for check 2.
 
+**1b, only once the next version is on the pilot. One email to an agency.** Give "Acceptance Lettings (TEST)" the same named inbox. On a
+test job, record further work, enter £1.00 and ask the agency. Under **Tell the agency**, read the email and send it. **Most allowed: 1 message.**
+Passed when it arrives once, reads the same as the preview, holds no price, and its link asks for a sign-in. Then decline the work.
+
 ## 2. Book, move and cancel in the test calendar
 
 - **Do:** from the link, choose a weekday time at least two days away. In the office move it once, then cancel the appointment

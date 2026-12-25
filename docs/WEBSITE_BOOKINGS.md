@@ -94,7 +94,7 @@ address), what the entry said, who added it and when.
 | --- | --- | --- |
 | Ours | Booked here, or the entry is in this office's own calendar | Move and cancel as usual |
 | In the website's calendar | The saved calendar is a different one | Read it. Not change it |
-| Not known | Added before the calendar was saved | The same as the website's calendar |
+| Not known | Added before the calendar was saved, or by an earlier version that kept no record of the entry | The same as the website's calendar |
 
 For the last two, booking, moving, cancelling the appointment, cancelling the job, the tenant's link and reference, and a
 fresh invitation are all refused before anything is written. The calendar code also refuses to write or delete, and never

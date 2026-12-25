@@ -7,29 +7,38 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 
 - **The system can take one small agency from first import to a paid invoice.** Every step is built and tested here.
 - **What holds up January is decisions and live checks, not features.** Most are the owner's and small: prices, terms, policies.
-- **The new version (`a0ddcc1`) went onto the pilot on 25 December.** The owner signed in and accepted it the same day.
+- **The pilot runs `a0ddcc1`**, accepted by the owner on 25 December.
+- **A newer version is ready on this computer and is not on the pilot.** It needs one database change first (`0022`). See `PILOT_RECOVERY.md`, part C.
 
 ## Progress by area
 
+| Word used | Meaning |
+| --- | --- |
+| **Built** | The code exists |
+| **Tested here** | It passed on this computer with made-up data |
+| **On the pilot** | That code is deployed there. It does not mean anybody has used it |
+| **Accepted live** | Somebody saw it work on the real services |
+| **Waiting for a decision** | It works, but must not be used until BSCJ decides something |
+
 | Area | State | Still open |
 | --- | --- | --- |
-| Public website and booking | Live | The new agency pages wait for approval and a terms date |
-| Agency portal: properties, renewals, jobs, certificates, invoices | Tested here | Nobody outside BSCJ has used it |
-| Agency onboarding and spreadsheet import | Tested here | One real export, with the agency on screen |
-| Tenant picks a time by link | Tested here | A real email arriving |
-| Booking many properties at once | New, tested here | 25 at a time |
-| Agreed prices for an agency | New, tested here | The prices themselves |
-| Further work: found, priced, approved | New, tested here | Not invoiced by itself (see Risks) |
-| Property register and certificate downloads | New, tested here | Real file storage |
-| Cancellation email to the tenant | New, tested here, off unless ticked | Agencies are not emailed |
-| Adding a website booking to the jobs | New, tested here | Two real bookings wait to be added |
-| Office, engineer and phone certificate screens | Tested here | An engineer using it on a real visit |
-| Certificate review, release and correction | Tested here | One real release; three engineer questions |
-| Invoices: single, monthly, void, payment recorded | Tested here | Business details and terms entered live |
-| Google Calendar on the pilot | Tested here with a stand-in | One real appointment made, moved and cancelled |
-| Owner dashboard | Tested here | On the pilot after the next release |
-| Security: roles, agency separation, audit log, sign-in limits, second step, stopping lost phones | Tested here | Turn on the second step after the security key is added |
+| Public website and booking | Accepted live | The new agency pages wait for approval and a terms date |
+| Office sign-in and dashboard; list of website bookings | Accepted live, 25 December | |
+| Agency portal, import, renewals, jobs, certificates, invoices | On the pilot | Nobody outside BSCJ has used it |
+| Tenant picks a time by link | On the pilot | A real email arriving |
+| Booking many properties, record downloads, second sign-in step | On the pilot | Real use |
+| Agreed prices for an agency | On the pilot. Waiting for a decision | The prices themselves |
+| Engineer and phone certificate screens | On the pilot | An engineer using it on a real visit |
+| Certificate review and release | On the pilot. Waiting for a decision | Three engineer questions; one real release |
+| Invoices: single, monthly, void, payment recorded | On the pilot. Waiting for a decision | Business details and terms entered live |
+| Google Calendar on the pilot | On the pilot | One real appointment made, moved and cancelled |
 | Backup | A restore point exists | A real restore has never been tried |
+| **Website bookings know whose calendar they are in.** The office cannot pretend to move one, and can check it against the entry | Tested here | Next pilot release |
+| **Mark a website booking as a test**, and undo it | Tested here | Next pilot release |
+| **Approved further work goes on the draft invoice**, once, at the approved amount | Tested here | Next pilot release. Who pays when the agency approves and the landlord is billed |
+| **Email the agency** about an approval, a visit it must unblock, or a cancellation | Tested here | Next pilot release; one real email |
+| **Renewal follow-up**: one agency's due work, then request it for them | Tested here | Next pilot release. No reminder timetable is agreed |
+| Failed sign-ins in the audit log | Tested here | Next pilot release |
 
 ## Left out on purpose
 
@@ -54,22 +63,23 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 | 4 | Business details on the pilot: legal name, footer, how to pay | Owner |
 | 5 | Who is invoiced, and monthly terms agreed in writing | Owner and agency |
 | 6 | Insurance confirmed in BSCJ SOLUTIONS LTD's name, and which Gas Safe registration the work is done under | Owner |
-| 7 | One real email received and one real calendar appointment made and cancelled | Claude, once approved |
-| 8 | Engineer's answers: which boiler details are required; when "N/A" is allowed; what to record when a check cannot be done | Engineer |
+| 7 | Privacy: the ICO registration number, the privacy wording, how long records and key-safe codes are kept, and what BSCJ and the agency each do with tenant details. **Before the first tenant's details are entered** | Owner |
+| 8 | One real email received and one real calendar appointment made and cancelled | Claude, once approved |
+| 9 | Engineer's answers: which boiler details are required; when "N/A" is allowed; what to record when a check cannot be done | Engineer |
 
 **2. Settle before the first month ends**
 
 - Payment terms for single-job invoices. Without them those invoices cannot be issued.
 - What to do for a tenant with no email, and whether BSCJ holds agency keys.
 - CP12 renewal interval, and who is reminded.
-- ICO registration number, how long records are kept, and the privacy wording.
-- Whether agencies want an email when a visit is cancelled.
+- When to email an agency and when to ring. The office can now do both; nothing goes by itself.
+- Who pays for further work the agency approved when the landlord is billed for the job. Today it goes to whoever the job bills.
 - Whether engineers should see the amount they may spend without asking. Today they ring the office.
 
 **3. Worth doing next, after a real agency has used it**
 
-- Invoice approved further work from the job, instead of by hand.
-- Email the agency when it has something to answer. Today it sees it only when it signs in.
+- Invoice further work finished after its job was already invoiced. Today the Invoices page lists it, to deal with by hand.
+- Block the time in this office's calendar when a website booking is added. Today do that by hand.
 - Let the office email the monthly invoice from the system.
 - Copy the two old certificate and invoice generators somewhere safe. They exist on one computer only.
 
@@ -77,9 +87,9 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 
 | Risk | What happens | What to do |
 | --- | --- | --- |
-| **Further work holds the job open** | A job is not finished, so not invoiced, until the extra work is done, declined or withdrawn | Settle it the same week. If it will take longer, withdraw it and book it as its own job |
+| **Further work holds the job open** | A job is not finished, so not invoiced, until the extra work is done, declined or withdrawn | Settle it the same week. If it will take longer, withdraw it and book it as its own job. In the next version, finished work goes on that job's draft invoice |
 | **The second step is locked with the server key** | Adding `ACCESS_SECRET_KEY` after turning it on locks that account out | Add the key first. The way back is in `OPERATIONS_SECURITY.md` |
-| **Changes in the office do not reach the website's calendar** | A website booking moved in the office stays at the old time there, if the two calendars differ | Change both until the calendar is shared |
+| **On the pilot today, moving an added website booking does not move it on the website** | The office would show a time the customer does not have | Do not move or cancel an added website booking there. The next version refuses, and shows how to do it |
 | **One person knows the system** | A fault on a visit day has nobody else to deal with it | Keep `OPERATIONS_RUNBOOK.md` printed |
 
 ## January plan for the first agency
@@ -90,7 +100,7 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 | **First week** | One real email and one real calendar appointment, to BSCJ's own addresses. Add the two website bookings. Engineer's three answers | Each is seen arriving, then tidied away |
 | **Second week** | One complete rehearsal by the owner and the engineer: a BSCJ-owned or willing property, on the engineer's own phone, to a reviewed certificate | A certificate and an invoice the owner would be happy to send |
 | **Second or third week** | Meet the agency: `AGENCY_MEETING_CHECKLIST.md`. Agree prices, who pays and tenant contact. Preview its export together | Agreed in writing |
-| **Then** | Import, set prices, invite one user, and start with **three to five properties** | The first certificate is released and opened by the agency |
+| **Then** | Privacy items settled. Import, set prices, invite one user, and start with **three to five properties** | The first certificate is released and opened by the agency |
 | **End of the first month** | Prepare the monthly invoice and send the PDF by hand | Paid and recorded |
 
 **Who to look for:** a newer, independent agency with 20 to 150 managed properties, a spreadsheet, and nobody whose job is
@@ -100,17 +110,24 @@ compliance. The offer is that BSCJ looks after the gas dates and the tenants. Th
 
 ## How this was checked
 
-On this computer, with made-up data, after everything was joined:
+**The version on the pilot (`a0ddcc1`)**, on this computer before release: 2,866 unit tests, 856 database tests, build, and 30
+browser checks. After release the pilot's pages, refusals and record counts were checked and the owner signed in.
 
-- 2,866 unit tests and 856 database tests pass, types are clean, lint has no errors, and the production build completes.
-  After the database run only page layout, form labels and documents changed.
-- Browser: the 17 dashboard checks, and 13 new ones that go through every new feature as the owner, an agency and an
-  engineer. They include pressing twice, an old page, a used sign-in code, and people opening pages that are not theirs.
-- No database change was needed for any of it. The 22 already on the pilot are enough.
-- New pages fit a 320-pixel phone. At double text size on that width, the agency's dashboard still scrolls sideways and
-  four other pages do so slightly.
+**The next version**, on this computer, with made-up data:
 
-**Not checked:** any real email, calendar, file storage or phone. Nothing was sent, deployed or changed live.
+- 2,895 unit tests, types, lint (no errors, one old warning) and the production build pass on the final code.
+- The complete database suite passed once after everything was joined: **918 of 918**. After it, one protection was added (a
+  website booking with no source record is never treated as ours); the 220 tests around bookings, access and calendars were run
+  again and pass. Wording and page layout changed after that, not rules.
+- Browser: the 17 dashboard checks, the 13 feature checks, and a new journey: renewal requested for an agency; a website booking
+  moved in its own calendar, checked, then confirmed here; further work priced, asked about by one email, one item approved and one
+  declined; the visit finished; the draft at £45.00 + £120.00 = £165.00.
+- Things going wrong on purpose: two people pressing at once; an old page; an answer, price, address or agency changing after an
+  email was queued; a send nobody can be sure of; a calendar that cannot be read; another agency and an engineer trying each page.
+- The new pages and the draft invoice fit a 320-pixel phone at double text size, and the agency dashboard no longer scrolls sideways.
+  Four older pages still do so by 2 to 36 pixels at that size: engineer's job, renewals, records and one agency's page.
+
+**Not checked:** any real email, calendar, file storage or phone, for either version. The steps are ready in `EXTERNAL_ACCEPTANCE.md`.
 
 ### Faults found and fixed on the way
 
@@ -122,5 +139,7 @@ On this computer, with made-up data, after everything was joined:
 | If agreed prices could not be read, a job was fixed at the full price | The booking is refused, with "try again" |
 | Moving a visit within a day could lose the new confirmation email | Each time gets its own |
 | A visit waiting on further work could not go to another engineer | It can |
+| An added website booking could be moved here while its real entry stayed put | Refused, with the way to do it (next version) |
+| The description box on an invoice line was one letter wide on a laptop | It has its own row (next version) |
 
 Failed sign-ins were not in the audit log when this was released. They are in the next version: a few lines an hour for each real account, never what was typed.
