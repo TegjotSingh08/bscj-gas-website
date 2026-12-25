@@ -1,12 +1,12 @@
 # Release candidate for the pilot
 
-Prepared 25 December 2026. **Nothing here has been done, and this document is not permission to do it.**
+Prepared 25 December 2026. **`0022` was applied to the pilot database at 16:44 UTC that day, with the owner's approval. The code has not been pushed or deployed, and this document is not permission to do it.**
 
 | | |
 | --- | --- |
 | Release | `0d538d0`, exactly. Later commits on `work/system-baseline` only change these documents and are not deployed |
-| On the pilot now | `a0ddcc1`, 22 database changes, 34 tables |
-| After | 23 database changes, 37 tables |
+| On the pilot now | Code `a0ddcc1`; database 23 changes, 37 tables |
+| After the code release | Code `0d538d0`; database unchanged |
 | Database change | `0022_website_sources_and_further_work_billing`. **It must be on the database before the new code runs.** The new code reads its tables on the job page |
 | New settings | None needed |
 | Public website | Not part of this. It is a different Vercel project (`bscj-gas-website`) serving `main` at `ea3ccdd`, which is not touched |
@@ -22,7 +22,20 @@ Prepared 25 December 2026. **Nothing here has been done, and this document is no
 - **Records.** 1 job (completed), 1 invoice (draft, £45.00, no number), 0 payments, 0 certificates, 4 messages (all sent), 0 further-work items.
 - **Bookings ending 96 and P0 are not in the pilot database.** They are entries in the website's calendar, which this release does not write to.
 
+## Result of 0022, 25 December 2026, 16:44 UTC
+
+- **Before:** the owner made the restore point `pre-0022-2026-12-25` and read 22, 1, 1, 1, 0, 0, 4, 11 from it. The target was the confirmed pilot endpoint, and
+  all 34 tables were identical to the preflight baseline.
+- **Run once,** 16:44:12 to 16:44:14, from the reviewed migration file (unchanged from `0d538d0`). It reported success.
+- **Existing data:** all 34 tables have identical contents before and after, by fingerprint of every row. Invoice sequence still unused at 1000.
+- **New:** 3 tables, all empty; 3 columns, empty on every row. 23 changes applied, with exactly one entry for `0022`, and all 23 entries match their files.
+- **Structure:** every column (473), rule (400), index (144) and list type (24) is the same as on the tested practice copy. Nothing invalid.
+- **Afterwards:** release check says "Nothing left behind". The pilot still runs `a0ddcc1`; its public and sign-in pages answer. Nobody signed in as part of this check.
+- **Restore point:** left alone. Keep it until the code release has been accepted.
+
 ## Database change 0022
+
+This is what was expected beforehand.
 
 - **Adds** three tables, three empty columns, 8 links between tables and 6 indexes. It renames, removes and rewrites nothing.
 - **Existing records:** for each job added from the website's calendar it writes one row saying which entry the job came from. **The pilot has no such job, so
