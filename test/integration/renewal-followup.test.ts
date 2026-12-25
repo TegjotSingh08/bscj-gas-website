@@ -31,7 +31,7 @@ mock.module("@/lib/auth/session", {
 const { setDbForTesting } = await import("../../src/lib/db/client");
 const { followUpQueue, activeAgency } = await import("../../src/lib/renewal-followup/queue");
 const { loadBatchRows, submitBatch } = await import("../../src/lib/jobs/batch-service");
-const { encodeRow, dueSignature } = await import("../../src/lib/jobs/batch-request");
+const { encodeRow, reviewSignature } = await import("../../src/lib/jobs/batch-request");
 const { requestForAgencyAction } = await import("../../src/app/admin/due/follow-up/request/actions");
 
 let conn: Connection;
@@ -87,7 +87,7 @@ async function formFor(ids: string[], over: Record<string, string> = {}, batchKe
   const fields: Record<string, string> = { organisationId: fx.organisationId, batchKey, productId: "cp12", timing: "asap", askedBy: "Sam at the desk", askedOn: TODAY, ...over };
   for (const [name, value] of Object.entries(fields)) form.set(name, value);
   for (const id of ids) form.append("row", encodeRow({ propertyId: id, applianceCount: 1, seenPence: 4500 }));
-  for (const row of rows) form.append("seenDue", `${row.propertyId}|${dueSignature(row.due)}`);
+  for (const row of rows) form.append("seen", `${row.propertyId}|${reviewSignature(row)}`);
   return form;
 }
 const send = (form: FormData) => requestForAgencyAction({ phase: "review" }, form);
@@ -187,6 +187,27 @@ describe("requesting because the agency asked", () => {
     assert.match(state.outcomes![0]!.note!, /dates changed/);
     assert.match(state.outcomes![2]!.note!, /Ask the agency/);
     for (const id of [moved, off, noTenant]) assert.equal((await jobsFor(id)).length, 0);
+  });
+
+  test("nobody is written to at an address the office was not shown", async () => {
+    const [gained, moved, other] = [await property({ due: inDays(-1), tenant: { email: null, phone: "+447700900111" } }), await property({ due: inDays(-1) }), await property({ due: inDays(-1) })];
+    const form = await formFor([gained, moved, other]);
+    await q("update tenancy set email = 'new@fixture.example.invalid' where property_id in ($1, $2)", [gained, moved]);
+    await q("update tenancy set name = 'Somebody Else' where property_id = $1", [other]);
+    const state = await send(form);
+    for (const outcome of state.outcomes!) {
+      assert.equal(outcome.result, "not_booked");
+      assert.match(outcome.note!, /contact details changed.*nobody was contacted/);
+    }
+    assert.equal((await q("select 1 from outbound_email where kind = 'tenant-scheduling-invitation' and created_at > now() - interval '1 minute' and job_id in (select id from job where property_id = any($1))", [[gained, moved, other]])).length, 0);
+    // Looked at again, it goes.
+    assert.deepEqual((await send(await formFor([gained, moved, other]))).outcomes!.map((o) => o.result), ["booked", "booked", "booked"]);
+  });
+
+  test("who asked is not read as anybody agreeing to pay for later work", async () => {
+    const id = await property({ due: inDays(-1) });
+    await send(await formFor([id]));
+    assert.equal((await q("select 1 from activity where kind = 'remedial.payer_agreed'")).length, 0);
   });
 
   test("pressing twice makes one job", async () => {

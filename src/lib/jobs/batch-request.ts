@@ -96,6 +96,20 @@ export const ROUTE_WORDING: Readonly<Record<TenantRoute, string>> = {
   no_text: "We cannot text them at present, so BSCJ contacts them directly",
 };
 
+/** The same, for the office about to confirm it: where the link goes, or what happens instead. */
+export function officeRouteWording(route: TenantRoute, contact: string | null): string {
+  switch (route) {
+    case "email":
+      return `Will be emailed a link to choose a time, at ${contact}`;
+    case "text":
+      return `Will be texted a link to choose a time, on ${contact}`;
+    case "no_email":
+      return "No email on file, so nothing goes now. Ring them. The link stays queued and may go by itself if an address is added";
+    case "no_text":
+      return "Cannot be texted at present, so nothing goes now. Ring them. The link stays queued and may go by itself once they can be";
+  }
+}
+
 /** "3 tenants will be emailed a link; 2 have no email, so BSCJ will contact them directly." */
 export function contactSummary(routes: readonly TenantRoute[]): string {
   const n = (route: TenantRoute) => routes.filter((r) => r === route).length;
@@ -158,6 +172,14 @@ export const OFFICE_GAP: Readonly<Record<AccessGap, string>> = {
   keys_last_time: "Keys were used last time. Ask the agency how we get in this time.",
 };
 
+/**
+ * What the office was shown about one property: its dates, and who would be contacted and where. Sent back with the
+ * request, so a tenant, an address or a date that changed in between is looked at again before anybody is written to.
+ */
+export function reviewSignature(row: Pick<BatchRow, "due" | "route" | "contact" | "tenantName">): string {
+  return JSON.stringify([dueSignature(row.due), row.route, row.contact, row.tenantName]);
+}
+
 /** Every date on file for a property, as one string, so a page can say which dates it was showing. */
 export function dueSignature(due: BatchRow["due"]): string {
   return Object.entries(due).sort(([a], [b]) => a.localeCompare(b)).map(([product, date]) => `${product}=${date}`).join(";") || "none";
@@ -180,6 +202,8 @@ export type BatchRow = {
   landlordName: string;
   tenantName: string | null;
   route: TenantRoute;
+  /** Where a link would go: the tenant's email or mobile. Null when none would. */
+  contact: string | null;
   /** Set when this property has to be booked on its own form. */
   ownForm: string | null;
   /** The same thing as a fact, for a reader who is not the agency. */

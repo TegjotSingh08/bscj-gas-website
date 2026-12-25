@@ -8,8 +8,9 @@ import {
   ROUTE_WORDING,
   componentsOf,
   contactSummary,
-  dueSignature,
   encodeRow,
+  officeRouteWording,
+  reviewSignature,
   type BatchOutcome,
   type BatchQuote,
   type BatchRow,
@@ -111,6 +112,8 @@ export function BatchRequestForm({
   */
   const ids = [...(state.outcomes ?? []).map((o) => o.propertyId), ...(state.phase === "review" ? chosen.map((r) => r.propertyId) : [])];
   const paying = state.phase === "done" ? retryable.map((o) => o.propertyId) : chosen.map((r) => r.propertyId);
+  const links = chosen.filter((row) => row.contact !== null).length;
+  const jobsWord = `${chosen.length} ${chosen.length === 1 ? "job" : "jobs"}`;
   const total = paying.reduce((sum, id) => sum + priceFor(id), 0);
 
   const hidden = (
@@ -128,7 +131,7 @@ export function BatchRequestForm({
           <input type="hidden" name="askedBy" value={askedBy} />
           <input type="hidden" name="askedOn" value={askedOn} />
           {rows.filter((row) => ids.includes(row.propertyId)).map((row) => (
-            <input key={row.propertyId} type="hidden" name="seenDue" value={`${row.propertyId}|${dueSignature(row.due)}`} />
+            <input key={row.propertyId} type="hidden" name="seen" value={`${row.propertyId}|${reviewSignature(row)}`} />
           ))}
         </>
       )}
@@ -170,7 +173,7 @@ export function BatchRequestForm({
         <section aria-labelledby="asked" className={cardClass}>
           <h2 id="asked" className="text-lg font-extrabold tracking-tight text-navy-900">Who asked for this?</h2>
           <p className="mt-1 text-sm text-navy-700">
-            This commits {agencyName} to paid work, so request it only when somebody there has asked. The name and day are kept on every job.
+            Request this only when somebody at {agencyName} has asked for it. Their name and the day are kept on every job, and yours is kept separately. This records who asked. It does not show that anybody agreed to pay for more than is listed here.
           </p>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <Field name="askedBy" label="Name of the person at the agency" required value={askedBy} onValueChange={setAskedBy} error={state.askedError} />
@@ -250,7 +253,7 @@ export function BatchRequestForm({
                           <Address row={row} />
                           <p className="mt-1 text-sm text-navy-800">{quote.name} · {dueText(row, productId, today)}</p>
                           <p className="mt-1 text-sm text-navy-800">
-                            Tenant: {row.tenantName ?? "unnamed"}. {ROUTE_WORDING[row.route]}.
+                            <span className="[overflow-wrap:anywhere]">Tenant: {row.tenantName ?? "unnamed"}. {office ? officeRouteWording(row.route, row.contact) : ROUTE_WORDING[row.route]}.</span>
                           </p>
                         </div>
                         <div className="mt-3 flex items-end gap-4 sm:mt-0 sm:shrink-0">
@@ -331,12 +334,21 @@ export function BatchRequestForm({
             ? `Invoices are addressed to your agency, ${agencyName}, as agreed with BSCJ.`
             : "Each invoice is addressed to that property's landlord, not to your agency, unless BSCJ has agreed otherwise with you before it is issued."}
         </p>
-        {chosen.length > 0 && <p className="mt-3 text-base font-bold" aria-live="polite">{contactSummary(chosen.map((row) => row.route))}</p>}
+        {chosen.length > 0 && office && (
+          <div className="mt-3" aria-live="polite" data-testid="what-happens">
+            <p className="text-base font-bold">Pressing the button does both of these:</p>
+            <ol className="mt-1 list-decimal pl-5 text-base">
+              <li>Creates {chosen.length} {chosen.length === 1 ? "job" : "jobs"} for {quote.name}.</li>
+              <li>{links === 0 ? "Sends no links. Nobody chosen can be sent one, so ring them." : `Queues ${links} booking ${links === 1 ? "link" : "links"}, sent within a few minutes. ${contactSummary(chosen.map((row) => row.route))}`}</li>
+            </ol>
+          </div>
+        )}
+        {chosen.length > 0 && !office && <p className="mt-3 text-base font-bold" aria-live="polite">{contactSummary(chosen.map((row) => row.route))}</p>}
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <button type="submit" disabled={pending || chosen.length === 0} className={primaryClass}>
-          {pending ? "Requesting…" : `Request work for ${plural(chosen.length)}`}
+          {pending ? "Requesting…" : !office ? `Request work for ${plural(chosen.length)}` : links === 0 ? `Create ${jobsWord}, send nothing` : `Create ${jobsWord} and send ${links} ${links === 1 ? "link" : "links"}`}
         </button>
         <Link href={office?.backHref ?? "/portal/compliance"} className={`${tapLinkClass} justify-center px-3`}>Cancel</Link>
       </div>

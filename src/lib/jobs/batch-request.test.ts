@@ -1,7 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { OFFICE_GAP, accessGap, contactSummary, dueSignature, encodeRow, needsOwnForm, parseRows, parseSelection, rowSubmissionKey, servicesOverlap, tenantRoute } from "./batch-request";
+import { OFFICE_GAP, accessGap, contactSummary, dueSignature, encodeRow, needsOwnForm, parseRows, parseSelection, officeRouteWording, reviewSignature, rowSubmissionKey, servicesOverlap, tenantRoute } from "./batch-request";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -80,5 +80,13 @@ describe("the office's reading of the same rules", () => {
     assert.equal(dueSignature({ cp12: "2027-01-03", "boiler-service": "2027-02-01" }), dueSignature({ "boiler-service": "2027-02-01", cp12: "2027-01-03" }));
     assert.notEqual(dueSignature({ cp12: "2027-01-03" }), dueSignature({ cp12: "2027-01-04" }));
     assert.equal(dueSignature({}), "none");
+  });
+
+  test("what the office reviewed includes who would be contacted and where", () => {
+    const row = { due: { cp12: "2027-01-03" }, route: "email" as const, contact: "a@example.invalid", tenantName: "A" };
+    assert.equal(reviewSignature(row), reviewSignature({ ...row }));
+    for (const over of [{ contact: "b@example.invalid" }, { tenantName: "B" }, { route: "no_email" as const, contact: null }, { due: {} }]) assert.notEqual(reviewSignature(row), reviewSignature({ ...row, ...over }));
+    assert.match(officeRouteWording("email", "a@example.invalid"), /emailed a link .* at a@example\.invalid/);
+    assert.match(officeRouteWording("no_email", null), /nothing goes now.*may go by itself/);
   });
 });

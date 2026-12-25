@@ -18,8 +18,8 @@ const MAX_ASKED_BY = 80;
  *
  * The agency is named by the form because an administrator belongs to none, and
  * is looked up again here: it must exist and be switched on, and every property
- * is then read under it. Somebody at the agency must have asked, because this
- * spends its money.
+ * is then read under it. Somebody at the agency must have asked. Their name says
+ * who wanted the work; it is never read as anybody's agreement to pay.
  */
 export async function requestForAgencyAction(previous: BatchState, form: FormData): Promise<BatchState> {
   const session = await requireAdminOrThrow();
@@ -52,8 +52,8 @@ export async function requestForAgencyAction(previous: BatchState, form: FormDat
   if (askedBy.length < 2 || askedBy.length > MAX_ASKED_BY) return refuse({ askedError: "Give the name of the person at the agency who asked.", message: "Nothing was requested yet." });
   if (!parseIsoDate(askedOn) || askedOn > today) return refuse({ askedError: "Enter the day they asked. It cannot be in the future.", message: "Nothing was requested yet." });
 
-  const seenDue = new Map(
-    form.getAll("seenDue").map((value) => {
+  const seen = new Map(
+    form.getAll("seen").map((value) => {
       const text = String(value);
       const at = text.indexOf("|");
       return [text.slice(0, at).toLowerCase(), text.slice(at + 1)] as const;
@@ -66,7 +66,7 @@ export async function requestForAgencyAction(previous: BatchState, form: FormDat
     requestedAsap,
     completeByDate: requestedAsap ? null : completeByDate,
     rows,
-    office: { askedBy, askedOn, seenDue },
+    office: { askedBy, askedOn, seen },
   });
   if (result.status === "unavailable") return refuse({ message: "These properties could not be checked just now, so nothing was requested. Try again." });
 

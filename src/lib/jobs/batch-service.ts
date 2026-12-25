@@ -16,6 +16,7 @@ import {
   type BatchQuote,
   type BatchRow,
   dueSignature,
+  reviewSignature,
   needsOwnForm,
   OFFICE_GAP,
   type OpenWork,
@@ -133,17 +134,20 @@ export async function loadBatchRows(organisationId: string, propertyIds: readonl
         : null;
       const lastVisitUsedKeys = Boolean(last?.method && KEY_METHODS.includes(last.method));
 
+      const route = tenantRoute({
+        email: row.tenantEmail,
+        channel: tenant?.channel ?? "email",
+        canText: textsOn && Boolean(row.smsPermissionAt && row.tenantPhone && normaliseUkMobile(row.tenantPhone)),
+      });
+
       rows.set(row.id, {
         propertyId: row.id,
         address: [`${row.houseOrName} ${row.street}`, row.town].filter(Boolean).join(", "),
         postcode: row.postcode,
         landlordName: row.landlordName,
         tenantName: row.tenantName,
-        route: tenantRoute({
-          email: row.tenantEmail,
-          channel: tenant?.channel ?? "email",
-          canText: textsOn && Boolean(row.smsPermissionAt && row.tenantPhone && normaliseUkMobile(row.tenantPhone)),
-        }),
+        route,
+        contact: route === "email" ? row.tenantEmail : route === "text" ? row.tenantPhone : null,
         ownForm: needsOwnForm({ occupancy: row.occupancy, tenant, lastVisitUsedKeys }),
         gap: accessGap({ occupancy: row.occupancy, tenant, lastVisitUsedKeys }),
         due: row.dueProductId && row.dueDate ? { [row.dueProductId]: row.dueDate } : {},
@@ -206,9 +210,9 @@ export type SubmitBatchInput = {
   rows: readonly SubmittedRow[];
   /**
    * Given when BSCJ is asking on the agency's behalf. Who at the agency asked is kept on each job, and a property whose
-   * dates have moved since the page was drawn is left for a person to look at again.
+   * dates, tenant or contact details have changed since the page was drawn is left for a person to look at again.
    */
-  office?: { askedBy: string; askedOn: string; seenDue: ReadonlyMap<string, string> };
+  office?: { askedBy: string; askedOn: string; seen: ReadonlyMap<string, string> };
 };
 
 export type SubmitBatchResult =
@@ -261,7 +265,7 @@ export async function submitBatch(
       });
       continue;
     }
-    const refused = property ? (refusal(property, input) ?? datesMoved(property, input)) : notFound(row.propertyId);
+    const refused = property ? (refusal(property, input) ?? changedSinceReview(property, input)) : notFound(row.propertyId);
     if (refused) outcomes.set(row.propertyId, refused);
     else waiting.push({ row, property: property! });
   }
@@ -392,12 +396,16 @@ function refusal(property: BatchRow, { productId, office }: SubmitBatchInput): B
   return { ...outcome(property.propertyId, property, "not_booked"), note: office ? OFFICE_GAP[property.gap] : property.ownForm, ownForm: true };
 }
 
-/** A certificate released, or a date corrected, since the office looked. The visit may no longer be wanted. */
-function datesMoved(property: BatchRow, { office }: SubmitBatchInput): BatchOutcome | null {
-  if (!office || office.seenDue.get(property.propertyId) === dueSignature(property.due)) return null;
+/** A certificate released, a date corrected, or a tenant or their address changed since the office looked. */
+function changedSinceReview(property: BatchRow, { office }: SubmitBatchInput): BatchOutcome | null {
+  const seen = office?.seen.get(property.propertyId);
+  if (!office || seen === reviewSignature(property)) return null;
+  const datesOnly = seen === undefined || !seen.startsWith(JSON.stringify([dueSignature(property.due)]).slice(0, -1));
   return {
     ...outcome(property.propertyId, property, "not_booked"),
-    note: "Its renewal dates changed after this page was opened. Check it in the list again.",
+    note: datesOnly
+      ? "Its renewal dates changed after this page was opened. Check it in the list again."
+      : "Its tenant or their contact details changed after this page was opened, so nobody was contacted. Check it in the list again.",
   };
 }
 

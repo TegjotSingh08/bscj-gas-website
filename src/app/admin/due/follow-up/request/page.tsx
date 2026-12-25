@@ -45,7 +45,7 @@ export default async function RequestForAgencyPage({ searchParams }: { searchPar
         <Link href={backHref} className="ops-link inline-flex min-h-11 items-center text-sm">Renewal follow-up</Link>
         <OpsHeader
           title={agency ? `Request work for ${agency.name}` : "Request work for an agency"}
-          intro="These are requests, not appointments. Tenants with an email on file are sent a link to choose a time as soon as you confirm. The list below says who."
+          intro="Confirming does two things at once: it creates the jobs, and it queues a link for each tenant shown below as being sent one. Nothing happens until you press the button at the bottom."
         />
         {!agency ? (
           <div className="mt-6"><Empty>That agency was not found, or is switched off.</Empty></div>
