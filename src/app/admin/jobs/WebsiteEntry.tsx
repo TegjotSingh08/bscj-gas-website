@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 
+import type { EngineerFit } from "@/lib/scheduling/engineer-fit";
 import { websiteEntryAction, type WebsiteEntryState } from "./website-entry-actions";
 
 const when = (value: Date | null) => (value ? new Date(value).toLocaleString("en-GB", { timeZone: "Europe/London", dateStyle: "full", timeStyle: "short" }) : "no time given");
@@ -50,7 +51,12 @@ export function WebsiteEntry({ jobId, why, open, checked }: { jobId: string; why
       </form>
 
       <div aria-live="polite">
-        {result?.status === "applied" && <p role="status" className="ops-inset mt-3 px-4 py-3 text-sm font-semibold">{DONE[result.act]}</p>}
+        {result?.status === "applied" && (
+          <p role="status" className="ops-inset mt-3 px-4 py-3 text-sm font-semibold">
+            {DONE[result.act]}
+            {result.engineer && (result.engineer.stays ? ` ${result.engineer.name} is still on it. Tell them the new time.` : ` ${result.engineer.name} was taken off it. Tell them, then allocate an engineer above.`)}
+          </p>
+        )}
         {result?.status === "could_not_check" && <p role="alert" className="ops-inset mt-3 px-4 py-3 text-sm leading-relaxed"><strong>Could not check.</strong> {result.reason}</p>}
         {result?.status === "refused" && <p role="alert" className="ops-inset mt-3 px-4 py-3 text-sm font-semibold leading-relaxed">{result.reason}</p>}
 
@@ -84,7 +90,8 @@ export function WebsiteEntry({ jobId, why, open, checked }: { jobId: string; why
                 <input type="hidden" name="act" value={c.act} />
                 <input type="hidden" name="version" value={c.version} />
                 <input type="hidden" name="seen" value={shown.seen} />
-                {c.act === "time" && <p>This changes the time on this job only. The calendar is not changed and nobody is sent a message.{shown.engineerAssigned ? " The engineer stays on the job, so tell them the new time yourself." : ""}</p>}
+                {c.act === "time" && <p>This changes the time on this job only. The calendar is not changed and nobody is sent a message.</p>}
+                {c.act === "time" && shown.engineer && <EngineerNote fit={shown.engineer} />}
                 {c.act === "cancel" && <p>Speak to the customer first. This cancels the whole job here and cannot be undone. Nobody is sent a message and no money is refunded.{shown.engineerAssigned ? " The engineer is taken off the job, so tell them yourself." : ""}</p>}
                 {c.act === "agree" && <p>Nothing on this job needs to change. You can record that you have seen the entry as it is now.</p>}
                 <button type="submit" disabled={pending} className="ops-button mt-3" data-variant="primary">
@@ -96,5 +103,19 @@ export function WebsiteEntry({ jobId, why, open, checked }: { jobId: string; why
         )}
       </div>
     </section>
+  );
+}
+
+/** What the checks found, before anything changes. Passing them is not the engineer's agreement, and it does not say so. */
+function EngineerNote({ fit }: { fit: EngineerFit }) {
+  return fit.stays ? (
+    <p className="mt-2">
+      <strong>{fit.name} stays on the job.</strong> The hours, both calendars and their other jobs show nothing against the new time. They have not been asked, so tell them yourself.
+    </p>
+  ) : (
+    <div className="mt-2">
+      <p><strong>{fit.name} comes off the job,</strong> and it will need an engineer again. Tell them yourself.</p>
+      <ul className="mt-1 list-disc pl-5">{fit.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+    </div>
   );
 }

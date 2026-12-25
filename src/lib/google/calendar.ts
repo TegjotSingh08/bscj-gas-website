@@ -160,8 +160,11 @@ export type BusyPeriod = { start: Date; end: Date };
 export async function fetchBusyPeriods(
   timeMin: Date,
   timeMax: Date,
+  /** Another calendar this office may read. Its own unless one is named. */
+  otherCalendarId?: string,
 ): Promise<BusyPeriod[]> {
   const credentials = readCredentials();
+  const calendarId = otherCalendarId ?? credentials.calendarId;
   const token = await getAccessToken(credentials);
 
   const response = await fetch(`${CALENDAR_API}/freeBusy`, {
@@ -174,7 +177,7 @@ export async function fetchBusyPeriods(
       timeMin: timeMin.toISOString(),
       timeMax: timeMax.toISOString(),
       timeZone: "Europe/London",
-      items: [{ id: credentials.calendarId }],
+      items: [{ id: calendarId }],
     }),
     cache: "no-store",
   });
@@ -186,7 +189,7 @@ export async function fetchBusyPeriods(
     );
   }
 
-  return parseFreeBusyResponse(await response.json(), credentials.calendarId);
+  return parseFreeBusyResponse(await response.json(), calendarId);
 }
 
 export type FreeBusyResponse = {

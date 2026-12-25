@@ -24,6 +24,7 @@ type Entry = { id: string; status: string; description: string; start: Date | nu
 /** The website's calendar. This office only ever reads it. */
 let website: Entry[] = [];
 let websiteDown = false;
+let busyDown = false;
 /** This office's own calendar. */
 const diary = new Map<string, { id: string; start: Date; end: Date }>();
 let writes: string[] = [];
@@ -34,7 +35,12 @@ mock.module("@/lib/google/calendar", {
     CalendarApiError: class extends Error {},
     DuplicateBookingError: class extends Error {},
     isCalendarConfigured: () => true,
-    fetchBusyPeriods: async () => [...diary.values()].map((e) => ({ start: e.start, end: e.end })),
+    fetchBusyPeriods: async (_min: Date, _max: Date, calendar?: string) => {
+      if (busyDown) throw new Error("down");
+      return calendar === "website@calendar.example.invalid"
+        ? website.flatMap((e) => (e.status !== "cancelled" && e.start && e.end ? [{ start: e.start, end: e.end }] : []))
+        : [...diary.values()].map((e) => ({ start: e.start, end: e.end }));
+    },
     fetchBookingEvents: async () => [...diary.values()].map((e) => ({ id: e.id, start: e.start })),
     fetchEvent: async (id: string) => (diary.has(id) ? { ...diary.get(id)!, status: "confirmed", isBooking: true } : null),
     eventMatchesAppointment: () => true,
@@ -113,6 +119,7 @@ beforeEach(async () => {
   process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID = THEIRS;
   website = [];
   websiteDown = false;
+  busyDown = false;
   diary.clear();
   writes = [];
   signedIn = session();
@@ -161,7 +168,7 @@ const messages = async () => (await q<{ n: number }>(`select count(*)::int as n 
 const everything = async (id: string) => JSON.stringify([await jobRow(id), await source(id), await q(`select kind from activity where job_id = $1 order by created_at, kind`, [id]), await messages(), writes]);
 
 const check = async (jobId: string) => {
-  const r = await checkWebsiteEntry({ session: session(), jobId });
+  const r = await checkWebsiteEntry({ session: session(), jobId, now: NOW });
   assert.ok(r.status === "checked", JSON.stringify(r));
   return r;
 };
@@ -330,7 +337,7 @@ describe("check the website calendar", () => {
     change("bscjsite", {}, LATER);
     const queued = await messages();
     const r = await apply(id, await check(id));
-    assert.deepEqual(r, { status: "applied", act: "time" });
+    assert.deepEqual(r, { status: "applied", act: "time", engineer: { engineerId: fx.engineerUserId, name: (await q<{ name: string }>(`select name from app_user where id = $1`, [fx.engineerUserId]))[0]!.name, stays: true, reasons: [] } });
     const [job, s] = [await jobRow(id), await source(id)];
     assert.deepEqual([(job.appointment_start as Date).toISOString(), (job.appointment_end as Date).toISOString()], [LATER.start.toISOString(), LATER.end.toISOString()]);
     assert.deepEqual([job.calendar_event_id, job.calendar_previous_event_id, job.calendar_sync_state, job.lifecycle_status, job.assigned_engineer_id], ["bscjsite", null, "synced", "engineer_assigned", fx.engineerUserId]);
@@ -340,6 +347,109 @@ describe("check the website calendar", () => {
     assert.equal(await messages(), queued);
     assert.deepEqual(writes, []);
     assert.equal((await check(id)).comparison.act, null, "now they agree");
+  });
+
+  describe("the engineer already on it", () => {
+    const onIt = async () => {
+      const id = await added();
+      await assignEngineer({ session: session(), jobId: id, engineerId: fx.engineerUserId });
+      return id;
+    };
+    /** Another visit of the same engineer's, in this office's own books. */
+    const alsoOn = (start: Date, minutes = 45) =>
+      q(`update job set lifecycle_status = 'engineer_assigned', assigned_engineer_id = $2, appointment_start = $3, appointment_end = $4, calendar_sync_state = 'synced' where id = $1`, [fx.jobId, fx.engineerUserId, start, new Date(start.getTime() + minutes * 60_000)]);
+
+    test("comes off, visibly and on the record, for every reason they could not be kept", async () => {
+      const cases: [string, RegExp, () => Promise<unknown> | void, Partial<Entry>?][] = [
+        ["another visit at that time", /They are on job/, () => alsoOn(LATER.start)],
+        ["another visit inside the usual gap", /too close to it/, () => alsoOn(new Date(LATER.end.getTime() + 10 * 60_000))],
+        ["something in this office's calendar", /Something else is in the calendar/, () => void diary.set("x", { id: "x", start: LATER.start, end: LATER.end })],
+        ["something else in the website's calendar", /Something else is in the calendar/, () => void website.push(entry("other", {}, { start: LATER.start, end: new Date(LATER.end.getTime() + 60_000) }))],
+        ["outside working hours", /not a time this office books/, () => {}, { start: new Date("2026-12-30T07:00:00Z"), end: new Date("2026-12-30T07:45:00Z") }],
+        ["their access stopped", /access has been stopped/, () => q(`update app_user set is_active = false where id = $1`, [fx.engineerUserId])],
+        ["a calendar that cannot be read", /could not be checked/, () => void (busyDown = true)],
+      ];
+      for (const [name, why, arrange, when = LATER] of cases) {
+        await reset(conn);
+        fx = await seed(conn);
+        [website, busyDown] = [[], false];
+        diary.clear();
+        const id = await onIt();
+        change("bscjsite", {}, when);
+        await arrange();
+        const shown = await check(id);
+        assert.ok(shown.engineer && !shown.engineer.stays, name);
+        assert.match(shown.engineer.reasons.join(" "), why, name);
+        assert.equal((await jobRow(id)).assigned_engineer_id, fx.engineerUserId, "looking changes nothing");
+        const queued = await messages();
+        const r = await apply(id, shown);
+        assert.ok(r.status === "applied", name);
+        const job = await jobRow(id);
+        assert.deepEqual([job.lifecycle_status, job.assigned_engineer_id, (job.appointment_start as Date).toISOString()], ["scheduled", null, when.start!.toISOString()], name);
+        const [kept] = await q<{ detail: Record<string, unknown> }>(`select detail from activity where job_id = $1 and kind = 'appointment.matched_to_website'`, [id]);
+        assert.equal(kept!.detail.previousEngineerId, fx.engineerUserId, name);
+        assert.match((kept!.detail.engineerReasons as string[]).join(" "), why, name);
+        assert.equal((await q(`select 1 from activity where job_id = $1 and kind = 'job.engineer_assigned'`, [id])).length, 1, "the first allocation is still in the history");
+        assert.equal(await messages(), queued, "nobody is written to");
+        assert.deepEqual(writes, [], "no calendar is written");
+        assert.ok(!(await startWork({ session: session("engineer", fx.engineerUserId, { kind: "assigned", userId: fx.engineerUserId }), jobId: id })).ok, "it cannot be started by somebody who is no longer on it");
+      }
+    });
+
+    test("a visit that is cancelled, finished, somebody else's or clear of the gap is no reason", async () => {
+      const id = await onIt();
+      change("bscjsite", {}, LATER);
+      await alsoOn(LATER.start);
+      for (const sql of [`lifecycle_status = 'cancelled'`, `lifecycle_status = 'completed'`, `lifecycle_status = 'scheduled', assigned_engineer_id = null`, `lifecycle_status = 'engineer_assigned', assigned_engineer_id = '${fx.engineerUserId}', appointment_start = '2026-12-30T15:00:00Z', appointment_end = '2026-12-30T15:45:00Z'`]) {
+        await q(`update job set ${sql} where id = $1`, [fx.jobId]);
+        assert.deepEqual((await check(id)).engineer, { ...(await check(id)).engineer!, stays: true, reasons: [] }, sql);
+      }
+    });
+
+    test("only a longer visit counts too, and a job with nobody on it has nobody to check", async () => {
+      const id = await onIt();
+      change("bscjsite", {}, { end: new Date("2026-12-29T13:00:00Z") });
+      await alsoOn(new Date("2026-12-29T12:30:00Z"));
+      assert.match((await check(id)).engineer!.reasons.join(" "), /They are on job/);
+      await q(`update job set assigned_engineer_id = null, lifecycle_status = 'scheduled' where id = $1`, [id]);
+      const shown = await check(id);
+      assert.equal(shown.engineer, null);
+      assert.ok((await apply(id, shown)).status === "applied");
+    });
+
+    test("a clash that appears after it was shown stops it; checked again, they come off", async () => {
+      const id = await onIt();
+      change("bscjsite", {}, LATER);
+      const shown = await check(id);
+      assert.ok(shown.engineer?.stays);
+      await alsoOn(LATER.start);
+      const r = await apply(id, shown);
+      assert.ok(r.status === "refused" && /changed while you were looking/.test(r.reason));
+      assert.equal((await jobRow(id)).assigned_engineer_id, fx.engineerUserId);
+      assert.ok((await apply(id, await check(id))).status === "applied");
+      assert.equal((await jobRow(id)).assigned_engineer_id, null);
+    });
+
+    test("two visits moved onto one time at the same moment cannot both keep the same engineer", async () => {
+      const second = await connect();
+      const a = await onIt();
+      const b = await added(entry("bscjsitetwo", {}, { start: new Date("2026-12-29T15:00:00Z"), end: new Date("2026-12-29T15:45:00Z") }));
+      await assignEngineer({ session: session(), jobId: b, engineerId: fx.engineerUserId });
+      // Each is looked at while the other's entry is out of the way, so both are told the engineer can stay.
+      change("bscjsite", {}, LATER);
+      const shownA = await check(a);
+      website = website.map((e) => (e.id === "bscjsitetwo" ? { ...e, ...LATER } : { ...e, start: new Date("2026-12-29T11:00:00Z"), end: new Date("2026-12-29T11:45:00Z") }));
+      const shownB = await check(b);
+      assert.ok(shownA.engineer?.stays && shownB.engineer?.stays);
+      const alone = (keep: string) => async (id: string) => (id === keep ? { ...entry(id), ...LATER } : null);
+      const busyBefore = website;
+      website = [];
+      const results = await Promise.all([apply(a, shownA, { readEntry: alone("bscjsite") }), backend.run(second, () => apply(b, shownB, { readEntry: alone("bscjsitetwo") }))]);
+      website = busyBefore;
+      const kept = await q(`select id from job where assigned_engineer_id = $1 and appointment_start = $2`, [fx.engineerUserId, LATER.start]);
+      assert.equal(kept.length, 1, JSON.stringify(results));
+      assert.equal(results.filter((r) => r.status === "applied").length, 1);
+    });
   });
 
   test("refused when the entry or the job moved after it was shown, or when the form asks for something else", async () => {
@@ -391,7 +501,7 @@ describe("check the website calendar", () => {
     const id = await added();
     change("bscjsite", {}, { status: "cancelled" });
     const queued = await messages();
-    assert.deepEqual(await apply(id, await check(id)), { status: "applied", act: "cancel" });
+    assert.deepEqual(await apply(id, await check(id)), { status: "applied", act: "cancel", engineer: null });
     const job = await jobRow(id);
     assert.deepEqual([job.lifecycle_status, job.appointment_start, job.calendar_event_id, job.calendar_previous_event_id], ["cancelled", null, null, null]);
     assert.ok(job.cancelled_at);
@@ -432,7 +542,7 @@ describe("check the website calendar", () => {
   test("an older job: with an entry id the check records its calendar, without one it explains", async () => {
     const id = await added();
     await q(`update website_booking_source set calendar_key = null, entry_version = null, entry_start = null, entry_end = null, checked_at = null`);
-    assert.deepEqual(await apply(id, await check(id)), { status: "applied", act: "agree" });
+    assert.deepEqual(await apply(id, await check(id)), { status: "applied", act: "agree", engineer: null });
     assert.equal((await source(id)).calendar_key, calendarKey(THEIRS));
     assert.equal(await loadAppointmentSource(id), "external");
     await q(`update website_booking_source set calendar_key = null, calendar_event_id = null`);

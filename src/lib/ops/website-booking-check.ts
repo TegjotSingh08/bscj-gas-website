@@ -11,6 +11,7 @@ import { fetchWebsiteBookingEvent, isCalendarConfigured } from "@/lib/google/cal
 import { calendarKey, websiteCalendarId } from "@/lib/google/calendar-identity";
 import { jobOnIssuedInvoice } from "@/lib/invoices/claims";
 import { cancelSupersededNotifications } from "@/lib/notifications/outbox";
+import { engineerFit, requireEngineerStillFits, type EngineerFit } from "@/lib/scheduling/engineer-fit";
 import { appointmentSource } from "@/lib/scheduling/appointment-source";
 import { loadOfficeFacts } from "@/lib/scheduling/office";
 import { officeOption } from "@/lib/scheduling/office-effects";
@@ -34,12 +35,12 @@ import type { CalendarText } from "./website-booking-plan";
 export type ReadEntry = (eventId: string) => Promise<CalendarText | null>;
 
 export type CheckResult =
-  | { status: "checked"; comparison: Comparison; /** The job as compared. Sent back when applying. */ seen: string; engineerAssigned: boolean }
+  | { status: "checked"; comparison: Comparison; /** The job, and what was found about its engineer, as compared. Sent back when applying. */ seen: string; engineerAssigned: boolean; /** For a new time on an allocated job: whether the engineer can stay. */ engineer: EngineerFit | null }
   /** Not a finding. Nothing may be read into it. */
   | { status: "could_not_check"; reason: string }
   | { status: "refused"; reason: string };
 
-export type ApplyResult = { status: "applied"; act: Act } | Exclude<CheckResult, { status: "checked" }>;
+export type ApplyResult = { status: "applied"; act: Act; engineer: EngineerFit | null } | Exclude<CheckResult, { status: "checked" }>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const refused = (reason: string) => ({ status: "refused", reason }) as const;
@@ -71,12 +72,12 @@ async function loadJob(db: NonNullable<ReturnType<typeof getDb>>, jobId: string)
 }
 type LoadedJob = NonNullable<Awaited<ReturnType<typeof loadJob>>>;
 
-const seenJob = (job: LoadedJob) =>
+const seenJob = (job: LoadedJob, engineer: EngineerFit | null) =>
   createHash("sha256")
-    .update(JSON.stringify([job.status, job.start, job.end, job.productId, job.pricePence, job.engineerId, job.eventId, job.source.calendarKey, job.source.entryVersion]))
+    .update(JSON.stringify([job.status, job.start, job.end, job.productId, job.pricePence, job.engineerId, job.eventId, job.source.calendarKey, job.source.entryVersion, engineer]))
     .digest("hex");
 
-async function compare(jobId: string, readEntry: ReadEntry | undefined) {
+async function compare(jobId: string, readEntry: ReadEntry | undefined, now: Date) {
   const db = getDb();
   if (!db) return couldNotCheck(NO_DATABASE);
   if (!UUID.test(jobId)) return refused("That job could not be found.");
@@ -118,14 +119,18 @@ async function compare(jobId: string, readEntry: ReadEntry | undefined) {
     event,
     refusals: { time: refusal("move"), cancel: refusal("cancel_job") },
   });
-  return { status: "compared", db, job, event, readingKey, comparison } as const;
+  const engineer =
+    comparison.act === "time" && job.engineerId && event?.start && event.end
+      ? await engineerFit(db, { jobId: job.id, engineerId: job.engineerId, productId: job.productId, eventId, start: event.start, end: event.end, now })
+      : null;
+  return { status: "compared", db, job, event, readingKey, comparison, engineer } as const;
 }
 
-export async function checkWebsiteEntry(input: { session: Session; jobId: string; readEntry?: ReadEntry }): Promise<CheckResult> {
+export async function checkWebsiteEntry(input: { session: Session; jobId: string; readEntry?: ReadEntry; now?: Date }): Promise<CheckResult> {
   assertCan(input.session.user.role, "job:schedule");
-  const found = await compare(input.jobId, input.readEntry);
+  const found = await compare(input.jobId, input.readEntry, input.now ?? new Date());
   if (found.status !== "compared") return found;
-  return { status: "checked", comparison: found.comparison, seen: seenJob(found.job), engineerAssigned: found.job.engineerId !== null };
+  return { status: "checked", comparison: found.comparison, seen: seenJob(found.job, found.engineer), engineerAssigned: found.job.engineerId !== null, engineer: found.engineer };
 }
 
 export async function applyWebsiteEntry(input: {
@@ -142,10 +147,10 @@ export async function applyWebsiteEntry(input: {
   const { session, jobId, now = new Date() } = input;
   assertCan(session.user.role, "job:schedule");
 
-  const found = await compare(jobId, input.readEntry);
+  const found = await compare(jobId, input.readEntry, now);
   if (found.status !== "compared") return found;
-  const { db, job, event, comparison } = found;
-  if (seenJob(job) !== input.seen) return refused(MOVED);
+  const { db, job, event, comparison, engineer } = found;
+  if (seenJob(job, engineer) !== input.seen) return refused(MOVED);
   if (!event || comparison.version !== input.version) return refused("The calendar entry has changed since you checked it. Nothing was changed. Check the website calendar again.");
   const { act } = comparison;
   if (act === null || act !== input.act) return refused(comparison.blocked ?? "There is nothing to apply. Check the website calendar again.");
@@ -163,6 +168,8 @@ export async function applyWebsiteEntry(input: {
     act === "cancel" ? not(jobOnIssuedInvoice()) : undefined,
   );
   const cancelled = act === "cancel";
+  /* An ordinary office move always takes the engineer off. Here they stay only when every one of its checks passes. */
+  const takenOff = act === "time" && engineer !== null && !engineer.stays;
   const about = { jobId: job.id, propertyId: job.propertyId, agentOrganisationId: job.agentOrganisationId, actor: `user:${session.user.id}` };
   const previousStart = job.start?.toISOString() ?? null;
 
@@ -170,6 +177,7 @@ export async function applyWebsiteEntry(input: {
     db.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, job.id)).for("update"),
     /* No matching row divides by zero, and everything below is rolled back with it. */
     db.select({ unchanged: sql<number>`1 / count(*)::int` }).from(jobs).innerJoin(websiteBookingSources, eq(websiteBookingSources.jobId, jobs.id)).where(asRead),
+    ...(act === "time" && engineer?.stays ? requireEngineerStillFits(db, { engineerId: engineer.engineerId, jobId: job.id, productId: job.productId, start: event.start!, end: event.end! }) : []),
     db
       .update(websiteBookingSources)
       .set({
@@ -189,11 +197,14 @@ export async function applyWebsiteEntry(input: {
               appointmentStart: event.start,
               appointmentEnd: event.end,
               durationMinutes: Math.round((event.end!.getTime() - event.start!.getTime()) / 60_000),
+              /* Back to "nobody on it yet", so it is listed with the visits that need an engineer and not on anybody's day. */
+              ...(takenOff ? { assignedEngineerId: null, lifecycleStatus: "scheduled" as const } : {}),
               updatedAt: now,
             })
             .where(eq(jobs.id, job.id)),
           /* Not "appointment.rescheduled": that kind is also the list of old entries this office deletes. */
-          db.insert(activities).values({ ...about, kind: "appointment.matched_to_website", detail: { by: "office", start: event.start!.toISOString(), end: event.end!.toISOString(), previousStart } }),
+          db.insert(activities).values({ ...about, kind: "appointment.matched_to_website", detail: { by: "office", start: event.start!.toISOString(), end: event.end!.toISOString(), previousStart,
+              ...(takenOff ? { engineerUnassigned: true, previousEngineerId: engineer.engineerId, engineerReasons: engineer.reasons } : engineer ? { engineerKeptAfterChecks: engineer.engineerId } : {}) } }),
         ]
       : []),
     ...(cancelled
@@ -246,5 +257,5 @@ export async function applyWebsiteEntry(input: {
       // The worker also stands down anything for a cancelled job.
     }
   }
-  return { status: "applied", act };
+  return { status: "applied", act, engineer };
 }

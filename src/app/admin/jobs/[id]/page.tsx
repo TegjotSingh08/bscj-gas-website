@@ -193,6 +193,16 @@ export default async function AdminJobPage({
   */
   const liveInvoice = invoices.find((invoice) => invoice.status !== "void") ?? null;
 
+  /* Nobody is on it because its time moved in the website calendar, and nothing about who is on it has happened since. */
+  const lastAllocation = [...timeline]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .find((entry) => ["job.engineer_assigned", "job.engineer_unassigned", "appointment.matched_to_website"].includes(entry.kind));
+  const off = lastAllocation?.detail as { engineerUnassigned?: boolean; previousEngineerId?: string; engineerReasons?: string[] } | null | undefined;
+  const engineerTakenOff =
+    status === "scheduled" && job.assignedEngineerId === null && lastAllocation?.kind === "appointment.matched_to_website" && off?.engineerUnassigned
+      ? { name: engineers.find((engineer) => engineer.id === off.previousEngineerId)?.name ?? null, reasons: (off.engineerReasons ?? []).join(" ") }
+      : null;
+
   const currentCertificate =
     allCertificates.find((c) => c.status === "issued") ?? null;
   const storage = storageStatus();
@@ -391,6 +401,12 @@ export default async function AdminJobPage({
             )}
           </dl>
 
+          {engineerTakenOff && (
+            <p role="alert" className="ops-inset mt-3 px-4 py-3 text-sm leading-relaxed">
+              <strong>Needs an engineer again.</strong> The time was changed to match the website calendar and{" "}
+              {engineerTakenOff.name ?? "the engineer"} was taken off. {engineerTakenOff.reasons} Allocate somebody who has agreed to the new time.
+            </p>
+          )}
           <AssignEngineer
             jobId={job.id}
             engineers={engineers}

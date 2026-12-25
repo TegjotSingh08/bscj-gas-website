@@ -128,6 +128,8 @@ function handleCalendar(url, init, state) {
 
     const busy = [...events.values()]
       .filter((event) => event.status !== "cancelled")
+      // With a separate website calendar, an entry the website made is in that one and the rest are in the office's.
+      .filter((event) => !process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID || /^Booking source: website$/m.test(event.description ?? "") === (calendarId === process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID))
       .filter((event) => {
         const start = new Date(event.start).getTime();
         return start >= min && start <= max;
