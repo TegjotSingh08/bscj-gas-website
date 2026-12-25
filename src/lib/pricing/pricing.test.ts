@@ -2,7 +2,9 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  coversEveryVolume,
   DEFAULT_VOLUME_TIERS,
+  EVERY_VOLUME,
   describeTier,
   tierContains,
   tierFor,
@@ -274,6 +276,58 @@ describe("resolving what an organisation pays", () => {
     assert.equal(calculatePrice(1, "cp12").total, 45);
     assert.equal(calculatePrice(4, "cp12").total, 60);
     assert.equal(calculatePrice(9, "boiler-service").total, 60);
+  });
+});
+
+describe("one price at every volume", () => {
+  const flat: AgreementLine = { id: "line-flat", productId: "cp12", tierMinJobs: 0, tierMaxJobs: null, unitPricePence: 4123 };
+  const price = (lines: AgreementLine[], committedJobs?: number | null) =>
+    resolvePrice({ productId: "cp12", agreementId: AGREEMENT, lines, committedJobs });
+
+  test("only nought and above, with no upper limit, covers every volume", () => {
+    assert.equal(coversEveryVolume(EVERY_VOLUME), true);
+    for (const tier of [{ minJobs: 1, maxJobs: null }, { minJobs: 0, maxJobs: 1000 }, ...DEFAULT_VOLUME_TIERS]) {
+      assert.equal(coversEveryVolume(tier), false, JSON.stringify(tier));
+    }
+  });
+
+  test("it applies with no commitment, and with any commitment", () => {
+    for (const committed of [undefined, null, 0, 1, 14, 5000]) {
+      const resolved = price([flat], committed);
+      assert.equal(resolved.source, "agreement", String(committed));
+      assert.equal(resolved.unitPricePence, 4123);
+      assert.equal(resolved.agreementLineId, "line-flat");
+      assert.equal(resolved.committedJobs, committed ?? null);
+    }
+  });
+
+  test("it applies to its own service only", () => {
+    const resolved = resolvePrice({ productId: "boiler-service", agreementId: AGREEMENT, lines: [flat] });
+    assert.equal(resolved.source, "list");
+    assert.equal(resolved.unitPricePence, 6000);
+  });
+
+  test("an override still beats it, and no agreement id still means list", () => {
+    const overridden = resolvePrice({ productId: "cp12", agreementId: AGREEMENT, lines: [flat], overridePricePence: 1000, overrideReason: "Fixture" });
+    assert.equal(overridden.source, "override");
+    assert.equal(overridden.unitPricePence, 1000);
+    assert.equal(resolvePrice({ productId: "cp12", agreementId: null, lines: [flat] }).source, "list");
+  });
+
+  test("a band still waits for a commitment, even one from a single job up or with no lower limit", () => {
+    const bands: [number, number | null][] = [[1, null], [0, 14], [1, 14], [15, 29], [100, null]];
+    for (const [tierMinJobs, tierMaxJobs] of bands) {
+      const line = { ...flat, tierMinJobs, tierMaxJobs };
+      for (const committed of [undefined, null]) assert.equal(price([line], committed).source, "list", `${tierMinJobs}-${tierMaxJobs}`);
+      assert.equal(price([line], tierMinJobs).source, "agreement", `${tierMinJobs}-${tierMaxJobs}`);
+    }
+  });
+
+  test("one service at one price does not make another's bands apply", () => {
+    const lines: AgreementLine[] = [flat, { ...LINES[2] }];
+    const resolve = (committedJobs: number | null) => resolvePrice({ productId: "cp12-boiler-service", agreementId: AGREEMENT, lines, committedJobs });
+    assert.equal(resolve(null).source, "list");
+    assert.equal(resolve(80).unitPricePence, 8000);
   });
 });
 
