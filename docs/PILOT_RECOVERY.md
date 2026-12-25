@@ -1,6 +1,6 @@
 # Pilot recovery: go back or go forward
 
-**Prepared 22 December 2026, corrected 23 December 2026, for a decision. The plan has not been carried out.
+**Prepared 22 December 2026, updated 25 December 2026. The plan has not been carried out.
 The pilot has only been looked at, read-only.**
 
 The pilot (`bscj-v2-pilot.vercel.app`) has been serving a build that expects 22 database
@@ -18,9 +18,8 @@ a different project and is not affected.
 | Undo | Promote `f010415` again (returns the fault) | Putting the old build on the new schema is only partly tested (below); a database restore loses anything written since |
 | You also get | The office, portal and queue as they were before 16 December 2026 | Everything built since: vacant properties, monthly billing, repeat imports, phone certificate form |
 
-**Recommendation: A first, then B later as a planned release.** A ends the fault without touching
-data and needs one decision. B is a release of six weeks of work and deserves its own day. The
-choice is the owner's and has not been made.
+**The owner chose B, go forward, on 25 December 2026.** That sets the direction only. Each step below still needs its
+own approval. A stays here as the way back.
 
 ## Recovery notes and calendar: both unknown (checked 22 December 2026, 18:40 UTC)
 
@@ -168,29 +167,42 @@ it writes, and needs its own approval.
 **If it fails:** record the error. Production tile, **Manage**, promote `efmfcboz3`: this brings back the
 sign-in fault and lets new pushes go live again. Do not migrate or restore the database in response.
 
-## B. Go forward
+## B. Go forward: the chosen route
 
-**Approval needed, separately:** (1) changing the pilot database; (2) deploying the chosen build.
+Checked read-only on 25 December 2026, 03:02 UTC: Production is still `f010415`; 16 changes applied, `0016` to `0021`
+not; PostgreSQL 18; 1 job, 1 draft invoice, 0 certificates, 4 messages, all sent and none waiting; the office account is
+active. The upgrade, the reversals and a restore were rehearsed again that day on a throwaway database: 47 of 47 passed.
 
-Run from a clean checkout of the commit to be deployed: `<release commit>`.
+**Two halves, each useful alone.** The build now on the pilot already expects 22 changes, so B1 by itself should bring sign-in back.
+B2 then brings the new dashboard.
 
-1. Restore point taken and compared, as above. PostgreSQL version 12 or later (Neon console).
-2. Decide `ACCESS_SECRET_KEY` first: `docs/RELEASE_HANDOVER.md`, "Private `ACCESS_SECRET_KEY` setup".
-3. `BSCJ_PILOT=1 npm run db:status`. Expect 16 applied, `0016` to `0021` not applied, and the
-   confirmed endpoint `<pilot endpoint>`. **Any difference: stop.**
-4. Note the time, `<start>`. Then `BSCJ_PILOT=1 npm run db:migrate`.
-5. `BSCJ_PILOT=1 npm run db:status`. Expect 22 applied, 34 tables, "Up to date".
-6. `BSCJ_PILOT=1 npm run db:release-check -- --since <start>`. Expect "Nothing left behind."
-7. Deploy `<release commit>` if it is not `f010415`. Prefer one that contains `2d785e3`.
-8. The checks in A step 3, plus **Post-deploy checks** in `docs/RELEASE_HANDOVER.md`.
+### B1. Match the database to the build
 
-**Stop if** step 4 reports an error (the six run in one transaction, so expect 16 still applied:
-confirm with `db:status` and change nothing else), or step 5 or 6 differs from what is expected.
+| | Who | Step | Go on only if |
+| --- | --- | --- | --- |
+| 1 | Owner | Vercel, `bscj-v2-pilot`: look at the current Production deployment | It is `f010415` |
+| 2 | Owner | Neon, pilot project, Branches: create `pre-0016-2026-12-25` from the primary, at the current time | It has 1 `job`, 1 `invoice`, 0 `certificate`, 4 `outbound_email` |
+| 3 | Claude, once approved | `BSCJ_PILOT=1 npm run db:status`, note the time, then `BSCJ_PILOT=1 npm run db:migrate` | 16 applied before; no error |
+| 4 | Claude | `db:status`, then `db:release-check -- --since <time>` | 22 applied, 34 tables, "Nothing left behind" |
+| 5 | Owner | Sign in at `https://bscj-v2-pilot.vercel.app/admin/login` and look. Change nothing | Jobs shows the one job |
 
-**If the new build misbehaves after step 7:** put `f3d7c74` back as in A and leave the database at 22.
-That combination is only partly tested (see above). Restore the database only if records are wrong, because it discards
-everything written since the restore point. If vacant-property work or a monthly invoice already
-exists, do not go back: fix forward.
+Nobody uses the pilot from step 2 to step 5. **If step 3 reports an error, stop:** the six run in one transaction, so 16 should still be applied.
+
+### B2. Put the new dashboard on it
+
+| | Who | Step | Go on only if |
+| --- | --- | --- | --- |
+| 6 | Owner | Vercel, `bscj-v2-pilot`, Production only: add `ACCESS_SECRET_KEY` as `RELEASE_HANDOVER.md` describes. Never overwrite one that exists | Saved |
+| 7 | Claude, once approved | From `bscj-work-system`: `git fetch`, then `git push origin work/system-baseline:v2-compliance-platform`. No force | It only adds commits to `f010415` |
+| 8 | Owner | Wait for Vercel to say Ready, then sign in | The overview is navy and orange, with no practice band |
+| 9 | Owner, later | Share the website calendar read-only with the pilot's service account, add `BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID`, redeploy | Website bookings lists 96 and P0 |
+
+**What step 7 sets off.** `v2-compliance-platform` is the pilot's Production branch, so this push deploys the pilot. It also makes
+a Preview in the public website's project, as earlier pushes did. The public website itself follows `main` and does not change.
+
+**If the new build misbehaves after step 8:** Instant Rollback to `f010415`, which matches the 22 changes. Restore the
+database only if records are wrong, because that discards everything written since. Once a job with arranged access or a
+monthly invoice exists, fix forward instead of going back past `f010415`.
 
 ## After either route: still not proved
 

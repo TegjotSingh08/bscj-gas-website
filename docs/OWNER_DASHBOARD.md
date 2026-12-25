@@ -89,14 +89,6 @@ The public website and this dashboard are separate Vercel projects. Publishing o
 | Your account | **`PILOT_RUNBOOK.md` records an office account already created there.** Do not run `admin:create` for it again: that resets it. Nobody can sign in until the code and database match |
 | Setting to add | `BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID`: the public website's calendar, shared read-only with the pilot's service account. Only needed for Website bookings |
 
-In order, each its own approval:
-
-1. Decide the recovery in `PILOT_RECOVERY.md`: go back, or go forward. **Going back restores sign-in to the October
-   version, without this dashboard.**
-2. Push this branch, as a branch only.
-3. Take a database restore point and check it.
-4. Apply the six migrations.
-5. Deploy this branch to `bscj-v2-pilot`.
-6. Share the calendar and add the setting.
-7. Sign in and look, changing nothing.
-8. Then decide on the website bookings, one at a time.
+**The owner chose to go forward on 25 December 2026.** The steps, who does each and when to stop are in
+`PILOT_RECOVERY.md`, section B. Each live step still needs its own approval. Website bookings are decided after that, one
+at a time.
