@@ -13,15 +13,20 @@ import {
   customers,
   invoiceJobs,
   invoiceLines,
+  invoiceRemedials,
   invoices,
   jobs,
+  remedials,
 } from "@/lib/db/schema";
 import { invoiceTotals } from "@/lib/settings/business-identity";
 import { getVatPosition } from "@/lib/settings/store";
 import { serviceAddressFacts, type ServiceAddressFacts } from "./address-corrections";
 import { addressesDiffer } from "./service-address";
+import { furtherWorkForJobs, unchargedLines } from "./further-work";
+import { needsOfficeInvoice } from "./further-work-model";
 import {
   releaseVoidedClaims,
+  releaseVoidedRemedialClaims,
   jobBilledMonthly,
   jobOnIssuedInvoice,
   liveInvoicesForJobs,
@@ -35,6 +40,7 @@ import {
   isMonthClosed,
   MAX_MONTHLY_JOBS,
   monthLabel,
+  monthlyFurtherWorkDescription,
   monthlyLineFor,
   monthOfInstant,
   type BillingMonth,
@@ -148,15 +154,35 @@ export type WaitingJob = {
   propertyId: string;
   /** The address saved at booking and the property record disagree, and the office has not said which to print. */
   addressDiffers: boolean;
+  /** Approved further work that has been done: each is a line of its own, after the job's. */
+  furtherWork: { remedialId: string; description: string; pricePence: number }[];
+  /** Further work that will not be on the draft and that a person has to decide about. */
+  furtherWorkToCheck: string[];
 };
+
+/** Every line these jobs put on an invoice, in order. */
+const linesOf = (list: readonly WaitingJob[]) =>
+  list.flatMap((job) => [
+    { jobId: job.jobId, remedialId: null as string | null, description: job.description, pricePence: job.pricePence },
+    ...job.furtherWork.map((item) => ({ jobId: job.jobId, remedialId: item.remedialId as string | null, description: item.description, pricePence: item.pricePence })),
+  ]);
+const penceOf = (lines: readonly { pricePence: number }[]) => subtotalOf(lines.map((l) => ({ totalPence: l.pricePence })));
+
+/** The oldest jobs that fit on one invoice, each with all of its lines. Never part of a job. */
+export function firstThatFit(jobsWaiting: readonly WaitingJob[], most = MAX_MONTHLY_JOBS): WaitingJob[] {
+  let lines = 0;
+  const end = jobsWaiting.findIndex((job) => (lines += 1 + job.furtherWork.length) > most);
+  return jobsWaiting.slice(0, end === -1 ? undefined : end);
+}
 export type HeldBackJob = { jobId: string; reference: string; reason: string; completedAt: Date };
 
 /** Splits unbilled jobs into those a draft would take and those it would leave out, each with its reason. */
 async function sortJobs(db: Db, rows: JobRow[]): Promise<{ eligible: WaitingJob[]; heldBack: HeldBackJob[] }> {
-  const [holds, links, addresses] = await Promise.all([
+  const [holds, links, addresses, further] = await Promise.all([
     activeHolds(db),
     liveInvoicesForJobs(db, rows.map((r) => r.id)),
     serviceAddressFacts(rows.map((r) => r.id)),
+    furtherWorkForJobs(db, rows.map((r) => r.id)),
   ]);
   const eligible: WaitingJob[] = [];
   const heldBack: HeldBackJob[] = [];
@@ -181,6 +207,16 @@ async function sortJobs(db: Db, rows: JobRow[]): Promise<{ eligible: WaitingJob[
       heldBack.push({ jobId: job.id, reference: job.reference, completedAt, reason: line.reason });
       continue;
     }
+    const items = further.filter((item) => item.jobId === job.id);
+    const furtherWork = unchargedLines(items).map((item) => ({
+      remedialId: item.remedialId,
+      description: monthlyFurtherWorkDescription(line.description, item.description) ?? item.description,
+      pricePence: item.pence,
+    }));
+    if (1 + furtherWork.length > MAX_MONTHLY_JOBS) {
+      heldBack.push({ jobId: job.id, reference: job.reference, completedAt, reason: "It has more further work than one invoice holds. Deal with it by hand." });
+      continue;
+    }
     eligible.push({
       jobId: job.id,
       reference: job.reference,
@@ -190,6 +226,10 @@ async function sortJobs(db: Db, rows: JobRow[]): Promise<{ eligible: WaitingJob[
       completedAt,
       propertyId: job.propertyId,
       addressDiffers: differs(addresses.get(job.id)),
+      furtherWork,
+      furtherWorkToCheck: items.flatMap((item) =>
+        !item.verdict.billable && needsOfficeInvoice(item.verdict) ? [`${item.description}: ${item.verdict.reason}`] : [],
+      ),
     });
   }
   return { eligible, heldBack };
@@ -234,7 +274,7 @@ export async function monthlyBillingOverview(now: Date = new Date()): Promise<Mo
         payerId: invoices.billingCustomerId,
         periodStart: invoices.periodStart,
         totalPence: invoices.totalPence,
-        jobCount: sql<number>`(select count(*)::int from invoice_line dl where dl.invoice_id = "invoice"."id")`,
+        jobCount: sql<number>`(select count(distinct dl.job_id)::int from invoice_line dl where dl.invoice_id = "invoice"."id")`,
       })
       .from(invoices)
       .innerJoin(agentOrganisations, eq(agentOrganisations.id, invoices.agentOrganisationId))
@@ -262,7 +302,7 @@ export async function monthlyBillingOverview(now: Date = new Date()): Promise<Mo
       closed: isMonthClosed(billingMonth(group.month)!, now),
       eligible,
       heldBack,
-      totalPence: subtotalOf(eligible.map((j) => ({ totalPence: j.pricePence }))),
+      totalPence: penceOf(linesOf(eligible)),
       draft: null,
     });
   }
@@ -351,7 +391,7 @@ export async function prepareMonthlyDraft(input: {
   const sorted = await sortJobs(db, await unbilledJobs(db, { organisationId, payerId, period }));
   const { heldBack } = sorted;
   // The oldest first, up to the size one invoice holds; the rest are offered for a further invoice.
-  const eligible = sorted.eligible.slice(0, MAX_MONTHLY_JOBS);
+  const eligible = firstThatFit(sorted.eligible);
   const overflow = sorted.eligible.length - eligible.length;
   if (eligible.length === 0) {
     return {
@@ -362,9 +402,11 @@ export async function prepareMonthlyDraft(input: {
     };
   }
 
-  const subtotalPence = subtotalOf(eligible.map((j) => ({ totalPence: j.pricePence })));
-  const totals = invoiceTotals(subtotalPence, await getVatPosition());
   const invoiceId = crypto.randomUUID();
+  const lines = linesOf(eligible);
+  const claimed = lines.flatMap((line) => (line.remedialId ? [{ remedialId: line.remedialId, invoiceId }] : []));
+  const subtotalPence = penceOf(lines);
+  const totals = invoiceTotals(subtotalPence, await getVatPosition());
 
   try {
     await db.batch([
@@ -377,7 +419,8 @@ export async function prepareMonthlyDraft(input: {
         periodEnd: period.periodEnd,
         number: null,
         status: "draft",
-        quotedTotalPence: subtotalPence,
+        // What the jobs were quoted. Approved further work was agreed separately and is not part of it.
+        quotedTotalPence: penceOf(eligible),
         subtotalPence: totals.subtotalPence,
         vatPence: totals.vatPence,
         totalPence: totals.totalPence,
@@ -387,14 +430,18 @@ export async function prepareMonthlyDraft(input: {
       }),
       releaseVoidedClaims(db, eligible.map((job) => job.jobId)),
       db.insert(invoiceJobs).values(eligible.map((job) => ({ jobId: job.jobId, invoiceId }))),
+      ...(claimed.length > 0
+        ? [releaseVoidedRemedialClaims(db, eligible.map((job) => job.jobId)), db.insert(invoiceRemedials).values(claimed)]
+        : []),
       db.insert(invoiceLines).values(
-        eligible.map((job, index) => ({
+        lines.map((line, index) => ({
           invoiceId,
-          jobId: job.jobId,
-          description: job.description,
+          jobId: line.jobId,
+          remedialId: line.remedialId,
+          description: line.description,
           quantity: 1,
-          unitPricePence: job.pricePence,
-          totalPence: job.pricePence,
+          unitPricePence: line.pricePence,
+          totalPence: line.pricePence,
           sortOrder: index,
         })),
       ),
@@ -405,7 +452,7 @@ export async function prepareMonthlyDraft(input: {
           agentOrganisationId: organisationId,
           kind: "invoice.drafted",
           actor: `user:${session.user.id}`,
-          detail: { totalPence: job.pricePence, monthly: period.month },
+          detail: { totalPence: penceOf(linesOf([job])), monthly: period.month },
         })),
       ),
     ] as unknown as Parameters<typeof db.batch>[0]);
@@ -424,15 +471,15 @@ export async function prepareMonthlyDraft(input: {
     kind: "invoice.monthly_drafted",
     subjectType: "invoice",
     subjectId: invoiceId,
-    detail: { month: period.month, jobs: eligible.length, totalPence: totals.totalPence, heldBack: heldBack.length },
+    detail: { month: period.month, jobs: eligible.length, furtherWork: claimed.length, totalPence: totals.totalPence, heldBack: heldBack.length },
   });
 
   return {
     ok: true,
     message:
-      `Draft created for ${label}: ${eligible.length} job${eligible.length === 1 ? "" : "s"}.` +
+      `Draft created for ${label}: ${eligible.length} job${eligible.length === 1 ? "" : "s"}${claimed.length > 0 ? `, with ${claimed.length} item${claimed.length === 1 ? "" : "s"} of approved further work` : ""}.` +
       (overflow > 0
-        ? ` One invoice holds ${MAX_MONTHLY_JOBS}; the other ${overflow} can be prepared once this draft is issued.`
+        ? ` One invoice holds ${MAX_MONTHLY_JOBS}${claimed.length > 0 ? " lines" : ""}; the other ${overflow} can be prepared once this draft is issued.`
         : ""),
     invoiceId,
   };
@@ -475,7 +522,7 @@ export async function removeJobFromMonthlyDraft(input: {
   if (!draft) return { ok: false, error: "Only a monthly draft can have a job taken off it." };
 
   const lines = await db
-    .select({ jobId: invoiceLines.jobId, totalPence: invoiceLines.totalPence })
+    .select({ jobId: invoiceLines.jobId, remedialId: invoiceLines.remedialId, totalPence: invoiceLines.totalPence })
     .from(invoiceLines)
     .where(eq(invoiceLines.invoiceId, invoiceId));
   const remaining = lines.filter((l) => l.jobId !== jobId);
@@ -493,10 +540,19 @@ export async function removeJobFromMonthlyDraft(input: {
       requireInvoiceState(db, invoiceId, { status: "draft", revision: draft.revision }),
       db.delete(invoiceLines).where(and(eq(invoiceLines.invoiceId, invoiceId), eq(invoiceLines.jobId, jobId))),
       db.delete(invoiceJobs).where(and(eq(invoiceJobs.invoiceId, invoiceId), eq(invoiceJobs.jobId, jobId))),
+      // Its further work goes with it, and is offered again with the job.
+      db
+        .delete(invoiceRemedials)
+        .where(
+          and(
+            eq(invoiceRemedials.invoiceId, invoiceId),
+            inArray(invoiceRemedials.remedialId, db.select({ id: remedials.id }).from(remedials).where(eq(remedials.jobId, jobId))),
+          ),
+        ),
       db
         .update(invoices)
         .set({
-          quotedTotalPence: subtotalPence,
+          quotedTotalPence: subtotalOf(remaining.filter((l) => l.remedialId === null)),
           subtotalPence: totals.subtotalPence,
           vatPence: totals.vatPence,
           totalPence: totals.totalPence,
@@ -574,7 +630,7 @@ export type MonthlyDraftToCheck = {
   subtotalPence: number;
   vatPence: number;
   totalPence: number;
-  lines: { jobId: string | null; description: string; quantity: number; unitPricePence: number; totalPence: number }[];
+  lines: { jobId: string | null; remedialId: string | null; description: string; quantity: number; unitPricePence: number; totalPence: number }[];
 };
 
 /**
@@ -608,14 +664,18 @@ export async function monthlyDraftProblems(draft: MonthlyDraftToCheck, now: Date
     problems.push("The payer is no longer this agency's active payer record.");
   }
 
+  // One line per job; approved further work is on lines of its own, checked against its item in `further-work.ts`.
+  const jobLines = draft.lines.filter((l) => l.remedialId === null);
   if (draft.lines.length > MAX_MONTHLY_JOBS) {
-    problems.push(`One monthly invoice holds at most ${MAX_MONTHLY_JOBS} jobs. Take some off, or discard it and prepare it again.`);
+    const unit = jobLines.length === draft.lines.length ? "jobs" : "lines";
+    problems.push(`One monthly invoice holds at most ${MAX_MONTHLY_JOBS} ${unit}. Take some off, or discard it and prepare it again.`);
   }
 
-  const jobIds = draft.lines.map((l) => l.jobId).filter((id): id is string => id !== null);
+  const jobIds = jobLines.map((l) => l.jobId).filter((id): id is string => id !== null);
   const claims = await db.select({ jobId: invoiceJobs.jobId }).from(invoiceJobs).where(eq(invoiceJobs.invoiceId, draft.id));
   if (
-    jobIds.length !== draft.lines.length ||
+    jobIds.length !== jobLines.length ||
+    draft.lines.some((l) => l.jobId === null || !jobIds.includes(l.jobId)) ||
     new Set(jobIds).size !== jobIds.length ||
     claims.length !== jobIds.length ||
     claims.some((c) => !jobIds.includes(c.jobId))
@@ -627,7 +687,7 @@ export async function monthlyDraftProblems(draft: MonthlyDraftToCheck, now: Date
   const rows: JobRow[] = jobIds.length === 0 ? [] : await db.select(jobColumns).from(jobs).where(inArray(jobs.id, jobIds));
   const [holds, links] = await Promise.all([activeHolds(db), liveInvoicesForJobs(db, jobIds)]);
 
-  for (const line of draft.lines) {
+  for (const line of jobLines) {
     const job = rows.find((r) => r.id === line.jobId);
     if (!job) {
       problems.push("A job on this draft no longer exists.");
@@ -656,6 +716,12 @@ export async function monthlyDraftProblems(draft: MonthlyDraftToCheck, now: Date
       line.totalPence !== line.unitPricePence
     ) {
       say("has changed since the draft was prepared. Discard the draft and prepare it again.");
+      continue;
+    }
+    // Its further work is printed under the same address and date.
+    const last = (text: string) => text.split("\n").at(-1);
+    if (draft.lines.some((l) => l.remedialId !== null && l.jobId === job.id && !(l.description.startsWith(`${expected.address}\n`) && last(l.description) === last(expected.description)))) {
+      say("has further work printed with an older address. Take that work off the draft and add it again.");
     }
   }
 

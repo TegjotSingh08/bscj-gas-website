@@ -142,6 +142,8 @@ export type LineInput = {
   unitPrice: unknown;
   /** The job this line is for, or null for an adjustment. */
   jobId?: string | null;
+  /** Never accepted. Approved further work is not edited as a line, so one that names an item is refused. */
+  remedialId?: unknown;
 };
 
 /** A line the server has validated and priced. */
@@ -189,6 +191,10 @@ export function validateLines(inputs: readonly LineInput[]): LinesResult {
   }
 
   inputs.forEach((input, index) => {
+    if (asString(input.remedialId) !== "") {
+      errors.lines = "Approved further work cannot be edited. Take it off the draft instead.";
+      return;
+    }
     const description = asString(input.description);
     if (description === "") {
       errors[`line-${index}-description`] = "Describe what is being charged.";
@@ -232,6 +238,11 @@ export function validateLines(inputs: readonly LineInput[]): LinesResult {
   return { ok: true, lines };
 }
 
+/** How much of these lines is approved further work. */
+export function furtherWorkPenceOf(lines: readonly { totalPence: number; remedialId: string | null }[]): number {
+  return subtotalOf(lines.filter((line) => line.remedialId !== null));
+}
+
 /** The subtotal: the sum of the line totals, and nothing else. */
 export function subtotalOf(lines: readonly { totalPence: number }[]): number {
   return lines.reduce((sum, line) => sum + line.totalPence, 0);
@@ -244,8 +255,11 @@ export function subtotalOf(lines: readonly { totalPence: number }[]): number {
 export type QuoteComparison = {
   quotedPence: number;
   invoicedPence: number;
+  /** Approved further work on the invoice: agreed separately, so it is not a departure from the quote. */
+  furtherWorkPence: number;
+  /** What is left once the quote and the approved further work are taken off. */
   differencePence: number;
-  /** True when the invoice does not match what the job was quoted. */
+  /** True when the invoice does not match what the job was quoted plus any approved further work. */
   adjusted: boolean;
 };
 
@@ -261,14 +275,11 @@ export type QuoteComparison = {
 export function compareWithQuote(
   quotedPence: number | null,
   invoicedPence: number,
+  furtherWorkPence = 0,
 ): QuoteComparison | null {
   if (quotedPence === null) return null;
-  return {
-    quotedPence,
-    invoicedPence,
-    differencePence: invoicedPence - quotedPence,
-    adjusted: invoicedPence !== quotedPence,
-  };
+  const differencePence = invoicedPence - furtherWorkPence - quotedPence;
+  return { quotedPence, invoicedPence, furtherWorkPence, differencePence, adjusted: differencePence !== 0 };
 }
 
 // ---------------------------------------------------------------------------
@@ -365,7 +376,8 @@ export type IssueBlocker = {
     | "no_billing_address"
     | "configuration"
     | "no_storage"
-    | "monthly";
+    | "monthly"
+    | "further_work";
   message: string;
   /** For `configuration`: the settings fields still empty. */
   fields?: string[];

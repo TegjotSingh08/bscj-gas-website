@@ -1,15 +1,16 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { assertCan } from "@/lib/auth/roles";
 import type { Session } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
-import { activities, invoiceLines, invoices, jobs, properties } from "@/lib/db/schema";
+import { activities, invoiceLines, invoices, jobs, properties, remedials } from "@/lib/db/schema";
 import { liveInvoicesForJobs, lockInvoice, requireInvoiceState } from "./claims";
 import type { InvoiceResult } from "./invoices";
-import { monthlyLineFor } from "./monthly-model";
+import { furtherWorkDescription } from "./further-work-model";
+import { monthlyFurtherWorkDescription, monthlyLineFor } from "./monthly-model";
 import { parseCorrection, snapshotAddress, validateCorrection, type AddressCorrection } from "./service-address";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -134,8 +135,18 @@ export async function setInvoiceAddress(input: {
           db
             .update(invoiceLines)
             .set({ description: line.description })
-            .where(and(eq(invoiceLines.invoiceId, draftLink.invoiceId), eq(invoiceLines.jobId, jobId))),
+            .where(and(eq(invoiceLines.invoiceId, draftLink.invoiceId), eq(invoiceLines.jobId, jobId), isNull(invoiceLines.remedialId))),
         );
+        // Its further work carries the same address, each on a line of its own.
+        const further = await db
+          .select({ lineId: invoiceLines.id, description: remedials.description })
+          .from(invoiceLines)
+          .innerJoin(remedials, eq(remedials.id, invoiceLines.remedialId))
+          .where(and(eq(invoiceLines.invoiceId, draftLink.invoiceId), eq(invoiceLines.jobId, jobId)));
+        for (const item of further) {
+          const description = monthlyFurtherWorkDescription(line.description, furtherWorkDescription(item.description));
+          if (description) statements.push(db.update(invoiceLines).set({ description }).where(eq(invoiceLines.id, item.lineId)));
+        }
       }
       statements.push(
         db.update(invoices).set({ revision: draft.revision + 1, updatedAt: new Date() }).where(eq(invoices.id, draftLink.invoiceId)),

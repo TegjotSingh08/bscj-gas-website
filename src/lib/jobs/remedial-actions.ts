@@ -1,7 +1,5 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
-
 import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
@@ -12,6 +10,7 @@ import { bookingConfig } from "@/lib/booking/config";
 import { isoDateInZone, parseIsoDate } from "@/lib/booking/time";
 import { getDb } from "@/lib/db/client";
 import { activities, agentOrganisations, appUsers, jobs, properties, remedials } from "@/lib/db/schema";
+import { furtherWorkOnJob } from "@/lib/invoices/further-work";
 import { formatPence } from "@/lib/invoices/model";
 import { TERMINAL_STATUSES, assertTransition, type JobLifecycleStatus } from "./lifecycle";
 import {
@@ -30,6 +29,7 @@ import {
   type RemedialState,
   type RemedialStatus,
 } from "./remedial";
+import { askedAgainId } from "./remedial-again";
 
 /**
  * Further work found on a visit: from "found", to "agreed", to "done".
@@ -44,7 +44,8 @@ import {
  *    refused and the new figure shown, so nobody agrees to a price they did not see.
  * 2. **An answer is never rewritten.** Asking again makes a new item and leaves
  *    the old one, its figure and its reason, as they were.
- * 3. **Nothing is sent, booked or invoiced.** An approval is only an approval.
+ * 3. **Nothing is sent, booked or invoiced here.** An approval is only an approval.
+ *    Work marked as done is offered to the job's draft invoice by `lib/invoices/further-work.ts`.
  */
 
 export type RemedialResult = { ok: true; message: string } | { ok: false; error: string };
@@ -79,6 +80,8 @@ export type RemedialItem = {
   createdAt: Date;
   /** The question was put again as a later item. */
   askedAgain: boolean;
+  /** Where it stands with the job's invoice. The office's own; null when it could not be read. */
+  billing: string | null;
 };
 
 /** Every item on a job the caller already holds. Null when it could not be read, which is not the same as none. */
@@ -109,6 +112,7 @@ async function itemsOn(db: Db, jobId: string): Promise<RemedialItem[]> {
     recordedByName,
     createdAt: item.createdAt,
     askedAgain: ids.has(askedAgainId(item.id)),
+    billing: null,
   }));
 }
 
@@ -117,7 +121,9 @@ export async function officeRemedials(scope: AccessScope, jobId: string): Promis
   const db = getDb();
   if (!db || !UUID.test(jobId) || scope.kind !== "all") return null;
   try {
-    return await itemsOn(db, jobId);
+    const items = await itemsOn(db, jobId);
+    const billing = items.length === 0 ? null : await furtherWorkOnJob(db, jobId).catch(() => null);
+    return items.map((item) => ({ ...item, billing: billing?.get(item.id) ?? null }));
   } catch {
     return null;
   }
@@ -131,7 +137,7 @@ export async function officeRemedials(scope: AccessScope, jobId: string): Promis
  * does, exactly as it reads a certificate before releasing it. The engineer's
  * notes are not returned at all.
  */
-export type AgencyRemedial = Omit<RemedialItem, "notes" | "authorityPence" | "recordedByName">;
+export type AgencyRemedial = Omit<RemedialItem, "notes" | "authorityPence" | "recordedByName" | "billing">;
 
 export async function agencyRemedials(organisationId: string, jobId: string): Promise<AgencyRemedial[] | null> {
   const db = getDb();
@@ -504,10 +510,11 @@ async function settle(session: Session, remedialId: string, to: "done" | "withdr
   if (to === "done" && item.state !== "approved") return { ok: false, error: "Only approved work can be marked as done." };
   if (!isOpenRemedial(item.status)) return { ok: false, error: "This is already settled." };
 
+  const now = new Date();
   const updated = await db
     .update(remedials)
     // Withdrawn is `declined` with no reason; see `remedialState`. An earlier approval keeps its who and when.
-    .set({ status: to === "done" ? "completed" : "declined", updatedAt: new Date() })
+    .set(to === "done" ? { status: "completed", completedAt: now, completedBy: session.user.id, updatedAt: now } : { status: "declined", updatedAt: now })
     .where(unchanged(item))
     .returning({ id: remedials.id });
   if (updated.length === 0) return { ok: false, error: MOVED };
@@ -517,17 +524,6 @@ async function settle(session: Session, remedialId: string, to: "done" | "withdr
   const stillOpen = await hasOpenRemedial(item.job.id);
   const next = stillOpen === false ? " Nothing else is open, so the engineer can now mark the job as done from their screen." : "";
   return { ok: true, message: `${to === "done" ? "Marked as done." : "Withdrawn."}${next}` };
-}
-
-/**
- * The id a repeat of this question has.
- *
- * Worked out from the item it repeats rather than made up, so the primary key
- * itself allows one repeat of each answered item, however many tabs are open.
- */
-function askedAgainId(remedialId: string): string {
-  const hex = createHash("sha256").update(`remedial-asked-again:${remedialId}`).digest("hex");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
 /**

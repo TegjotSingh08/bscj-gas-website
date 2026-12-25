@@ -24,6 +24,8 @@ export const ATTENTION_CODES = {
   notReady: "not_ready",
   /** The invoice would not match the price the job was agreed at. */
   priceChanged: "price_changed",
+  /** Further work was approved or done on this job, so a person decides what is charged. */
+  furtherWork: "further_work",
   /** Somebody already started an invoice for this job. */
   draftExists: "draft_exists",
   /** An automation step failed and is waiting to be retried. */
