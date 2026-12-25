@@ -78,6 +78,31 @@ async function turnOn(now = later(-10)) {
 const code = (secret: Buffer, at = NOW) => codeForStep(secret, stepAt(at));
 
 describe("signing in", () => {
+  test("refused sign-ins are logged for a real account only, a few an hour, without what was typed or from where", async () => {
+    const email = "refusals@fixture.example.invalid";
+    const [user] = await q<{ id: string }>(
+      "insert into app_user (email, name, role, password_hash, password_set_at) values ($1, 'Refused', 'admin', $2, now()) returning id",
+      [email, hash],
+    );
+    const lines = () => q<Record<string, unknown>>("select * from audit_event where kind = 'auth.signin.failed'");
+
+    assert.deepEqual(await signIn({ email: "invented@fixture.example.invalid", password: "typed-by-somebody" }), { ok: false });
+    assert.deepEqual(await lines(), [], "an invented address writes nothing");
+
+    for (let i = 0; i < 9; i += 1) assert.deepEqual(await signIn({ email: ` ${email.toUpperCase()} `, password: "typed-by-somebody" }), { ok: false });
+    const written = await lines();
+    assert.equal(written.length, 5);
+    for (const line of written) {
+      assert.equal(line.subject_id, user!.id);
+      assert.equal(line.actor_user_id, null);
+      assert.deepEqual(line.detail, { reason: "not_accepted" });
+      const text = JSON.stringify(line);
+      for (const secret of ["typed-by-somebody", email, caller]) assert.ok(!text.toLowerCase().includes(secret), secret);
+    }
+    assert.ok((await signIn({ email })).ok, "and the right password still works");
+    assert.equal((await lines()).length, 5, "a sign-in that worked is not a refusal");
+  });
+
   test("without a second step every role signs in with a password alone, and a code sent anyway is ignored", async () => {
     for (const email of [ADMIN, "engineer@fixture.example.invalid", "agent@fixture.example.invalid"]) {
       const result = await signIn({ email, code: "123456" });

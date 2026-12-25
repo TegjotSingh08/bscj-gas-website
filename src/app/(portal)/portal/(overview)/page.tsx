@@ -234,7 +234,7 @@ export default async function PortalDashboardPage() {
               </section>
             </div>
 
-            <div className="mt-10 grid gap-8 lg:grid-cols-5">
+            <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-5">
               <Panel title="Your portfolio" action={{ href: "/portal/portfolio", label: "Open portfolio" }} className="lg:col-span-3" headingId="portfolio">
                 {summary === null ? (
                   <Unavailable>Your portfolio is temporarily unavailable.</Unavailable>

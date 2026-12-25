@@ -123,4 +123,4 @@ On this computer, with made-up data, after everything was joined:
 | Moving a visit within a day could lose the new confirmation email | Each time gets its own |
 | A visit waiting on further work could not go to another engineer | It can |
 
-Failed sign-ins are limited but not listed in the audit log.
+Failed sign-ins were not in the audit log when this was released. They are in the next version: a few lines an hour for each real account, never what was typed.

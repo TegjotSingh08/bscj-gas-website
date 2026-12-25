@@ -109,6 +109,8 @@ export const rateLimits = {
   signInCaller: { limit: 60, windowSeconds: 600 },
   /** Sign-in attempts from one place at one account. A second step makes each sign-in two. */
   signInAccount: { limit: 20, windowSeconds: 600 },
+  /** Log lines for refused sign-ins to one account, for each reason, so an attack cannot fill the security log. */
+  signInRefusedLog: { limit: 5, windowSeconds: 3600 },
   /** Authenticator codes for one account, from anywhere, at sign-in and in the office together. */
   secondStepCode: { limit: 10, windowSeconds: 900 },
   /** Typing the password again to change the second step. */
