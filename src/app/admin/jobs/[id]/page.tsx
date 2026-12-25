@@ -788,7 +788,7 @@ export default async function AdminJobPage({
 
         <JobMessages notifications={notifications} jobReference={job.reference}>
           {/* Only where a tenant still has something to choose. The action refuses the rest anyway. */}
-          {!access && job.tenancyId && ["tenant_outreach", "awaiting_tenant", "scheduled"].includes(status) && <ResendInvitation jobId={job.id} />}
+          {!access && officeFacts?.appointmentSource === "own" && job.tenancyId && ["tenant_outreach", "awaiting_tenant", "scheduled"].includes(status) && <ResendInvitation jobId={job.id} />}
         </JobMessages>
         </div>
 

@@ -2,6 +2,8 @@ import "server-only";
 
 import { createHash, createSign } from "node:crypto";
 
+import { websiteCalendarId } from "./calendar-identity";
+
 /**
  * Minimal Google Calendar client.
  *
@@ -681,7 +683,7 @@ const WEBSITE_MARK = /^Booking source: website$/m;
  */
 export async function fetchWebsiteBookingEvents(timeMin: Date, timeMax: Date): Promise<WebsiteBookingEvent[]> {
   const credentials = readCredentials();
-  const calendarId = process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID?.trim() || credentials.calendarId;
+  const calendarId = websiteCalendarId() ?? credentials.calendarId;
   const token = await getAccessToken(credentials);
 
   const found: WebsiteBookingEvent[] = [];
@@ -727,4 +729,35 @@ export async function fetchWebsiteBookingEvents(timeMin: Date, timeMax: Date): P
   }
   // A list cut short would read as a complete one.
   throw new CalendarApiError("There are more calendar entries than can be read at once.", 502);
+}
+
+/**
+ * One entry in the website's calendar, by id. **GET only.**
+ *
+ * Null when that calendar has no such entry. A deleted entry usually still
+ * comes back, marked cancelled. Raises when Google cannot be asked, because
+ * "could not look" must never read as "not there".
+ */
+export async function fetchWebsiteBookingEvent(eventId: string): Promise<WebsiteBookingEvent | null> {
+  const credentials = readCredentials();
+  const calendarId = websiteCalendarId() ?? credentials.calendarId;
+  const token = await getAccessToken(credentials);
+  const response = await fetch(
+    `${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}?${new URLSearchParams({ fields: "id,status,description,start,end,created" })}`,
+    { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
+  );
+  if (response.status === 404 || response.status === 410) return null;
+  if (!response.ok) throw new CalendarApiError("Could not read the website booking from Google Calendar.", response.status);
+
+  const item = (await response.json()) as CalendarEventItem & { description?: string; created?: string; end?: { dateTime?: string } };
+  if (item.id !== eventId) throw new CalendarApiError("Google Calendar returned an unreadable entry.", 502);
+  const created = item.created ? new Date(item.created) : null;
+  return {
+    id: item.id,
+    status: item.status ?? "confirmed",
+    description: item.description ?? "",
+    start: parseEventTime(item.start),
+    end: parseEventTime(item.end),
+    createdAt: created && !Number.isNaN(created.getTime()) ? created : null,
+  };
 }

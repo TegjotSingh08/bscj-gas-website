@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import { jobs, properties } from "@/lib/db/schema";
+import { officeCalendarId, websiteCalendarId } from "@/lib/google/calendar-identity";
 import { fetchWebsiteBookingEvents, isCalendarConfigured } from "@/lib/google/calendar";
 import { planWebsiteBookings, readWebsiteBooking, type CalendarText, type JobIdentity, type PlannedBooking } from "./website-booking-plan";
 
@@ -102,6 +103,5 @@ export async function readOneWebsiteBooking(reference: string, now: Date = new D
  * to. If so, moving or cancelling an added job here cannot change that entry.
  */
 export function websiteCalendarIsSeparate(): boolean {
-  const theirs = process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID?.trim();
-  return Boolean(theirs) && theirs !== process.env.GOOGLE_CALENDAR_ID?.trim();
+  return websiteCalendarId() !== officeCalendarId();
 }

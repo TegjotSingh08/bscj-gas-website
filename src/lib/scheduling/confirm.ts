@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
-import { activities, jobAccess, jobs, outboundEmails, properties } from "@/lib/db/schema";
+import { activities, jobAccess, jobs, outboundEmails, properties, websiteBookingSources } from "@/lib/db/schema";
 import { calendarAccessLine } from "@/lib/access/calendar-line";
 import { canTransition, type JobLifecycleStatus } from "@/lib/jobs/lifecycle";
 import { bookingConfigFor } from "@/lib/booking/config";
@@ -23,6 +23,7 @@ import {
 } from "@/lib/booking/daily-limit";
 import { fetchBookingEvents, fetchBusyPeriods } from "@/lib/google/calendar";
 import { isoDateInZone, parseIsoDate, zonedTimeToUtc } from "@/lib/booking/time";
+import { appointmentSource, SOURCE_COLUMNS } from "./appointment-source";
 import {
   isDeadlinePast,
   meetsDeadline,
@@ -220,12 +221,17 @@ export async function confirmTenantAppointment(
       calendarEventId: jobs.calendarEventId,
       calendarPreviousEventId: jobs.calendarPreviousEventId,
       assignedEngineerId: jobs.assignedEngineerId,
+      ...SOURCE_COLUMNS,
     })
     .from(jobs)
+    .leftJoin(websiteBookingSources, eq(websiteBookingSources.jobId, jobs.id))
     .where(eq(jobs.id, input.jobId))
     .limit(1);
 
   if (!job) return { status: "not_found" };
+
+  /* Held in the website's calendar. Whoever is asking, this office cannot move it. */
+  if (appointmentSource(job) !== "own") return { status: "not_schedulable" };
 
   const status = job.lifecycleStatus as JobLifecycleStatus;
 
@@ -656,7 +662,9 @@ export type SyncOutcome =
   | "not_required"
   | "not_found"
   /** The row moved again while this was running. A newer sync will follow. */
-  | "superseded";
+  | "superseded"
+  /** The appointment is in another calendar. Nothing was asked of Google. */
+  | "external";
 
 /**
  * Best effort, and never allowed to throw into a caller's happy path.
@@ -701,13 +709,15 @@ export async function syncJobToCalendar(jobId: string): Promise<SyncOutcome> {
   if (!db) return "failed";
 
   const [row] = await db
-    .select({ job: jobs, property: properties })
+    .select({ job: jobs, property: properties, ...SOURCE_COLUMNS })
     .from(jobs)
     .innerJoin(properties, eq(properties.id, jobs.propertyId))
+    .leftJoin(websiteBookingSources, eq(websiteBookingSources.jobId, jobs.id))
     .where(eq(jobs.id, jobId))
     .limit(1);
 
   if (!row) return "not_found";
+  if (appointmentSource(row) !== "own") return "external";
 
   const { job, property } = row;
   if (
@@ -882,7 +892,9 @@ export type CleanupOutcome =
   | "cleaned"
   | "nothing_to_do"
   | "failed"
-  | "not_found";
+  | "not_found"
+  /** The entry is not in this office's calendar. Nothing was removed. */
+  | "external";
 
 /**
  * Removes the event a reschedule superseded.
@@ -910,12 +922,15 @@ export async function cleanupSupersededEvent(
       calendarEventId: jobs.calendarEventId,
       calendarSyncState: jobs.calendarSyncState,
       appointmentStart: jobs.appointmentStart,
+      ...SOURCE_COLUMNS,
     })
     .from(jobs)
+    .leftJoin(websiteBookingSources, eq(websiteBookingSources.jobId, jobs.id))
     .where(eq(jobs.id, jobId))
     .limit(1);
 
   if (!job) return "not_found";
+  if (appointmentSource(job) !== "own") return "external";
 
   const previous = job.previousEventId;
   if (!previous) return "nothing_to_do";
@@ -986,11 +1001,15 @@ export async function orphanedEventIdsForJob(
     .select({
       appointmentStart: jobs.appointmentStart,
       calendarEventId: jobs.calendarEventId,
+      ...SOURCE_COLUMNS,
     })
     .from(jobs)
+    .leftJoin(websiteBookingSources, eq(websiteBookingSources.jobId, jobs.id))
     .where(eq(jobs.id, jobId))
     .limit(1);
   if (!job) return [];
+  /* Nothing this office may delete, whatever the timeline says. */
+  if (appointmentSource(job) !== "own") return [];
 
   const keep = new Set<string>();
   if (job.calendarEventId) keep.add(job.calendarEventId);

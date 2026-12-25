@@ -21,6 +21,23 @@ import type { JobLifecycleStatus } from "@/lib/jobs/lifecycle";
 
 export type OfficeAction = "book" | "move" | "cancel_appointment" | "cancel_job";
 
+/**
+ * Whose calendar the appointment is in. `external`: the website's, which this
+ * office only reads. `external_unknown`: it came from the website and which
+ * calendar holds it was not kept. Neither may be changed from here.
+ */
+export type AppointmentSource = "own" | "external" | "external_unknown";
+
+/** Why nothing here changes an appointment that is not this office's, and what to do instead. */
+export function externalRefusal(source: AppointmentSource | undefined): string | null {
+  if (!source || source === "own") return null;
+  const where =
+    source === "external"
+      ? "The customer’s booking is in the website’s calendar. This office can read that calendar but cannot change it."
+      : "This booking came from the website, and which calendar holds it was not recorded. This office cannot change it safely.";
+  return `${where} Speak to the customer, change the entry in the website calendar, then press “Check the website calendar” on this job.`;
+}
+
 export type OfficeJobFacts = {
   lifecycleStatus: JobLifecycleStatus;
   hasAppointment: boolean;
@@ -35,6 +52,8 @@ export type OfficeJobFacts = {
   invitationPending: boolean;
   /** Access was arranged without a tenant (vacant, keys, key safe): no tenant is involved. */
   accessArranged?: boolean;
+  /** Left out means booked here. The server always sets it. */
+  appointmentSource?: AppointmentSource;
 };
 
 export type OfficeOption =
@@ -73,6 +92,9 @@ function messagingEffect(facts: OfficeJobFacts): string {
 export function officeOption(action: OfficeAction, facts: OfficeJobFacts): OfficeOption {
   const stopped = inProgress(facts.lifecycleStatus);
   if (stopped) return { allowed: false, reason: stopped };
+
+  const external = externalRefusal(facts.appointmentSource);
+  if (external) return { allowed: false, reason: external };
 
   if (facts.tenantReplaced && action !== "cancel_job") {
     return {
@@ -170,6 +192,8 @@ export function officeOptions(facts: OfficeJobFacts): Record<OfficeAction, Offic
 
 /** Whether a fresh booking link may be offered after cancelling an appointment. */
 export function canReinvite(facts: OfficeJobFacts): { ok: boolean; reason?: string } {
+  const external = externalRefusal(facts.appointmentSource);
+  if (external) return { ok: false, reason: external };
   if (!facts.hasTenant) return { ok: false, reason: "There is no tenant on file." };
   if (!facts.tenantHasEmail) return { ok: false, reason: "The tenant has no email address on file." };
   if (facts.invitationPending) return { ok: false, reason: "An invitation is already queued." };
