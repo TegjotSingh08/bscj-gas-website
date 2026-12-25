@@ -14,6 +14,7 @@ import {
 import { LinkButton } from "@/components/ui/Button";
 import { Panel, PageHeader, StatStrip } from "@/components/ui/Panel";
 import { RenewalRow } from "@/components/portal/RenewalRow";
+import { PropertyTick, SelectProperties } from "@/components/portal/SelectProperties";
 import { shortDate } from "@/lib/portal/dashboard";
 import { PortalNav } from "../PortalNav";
 
@@ -33,7 +34,7 @@ export const dynamic = "force-dynamic";
  * organisation — taken from the session by `requireAgent()`, never from the
  * address — so the rows, the page count and every total are this agency's alone.
  *
- * **It lists and links. It contacts nobody, and it invents nothing.** "Due soon"
+ * **It lists, links, and starts a request. It contacts nobody, and it invents nothing.** "Due soon"
  * is the date range shown at the top and editable by the person looking (the
  * default, today to sixty days ahead, is a starting view, not BSCJ's policy). A date
  * is only ever one that is on file — from a certificate BSCJ released, or one the
@@ -133,21 +134,31 @@ export default async function RenewalsPage({
               </p>
             )}
 
-            <div className="mt-8 space-y-8">
-              {groups.map((group) => {
-                const inGroup = rows.filter((row) => row.bucket === group.bucket);
-                if (inGroup.length === 0) return null;
-                return (
-                  <Panel key={group.bucket} title={group.title} description={group.blurb} headingId={`g-${group.bucket}`}>
-                    <ul className="-mt-1">
-                      {inGroup.map((row) => (
-                        <RenewalRow key={row.key} row={row} today={today} landlordLabel />
-                      ))}
-                    </ul>
-                  </Panel>
-                );
-              })}
-            </div>
+            {rows.length > 0 && (
+              <SelectProperties>
+                <div className="mt-4 space-y-8">
+                  {groups.map((group) => {
+                    const inGroup = rows.filter((row) => row.bucket === group.bucket);
+                    if (inGroup.length === 0) return null;
+                    return (
+                      <Panel key={group.bucket} title={group.title} description={group.blurb} headingId={`g-${group.bucket}`}>
+                        <ul className="-mt-1">
+                          {inGroup.map((row) => (
+                            <RenewalRow
+                              key={row.key}
+                              row={row}
+                              today={today}
+                              landlordLabel
+                              select={<PropertyTick id={row.propertyId} label={`${row.houseOrName} ${row.street}, ${row.postcode}`} open={row.jobs.length > 0} />}
+                            />
+                          ))}
+                        </ul>
+                      </Panel>
+                    );
+                  })}
+                </div>
+              </SelectProperties>
+            )}
 
             {result.totalPages > 1 && (
               <nav className="mt-8 flex items-center justify-between text-sm font-bold" aria-label="Pages">

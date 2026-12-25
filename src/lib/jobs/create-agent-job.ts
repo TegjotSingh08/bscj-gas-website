@@ -21,11 +21,11 @@ import { invitationRow } from "@/lib/notifications/kinds";
 import { generateJobReference } from "./reference";
 import { initialStatus } from "./lifecycle";
 import { createSchedulingToken } from "@/lib/scheduling/token";
-import { loadAgreement } from "@/lib/pricing/agreement";
+import { loadAgreement, type ResolvedAgreement } from "@/lib/pricing/agreement";
 import { resolvePrice } from "@/lib/pricing/resolve";
 import { buildPriceSnapshot } from "@/lib/pricing/snapshot";
-import { calculatePrice } from "@/lib/booking/pricing";
-import { productFor, type ProductId } from "@/lib/booking/products";
+import { calculatePrice, MAX_APPLIANCES } from "@/lib/booking/pricing";
+import { productFor, productList, type ProductId } from "@/lib/booking/products";
 
 /**
  * An agency booking work against one of its own properties.
@@ -377,11 +377,9 @@ export async function createAgentJob(
   } catch (error) {
     // Two submissions racing past the check above. The index decides, and the
     // loser reads the winner rather than reporting a failure.
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      (error as { code?: string }).code === "23505"
-    ) {
+    // (The driver's error can arrive bare or wrapped, with the code on its cause.)
+    const failure = error as { code?: string; cause?: { code?: string } } | null;
+    if ((failure?.code ?? failure?.cause?.code) === "23505") {
       const [winner] = await db
         .select({ id: jobs.id, reference: jobs.reference })
         .from(jobs)
@@ -411,8 +409,34 @@ export async function quoteAgentJob(
   productId: ProductId,
   applianceCount: number,
 ): Promise<{ totalPence: number; source: string; listPricePence: number }> {
-  const product = productFor(productId);
+  return quoteUnder(await loadAgreement(organisationId, todayIso()), productId, applianceCount);
+}
+
+/**
+ * Every price the agency could be shown, from one reading of its agreement.
+ *
+ * For a page of many properties: the same figures as `quoteAgentJob`, without
+ * asking the pricing tables again for each row.
+ */
+export async function quoteAllAgentJobs(
+  organisationId: string,
+): Promise<{ productId: ProductId; byAppliances: Record<number, number> }[]> {
   const agreement = await loadAgreement(organisationId, todayIso());
+  return productList.map((product) => {
+    const byAppliances: Record<number, number> = {};
+    for (let count = 1; count <= MAX_APPLIANCES; count += 1) {
+      byAppliances[count] = quoteUnder(agreement, product.id, count).totalPence;
+    }
+    return { productId: product.id, byAppliances };
+  });
+}
+
+function quoteUnder(
+  agreement: ResolvedAgreement,
+  productId: ProductId,
+  applianceCount: number,
+): { totalPence: number; source: string; listPricePence: number } {
+  const product = productFor(productId);
   const resolved = resolvePrice({
     productId: product.id,
     agreementId: agreement.agreementId,
