@@ -17,6 +17,7 @@ import {
 import { NewOwnerForm } from "./NewOwnerForm";
 import { ImportProfileForm } from "./ImportProfileForm";
 import { EditDetailsForm } from "./EditDetailsForm";
+import { RecordDownloads } from "./RecordDownloads";
 import { readProfile } from "@/lib/portfolio/import/profile-store";
 
 export const metadata: Metadata = {
@@ -340,6 +341,8 @@ export default async function AdminOrganisationPage({
           configured={configured}
         />
       </section>
+
+      <RecordDownloads organisationId={organisation.id} />
     </main>
     </>
   );

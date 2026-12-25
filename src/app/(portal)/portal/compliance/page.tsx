@@ -11,6 +11,7 @@ import {
   resolveRange,
   type DueBucket,
 } from "@/lib/compliance/due-work";
+import { LinkButton } from "@/components/ui/Button";
 import { Panel, PageHeader, StatStrip } from "@/components/ui/Panel";
 import { RenewalRow } from "@/components/portal/RenewalRow";
 import { shortDate } from "@/lib/portal/dashboard";
@@ -84,6 +85,7 @@ export default async function RenewalsPage({
         <PageHeader
           title="Renewals"
           intro="Upcoming and overdue certificate renewals."
+          actions={<LinkButton href="/portal/records">Download records</LinkButton>}
         />
 
         <form method="get" className="mt-6 grid grid-cols-2 items-end gap-3 rounded-3xl bg-white p-5 shadow-card ring-1 ring-navy-900/5 sm:flex sm:p-6">
