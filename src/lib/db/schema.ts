@@ -439,7 +439,7 @@ export const appUsers = pgTable(
      */
     sessionVersion: integer("session_version").notNull().default(0),
     role: appRoleEnum("role").notNull().default("admin"),
-    /** Reserved for TOTP. Null until second-factor work is done. */
+    /** The sealed authenticator secret. Null means no second step. See `lib/auth/second-step.ts`. */
     totpSecret: text("totp_secret"),
     isActive: boolean("is_active").notNull().default(true),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),

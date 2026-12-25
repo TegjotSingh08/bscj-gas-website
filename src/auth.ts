@@ -1,12 +1,12 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 
-import {
-  authenticateUser,
-  recordLogin,
-  type UserIdentity,
-} from "@/lib/auth/app-user";
+import type { UserIdentity } from "@/lib/auth/app-user";
 import { isAppRole } from "@/lib/auth/roles";
+import { outlived, SESSION_MAX_AGE_SECONDS, signedInAt } from "@/lib/auth/session-age";
+import { attemptSignIn } from "@/lib/auth/sign-in";
+import type { SignInCode } from "@/lib/auth/sign-in-codes";
+import { clientKey } from "@/lib/booking/rate-limit";
 
 /**
  * Authentication, for everyone who signs in: BSCJ staff and agency users.
@@ -14,7 +14,7 @@ import { isAppRole } from "@/lib/auth/roles";
  * Auth.js rather than a hand-rolled cookie, because the parts that are easy to
  * get subtly wrong — session signing and rotation, CSRF on the sign-in POST,
  * cookie flags, the callback surface — are exactly the parts it does properly.
- * The credential check itself stays ours, in `lib/auth/app-user.ts`.
+ * The credential check itself stays ours, in `lib/auth/sign-in.ts`.
  *
  * A Credentials provider with a JWT session, not a database session: a handful
  * of internal users and a small number of agency users do not need a session
@@ -29,8 +29,13 @@ import { isAppRole } from "@/lib/auth/roles";
  * Nothing about this reaches the public site. No public page imports from here.
  */
 
-/** Eight hours: a working day, then sign in again. */
-const SESSION_MAX_AGE_SECONDS = 8 * 60 * 60;
+/** Carries one of our own codes to the form. Auth.js puts it in the reply and nowhere else. */
+class RefusedSignIn extends CredentialsSignin {
+  constructor(code: SignInCode) {
+    super();
+    this.code = code;
+  }
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
@@ -43,25 +48,35 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        code: { label: "Code", type: "text" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const email = credentials?.email;
         const password = credentials?.password;
         if (typeof email !== "string" || typeof password !== "string") {
           return null;
         }
 
-        const identity = await authenticateUser(email, password);
-        if (!identity) return null;
-
-        await recordLogin(identity.id);
-        return identity;
+        const result = await attemptSignIn({
+          email,
+          password,
+          code: credentials?.code,
+          caller: clientKey(request),
+        });
+        if (result.ok) return result.identity;
+        if (result.code) throw new RefusedSignIn(result.code);
+        return null;
       },
     }),
   ],
 
   callbacks: {
     jwt({ token, user }) {
+      const now = Math.floor(Date.now() / 1000);
+      const since = user ? now : signedInAt(token, now);
+      // Null ends the session and clears its cookie.
+      if (outlived(since, now)) return null;
+      token.signedInAt = since;
       if (user) {
         const identity = user as unknown as UserIdentity;
         token.sub = identity.id;

@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminLoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; secondStep?: string }>;
 }) {
   const session = await currentSession();
 
@@ -46,7 +46,7 @@ export default async function AdminLoginPage({
 
   const signedInElsewhere = session ? isAgentRole(session.user.role) : false;
 
-  const { next } = await searchParams;
+  const { next, secondStep } = await searchParams;
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-navy-900 px-4 py-12">
@@ -71,6 +71,16 @@ export default async function AdminLoginPage({
               Go to your portal
             </Link>
             .
+          </p>
+        )}
+
+        {secondStep === "on" && !session && (
+          <p
+            role="status"
+            className="mt-4 rounded-xl border-2 border-navy-200 bg-navy-50 px-4 py-3 text-sm leading-relaxed text-navy-800"
+          >
+            The second step is on. Sign in again with your password and the next
+            code from your authenticator app.
           </p>
         )}
 
