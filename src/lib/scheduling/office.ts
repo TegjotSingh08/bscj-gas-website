@@ -71,6 +71,8 @@ export type OfficeFacts = OfficeJobFacts & {
   propertyId: string;
   agentOrganisationId: string | null;
   tenancyId: string | null;
+  /** When a person last agreed the website's calendar entry. Null when booked here, or never checked. */
+  websiteCheckedAt: Date | null;
 };
 
 /** What the page needs to preview and offer the four acts. */
@@ -89,6 +91,7 @@ export async function loadOfficeFacts(jobId: string): Promise<OfficeFacts | null
       assignedEngineerId: jobs.assignedEngineerId,
       tenancyId: jobs.tenancyId,
       ...SOURCE_COLUMNS,
+      websiteCheckedAt: websiteBookingSources.checkedAt,
     })
     .from(jobs)
     .leftJoin(websiteBookingSources, eq(websiteBookingSources.jobId, jobs.id))
@@ -135,6 +138,7 @@ export async function loadOfficeFacts(jobId: string): Promise<OfficeFacts | null
     tenancyId: job.tenancyId,
     accessArranged: Boolean(arranged),
     appointmentSource: appointmentSource(job),
+    websiteCheckedAt: job.websiteCheckedAt,
     lifecycleStatus: job.lifecycleStatus as JobLifecycleStatus,
     hasAppointment: job.appointmentStart !== null,
     engineerAssigned: job.assignedEngineerId !== null,

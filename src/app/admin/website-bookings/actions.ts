@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { requireAdmin } from "@/lib/auth/session";
 import { addWebsiteBooking, type AddResult } from "@/lib/ops/website-booking-add";
+import { markWebsiteBookingAsTest, restoreWebsiteBooking } from "@/lib/ops/website-booking-marks";
 import { readAnswers, type RawAnswers } from "@/lib/ops/website-booking-answers";
 
 export type AddState = {
@@ -34,4 +35,36 @@ export async function addWebsiteBookingAction(_previous: AddState, form: FormDat
   revalidatePath("/admin/jobs");
   revalidatePath("/admin/website-bookings");
   redirect(`/admin/jobs/${result.jobId}`);
+}
+
+export type MarkState = { error?: string; /** Kept when refused, so nobody types it twice. */ reason?: string };
+
+function refreshLists() {
+  revalidatePath("/admin");
+  revalidatePath("/admin/website-bookings", "layout");
+}
+
+export async function markTestAction(_previous: MarkState, form: FormData): Promise<MarkState> {
+  const session = await requireAdmin();
+  const reason = String(form.get("reason") ?? "");
+  try {
+    const result = await markWebsiteBookingAsTest({ session, eventId: String(form.get("eventId") ?? ""), reason });
+    if (result.status === "refused") return { error: result.reason, reason };
+  } catch {
+    return { error: "This could not be saved. Load the page again and check before trying again.", reason };
+  }
+  refreshLists();
+  return {};
+}
+
+export async function restoreTestAction(_previous: MarkState, form: FormData): Promise<MarkState> {
+  const session = await requireAdmin();
+  try {
+    const result = await restoreWebsiteBooking({ session, eventId: String(form.get("eventId") ?? "") });
+    if (result.status === "refused") return { error: result.reason };
+  } catch {
+    return { error: "This could not be saved. Load the page again and check before trying again." };
+  }
+  refreshLists();
+  return {};
 }

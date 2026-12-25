@@ -17,6 +17,8 @@
  * reported as a question for a person.
  */
 
+import { createHash } from "node:crypto";
+
 import { products, type ProductId } from "../booking/products";
 import { bookingReference } from "../booking/reference";
 
@@ -28,6 +30,13 @@ export type CalendarText = {
   end: Date | null;
   createdAt: Date | null;
 };
+
+/** Changes when anything about the entry does. Compared, never trusted. */
+export function entryVersion(event: Pick<CalendarText, "id" | "status" | "description" | "start" | "end">): string {
+  return createHash("sha256")
+    .update(JSON.stringify([event.id, event.status, event.description, event.start, event.end]))
+    .digest("hex");
+}
 
 export type WebsiteBooking = {
   eventId: string;
@@ -132,7 +141,12 @@ export type Decision =
   /** Not here, and the entry is missing something it should have. */
   | "incomplete"
   /** Removed from the calendar. Never proposed for import. */
-  | "cancelled";
+  | "cancelled"
+  /** Not here, and a person has said it is a test. Never worked out from the entry. */
+  | "marked_test";
+
+/** What a person said when marking an entry as a test. */
+export type TestMark = { reason: string; markedAt: Date; markedByName: string | null };
 
 export type PlannedBooking = {
   booking: WebsiteBooking;
@@ -140,9 +154,10 @@ export type PlannedBooking = {
   jobId: string | null;
   /** In words, for a person. Never contains a customer's details. */
   reasons: string[];
+  mark?: TestMark;
 };
 
-export function planWebsiteBookings(bookings: readonly WebsiteBooking[], jobs: readonly JobIdentity[]): PlannedBooking[] {
+export function planWebsiteBookings(bookings: readonly WebsiteBooking[], jobs: readonly JobIdentity[], marks: ReadonlyMap<string, TestMark> = new Map()): PlannedBooking[] {
   const seen = new Set<string>();
   return [...bookings]
     .sort((a, b) => (b.start?.getTime() ?? 0) - (a.start?.getTime() ?? 0))
@@ -160,6 +175,8 @@ export function planWebsiteBookings(bookings: readonly WebsiteBooking[], jobs: r
         if (booking.productId !== null && booking.productId !== job.productId) reasons.push("The service differs.");
         return { booking, decision: reasons.length ? "recorded_differs" : "recorded", jobId: job.id, reasons };
       }
+      const mark = marks.get(booking.eventId);
+      if (mark) return { booking, decision: "marked_test", jobId: null, reasons: [], mark };
       if (booking.cancelled) return { booking, decision: "cancelled", jobId: null, reasons: ["Removed from the calendar."] };
       const similar = jobs.find((j) => j.postcode !== null && j.postcode.replace(/\s/g, "").toUpperCase() === booking.postcode?.replace(/\s/g, "") && j.appointmentStart?.getTime() === booking.start?.getTime() && booking.start !== null);
       if (similar) return { booking, decision: "possible_duplicate", jobId: similar.id, reasons: ["A job at the same postcode and time is recorded under another reference."] };

@@ -1,13 +1,12 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
-import { jobs, properties } from "@/lib/db/schema";
+import { appUsers, jobs, properties, websiteBookingMarks } from "@/lib/db/schema";
 import { officeCalendarId, websiteCalendarId } from "@/lib/google/calendar-identity";
 import { fetchWebsiteBookingEvents, isCalendarConfigured } from "@/lib/google/calendar";
-import { planWebsiteBookings, readWebsiteBooking, type CalendarText, type JobIdentity, type PlannedBooking } from "./website-booking-plan";
+import { entryVersion, planWebsiteBookings, readWebsiteBooking, type CalendarText, type JobIdentity, type PlannedBooking, type TestMark } from "./website-booking-plan";
 
 /**
  * The read behind the "Website bookings" pages and the dry-run command.
@@ -44,6 +43,7 @@ async function readBoth(now: Date, readEvents?: ReadEvents) {
   }
 
   let recorded: JobIdentity[];
+  let marks: Map<string, TestMark>;
   try {
     recorded = await db
       .select({
@@ -58,18 +58,24 @@ async function readBoth(now: Date, readEvents?: ReadEvents) {
       })
       .from(jobs)
       .leftJoin(properties, eq(properties.id, jobs.propertyId));
+    const marked = await db
+      .select({ eventId: websiteBookingMarks.calendarEventId, reason: websiteBookingMarks.reason, markedAt: websiteBookingMarks.markedAt, markedByName: appUsers.name })
+      .from(websiteBookingMarks)
+      .leftJoin(appUsers, eq(appUsers.id, websiteBookingMarks.markedBy))
+      .where(isNull(websiteBookingMarks.restoredAt));
+    marks = new Map(marked.map(({ eventId, ...mark }) => [eventId, mark]));
   } catch {
     return { status: "database_unavailable" } as const;
   }
 
-  return { status: "ok", from, to, events, recorded } as const;
+  return { status: "ok", from, to, events, recorded, marks } as const;
 }
 
 export async function readWebsiteBookings(now: Date = new Date(), readEvents?: ReadEvents): Promise<WebsiteBookings> {
   const found = await readBoth(now, readEvents);
   if (found.status !== "ok") return found;
-  const { from, to, events, recorded } = found;
-  return { status: "ok", from, to, rows: planWebsiteBookings(events.map(readWebsiteBooking), recorded) };
+  const { from, to, events, recorded, marks } = found;
+  return { status: "ok", from, to, rows: planWebsiteBookings(events.map(readWebsiteBooking), recorded, marks) };
 }
 
 export type OneWebsiteBooking =
@@ -89,13 +95,10 @@ export type OneWebsiteBooking =
 export async function readOneWebsiteBooking(reference: string, now: Date = new Date(), readEvents?: ReadEvents): Promise<OneWebsiteBooking> {
   const found = await readBoth(now, readEvents);
   if (found.status !== "ok") return found;
-  const planned = planWebsiteBookings(found.events.map(readWebsiteBooking), found.recorded).find((row) => row.booking.reference === reference);
+  const planned = planWebsiteBookings(found.events.map(readWebsiteBooking), found.recorded, found.marks).find((row) => row.booking.reference === reference);
   const event = planned && found.events.find((e) => e.id === planned.booking.eventId);
   if (!planned || !event) return { status: "not_found" };
-  const version = createHash("sha256")
-    .update(JSON.stringify([event.id, event.status, event.description, event.start, event.end]))
-    .digest("hex");
-  return { status: "ok", planned, text: event.description, version, recorded: found.recorded };
+  return { status: "ok", planned, text: event.description, version: entryVersion(event), recorded: found.recorded };
 }
 
 /**
