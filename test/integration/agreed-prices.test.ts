@@ -438,4 +438,17 @@ describe("who can do it", () => {
       await q(`alter table volume_commitment_hidden rename to volume_commitment`);
     }
   });
+
+  test("while the agreement cannot be read an agency's booking is refused, not made at the list price", async () => {
+    await live(flat("39"));
+    const before = await q(`select id from job`);
+    await q(`alter table volume_commitment rename to volume_commitment_hidden`);
+    try {
+      await assert.rejects(book(), /failed/);
+    } finally {
+      await q(`alter table volume_commitment_hidden rename to volume_commitment`);
+    }
+    assert.equal((await q(`select id from job`)).length, before.length);
+    assert.equal((await priceOf(await book())).total, 3900);
+  });
 });

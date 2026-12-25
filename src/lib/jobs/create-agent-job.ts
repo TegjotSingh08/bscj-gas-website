@@ -21,7 +21,7 @@ import { invitationRow } from "@/lib/notifications/kinds";
 import { generateJobReference } from "./reference";
 import { initialStatus } from "./lifecycle";
 import { createSchedulingToken } from "@/lib/scheduling/token";
-import { loadAgreement, type ResolvedAgreement } from "@/lib/pricing/agreement";
+import { loadAgreement, readAgreement, type ResolvedAgreement } from "@/lib/pricing/agreement";
 import { resolvePrice } from "@/lib/pricing/resolve";
 import { buildPriceSnapshot } from "@/lib/pricing/snapshot";
 import { calculatePrice, MAX_APPLIANCES } from "@/lib/booking/pricing";
@@ -200,7 +200,12 @@ export async function createAgentJob(
     const product = productFor(input.productId);
     const today = todayIso();
 
-    const agreement = await loadAgreement(organisationId, today);
+    /*
+      Thrown, not guessed. This is the price the job keeps for good, so if the
+      agreement cannot be read the job is not made: writing the list price would
+      quietly overcharge an agency that has agreed a lower one.
+    */
+    const agreement = await readAgreement(db, organisationId, today);
     const resolved = resolvePrice({
       productId: product.id,
       agreementId: agreement.agreementId,
