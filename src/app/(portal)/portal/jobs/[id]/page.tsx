@@ -15,7 +15,7 @@ import { getJobAccess } from "@/lib/access/service";
 import { PortalNav } from "../../PortalNav";
 import { ReassignTenant } from "./ReassignTenant";
 import { FurtherWork } from "./FurtherWork";
-import { agencyRemedials } from "@/lib/jobs/remedial-actions";
+import { agencyPaysForJob, agencyRemedials } from "@/lib/jobs/remedial-actions";
 import { describeCustomerStatus } from "@/lib/jobs/customer-status";
 import { includesGasSafetyRecord } from "@/lib/booking/products";
 import { shortDate, jobTone } from "@/lib/portal/dashboard";
@@ -71,7 +71,7 @@ export default async function AgencyJobPage({
   // Scoped to this agency inside the query; the key-safe code is never returned to it.
   const access = await getJobAccess(id, { kind: "agency", organisationId });
   // Only what BSCJ has asked about; scoped to this agency inside the query.
-  const furtherWork = await agencyRemedials(organisationId, id);
+  const [furtherWork, agencyPays] = await Promise.all([agencyRemedials(organisationId, id), agencyPaysForJob(organisationId, id)]);
 
   const {
     job,
@@ -208,7 +208,7 @@ export default async function AgencyJobPage({
           </p>
         ) : (
           furtherWork.length > 0 && (
-            <FurtherWork jobId={job.id} items={furtherWork} finished={job.lifecycleStatus === "completed" || job.lifecycleStatus === "cancelled"} />
+            <FurtherWork jobId={job.id} items={furtherWork} agencyPays={agencyPays} finished={job.lifecycleStatus === "completed" || job.lifecycleStatus === "cancelled"} />
           )
         )}
 

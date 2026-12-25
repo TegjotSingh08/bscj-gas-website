@@ -2,6 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 
+import { bookingConfig } from "@/lib/booking/config";
+import { isoDateInZone } from "@/lib/booking/time";
+import { recordPayerAgreement } from "@/lib/invoices/further-work";
 import { requireAdmin } from "@/lib/auth/session";
 import {
   askAgain,
@@ -48,6 +51,19 @@ export async function officeRemedialAction(_previous: RemedialFormState, form: F
       break;
     case "done":
       result = await markRemedialDone({ session, remedialId });
+      break;
+    case "payer_agreed":
+      result = await recordPayerAgreement({
+        session,
+        remedialId,
+        payerId: form.get("payerId"),
+        shownPence: form.get("shownPence"),
+        basis: form.get("basis"),
+        givenBy: form.get("givenBy"),
+        givenOn: form.get("givenOn"),
+        evidence: form.get("evidence"),
+        today: isoDateInZone(new Date(), bookingConfig.timeZone),
+      });
       break;
     case "withdraw":
       result = await withdrawRemedial({ session, remedialId });

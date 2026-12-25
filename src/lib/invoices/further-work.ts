@@ -7,7 +7,7 @@ import { recordAudit } from "@/lib/audit/record";
 import { assertCan } from "@/lib/auth/roles";
 import type { Session } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
-import { appUsers, invoiceLines, invoiceRemedials, invoices, jobs, remedials } from "@/lib/db/schema";
+import { activities, appUsers, customers, invoiceLines, invoiceRemedials, invoices, jobs, remedials } from "@/lib/db/schema";
 import { remedialState } from "@/lib/jobs/remedial";
 import { askedAgainId } from "@/lib/jobs/remedial-again";
 import { invoiceTotals } from "@/lib/settings/business-identity";
@@ -17,8 +17,11 @@ import {
   furtherWorkBilling,
   furtherWorkVerdict,
   needsOfficeInvoice,
+  isPayerBasis,
   type FurtherWorkFacts,
   type FurtherWorkVerdict,
+  type PayerBasis,
+  type PayerStanding,
 } from "./further-work-model";
 import type { InvoiceResult } from "./invoices";
 import { MAX_LINES, subtotalOf } from "./model";
@@ -34,6 +37,12 @@ import { MAX_MONTHLY_JOBS, monthlyFurtherWorkDescription } from "./monthly-model
  *   leaves a job with further work to the office (`jobNeedsOfficeInvoice`).
  */
 
+/**
+ * The office's record that a payer agreed to one item at one amount. Kept in the job's own history, which nothing
+ * edits or deletes, so it needs no table and cannot be mistaken for a price, a charge or a general permission.
+ */
+export const PAYER_AGREED = "remedial.payer_agreed";
+
 type Db = NonNullable<ReturnType<typeof getDb>>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,6 +53,8 @@ const CHANGED = "That draft changed a moment ago. Reload the page and check it a
 
 export type FurtherWorkItem = FurtherWorkFacts & {
   id: string;
+  /** Who would be charged: the payer on the item's invoice, else on its job's, else the one the job was booked with. */
+  payerId: string;
   jobId: string;
   /** Its place on the job, as the job page numbers it. */
   number: number;
@@ -61,6 +72,9 @@ export async function furtherWorkForJobs(db: Db, jobIds: readonly string[]): Pro
     .select({
       item: remedials,
       agentOrganisationId: jobs.agentOrganisationId,
+      jobCustomerId: jobs.customerId,
+      jobPayerId: jobs.billingCustomerId,
+      claimPayerId: invoices.billingCustomerId,
       approvedByName: approver.name,
       completedByName: completer.name,
       invoiceId: invoices.id,
@@ -76,12 +90,44 @@ export async function furtherWorkForJobs(db: Db, jobIds: readonly string[]): Pro
     .where(inArray(remedials.jobId, [...jobIds]))
     .orderBy(asc(remedials.createdAt), asc(remedials.id));
 
+  const [live, agreements] = await Promise.all([
+    liveInvoicesForJobs(db, jobIds),
+    db
+      .select({ jobId: activities.jobId, detail: activities.detail })
+      .from(activities)
+      .where(and(inArray(activities.jobId, [...jobIds]), eq(activities.kind, PAYER_AGREED)))
+      .orderBy(asc(activities.createdAt)),
+  ]);
+  const payerOfJob = new Map(live.map((link) => [link.jobId, link.payerId]));
+  const payerIds = [...new Set(rows.map((row) => row.claimPayerId ?? payerOfJob.get(row.item.jobId) ?? row.jobPayerId))];
+  const payers = new Map(
+    payerIds.length === 0
+      ? []
+      : (await db.select({ id: customers.id, name: customers.name, company: customers.company, type: customers.type, organisationId: customers.agentOrganisationId }).from(customers).where(inArray(customers.id, payerIds))).map((row) => [row.id, row]),
+  );
+  /* The same question `requireFurtherWorkUnchanged` asks in the final write. Change them together. */
+  const standing = (row: (typeof rows)[number], payerId: string): PayerStanding => {
+    const payer = payers.get(payerId);
+    const isApprover = row.agentOrganisationId === null ? payerId === row.jobCustomerId : payer?.type === "letting_agent" && payer.organisationId === row.agentOrganisationId;
+    if (isApprover) return { kind: "approver" };
+    const payerName = payer?.company ?? payer?.name ?? "somebody whose record is missing";
+    const agreed = agreements
+      .map((entry) => entry.detail as Record<string, unknown> | null)
+      .findLast((d) => d?.remedialId === row.item.id && d.payerId === payerId && d.pence === row.item.estimatedCostPence && isPayerBasis(d.basis));
+    return agreed
+      ? { kind: "agreed", payerName, basis: agreed.basis as PayerBasis, givenBy: String(agreed.givenBy), givenOn: String(agreed.givenOn) }
+      : { kind: "unconfirmed", payerName };
+  };
+
   const ids = new Set(rows.map((row) => row.item.id));
   const counted = new Map<string, number>();
-  return rows.map(({ item, agentOrganisationId, approvedByName, completedByName, invoiceId, invoiceStatus, invoiceNumber }) => {
+  return rows.map((row) => {
+    const { item, agentOrganisationId, approvedByName, completedByName, invoiceId, invoiceStatus, invoiceNumber } = row;
+    const payerId = row.claimPayerId ?? payerOfJob.get(item.jobId) ?? row.jobPayerId;
     const number = (counted.get(item.jobId) ?? 0) + 1;
     counted.set(item.jobId, number);
     const facts: FurtherWorkFacts = {
+      payer: standing(row, payerId),
       state: remedialState(item),
       description: item.description,
       approvedPence: item.estimatedCostPence,
@@ -95,6 +141,7 @@ export async function furtherWorkForJobs(db: Db, jobIds: readonly string[]): Pro
     return {
       ...facts,
       id: item.id,
+      payerId,
       jobId: item.jobId,
       number,
       verdict: furtherWorkVerdict(facts),
@@ -114,10 +161,12 @@ export function unchargedLines(items: readonly FurtherWorkItem[]): FurtherWorkLi
   );
 }
 
-/** For the job page: each item's billing in a sentence, by item id. */
-export async function furtherWorkOnJob(db: Db, jobId: string): Promise<Map<string, string>> {
+export type JobItemBilling = { text: string; payerId: string; payer: PayerStanding };
+
+/** For the job page: where each item stands with the invoice, and whether its payer has agreed, by item id. */
+export async function furtherWorkOnJob(db: Db, jobId: string): Promise<Map<string, JobItemBilling>> {
   const [items, live] = await Promise.all([furtherWorkForJobs(db, [jobId]), liveInvoicesForJobs(db, [jobId])]);
-  return new Map(items.map((item) => [item.id, furtherWorkBilling({ verdict: item.verdict, claim: item.claim, jobInvoice: live[0] ?? null })]));
+  return new Map(items.map((item) => [item.id, { text: furtherWorkBilling({ verdict: item.verdict, claim: item.claim, jobInvoice: live[0] ?? null }), payerId: item.payerId, payer: item.payer }]));
 }
 
 /** For automatic invoicing: whether this job has further work that a person has to look at before it is invoiced. */
@@ -215,9 +264,18 @@ export function requireFurtherWorkUnchanged(db: Db, invoiceId: string) {
         select 1 from invoice_line l
           left join remedial r on r.id = l.remedial_id
           left join invoice_remedial c on c.remedial_id = l.remedial_id and c.invoice_id = l.invoice_id
+          join invoice i on i.id = l.invoice_id
+          left join job j on j.id = r.job_id
+          left join customer p on p.id = i.billing_customer_id
          where l.invoice_id = ${invoiceId}::uuid and l.remedial_id is not null
            and (c.remedial_id is null or r.status <> 'completed' or r.completed_on_visit or r.approved_at is null
-                or l.quantity <> 1 or r.estimated_cost_pence is distinct from l.total_pence)
+                or l.quantity <> 1 or r.estimated_cost_pence is distinct from l.total_pence
+                or not coalesce(
+                  case when j.agent_organisation_id is null then i.billing_customer_id = j.customer_id
+                       else p.type = 'letting_agent' and p.agent_organisation_id = j.agent_organisation_id end, false)
+                   and not exists (select 1 from activity a where a.job_id = j.id and a.kind = ${PAYER_AGREED}
+                        and a.detail->>'remedialId' = r.id::text and a.detail->>'payerId' = i.billing_customer_id::text
+                        and a.detail->>'pence' = r.estimated_cost_pence::text))
       ) then 0 else 1 end)`,
     })
     .from(invoices)
@@ -357,4 +415,76 @@ export async function removeFurtherWork(input: Input): Promise<InvoiceResult> {
   }
   await audit(input, "invoice.further_work_removed", line.totalPence, totals.totalPence);
   return { ok: true, message: "Taken off the draft. It has not been charged." };
+}
+
+// ---------------------------------------------------------------------------
+// Somebody other than the approver is paying
+// ---------------------------------------------------------------------------
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Writes down that whoever will be invoiced agreed to pay for one approved item.
+ *
+ * It holds for that payer and that amount only. It puts nothing on an invoice, changes no price, and an item whose
+ * invoice has gone out is past it.
+ */
+export async function recordPayerAgreement(input: {
+  session: Session;
+  remedialId: string;
+  /** What the page was showing. Compared, never believed. */
+  payerId: unknown;
+  shownPence: unknown;
+  basis: unknown;
+  givenBy: unknown;
+  givenOn: unknown;
+  /** Where the evidence is: "email of 3 January", "signed terms, page 2". */
+  evidence: unknown;
+  today: string;
+}): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  const { session, remedialId } = input;
+  assertCan(session.user.role, "invoice:write");
+  const refused = (error: string) => ({ ok: false as const, error });
+  if (session.scope.kind !== "all") return refused("That item could not be found.");
+  const db = getDb();
+  if (!db) return refused("The database is not available.");
+  if (!UUID.test(remedialId)) return refused("That item could not be found.");
+
+  const text = (value: unknown) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "");
+  const [givenBy, evidence, givenOn] = [text(input.givenBy), text(input.evidence), text(input.givenOn)];
+  if (!isPayerBasis(input.basis)) return refused("Choose what you were shown.");
+  if (givenBy.length < 2 || givenBy.length > 80) return refused("Give the name of the person who agreed.");
+  if (!DAY.test(givenOn) || Number.isNaN(Date.parse(givenOn)) || givenOn > input.today) return refused("Enter the day they agreed. It cannot be in the future.");
+  if (evidence.length < 3 || evidence.length > 200) return refused("Say where the evidence is, in up to 200 characters.");
+
+  const [owner] = await db
+    .select({ jobId: remedials.jobId, reference: jobs.reference, propertyId: jobs.propertyId, organisationId: jobs.agentOrganisationId })
+    .from(remedials)
+    .innerJoin(jobs, eq(jobs.id, remedials.jobId))
+    .where(eq(remedials.id, remedialId))
+    .limit(1);
+  const item = owner && (await furtherWorkForJobs(db, [owner.jobId])).find((i) => i.id === remedialId);
+  if (!owner || !item) return refused("That item could not be found.");
+  if (item.state !== "approved" && item.state !== "done") return refused("Only work that has been approved can have a payer’s agreement recorded.");
+  if (item.payer.kind === "approver") return refused("Whoever approved this is also paying for it, so nothing more is needed.");
+  if (item.payerId !== input.payerId || String(item.approvedPence) !== input.shownPence) return refused("The payer or the amount changed since this page was opened. Reload it and check again.");
+  if (item.payer.kind === "agreed") return { ok: true, message: "That is already recorded." };
+
+  await db.insert(activities).values({
+    jobId: owner.jobId,
+    propertyId: owner.propertyId,
+    agentOrganisationId: owner.organisationId,
+    kind: PAYER_AGREED,
+    actor: `user:${session.user.id}`,
+    detail: { remedialId, item: item.number, payerId: item.payerId, pence: item.approvedPence, basis: input.basis, givenBy, givenOn, evidence },
+  });
+  await recordAudit({
+    actorUserId: session.user.id,
+    actorDescription: session.user.email,
+    kind: PAYER_AGREED,
+    subjectType: "remedial",
+    subjectId: remedialId,
+    detail: { reference: owner.reference, item: item.number, payerId: item.payerId, pence: item.approvedPence, basis: input.basis },
+  });
+  return { ok: true, message: `Recorded. ${item.state === "done" ? "It can now be charged." : "It can be charged once it is marked as done."}` };
 }

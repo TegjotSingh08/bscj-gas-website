@@ -22,6 +22,7 @@ import type { TimelineEntry } from "@/lib/jobs/queries";
 export const KIND_LABELS: Readonly<Record<string, string>> = {
   "job.created": "Job recorded",
   "job.note": "Note added",
+  "remedial.payer_agreed": "Further work: payer’s agreement recorded",
   "job.engineer_assigned": "Engineer allocated",
   "job.engineer_unassigned": "Engineer taken off",
   "job.started": "Engineer on site",
@@ -102,12 +103,18 @@ function detailLine(entry: TimelineEntry, timeZone: string): string | null {
   if (entry.kind === "appointment.scheduled" || entry.kind === "appointment.rescheduled" || entry.kind === "appointment.matched_to_website") {
     const start = at(d.start);
     const previous = at(d.previousStart);
-    if (start && previous) return `Moved from ${previous} to ${start}`;
+    const why = Array.isArray(d.engineerReasons) ? d.engineerReasons.filter((reason) => typeof reason === "string").join(" ") : "";
+    const off = entry.kind === "appointment.matched_to_website" && d.engineerUnassigned === true ? `. Engineer taken off: ${why}` : "";
+    if (start && previous) return `Moved from ${previous} to ${start}${off}`;
     if (start) return start;
   }
 
   if (entry.kind === "tenant.contact_logged" && isContactOutcome(d.outcome)) {
     return CONTACT_OUTCOMES[d.outcome];
+  }
+
+  if (entry.kind === "job.created" && d.raisedBy === "office" && typeof d.askedBy === "string") {
+    return `Requested by the office. ${d.askedBy} at the agency asked for it on ${d.askedOn}.`;
   }
 
   // Added by the office from the public website's calendar, not by the booking itself.
@@ -121,6 +128,7 @@ function detailLine(entry: TimelineEntry, timeZone: string): string | null {
   }
 
   if (entry.kind.startsWith("remedial.") && typeof d.item === "number") {
+    if (entry.kind === "remedial.payer_agreed" && typeof d.pence === "number") return `Item ${d.item}, £${(d.pence / 100).toFixed(2)}, agreed by ${d.givenBy}. Evidence: ${d.evidence}`;
     const amount = typeof d.estimatePence === "number" ? `, £${(d.estimatePence / 100).toFixed(2)}` : "";
     const onVisit = d.doneOnVisit === true ? ", done on the visit" : "";
     return `Item ${d.item}${amount}${onVisit}`;

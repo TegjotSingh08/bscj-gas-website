@@ -6,6 +6,7 @@ import { compareWithQuote, validateLines } from "./model";
 import { monthlyFurtherWorkDescription } from "./monthly-model";
 
 const done: FurtherWorkFacts = {
+  payer: { kind: "approver" },
   state: "done",
   description: "Replace flexi hose",
   approvedPence: 12050,
@@ -24,6 +25,17 @@ describe("what may be charged", () => {
     assert.equal(verdict.pence, 12050);
     assert.match(verdict.description, /Replace flexi hose/);
     assert.match(verdict.evidence, /Approved at £120\.50 on 2 Nov 2026 by Ada Agent\. Marked as done on 5 Nov 2026 by Olly Office\./);
+  });
+
+  test("an approval from one party never charges another: held for a person, until that payer's agreement is recorded", () => {
+    const held = furtherWorkVerdict({ ...done, payer: { kind: "unconfirmed", payerName: "Lara Landlord" } });
+    assert.ok(!held.billable && needsOfficeInvoice(held) && /goes to Lara Landlord, and there is no record that they agreed/.test(held.reason));
+    const early = furtherWorkVerdict({ ...done, state: "approved", payer: { kind: "unconfirmed", payerName: "Lara Landlord" } });
+    assert.ok(!early.billable && /not marked as done\. The invoice goes to Lara Landlord/.test(early.reason), "said before the work is done");
+    const agreed = furtherWorkVerdict({ ...done, payer: { kind: "agreed", payerName: "Lara Landlord", basis: "payer", givenBy: "Lara", givenOn: "2026-11-03" } });
+    assert.ok(agreed.billable && agreed.pence === 12050 && /Lara Landlord agreed to pay: Lara, 3 Nov 2026/.test(agreed.evidence));
+    const shown = furtherWorkVerdict({ ...done, payer: { kind: "agreed", payerName: "Lara Landlord", basis: "authority", givenBy: "Ada", givenOn: "2026-11-03" } });
+    assert.ok(shown.billable && /Agreed for Lara Landlord on authority the agency showed/.test(shown.evidence));
   });
 
   test("a private customer's approval is described as recorded, not as given by the office", () => {

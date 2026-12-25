@@ -119,7 +119,7 @@ async function anotherJob(reference: string, billedTo = fx.landlordId) {
 }
 
 /** An item in one state, written as the screens leave it. */
-async function item(over: { jobId?: string; status?: string; pence?: number | null; onVisit?: boolean; approved?: boolean; reason?: string | null; description?: string; doneAt?: string | null } = {}) {
+async function item(over: { jobId?: string; status?: string; pence?: number | null; onVisit?: boolean; approved?: boolean; reason?: string | null; description?: string; doneAt?: string | null; payerAgreed?: boolean } = {}) {
   const status = over.status ?? "completed";
   const approved = over.approved ?? (status === "approved" || (status === "completed" && !over.onVisit));
   const [row] = await q<{ id: string }>(
@@ -132,8 +132,12 @@ async function item(over: { jobId?: string; status?: string; pence?: number | nu
       over.doneAt === undefined ? "2026-10-11T09:00:00Z" : over.doneAt, fx.adminUserId, fx.engineerUserId,
     ],
   );
+  if (approved && over.payerAgreed !== false) await payerAgreed(row!.id, over.jobId ?? fx.jobId, over.pence === undefined ? 12050 : over.pence);
   return row!.id;
 }
+/** The landlord pays for the seeded job and the agency approves its work, so the landlord's own agreement is on record unless a test is about its absence. */
+const payerAgreed = (remedialId: string, jobId: string, pence: number | null, payerId = fx.landlordId) =>
+  q(`insert into activity (job_id, kind, actor, detail) values ($1, 'remedial.payer_agreed', 'office', $2)`, [jobId, JSON.stringify({ remedialId, payerId, pence, basis: "payer", givenBy: "Lara", givenOn: "2026-10-10" })]);
 
 const ok = <T extends { ok: boolean }>(result: T) => (assert.ok(result.ok, JSON.stringify(result)), result as Extract<T, { ok: true }>);
 const refused = (result: { ok: boolean; error?: string }, pattern: RegExp) => {
@@ -149,6 +153,8 @@ const takeOff = (invoiceId: string, remedialId: string, as = admin()) => fw.remo
 const claims = () => q<{ remedial_id: string; invoice_id: string }>(`select remedial_id, invoice_id from invoice_remedial order by created_at`);
 const save = (invoiceId: string, lines: unknown[], as = admin()) =>
   inv.updateInvoiceDraft({ session: as, invoiceId, lines: lines as never, payerId: "", billingAddressText: "1 Landlord Way\nWolverhampton", billingPostcode: "WV1 1AA" });
+const AGREED = (remedialId: string) => ({ session: admin(), remedialId, payerId: fx.landlordId as unknown, shownPence: "12050" as unknown, basis: "payer" as unknown, givenBy: "Lara Landlord" as unknown, givenOn: "2026-10-09" as unknown, evidence: "email of 9 October" as unknown, today: "2026-12-25" });
+const agree = (remedialId: string, over: Record<string, unknown> = {}) => fw.recordPayerAgreement({ ...AGREED(remedialId), ...over });
 const CP12 = { description: "Gas Safety Certificate", quantity: "1", unitPrice: "45.00" };
 
 describe("a single-job draft", () => {
@@ -164,7 +170,10 @@ describe("a single-job draft", () => {
     assert.ok(row!.completed_at);
     assert.equal(row!.completed_by, fx.adminUserId);
     ok(await completeWork({ session: engineer(), jobId: fx.jobId }));
-    assert.match((await remedialLib.officeRemedials({ kind: "all" }, fx.jobId))![0]!.billing!, /goes on this job’s draft/);
+    const waiting = (await remedialLib.officeRemedials({ kind: "all" }, fx.jobId))![0]!.billing!;
+    assert.match(waiting.text, /no record that they agreed to pay/);
+    ok(await agree(id));
+    assert.match((await remedialLib.officeRemedials({ kind: "all" }, fx.jobId))![0]!.billing!.text, /goes on this job’s draft/);
 
     const invoice = await load(await create());
     assert.equal(invoice.quotedTotalPence, 4500, "the quote is the job's own price");
@@ -176,7 +185,7 @@ describe("a single-job draft", () => {
     assert.equal(job!.price_total_pence, 4500);
 
     const view = (await remedialLib.officeRemedials({ kind: "all" }, fx.jobId))![0]!;
-    assert.match(view.billing!, /On the draft invoice/);
+    assert.match(view.billing!.text, /On the draft invoice/);
     assert.equal("billing" in (await remedialLib.agencyRemedials(fx.organisationId, fx.jobId))![0]!, false, "an agency is not told about drafts");
   });
 
@@ -218,7 +227,7 @@ describe("a single-job draft", () => {
     ok(await takeOff(invoiceId, id));
     assert.deepEqual(await claims(), []);
     assert.equal((await load(invoiceId)).totalPence, 4500);
-    assert.match((await remedialLib.officeRemedials({ kind: "all" }, fx.jobId))![0]!.billing!, /Left off/);
+    assert.match((await remedialLib.officeRemedials({ kind: "all" }, fx.jobId))![0]!.billing!.text, /Left off/);
     refused(await takeOff(invoiceId, id), /not on this draft/);
 
     // Somebody changed the draft between this request reading it and writing to it.
@@ -270,6 +279,86 @@ describe("a single-job draft", () => {
   });
 });
 
+describe("the agency approved it and somebody else is paying", () => {
+  const total = async (id: string) => (await load(id)).totalPence;
+
+  test("held off the draft, with the reason; the booked service is still invoiced as it was", async () => {
+    const id = await item({ payerAgreed: false });
+    const invoiceId = await create();
+    assert.equal(await total(invoiceId), 4500);
+    assert.deepEqual(await claims(), []);
+    refused(await add(invoiceId, id), /goes to .* no record that they agreed to pay/);
+    ok(await issue(invoiceId));
+    assert.equal(await total(invoiceId), 4500);
+  });
+
+  test("automatic invoicing leaves the job alone while it is unsettled", async () => {
+    const on = { enabled: true, enabledSince: "2020-01-01T00:00:00.000Z", terms: {}, reminderOffsetsDays: [] };
+    await setting("billing_automation", { direct: on, agency: on, directUsePropertyAddress: false });
+    await item({ payerAgreed: false });
+    assert.equal((await automation.runBillingSweep()).invoiced, 0);
+    assert.equal((await q(`select 1 from invoice`)).length, 0);
+  });
+
+  test("recorded once, with who, when, how and where; then it can be charged at the approved figure", async () => {
+    const id = await item({ payerAgreed: false });
+    const invoiceId = await create();
+    refused(await agree(id, { basis: "somebody said so" }), /what you were shown/);
+    refused(await agree(id, { givenBy: " " }), /name/);
+    refused(await agree(id, { givenOn: "2027-01-01" }), /future/);
+    refused(await agree(id, { evidence: "" }), /where the evidence is/);
+    refused(await agree(id, { shownPence: "1" }), /changed since/);
+    refused(await agree(id, { payerId: "00000000-0000-4000-8000-000000000000" }), /changed since/);
+    await assert.rejects(fw.recordPayerAgreement({ ...AGREED(id), session: agent() }), NotPermittedError);
+    await assert.rejects(fw.recordPayerAgreement({ ...AGREED(id), session: engineer() }), NotPermittedError);
+    ok(await agree(id));
+    assert.match(ok(await agree(id)).message!, /already recorded/);
+    const kept = await q<{ actor: string; detail: Record<string, unknown> }>(`select actor, detail from activity where kind = 'remedial.payer_agreed'`);
+    assert.equal(kept.length, 1);
+    assert.equal(kept[0]!.actor, `user:${fx.adminUserId}`);
+    assert.deepEqual([kept[0]!.detail.payerId, kept[0]!.detail.pence, kept[0]!.detail.givenBy, kept[0]!.detail.evidence], [fx.landlordId, 12050, "Lara Landlord", "email of 9 October"]);
+    assert.equal((await q(`select 1 from audit_event where kind = 'remedial.payer_agreed'`)).length, 1);
+    assert.equal(await total(invoiceId), 4500, "recording it charges nothing");
+    ok(await add(invoiceId, id));
+    assert.equal(await total(invoiceId), 16550);
+    ok(await issue(invoiceId));
+  });
+
+  test("it holds for that payer and that amount only: a draft sent to somebody else stops, even at the final write", async () => {
+    const id = await item();
+    const invoiceId = await create();
+    const [other] = await q<{ id: string }>(`insert into customer (type, name, email, phone, billing_address_lines, billing_postcode) select type, 'Another Owner', 'other@fixture.example.invalid', phone, billing_address_lines, billing_postcode from customer where id = $1 returning id`, [fx.landlordId]);
+    const held = await heldBeforeWrite(() => issue(invoiceId));
+    await q(`update invoice set billing_customer_id = $1 where id = $2`, [other!.id, invoiceId]);
+    refused(await held.finish(), /could not be recorded|changed/);
+    refused(await issue(invoiceId), /goes to Another Owner/);
+    assert.equal((await load(invoiceId)).status, "draft");
+    await payerAgreed(id, fx.jobId, 1, other!.id);
+    refused(await issue(invoiceId), /goes to Another Owner/);
+    await payerAgreed(id, fx.jobId, 12050, other!.id);
+    ok(await issue(invoiceId));
+  });
+
+  test("nothing more is asked when the agency itself pays, or a private customer agreed for themselves", async () => {
+    const id = await item({ payerAgreed: false });
+    const agency = (await payer.agencyPayerCustomerId(conn.db as never, fx.organisationId))!;
+    await q(`update job set billing_customer_id = $1 where id = $2`, [agency, fx.jobId]);
+    assert.equal(await remedialLib.agencyPaysForJob(fx.organisationId, fx.jobId), true);
+    assert.equal((await fw.furtherWorkForInvoice(admin(), [fx.jobId]))![0]!.verdict.billable, true);
+    refused(await agree(id), /nothing more is needed/);
+    await q(`update job set billing_customer_id = customer_id, agent_organisation_id = null where id = $1`, [fx.jobId]);
+    assert.equal((await fw.furtherWorkForInvoice(admin(), [fx.jobId]))![0]!.verdict.billable, true);
+    ok(await issue(await create()));
+  });
+
+  test("another agency's payer record is not this agency's agreement", async () => {
+    await item({ payerAgreed: false });
+    const theirs = (await payer.agencyPayerCustomerId(conn.db as never, fx.otherOrganisationId))!;
+    await q(`update job set billing_customer_id = $1 where id = $2`, [theirs, fx.jobId]);
+    assert.equal((await fw.furtherWorkForInvoice(admin(), [fx.jobId]))![0]!.payer.kind, "unconfirmed");
+  });
+});
+
 describe("issuing and after", () => {
   test("issued as reviewed, counted once it is issued, and then closed to any change", async () => {
     const id = await item();
@@ -285,7 +374,7 @@ describe("issuing and after", () => {
     refused(await add(invoiceId, late), /has been issued/);
     refused(await takeOff(invoiceId, id), /has been issued/);
     refused(await inv.createInvoiceDraft({ session: admin(), jobId: fx.jobId }), /already has an invoice/);
-    assert.match((await remedialLib.officeRemedials({ kind: "all" }, fx.jobId))![1]!.billing!, /separate invoice: not supported yet/);
+    assert.match((await remedialLib.officeRemedials({ kind: "all" }, fx.jobId))![1]!.billing!.text, /separate invoice: not supported yet/);
     assert.deepEqual((await fw.furtherWorkLeftBehind())!.map((i) => [i.id, i.pence]), [[late, 3000]]);
     for (const status of ["sent", "paid", "void"]) {
       await q(`update invoice set status = $1 where id = $2`, [status, invoiceId]);
@@ -302,7 +391,7 @@ describe("issuing and after", () => {
     const id = await item();
     const invoiceId = await create();
     const changes: [string, RegExp][] = [
-      [`update remedial set estimated_cost_pence = 99999 where id = $1`, /not at the amount/],
+      [`update remedial set estimated_cost_pence = 99999 where id = $1`, /can no longer be charged.*no record that they agreed/],
       [`update remedial set estimated_cost_pence = 12050, status = 'declined' where id = $1`, /can no longer be charged/],
       [`update remedial set status = 'completed', completed_on_visit = true where id = $1`, /can no longer be charged/],
       [`update remedial set completed_on_visit = false, approved_at = null where id = $1`, /can no longer be charged/],

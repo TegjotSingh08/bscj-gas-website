@@ -64,13 +64,14 @@ export type JobInvoiceLink = {
   invoiceId: string;
   status: string;
   periodStart: string | null;
+  payerId: string;
 };
 
 /** Every live invoice that charges any of these jobs, by any of the three links. */
 export async function liveInvoicesForJobs(db: Db, jobIds: readonly string[]): Promise<JobInvoiceLink[]> {
   if (jobIds.length === 0) return [];
   const ids = [...jobIds];
-  const columns = { invoiceId: invoices.id, status: invoices.status, periodStart: invoices.periodStart };
+  const columns = { invoiceId: invoices.id, status: invoices.status, periodStart: invoices.periodStart, payerId: invoices.billingCustomerId };
   const [claimed, primary, lined] = await Promise.all([
     db
       .select({ jobId: invoiceJobs.jobId, ...columns })

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 
 import { Badge, CouldNotRead, OpsPanel, type Tone } from "@/components/ops/ui";
+import { PAYER_BASES, type PayerBasis } from "@/lib/invoices/further-work-model";
 import { formatPence, penceToPounds } from "@/lib/invoices/model";
 import { MAX_ANSWERED_BY, MAX_REASON, OFFICE_LABELS, type RemedialState } from "@/lib/jobs/remedial";
 import type { RemedialItem } from "@/lib/jobs/remedial-actions";
@@ -53,6 +54,7 @@ export function FurtherWork({
               : "This is a private customer. Ring them, then record their answer here."}{" "}
             Approving something does not book a visit. Once approved work is marked as done, it goes on this job’s
             draft invoice at the approved amount, for the office to check.
+            {isAgency && " An agency’s approval lets the work go ahead. It does not show that a landlord agreed to pay."}
           </p>
           <ul className="ops-rule mt-3">
             {items.map((item) => (
@@ -110,8 +112,12 @@ function Item({ jobId, item, isAgency, finished, today, timeZone }: { jobId: str
       )}
       {item.declinedReason && <p className="mt-1 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">Reason: {item.declinedReason}</p>}
       {item.state === "done" || item.state === "done_on_visit" ? (
-        <p className="mt-1 text-sm" data-testid="further-work-invoice">Invoice: {item.billing ?? "could not be checked. Reload the page."}</p>
+        <p className="mt-1 text-sm" data-testid="further-work-invoice">Invoice: {item.billing?.text ?? "could not be checked. Reload the page."}</p>
       ) : null}
+      {!item.askedAgain && (item.state === "approved" || item.state === "done") && item.billing?.payer.kind === "unconfirmed" && (
+        <PayerAgreement action={action} pending={pending} id={item.id} hidden={hidden("payer_agreed")} today={today} payerId={item.billing.payerId} payerName={item.billing.payer.payerName} amount={formatPence(item.estimatedCostPence ?? 0)} />
+      )}
+      {!item.askedAgain && item.state === "approved" && item.billing?.payer.kind === "agreed" && <p className="mt-1 text-sm">{item.billing.payer.payerName} is recorded as agreeing to pay.</p>}
       {item.askedAgain && <p className="mt-1 text-sm">Asked again as a later item below.</p>}
 
       {priceable && (
@@ -153,6 +159,52 @@ function EstimateForm({ action, pending, id, hidden, current, label, button }: {
         <button type="submit" disabled={pending} className="ops-button">{button}</button>
       </div>
     </form>
+  );
+}
+
+/** The approver is not the payer. Says so, and takes down what would settle it. */
+function PayerAgreement({ action, pending, id, hidden, today, payerId, payerName, amount }: { action: (form: FormData) => void; pending: boolean; id: string; hidden: React.ReactNode; today: string; payerId: string; payerName: string; amount: string }) {
+  const [basis, setBasis] = useState("");
+  const [by, setBy] = useState("");
+  const [on, setOn] = useState(today);
+  const [evidence, setEvidence] = useState("");
+  return (
+    <div className="ops-inset mt-3 p-4" data-testid="payer-unconfirmed">
+      <h4 className="text-sm font-bold">Who pays is not settled</h4>
+      <p className="mt-1 text-sm">
+        The invoice goes to {payerName}, who has not been recorded as agreeing to pay {amount}. This will not be charged until that is recorded.
+        Settle it before the work is done if you can.
+      </p>
+      <details className="mt-2">
+        <summary className="ops-link inline-flex min-h-11 cursor-pointer items-center text-sm">Record that {payerName} agreed</summary>
+        <form action={action} className="mt-2 grid gap-3">
+          {hidden}
+          <input type="hidden" name="payerId" value={payerId} />
+          <fieldset className="grid">
+            <legend className="ops-muted text-xs font-semibold">What you were shown</legend>
+            {(Object.keys(PAYER_BASES) as PayerBasis[]).map((value) => (
+              <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                <input type="radio" name="basis" value={value} required checked={basis === value} onChange={() => setBasis(value)} />
+                {PAYER_BASES[value]}
+              </label>
+            ))}
+          </fieldset>
+          <div>
+            <label htmlFor={`payer-by-${id}`} className="ops-muted block text-xs font-semibold">Who agreed</label>
+            <input id={`payer-by-${id}`} name="givenBy" required maxLength={80} value={by} onChange={(e) => setBy(e.target.value)} className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor={`payer-on-${id}`} className="ops-muted block text-xs font-semibold">Day they agreed</label>
+            <input id={`payer-on-${id}`} name="givenOn" type="date" required max={today} value={on} onChange={(e) => setOn(e.target.value)} className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor={`payer-evidence-${id}`} className="ops-muted block text-xs font-semibold">Where the evidence is, such as “email of 3 January”</label>
+            <input id={`payer-evidence-${id}`} name="evidence" required maxLength={200} value={evidence} onChange={(e) => setEvidence(e.target.value)} className={inputClass} />
+          </div>
+          <div><button type="submit" disabled={pending} className="ops-button">{pending ? "Saving…" : "Record the agreement"}</button></div>
+        </form>
+      </details>
+    </div>
   );
 }
 

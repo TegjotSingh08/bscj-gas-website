@@ -9,13 +9,17 @@ import { fieldClass, primaryClass, secondaryClass } from "../../portfolio/form-p
 import { answerFurtherWorkAction, type AnswerState } from "../remedial-actions";
 
 /** What the visit found, and the agency's answer to it. */
-export function FurtherWork({ jobId, items, finished }: { jobId: string; items: AgencyRemedial[]; finished: boolean }) {
+export function FurtherWork({ jobId, items, finished, agencyPays }: { jobId: string; items: AgencyRemedial[]; finished: boolean; /** Null when it could not be read. */ agencyPays: boolean | null }) {
   return (
     <section aria-labelledby="further-work" className="mt-6 rounded-3xl bg-white p-5 shadow-card ring-1 ring-navy-900/5 sm:p-7">
       <h2 id="further-work" className="text-lg font-extrabold tracking-tight text-navy-900">Further work found</h2>
       <p className="mt-1 text-sm leading-relaxed text-navy-700">
-        What the engineer recorded, and what you have agreed. Once work you approved has been done, it is invoiced at
-        the amount you approved.
+        What the engineer recorded, and what you have agreed.{" "}
+        {agencyPays === null
+          ? "Your approval lets the work go ahead at that amount."
+          : agencyPays
+          ? "Once work you approved has been done, it is invoiced to your agency at the amount you approved."
+          : "Your approval lets the work go ahead at that amount. The invoice for this job does not go to your agency, so please tell us who agreed to pay for it. We do not charge anybody for it until we have that."}
       </p>
       <ul className="mt-2 divide-y divide-navy-100">
         {items.map((item) => (

@@ -9,8 +9,8 @@ import type { Session } from "@/lib/auth/session";
 import { bookingConfig } from "@/lib/booking/config";
 import { isoDateInZone, parseIsoDate } from "@/lib/booking/time";
 import { getDb } from "@/lib/db/client";
-import { activities, agentOrganisations, appUsers, jobs, properties, remedials } from "@/lib/db/schema";
-import { furtherWorkOnJob } from "@/lib/invoices/further-work";
+import { customers, activities, agentOrganisations, appUsers, jobs, properties, remedials } from "@/lib/db/schema";
+import { furtherWorkOnJob, type JobItemBilling } from "@/lib/invoices/further-work";
 import { formatPence } from "@/lib/invoices/model";
 import { TERMINAL_STATUSES, assertTransition, type JobLifecycleStatus } from "./lifecycle";
 import {
@@ -81,7 +81,7 @@ export type RemedialItem = {
   /** The question was put again as a later item. */
   askedAgain: boolean;
   /** Where it stands with the job's invoice. The office's own; null when it could not be read. */
-  billing: string | null;
+  billing: JobItemBilling | null;
 };
 
 /** Every item on a job the caller already holds. Null when it could not be read, which is not the same as none. */
@@ -138,6 +138,23 @@ export async function officeRemedials(scope: AccessScope, jobId: string): Promis
  * notes are not returned at all.
  */
 export type AgencyRemedial = Omit<RemedialItem, "notes" | "authorityPence" | "recordedByName" | "billing">;
+
+/** Whether this agency is itself the one invoiced for its job. Null when it could not be read. */
+export async function agencyPaysForJob(organisationId: string, jobId: string): Promise<boolean | null> {
+  const db = getDb();
+  if (!db || !UUID.test(jobId)) return null;
+  try {
+    const [row] = await db
+      .select({ type: customers.type, organisationId: customers.agentOrganisationId })
+      .from(jobs)
+      .innerJoin(customers, eq(customers.id, jobs.billingCustomerId))
+      .where(and(eq(jobs.id, jobId), eq(jobs.agentOrganisationId, organisationId)))
+      .limit(1);
+    return row ? row.type === "letting_agent" && row.organisationId === organisationId : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function agencyRemedials(organisationId: string, jobId: string): Promise<AgencyRemedial[] | null> {
   const db = getDb();
