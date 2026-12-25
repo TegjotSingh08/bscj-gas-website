@@ -21,7 +21,7 @@ import {
   type OpenWork,
   type SubmittedRow,
 } from "./batch-request";
-import { createAgentJob, quoteAllAgentJobs, submissionIdempotencyKey } from "./create-agent-job";
+import { createAgentJob, quoteAgentJob, quoteAllAgentJobs, submissionIdempotencyKey } from "./create-agent-job";
 import { isTerminal, TERMINAL_STATUSES, type JobLifecycleStatus } from "./lifecycle";
 
 /**
@@ -284,6 +284,19 @@ export async function submitBatch(
       continue;
     }
 
+    /*
+      Quoted again for each job, because a full batch takes long enough for the
+      office to change an agreement during it. `createAgentJob` takes no price from
+      anybody, so the comparison belongs here, straight before it.
+    */
+    if ((await quoteAgentJob(organisationId, input.productId, row.applianceCount)).totalPence !== row.seenPence) {
+      return {
+        status: "price_changed",
+        quotes: await batchQuotes(organisationId),
+        outcomes: bookedOnly(input, outcomes, earlier),
+      };
+    }
+
     const result = await createAgentJob(
       organisationId,
       {
@@ -294,7 +307,6 @@ export async function submitBatch(
         completeByDate: input.completeByDate,
         notes: null,
         submissionKey: rowSubmissionKey(input.batchKey, row.propertyId, input.productId),
-        onlyAtPence: row.seenPence,
       },
       actorUserId,
     );
@@ -309,12 +321,6 @@ export async function submitBatch(
         job: { id: result.jobId, reference: result.reference },
         note: "Already booked by this request, so it was not booked twice.",
       });
-    } else if (result.status === "price_changed") {
-      return {
-        status: "price_changed",
-        quotes: await batchQuotes(organisationId),
-        outcomes: bookedOnly(input, outcomes, earlier),
-      };
     } else if (result.status === "not_found") {
       outcomes.set(row.propertyId, notFound(row.propertyId));
     } else if (result.status === "access_required") {

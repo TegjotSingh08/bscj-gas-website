@@ -69,18 +69,10 @@ export type CreateAgentJobInput = {
    * possible when there is one.
    */
   access?: AccessInput;
-  /**
-   * The total the caller last showed the agency, for a batch that takes a while
-   * to work through. It can only **refuse**: when the server's own price differs,
-   * nothing is written. It never sets, and is never stored as, a price.
-   */
-  onlyAtPence?: number;
 };
 
 export type CreateAgentJobResult =
   | { status: "created"; jobId: string; reference: string }
-  /** `onlyAtPence` was given and the price is now something else. Nothing was written. */
-  | { status: "price_changed" }
   /** The access answers were incomplete. `errors` are keyed by field. */
   | { status: "invalid"; errors: Record<string, string> }
   /**
@@ -227,9 +219,6 @@ export async function createAgentJob(
       extraAppliances: breakdown.extraAppliances,
       extraAppliancePence: Math.round(product.extraAppliancePrice * 100),
     });
-    if (input.onlyAtPence !== undefined && priceSnapshot.totalPence !== input.onlyAtPence) {
-      return { status: "price_changed" };
-    }
 
     // -- The job -----------------------------------------------------------
     const billingCustomer = await billingCustomerForNewJob(db, organisationId, row.landlord.id);
@@ -388,11 +377,9 @@ export async function createAgentJob(
   } catch (error) {
     // Two submissions racing past the check above. The index decides, and the
     // loser reads the winner rather than reporting a failure.
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      (error as { code?: string }).code === "23505"
-    ) {
+    // (The driver's error can arrive bare or wrapped, with the code on its cause.)
+    const failure = error as { code?: string; cause?: { code?: string } } | null;
+    if ((failure?.code ?? failure?.cause?.code) === "23505") {
       const [winner] = await db
         .select({ id: jobs.id, reference: jobs.reference })
         .from(jobs)
