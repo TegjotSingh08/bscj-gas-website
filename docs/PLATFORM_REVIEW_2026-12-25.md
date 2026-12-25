@@ -96,7 +96,7 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 
 | When | What | Done when |
 | --- | --- | --- |
-| **Before the new year** | Confirm sign-in. Add the security key. Release the new version to the pilot. Enter Business details | The owner sees the new dashboard, and turns on the second step |
+| **Before the new year** | Sign-in, security key and first release: done. Release the next version (`PILOT_RECOVERY.md`, part C). Enter Business details | The owner sees Renewal follow-up, and turns on the second step |
 | **First week** | One real email and one real calendar appointment, to BSCJ's own addresses. Add the two website bookings. Engineer's three answers | Each is seen arriving, then tidied away |
 | **Second week** | One complete rehearsal by the owner and the engineer: a BSCJ-owned or willing property, on the engineer's own phone, to a reviewed certificate | A certificate and an invoice the owner would be happy to send |
 | **Second or third week** | Meet the agency: `AGENCY_MEETING_CHECKLIST.md`. Agree prices, who pays and tenant contact. Preview its export together | Agreed in writing |
