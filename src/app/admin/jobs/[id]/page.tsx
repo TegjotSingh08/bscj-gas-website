@@ -55,6 +55,9 @@ import { CONTACT_OUTCOMES } from "@/lib/jobs/arrange";
 import { arrangeStepFor } from "@/lib/jobs/arrange-queries";
 import { jobFacts } from "@/lib/jobs/list-facts";
 import { LogContact } from "../LogContact";
+import { FurtherWork } from "../FurtherWork";
+import { officeRemedials } from "@/lib/jobs/remedial-actions";
+import { isoDateInZone } from "@/lib/booking/time";
 import { AdminNav } from "../../AdminNav";
 import { AppointmentControls } from "../AppointmentControls";
 import { AccessCard } from "@/components/access/AccessCard";
@@ -264,9 +267,10 @@ export default async function AdminJobPage({
 
   // Office view: everything, including key-safe details.
   const access = await getJobAccess(job.id, { kind: "office" });
-  const [states, arrange] = await Promise.all([
+  const [states, arrange, furtherWork] = await Promise.all([
     jobFacts([job.id]).then((all) => all?.get(job.id) ?? null),
     arrangeStepFor(scope, job.id),
+    officeRemedials(scope, job.id),
   ]);
   const accessEditable = ["draft", "tenant_outreach", "awaiting_tenant", "awaiting_scheduling", "scheduled", "engineer_assigned"].includes(
     job.lifecycleStatus,
@@ -343,6 +347,15 @@ export default async function AdminJobPage({
             audience="admin"
           />
         )}
+
+        <FurtherWork
+          jobId={job.id}
+          items={furtherWork}
+          isAgency={job.agentOrganisationId !== null}
+          finished={status === "completed" || status === "cancelled"}
+          today={isoDateInZone(new Date(), bookingConfig.timeZone)}
+          timeZone={bookingConfig.timeZone}
+        />
 
         <div className="ops-fit"><div className="ops-columns" data-stacked>
         <div className="min-w-0">

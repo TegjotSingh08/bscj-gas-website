@@ -18,6 +18,7 @@ import {
 import { productFor } from "@/lib/booking/products";
 import { StatusPill } from "@/components/jobs/JobLabels";
 import type { JobLifecycleStatus } from "@/lib/jobs/lifecycle";
+import { engineerFollowUps } from "@/lib/jobs/remedial-actions";
 import { EngineerHeader } from "./EngineerHeader";
 
 export const metadata: Metadata = {
@@ -63,9 +64,10 @@ export default async function EngineerDayPage({
   // the parameter chooses which of the caller's own days to show.
   const date = parseIsoDate(requested) ? requested : today;
 
-  const [jobs, next] = await Promise.all([
+  const [jobs, next, followUps] = await Promise.all([
     listDayJobs(scope, date),
     nextAssignedJob(scope, now),
+    engineerFollowUps(user.id),
   ]);
 
   const done = jobs.filter((job) => job.completedAt !== null).length;
@@ -113,6 +115,25 @@ export default async function EngineerDayPage({
               </li>
             ))}
           </ol>
+        )}
+
+        {followUps === null && (
+          <p role="status" className="mt-6 text-sm text-navy-700">Visits with further work could not be read just now.</p>
+        )}
+        {followUps !== null && followUps.length > 0 && (
+          <section className="mt-6" aria-labelledby="follow-ups">
+            <h2 id="follow-ups" className="text-base font-extrabold text-navy-900">Further work found, not finished</h2>
+            <ul className="mt-2 grid gap-2">
+              {followUps.map((job) => (
+                <li key={job.id}>
+                  <Link href={`/engineer/jobs/${job.id}`} className="block min-h-12 rounded-xl border-2 border-navy-200 bg-white px-4 py-3 text-sm text-navy-900 hover:border-flame-500">
+                    <span className="font-bold">{[job.houseOrName, job.street].filter(Boolean).join(" ")}, {job.postcode}</span>
+                    <span className="mt-0.5 block text-navy-700">{job.hasOpen ? "Waiting on the office" : "Settled. You can record the job as done"}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </main>
     </>

@@ -13,7 +13,9 @@ import { isoDateInZone } from "@/lib/booking/time";
 import { business } from "@/lib/business";
 import { listDueWork, resolveRange } from "@/lib/compliance/due-work";
 import { customerStatusLabel } from "@/lib/jobs/customer-status";
+import { formatPence } from "@/lib/invoices/model";
 import { listAgencyJobs } from "@/lib/jobs/portal-queries";
+import { agencyAwaitingAnswer } from "@/lib/jobs/remedial-actions";
 import { daysBetween, jobTone, openJobs } from "@/lib/portal/dashboard";
 import { portfolioSummary } from "@/lib/portfolio/queries";
 import { PortalNav } from "../PortalNav";
@@ -53,10 +55,11 @@ export default async function PortalDashboardPage() {
   const { user, organisationId, organisationName } = await requireAgent();
   const today = isoDateInZone(new Date(), bookingConfig.timeZone);
   const range = resolveRange(undefined, undefined, today);
-  const [summary, due, jobs] = await Promise.all([
+  const [summary, due, jobs, awaiting] = await Promise.all([
     portfolioSummary(organisationId),
     listDueWork({ organisationId, range, today, includeLater: false, pageSize: ATTENTION_ROWS }),
     listAgencyJobs(organisationId, 100),
+    agencyAwaitingAnswer(organisationId),
   ]);
 
   const noProperties = summary !== null && summary.properties === 0;
@@ -118,6 +121,29 @@ export default async function PortalDashboardPage() {
           </div>
         ) : (
           <>
+            {/* Only BSCJ asking a question puts anything here, so most days there is no panel at all. */}
+            {(awaiting === null || awaiting.length > 0) && (
+              <Panel title="Waiting for your answer" description="Work found on a visit that needs you to approve or decline it." className="mt-8" headingId="answers">
+                {awaiting === null ? (
+                  <Unavailable>We could not check whether anything needs your answer. Please try again, or call {business.phoneDisplay}.</Unavailable>
+                ) : (
+                  <ul className="-mt-1 divide-y divide-navy-100">
+                    {awaiting.map((item) => (
+                      <li key={item.id}>
+                        <Link href={`/portal/jobs/${item.jobId}#further-work`} className="block min-h-12 rounded-lg py-3 text-sm text-navy-800 hover:bg-navy-50">
+                          <span className="block font-extrabold text-navy-900 [overflow-wrap:anywhere]">{item.description}</span>
+                          <span className="mt-0.5 block">
+                            {item.houseOrName} {item.street}, {item.postcode} · {item.reference} · {item.estimatedCostPence === null ? "Estimate unavailable" : `Estimate ${formatPence(item.estimatedCostPence)}`}
+                          </span>
+                          <span className="mt-0.5 block font-bold text-navy-900 underline decoration-flame-500 decoration-2 underline-offset-4">Approve or decline</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+            )}
+
             {/* At a glance: counts over the whole matching set, never just the rows shown below. */}
             <div className="mt-8">
               <StatStrip>
