@@ -83,6 +83,7 @@ async function compare(jobId: string, readEntry: ReadEntry | undefined) {
 
   const [job, facts] = [await loadJob(db, jobId), await loadOfficeFacts(jobId)];
   if (!facts) return refused("That job could not be found.");
+  if (!job && facts.appointmentSource !== "own") return refused("Which calendar entry this booking came from was not recorded, so it cannot be checked here. Find it in the website calendar yourself, and speak to the customer before changing anything.");
   if (!job || appointmentSource({ sourceJobId: job.source.jobId, sourceCalendarKey: job.source.calendarKey }) === "own") {
     return refused("This appointment is in this office’s own calendar. Change it with the appointment controls.");
   }

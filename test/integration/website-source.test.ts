@@ -440,6 +440,17 @@ describe("check the website calendar", () => {
     assert.ok(r.status === "refused" && /was not recorded/.test(r.reason));
   });
 
+  test("added by an earlier build with no source row at all: still not ours to move, cancel or delete", async () => {
+    const id = await added();
+    await q(`delete from website_booking_source`);
+    assert.equal(await loadAppointmentSource(id), "external_unknown");
+    assert.equal(await confirm.cleanupSupersededEvent(id), "external");
+    assert.deepEqual(await confirm.orphanedEventIdsForJob(id), []);
+    const r = await checkWebsiteEntry({ session: session(), jobId: id });
+    assert.ok(r.status === "refused" && /was not recorded/.test(r.reason));
+    assert.deepEqual(writes, []);
+  });
+
   test("engineers and agency users can neither check nor apply", async () => {
     const id = await added();
     change("bscjsite", {}, LATER);

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import { jobs, websiteBookingSources } from "@/lib/db/schema";
@@ -21,10 +21,10 @@ import type { AppointmentSource } from "./office-effects";
  * and unknown is refused like any other calendar that is not ours.
  */
 export function appointmentSource(
-  row: { sourceJobId?: string | null; sourceCalendarKey?: string | null },
+  row: { sourceJobId?: string | null; sourceCalendarKey?: string | null; addedFromWebsite?: boolean },
   officeKey: string | null = calendarKey(officeCalendarId()),
 ): AppointmentSource {
-  if (!row.sourceJobId) return "own";
+  if (!row.sourceJobId) return row.addedFromWebsite ? "external_unknown" : "own";
   if (!row.sourceCalendarKey) return "external_unknown";
   return row.sourceCalendarKey === officeKey ? "own" : "external";
 }
@@ -33,6 +33,8 @@ export function appointmentSource(
 export const SOURCE_COLUMNS = {
   sourceJobId: websiteBookingSources.jobId,
   sourceCalendarKey: websiteBookingSources.calendarKey,
+  /* The job's own history. An earlier build adds a website booking without a source row, so its absence alone proves nothing. */
+  addedFromWebsite: sql<boolean>`exists (select 1 from activity src where src.job_id = ${jobs.id} and src.kind = 'job.created' and src.detail->>'source' = 'website_calendar')`,
 };
 
 /** Raises when it cannot be read: "could not tell" must not pass as `own`. */
