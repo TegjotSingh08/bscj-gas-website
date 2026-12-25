@@ -17,6 +17,7 @@ import {
   compareWithQuote,
   formatInvoiceDate,
   formatPence,
+  furtherWorkPenceOf,
   isEditable,
   isIssued,
 } from "@/lib/invoices/model";
@@ -27,7 +28,10 @@ import { ServiceAddress } from "../ServiceAddress";
 import { HandlingPanel } from "../HandlingPanel";
 import { invoiceHandling } from "@/lib/invoices/handling";
 import { serviceAddressFacts } from "@/lib/invoices/address-corrections";
+import { furtherWorkForInvoice } from "@/lib/invoices/further-work";
+import { SEPARATE_INVOICE } from "@/lib/invoices/further-work-model";
 import { AdminNav } from "../../AdminNav";
+import { FurtherWorkPanel } from "../FurtherWorkPanel";
 import { InvoiceEditor } from "../InvoiceEditor";
 import {
   DiscardDraft,
@@ -118,7 +122,16 @@ export default async function AdminInvoicePage({
   const issued = isIssued(invoice.status);
   const monthly = invoice.periodStart !== null;
   // A monthly invoice has no single quote to differ from.
-  const comparison = monthly ? null : compareWithQuote(invoice.quotedTotalPence, invoice.totalPence);
+  const serviceLines = invoice.lines.filter((line) => line.remedialId === null);
+  const furtherWorkPence = furtherWorkPenceOf(invoice.lines);
+  const comparison = monthly ? null : compareWithQuote(invoice.quotedTotalPence, invoice.totalPence, furtherWorkPence);
+  const jobIds = [...new Set(invoice.lines.flatMap((line) => (line.jobId ? [line.jobId] : [])))];
+  const jobCount = jobIds.length;
+  // What was charged is read from the invoice's own lines; the items only say on whose approval.
+  const furtherWork = invoice.status === "void" ? [] : await furtherWorkForInvoice(session, jobIds);
+  const onInvoice = new Map(invoice.lines.flatMap((line) => (line.remedialId ? [[line.remedialId, line.totalPence] as const] : [])));
+  const row = (item: NonNullable<typeof furtherWork>[number]) => ({ id: item.id, jobId: item.jobId, description: item.description });
+  const elsewhere = (furtherWork ?? []).filter((item) => !onInvoice.has(item.id));
 
   return (
     <>
@@ -142,7 +155,7 @@ export default async function AdminInvoicePage({
         {invoice.periodStart && (
           <p className="mt-1 text-sm text-navy-700">
             Monthly invoice for <strong>{monthLabel(invoice.periodStart)}</strong> ·{" "}
-            {invoice.lines.length} {invoice.lines.length === 1 ? "job" : "jobs"} · {invoice.organisationName} ·{" "}
+            {jobCount} {jobCount === 1 ? "job" : "jobs"} · {invoice.organisationName} ·{" "}
             <Link href="/admin/invoices/monthly" className="font-bold hover:underline">
               Monthly billing
             </Link>
@@ -179,8 +192,8 @@ export default async function AdminInvoicePage({
               <section className="rounded-2xl border-2 border-navy-200 bg-white p-5">
                 <h2 className="text-sm font-extrabold text-navy-900">Check this draft</h2>
                 <p className="mt-1 text-sm text-navy-700">
-                  Each item is one completed job at the price agreed when it was booked. Items are not edited: take a
-                  job off, or discard the draft and prepare it again.
+                  Each item is one completed job at the price agreed when it was booked, or further work the agency
+                  approved. Items are not edited: take a job off, or discard the draft and prepare it again.
                 </p>
                 <ul data-testid="monthly-items" className="mt-3 divide-y divide-navy-100">
                   {invoice.lines.map((line) => (
@@ -189,15 +202,15 @@ export default async function AdminInvoicePage({
                         <p className="min-w-0 whitespace-pre-line break-words text-sm text-navy-900">{line.description}</p>
                         <p className="shrink-0 text-sm font-bold tabular-nums text-navy-900">{formatPence(line.totalPence)}</p>
                       </div>
-                      {line.jobId && addresses.get(line.jobId) && (
+                      {line.jobId && !line.remedialId && addresses.get(line.jobId) && (
                         <ServiceAddress billing="monthly" {...addresses.get(line.jobId)!} />
                       )}
-                      {line.jobId && (
+                      {line.jobId && !line.remedialId && (
                         <div className="flex flex-wrap items-center gap-x-4">
                           <Link href={`/admin/jobs/${line.jobId}`} className="inline-flex min-h-11 items-center text-sm font-bold text-navy-900 underline">
                             Open job
                           </Link>
-                          {invoice.lines.length > 1 && (
+                          {jobCount > 1 && (
                             <RemoveMonthlyJob
                               invoiceId={invoice.id}
                               jobId={line.jobId}
@@ -230,12 +243,14 @@ export default async function AdminInvoicePage({
                 </p>
                 <InvoiceEditor
                   invoiceId={invoice.id}
-                  lines={invoice.lines}
+                  lines={serviceLines}
                   payers={payers}
                   payerId={invoice.payerId}
                   billingAddress={invoice.billingAddress.lines.join("\n")}
                   billingPostcode={invoice.billingAddress.postcode ?? ""}
                   quotedTotalPence={invoice.quotedTotalPence}
+                  furtherWorkPence={furtherWorkPence}
+                  furtherWorkLines={invoice.lines.length - serviceLines.length}
                 />
                 {invoice.primaryJobId && addresses.get(invoice.primaryJobId) && (
                   <div className="mt-4 border-t border-navy-100 pt-3">
@@ -296,6 +311,31 @@ export default async function AdminInvoicePage({
               </section>
             )}
 
+            {furtherWork === null ? (
+              <p role="alert" className="mt-4 rounded-2xl border-2 border-flame-500 bg-white p-5 text-sm font-semibold text-navy-900">
+                Further work on this invoice&rsquo;s jobs could not be read. Reload the page before you rely on it.
+              </p>
+            ) : (
+              furtherWork.length > 0 && (
+                <FurtherWorkPanel
+                  invoiceId={invoice.id}
+                  draft={editable}
+                  on={furtherWork
+                    .filter((item) => onInvoice.has(item.id))
+                    .map((item) => ({ ...row(item), pence: onInvoice.get(item.id)!, detail: item.verdict.billable ? item.verdict.evidence : item.verdict.reason }))}
+                  leftOff={elsewhere.flatMap((item) =>
+                    item.verdict.billable
+                      ? [{ ...row(item), pence: item.verdict.pence, detail: editable ? `Left off this draft. ${item.verdict.evidence}` : `${SEPARATE_INVOICE} ${item.verdict.evidence}` }]
+                      : [],
+                  )}
+                  notCharged={elsewhere.flatMap((item) => (item.verdict.billable ? [] : [{ ...row(item), pence: null, detail: item.verdict.reason }]))}
+                  servicePence={invoice.subtotalPence - furtherWorkPence}
+                  furtherWorkPence={furtherWorkPence}
+                  totalPence={invoice.totalPence}
+                />
+              )
+            )}
+
             <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
               <h2 className="text-sm font-extrabold text-navy-900">Record</h2>
               <dl className="mt-2">
@@ -341,6 +381,9 @@ export default async function AdminInvoicePage({
                         : formatPence(invoice.quotedTotalPence)
                     }
                   />
+                )}
+                {!monthly && furtherWorkPence > 0 && (
+                  <Row label="Approved further work" value={`+${formatPence(furtherWorkPence)}, agreed separately from the quote`} />
                 )}
                 {comparison?.adjusted && (
                   <Row

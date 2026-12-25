@@ -245,6 +245,8 @@ export type MonthlyPeriodRow = {
   eligible: WaitingJob[];
   heldBack: HeldBackJob[];
   totalPence: number;
+  /** How many of the eligible jobs one invoice holds, counting every line. */
+  fits: number;
   draft: { id: string; totalPence: number; jobCount: number } | null;
 };
 
@@ -303,6 +305,7 @@ export async function monthlyBillingOverview(now: Date = new Date()): Promise<Mo
       eligible,
       heldBack,
       totalPence: penceOf(linesOf(eligible)),
+      fits: firstThatFit(eligible).length,
       draft: null,
     });
   }
@@ -318,6 +321,7 @@ export async function monthlyBillingOverview(now: Date = new Date()): Promise<Mo
       eligible: [],
       heldBack: [],
       totalPence: 0,
+      fits: 0,
       draft: null,
     };
     row.draft = { id: draft.id, totalPence: draft.totalPence, jobCount: draft.jobCount };

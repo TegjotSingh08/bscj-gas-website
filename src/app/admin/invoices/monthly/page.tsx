@@ -86,9 +86,9 @@ export default async function MonthlyBillingPage() {
                         </strong>{" "}
                         {period.draft ? "not on the draft" : "ready"}
                       </p>
-                      {period.eligible.length > MAX_MONTHLY_JOBS && (
+                      {period.eligible.length > period.fits && (
                         <p className="mt-1 text-sm font-semibold text-navy-900">
-                          One invoice holds {MAX_MONTHLY_JOBS} jobs. The oldest {MAX_MONTHLY_JOBS} go first; the rest follow on a
+                          One invoice holds {MAX_MONTHLY_JOBS} lines. The oldest {period.fits} jobs go first; the rest follow on a
                           further invoice.
                         </p>
                       )}
@@ -104,6 +104,14 @@ export default async function MonthlyBillingPage() {
                                   Differs from the property record. Check it on the job page or the draft.
                                 </span>
                               )}
+                              {job.furtherWork.length > 0 && (
+                                <span className="block text-navy-700">
+                                  Plus {formatPence(job.furtherWork.reduce((sum, item) => sum + item.pricePence, 0))} of approved further work
+                                </span>
+                              )}
+                              {job.furtherWorkToCheck.map((reason, index) => (
+                                <span key={index} className="block font-bold text-flame-700">Further work not included. {reason}</span>
+                              ))}
                             </span>
                             <span className="shrink-0 font-bold tabular-nums text-navy-900">{formatPence(job.pricePence)}</span>
                           </li>

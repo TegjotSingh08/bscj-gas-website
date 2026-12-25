@@ -9,6 +9,8 @@ import {
 } from "@/lib/invoices/invoices";
 import { businessDate } from "@/lib/invoices/dates";
 import { formatInvoiceDate, formatPence } from "@/lib/invoices/model";
+import { furtherWorkLeftBehind } from "@/lib/invoices/further-work";
+import { SEPARATE_INVOICE } from "@/lib/invoices/further-work-model";
 import { AdminNav } from "../AdminNav";
 import { monthLabel } from "@/lib/invoices/monthly-model";
 import { InvoiceStatusPill } from "./StatusPill";
@@ -34,10 +36,11 @@ export const dynamic = "force-dynamic";
 export default async function AdminInvoicesPage() {
   const { user } = await requireAdmin();
 
-  const [invoices, awaiting, config] = await Promise.all([
+  const [invoices, awaiting, config, leftBehind] = await Promise.all([
     listInvoices({ kind: "all" }),
     countJobsAwaitingInvoice(),
     invoiceConfiguration(),
+    furtherWorkLeftBehind(),
   ]);
 
   return (
@@ -92,6 +95,37 @@ export default async function AdminInvoicesPage() {
             Document storage is not available, so no PDF can be kept.{" "}
             {config.storageRequirement}
           </p>
+        )}
+
+        {leftBehind === null ? (
+          <p role="alert" className="mt-4 rounded-2xl border-2 border-flame-500 bg-white px-4 py-3 text-sm font-semibold text-navy-900">
+            Whether any approved further work was left off an issued invoice could not be checked. Reload the page.
+          </p>
+        ) : (
+          leftBehind.length > 0 && (
+            <section data-testid="further-work-left-behind" className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+              <h2 className="text-sm font-extrabold text-navy-900">Approved further work not on its job&rsquo;s invoice</h2>
+              <p className="mt-1 text-sm text-navy-700">
+                The invoice has been issued, so it cannot be added. {SEPARATE_INVOICE} Check first that it was not already
+                charged in a line typed by hand.
+              </p>
+              <ul className="mt-2 divide-y divide-navy-100 text-sm">
+                {leftBehind.map((item) => (
+                  <li key={item.id} className="flex items-start justify-between gap-3 py-2">
+                    <span className="min-w-0 text-navy-800 [overflow-wrap:anywhere]">
+                      <Link href={`/admin/jobs/${item.jobId}#further-work`} className="inline-flex min-h-11 items-center font-bold underline">
+                        {item.reference}
+                      </Link>
+                      <span className="block">{item.description}</span>
+                    </span>
+                    <span className="shrink-0 font-bold tabular-nums text-navy-900">
+                      {item.pence === null ? "No amount recorded" : formatPence(item.pence)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
         )}
 
         {invoices.length === 0 ? (

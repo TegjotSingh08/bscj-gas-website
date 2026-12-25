@@ -76,6 +76,10 @@ describe("the wording", () => {
     const labels = [AGENCY_LABELS, ENGINEER_LABELS, OFFICE_LABELS].flatMap((l) => Object.values(l));
     for (const text of [...labels, ...screens]) assert.doesNotMatch(text, /\b(make|makes|made) (it |the \w+ )?safe\b|unsafe|dangerous|compliant|compliance|immediately|at risk/i);
     assert.match(screens[0]!, /does not replace any warning notice or gas safety procedure/);
-    for (const screen of screens.slice(1)) assert.match(screen, /not on this job(’|&rsquo;)s invoice yet/);
+    // Done and approved work is now put on the draft invoice, so neither screen may say that it is not.
+    for (const screen of screens.slice(1)) {
+      assert.doesNotMatch(screen, /not on this job(’|&rsquo;)s invoice/);
+      assert.match(screen, /at\s+the (approved amount|amount you approved)/);
+    }
   });
 });

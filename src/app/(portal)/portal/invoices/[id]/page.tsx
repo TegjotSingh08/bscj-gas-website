@@ -37,6 +37,8 @@ export default async function PortalInvoicePage({
 
   const invoice = await loadInvoice(scope, id);
   if (!invoice) notFound();
+  // A job with approved further work has more than one line.
+  const jobCount = new Set(invoice.lines.map((line) => line.jobId)).size;
 
   return (
     <>
@@ -59,8 +61,8 @@ export default async function PortalInvoicePage({
         </h1>
         {invoice.periodStart && invoice.periodEnd && (
           <p className="mt-1 text-sm text-navy-700">
-            Monthly invoice for {periodLabel(invoice.periodStart, invoice.periodEnd)} · {invoice.lines.length}{" "}
-            {invoice.lines.length === 1 ? "job" : "jobs"}
+            Monthly invoice for {periodLabel(invoice.periodStart, invoice.periodEnd)} · {jobCount}{" "}
+            {jobCount === 1 ? "job" : "jobs"}
           </p>
         )}
         {invoice.propertyLine && (
