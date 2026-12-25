@@ -68,9 +68,9 @@ None of these exist in the code; the product refuses to invent them.
 1. **Contacts.** Create the agency (Admin → Agencies) and invite the named user(s); they set their own password. One owner per agency to start.
 2. **Portfolio mapping.** Ask for the real export; open it; set the agency's import profile (column mapping, address mode, date order, occupier meaning, missing-landlord rule). Do a preview with the agency on screen — it writes nothing — and fix what it flags.
 3. **Import once**, confirm, then check the **Renewals** page together: overdue, due, and "no date on file" should match what they expect.
-4. **Services and prices.** Confirm the agreed account prices before they request anything (the booking form shows the price the server will charge).
+4. **Services and prices.** Before they request anything, enter the agreed prices in **Agencies, Prices** and make them active (a flat price needs no monthly commitment). No agreement means list prices. The booking form shows the price the server will charge.
 5. **Payer.** Confirm who is invoiced (default: the landlord). Make sure each landlord has a billing address, or decide who supplies it.
 6. **Terms and invoicing.** Business details, payment terms and "how to pay" entered (Admin → Business details); automatic invoicing stays off until the owner turns it on for this agency.
 7. **Tenant contact path.** Tenants without an email: agree phone-and-reference, or the agency adds addresses. Office booking is available when nobody can self-schedule.
-8. **Access test.** The agency signs in on a phone, opens Portfolio, Renewals, requests one real job, and sees it in Jobs. A second agency must not see it.
+8. **Access test.** The agency signs in on a phone, opens Portfolio, Renewals, requests one real job, and sees it in Jobs. Show them how to tick several properties at once, and **Records**, where they download their register and certificates. A second agency must not see it.
 9. **First certificate.** BSCJ reviews and releases it (never a test document); confirm the agency can open it.

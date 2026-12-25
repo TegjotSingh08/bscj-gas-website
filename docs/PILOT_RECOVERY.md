@@ -201,7 +201,7 @@ Nobody uses the pilot from step 2 to step 5. **If step 3 reports an error, stop:
 
 | | Who | Step | Go on only if |
 | --- | --- | --- | --- |
-| 6 | Owner | Vercel, `bscj-v2-pilot`, Production only: add `ACCESS_SECRET_KEY` as `RELEASE_HANDOVER.md` describes. Never overwrite one that exists | Saved |
+| 6 | Owner | **Before anyone turns on the sign-in code (`OPERATIONS_SECURITY.md`).** Vercel, `bscj-v2-pilot`, Production only: add `ACCESS_SECRET_KEY` as `RELEASE_HANDOVER.md` describes. Never overwrite one that exists | Saved |
 | 7 | Claude, once approved | From `bscj-work-system`: `git fetch`, then `git push origin work/system-baseline:v2-compliance-platform`. No force | It only adds commits to `f010415` |
 | 8 | Owner | Wait for Vercel to say Ready, then sign in | The overview is navy and orange, with no practice band |
 | 9 | Owner, later | Share the website calendar read-only with the pilot's service account, add `BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID`, redeploy | Website bookings lists 96 and P0 |
