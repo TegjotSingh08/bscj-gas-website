@@ -123,6 +123,7 @@ type EmailKind =
   | "booking-notification"
   | "tenant-invitation"
   | "tenant-appointment"
+  | "appointment-cancelled"
   | "late-booking-agent"
   | "late-booking-internal"
   | "certificate-release"
@@ -400,6 +401,7 @@ export async function sendOutboxEmail({
   kind:
     | "tenant-invitation"
     | "tenant-appointment"
+    | "appointment-cancelled"
     | "late-booking-agent"
     | "late-booking-internal"
     | "certificate-release"

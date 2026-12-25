@@ -26,6 +26,9 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
+const londonTime = (value: Date) =>
+  value.toLocaleString("en-GB", { timeZone: "Europe/London", dateStyle: "full", timeStyle: "short" });
+
 const money = (pence: number) => `£${(pence / 100).toFixed(2)}`;
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
@@ -75,6 +78,7 @@ export default async function AgencyJobPage({
     tenantEmailMissing,
     tenantReplaced,
     currentTenant,
+    cancelledAppointment,
   } = found;
   const status = describeCustomerStatus(
     job.lifecycleStatus,
@@ -121,6 +125,11 @@ export default async function AgencyJobPage({
           <span aria-hidden className={`absolute inset-y-0 left-0 w-2 ${jobTone(job.lifecycleStatus) === "attention" ? "bg-flame-500" : jobTone(job.lifecycleStatus) === "active" ? "bg-trust-600" : "bg-navy-600"}`} />
           <p className="text-lg font-extrabold tracking-tight text-navy-900">{status.title}</p>
           <p className="mt-1 text-sm leading-relaxed text-navy-700">{status.detail}</p>
+          {cancelledAppointment && (
+            <p className="mt-2 text-sm text-navy-800">
+              <strong>Appointment cancelled.</strong> The visit on {londonTime(cancelledAppointment)} is not going ahead.
+            </p>
+          )}
           {tenantReplaced &&
             ["tenant_outreach", "awaiting_tenant", "scheduled", "engineer_assigned", "draft"].includes(
               job.lifecycleStatus,
@@ -229,12 +238,12 @@ export default async function AgencyJobPage({
               label="Appointment"
               value={
                 job.appointmentStart
-                  ? job.appointmentStart.toLocaleString("en-GB", {
-                      timeZone: "Europe/London",
-                      dateStyle: "full",
-                      timeStyle: "short",
-                    })
-                  : "Not yet arranged"
+                  ? londonTime(job.appointmentStart)
+                  : job.lifecycleStatus === "cancelled"
+                    ? "Cancelled"
+                    : cancelledAppointment
+                      ? "Cancelled, no new time yet"
+                      : "Not yet arranged"
               }
             />
           </dl>

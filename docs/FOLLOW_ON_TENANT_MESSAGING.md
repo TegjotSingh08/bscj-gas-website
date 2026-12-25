@@ -19,8 +19,14 @@ been spent and no message has been sent.
   messages until the calendar write has succeeded, claims one worker per message and caps attempts. SMS rows go through
   the same rules.
 - **Needs new work:** a `channel` on the queued row (or a sibling table), a phone-number recipient, an SMS transport
-  beside `deliver`, short message texts, a delivery-status webhook, and **moved/cancelled and reminder events, which do
-  not exist for email either** (today a cancellation tells nobody). Migrations will be required.
+  beside `deliver`, short message texts, a delivery-status webhook, and **a reminder event, which does
+  not exist for email either**, and a text version of the cancellation below. Migrations will be required.
+- **Already built, email only (25 December 2026):** when the office cancels an appointment or a whole job it can tick
+  "Email the tenant that this appointment is cancelled". It is unticked by default, so a cancellation still tells nobody
+  unless the office chooses it, and it is offered only to somebody our records show was told that time (or, for a website
+  booking, the customer who picked it). A tenant who chose text messages is not emailed instead: the office is shown the
+  number to ring. The agency is not emailed; its job page shows the cancelled visit. A moved appointment sends the new
+  confirmation, which does not mention the old time.
 - **Same links.** The tenant link is already 32 random bytes, stored only as a hash, tied to one job, and refused once the
   tenant is replaced. The reference-plus-postcode page stays as the fallback.
 

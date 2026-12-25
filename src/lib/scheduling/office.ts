@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { assertCan } from "@/lib/auth/roles";
@@ -8,6 +8,7 @@ import type { Session } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import {
   activities,
+  customers,
   jobAccess,
   jobs,
   outboundEmails,
@@ -15,10 +16,24 @@ import {
   tenancies,
 } from "@/lib/db/schema";
 import { jobOnIssuedInvoice } from "@/lib/invoices/claims";
-import { OUTBOX_KINDS, invitationRow } from "@/lib/notifications/kinds";
+import {
+  appointmentFromKey,
+  cancellationRow,
+  confirmationKey,
+  invitationRow,
+  OUTBOX_KINDS,
+  type OutboxRow,
+} from "@/lib/notifications/kinds";
 import { cancelSupersededNotifications } from "@/lib/notifications/outbox";
 import { decideInvitationResend } from "@/lib/notifications/resend-guard";
 import type { JobLifecycleStatus } from "@/lib/jobs/lifecycle";
+import {
+  decideCancellationNotice,
+  lastTold,
+  type NoticeAudience,
+  type NoticeDecision,
+  type Telling,
+} from "./cancellation-notice";
 import {
   calendarEventIdForJob,
   cleanupSupersededEvent,
@@ -188,11 +203,292 @@ export async function officeSchedule(input: {
 }
 
 // ---------------------------------------------------------------------------
+// Telling somebody it is cancelled
+// ---------------------------------------------------------------------------
+
+export type CancellationNotice = {
+  decision: NoticeDecision;
+  /** The appointment the decision was made about. */
+  appointmentStart: Date | null;
+  /** The tenancy or customer row the email would be for. Never an address. */
+  personId: string | null;
+};
+
+/** Failures after which nobody can say whether a message left. */
+const UNCLEAR = ["interrupted", "timeout", "network", "malformed_response", "sms_outcome_unknown"];
+
+/**
+ * Whether the person expecting this appointment can be emailed that it is off,
+ * and if not, why not and what number to ring.
+ *
+ * Who was told what is read from the record: messages the provider accepted,
+ * and times the tenant chose themselves. Anything from before the job was given
+ * to its present tenant is about somebody else and does not count.
+ */
+export async function loadCancellationNotice(jobId: string): Promise<CancellationNotice | null> {
+  const db = getDb();
+  if (!db) return null;
+
+  const [row] = await db
+    .select({
+      appointmentStart: jobs.appointmentStart,
+      schedulingMethod: jobs.schedulingMethod,
+      source: jobs.source,
+      organisationId: jobs.agentOrganisationId,
+      customerId: jobs.customerId,
+      customerEmail: customers.email,
+      customerPhone: customers.phone,
+      tenancyId: jobs.tenancyId,
+      tenantEmail: tenancies.email,
+      tenantPhone: tenancies.phone,
+      tenantChannel: tenancies.messageChannel,
+      endedOn: tenancies.endedOn,
+      accessId: jobAccess.id,
+    })
+    .from(jobs)
+    .innerJoin(customers, eq(customers.id, jobs.customerId))
+    .leftJoin(tenancies, eq(tenancies.id, jobs.tenancyId))
+    .leftJoin(jobAccess, eq(jobAccess.jobId, jobs.id))
+    .where(eq(jobs.id, jobId))
+    .limit(1);
+  if (!row) return null;
+
+  /*
+    A website booking was made by the customer, for a time they picked, and was
+    confirmed to them. Any tenant named on it was never written to by us.
+  */
+  const websiteBooking = row.source === "website_self" && !row.organisationId;
+  const audience: NoticeAudience | null = websiteBooking ? "customer" : row.tenancyId ? "tenant" : null;
+
+  let told: ReturnType<typeof lastTold> = "not_told";
+  if (row.appointmentStart && audience === "customer") {
+    /* Still the time they picked. One the office moved it to is not, and nothing writes to them about a move. */
+    told = row.schedulingMethod === "self_booked" ? "this_time" : "not_told";
+  } else if (row.appointmentStart && audience === "tenant") {
+    const events = await db
+      .select({ kind: activities.kind, actor: activities.actor, detail: activities.detail, at: activities.createdAt })
+      .from(activities)
+      .where(
+        and(
+          eq(activities.jobId, jobId),
+          inArray(activities.kind, [
+            "appointment.scheduled",
+            "appointment.rescheduled",
+            "appointment.cancelled",
+            "job.tenant_reassigned",
+          ]),
+        ),
+      )
+      .orderBy(desc(activities.createdAt))
+      .limit(50);
+    const reset = events.find((e) => e.kind === "appointment.cancelled" || e.kind === "job.tenant_reassigned")?.at ?? new Date(0);
+
+    const messages = await db
+      .select({
+        key: outboundEmails.idempotencyKey,
+        state: outboundEmails.state,
+        sentAt: outboundEmails.sentAt,
+        attempts: outboundEmails.attempts,
+        lastError: outboundEmails.lastError,
+      })
+      .from(outboundEmails)
+      .where(and(eq(outboundEmails.jobId, jobId), eq(outboundEmails.kind, OUTBOX_KINDS.confirmation)));
+
+    const tellings: Telling[] = [];
+    let unsure = false;
+    for (const m of messages) {
+      const start = appointmentFromKey(m.key);
+      if (!start) continue; // Retired with an appointment that was cancelled.
+      if (m.state === "sent" && m.sentAt && m.sentAt > reset) tellings.push({ start, at: m.sentAt });
+      if (
+        start.getTime() === row.appointmentStart.getTime() &&
+        ((m.state === "pending" && m.attempts > 0 && m.lastError === null) ||
+          (m.state !== "sent" && UNCLEAR.includes(m.lastError ?? "")))
+      ) {
+        unsure = true;
+      }
+    }
+    for (const e of events) {
+      if (e.actor !== "tenant" || e.at <= reset) continue;
+      const start = new Date(String((e.detail as { start?: unknown } | null)?.start ?? ""));
+      if (!Number.isNaN(start.getTime())) tellings.push({ start, at: e.at });
+    }
+    const chosen = tellings.some((t) => t.start.getTime() === row.appointmentStart!.getTime());
+    told = lastTold({ appointmentStart: row.appointmentStart, tellings, unsure: unsure && !chosen });
+  }
+
+  return {
+    appointmentStart: row.appointmentStart,
+    personId: audience === "customer" ? row.customerId : row.tenancyId,
+    decision: decideCancellationNotice({
+      appointmentStart: row.appointmentStart,
+      now: new Date(),
+      audience,
+      email: audience === "customer" ? row.customerEmail : row.tenantEmail,
+      phone: audience === "customer" ? row.customerPhone : row.tenantPhone,
+      accessArranged: row.accessId !== null,
+      movedOut: audience === "tenant" && row.endedOn !== null,
+      channel: audience === "tenant" ? (row.tenantChannel ?? "email") : "email",
+      told,
+    }),
+  };
+}
+
+/** What became of telling them, for the sentence after the cancellation. */
+export type NoticeOutcome =
+  | { status: "queued"; audience: NoticeAudience; phone: string | null }
+  | { status: "not_asked"; audience: NoticeAudience; phone: string | null }
+  | { status: "not_possible"; audience: NoticeAudience | null; phone: string | null; reason: string; asked: boolean };
+
+function noticeOutcome(
+  notice: CancellationNotice | null,
+  asked: boolean,
+  queued: boolean,
+): NoticeOutcome | null {
+  if (!notice?.appointmentStart) return null;
+  const { decision } = notice;
+  if (!decision.offer) return { status: "not_possible", ...decision, asked };
+  const { audience, phone } = decision;
+  if (queued) return { status: "queued", audience, phone };
+  if (!asked) return { status: "not_asked", audience, phone };
+  return { status: "not_possible", audience, phone, asked, reason: `The ${audience} on the job changed at that moment.` };
+}
+
+/** A queue row written only if this transaction is the one cancelling. */
+function queueIf(row: OutboxRow, stillThere: SQL) {
+  return sql`
+    insert into outbound_email (job_id, kind, recipient, idempotency_key)
+    select ${row.jobId}::uuid, ${row.kind}::text, ${row.recipient}::text, ${row.idempotencyKey}::text
+     where ${stillThere}
+    on conflict (idempotency_key) do nothing
+    returning id`;
+}
+
+/**
+ * Takes the appointment off the job, and queues what was asked for, together.
+ *
+ * One transaction. The first statement locks the job while it is still exactly
+ * what the office saw; a second press, or a move racing this, waits there, then
+ * finds a different job and every statement after it matches nothing. So a
+ * message exists if and only if this call is the one that cancelled.
+ *
+ * It also **retires the confirmation of the cancelled time**: stood down if it
+ * was still waiting, and its key released either way. A waiting one then names
+ * no appointment and can never be sent, even if the same time is booked again,
+ * and that new booking gets a confirmation of its own instead of being taken
+ * for one already sent.
+ */
+async function cancelInOneTransaction(input: {
+  jobId: string;
+  status: JobLifecycleStatus;
+  appointmentStart: Date | null;
+  now: Date;
+  set: Partial<typeof jobs.$inferInsert>;
+  notice: { row: OutboxRow; audience: NoticeAudience; personId: string } | null;
+  invitation: OutboxRow | null;
+}): Promise<{ cancelled: boolean; noticeQueued: boolean; invitationQueued: boolean }> {
+  const db = getDb()!;
+  const { jobId, appointmentStart, notice, invitation, now } = input;
+  const asSeen = and(
+    eq(jobs.id, jobId),
+    eq(jobs.lifecycleStatus, input.status),
+    appointmentStart ? eq(jobs.appointmentStart, appointmentStart) : isNull(jobs.appointmentStart),
+    isNull(jobs.cancelledAt),
+  )!;
+  const stillThere = sql`exists (select 1 from ${jobs} where ${asSeen})`;
+
+  const statements = [
+    db.select({ id: jobs.id }).from(jobs).where(asSeen).for("update"),
+    ...(notice
+      ? [
+          db.execute(
+            queueIf(
+              notice.row,
+              sql`exists (select 1 from ${jobs} where ${and(
+                asSeen,
+                notice.audience === "tenant"
+                  ? eq(jobs.tenancyId, notice.personId)
+                  : eq(jobs.customerId, notice.personId),
+              )})`,
+            ),
+          ),
+        ]
+      : []),
+    ...(invitation ? [db.execute(queueIf(invitation, stillThere))] : []),
+    ...(appointmentStart
+      ? [
+          db
+            .update(outboundEmails)
+            .set({
+              idempotencyKey: sql`${outboundEmails.idempotencyKey} || ${`:cancelled:${now.getTime()}`}::text`,
+              state: sql`case when ${outboundEmails.state} = 'pending' then 'cancelled'::email_state else ${outboundEmails.state} end`,
+              lastError: sql`case when ${outboundEmails.state} = 'pending' then 'superseded_by_appointment_change' else ${outboundEmails.lastError} end`,
+              updatedAt: now,
+            })
+            .where(and(eq(outboundEmails.idempotencyKey, confirmationKey(jobId, appointmentStart)), stillThere)),
+        ]
+      : []),
+    db.update(jobs).set({ ...input.set, updatedAt: now }).where(asSeen).returning({ id: jobs.id }),
+  ];
+
+  const results = (await db.batch(
+    statements as unknown as Parameters<typeof db.batch>[0],
+  )) as unknown as { rows?: unknown[]; length?: number }[];
+  const wrote = (index: number) => (results[index]?.rows?.length ?? 0) > 0;
+
+  return {
+    cancelled: (results[results.length - 1]?.length ?? 0) > 0,
+    noticeQueued: notice !== null && wrote(1),
+    invitationQueued: invitation !== null && wrote(notice ? 2 : 1),
+  };
+}
+
+/** The row for a notice the office asked for and the rules allow. */
+function noticeFor(
+  notice: CancellationNotice | null,
+  input: { jobId: string; asked: boolean; appointmentStart: Date | null; now: Date; linkFollows: boolean },
+) {
+  if (!input.asked || !notice?.decision.offer || !notice.personId || !input.appointmentStart) return null;
+  if (notice.appointmentStart?.getTime() !== input.appointmentStart.getTime()) return null;
+  const { audience } = notice.decision;
+  return {
+    audience,
+    personId: notice.personId,
+    row: cancellationRow({
+      jobId: input.jobId,
+      audience,
+      personId: notice.personId,
+      linkFollows: input.linkFollows,
+      appointmentStart: input.appointmentStart,
+      cancelledAt: input.now,
+    }),
+  };
+}
+
+/**
+ * Whether the job still has the appointment the office was looking at.
+ *
+ * The page says which one, only so that a stale page is refused. It is never
+ * used as the appointment itself.
+ */
+function pageIsStale(expected: string | undefined, current: Date | null): boolean {
+  if (expected === undefined) return false;
+  return expected !== (current?.toISOString() ?? "");
+}
+
+// ---------------------------------------------------------------------------
 // Cancelling
 // ---------------------------------------------------------------------------
 
 export type OfficeCancelResult =
-  | { status: "ok"; engineerRemoved: boolean; invitationQueued: boolean; calendar: "cleaned" | "queued" | "none" }
+  | {
+      status: "ok";
+      engineerRemoved: boolean;
+      invitationQueued: boolean;
+      calendar: "cleaned" | "queued" | "none";
+      /** Null when there was no appointment to tell anybody about. */
+      notice: NoticeOutcome | null;
+    }
   | { status: "refused"; reason: string }
   | { status: "conflict" }
   | { status: "not_found" };
@@ -285,6 +581,10 @@ export async function cancelAppointment(input: {
   reason: unknown;
   /** Also queue a fresh booking link for the tenant, where one can go. */
   sendFreshLink?: boolean;
+  /** Email the person who was told this time that it is cancelled, where the rules allow. */
+  tellThem?: boolean;
+  /** The appointment the page was showing, so a stale page is refused. */
+  expectedStart?: string;
 }): Promise<OfficeCancelResult> {
   const { session, jobId } = input;
   assertCan(session.user.role, "job:schedule");
@@ -316,6 +616,8 @@ export async function cancelAppointment(input: {
     .where(eq(jobs.id, jobId))
     .limit(1);
   if (!job || !job.appointmentStart) return { status: "conflict" };
+  if (pageIsStale(input.expectedStart, job.appointmentStart)) return { status: "conflict" };
+  const notice = await loadCancellationNotice(jobId);
 
   /*
     The event this job holds becomes "superseded" with nothing to replace it,
@@ -339,9 +641,24 @@ export async function cancelAppointment(input: {
     .where(eq(jobAccess.jobId, jobId))
     .limit(1);
 
-  const updated = await db
-    .update(jobs)
-    .set({
+  const linkFollows =
+    input.sendFreshLink === true &&
+    !arranged &&
+    decideInvitationResend({
+      reference: facts.reference,
+      tenancyId: facts.tenancyId,
+      tenantEmail: facts.tenantHasEmail ? "present" : null,
+      tenancyEnded: facts.tenantReplaced,
+      pendingInvitations: facts.invitationPending ? 1 : 0,
+    }).ok;
+
+  const now = new Date();
+  const { cancelled, noticeQueued, invitationQueued } = await cancelInOneTransaction({
+    jobId,
+    status: job.status as JobLifecycleStatus,
+    appointmentStart: job.appointmentStart,
+    now,
+    set: {
       appointmentStart: null,
       appointmentEnd: null,
       lifecycleStatus: arranged ? "awaiting_scheduling" : "awaiting_tenant",
@@ -350,38 +667,19 @@ export async function cancelAppointment(input: {
       calendarPreviousEventId: toRemove,
       calendarSyncState: "not_required",
       deadlineExceptionAt: null,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(jobs.id, jobId),
-        eq(jobs.lifecycleStatus, job.status),
-        eq(jobs.appointmentStart, job.appointmentStart),
-      ),
-    )
-    .returning({ id: jobs.id });
-  if (updated.length === 0) return { status: "conflict" };
+    },
+    notice: noticeFor(notice, {
+      jobId,
+      asked: input.tellThem === true,
+      appointmentStart: job.appointmentStart,
+      now,
+      linkFollows,
+    }),
+    invitation: linkFollows ? invitationRow({ jobId, issuedAt: now }) : null,
+  });
+  if (!cancelled) return { status: "conflict" };
 
   const engineerRemoved = job.assignedEngineerId !== null;
-
-  let invitationQueued = false;
-  if (input.sendFreshLink && !arranged) {
-    const allowed = decideInvitationResend({
-      reference: facts.reference,
-      tenancyId: facts.tenancyId,
-      tenantEmail: facts.tenantHasEmail ? "present" : null,
-      tenancyEnded: facts.tenantReplaced,
-      pendingInvitations: facts.invitationPending ? 1 : 0,
-    });
-    if (allowed.ok) {
-      try {
-        await db.insert(outboundEmails).values(invitationRow({ jobId, issuedAt: new Date() })).onConflictDoNothing();
-        invitationQueued = true;
-      } catch {
-        invitationQueued = false;
-      }
-    }
-  }
 
   try {
     await db.insert(activities).values({
@@ -397,6 +695,7 @@ export async function cancelAppointment(input: {
         engineerUnassigned: engineerRemoved,
         previousEngineerId: job.assignedEngineerId,
         freshLinkQueued: invitationQueued,
+        cancellationEmailQueued: noticeQueued,
       },
     });
   } catch {
@@ -420,7 +719,13 @@ export async function cancelAppointment(input: {
     detail: { reference: facts.reference },
   });
 
-  return { status: "ok", engineerRemoved, invitationQueued, calendar };
+  return {
+    status: "ok",
+    engineerRemoved,
+    invitationQueued,
+    calendar,
+    notice: noticeOutcome(notice, input.tellThem === true, noticeQueued),
+  };
 }
 
 /**
@@ -433,6 +738,9 @@ export async function cancelJob(input: {
   session: Session;
   jobId: string;
   reason: unknown;
+  /** As for `cancelAppointment`. */
+  tellThem?: boolean;
+  expectedStart?: string;
 }): Promise<OfficeCancelResult> {
   const { session, jobId } = input;
   assertCan(session.user.role, "job:schedule");
@@ -464,13 +772,18 @@ export async function cancelJob(input: {
     .where(eq(jobs.id, jobId))
     .limit(1);
   if (!job) return { status: "not_found" };
+  if (pageIsStale(input.expectedStart, job.appointmentStart)) return { status: "conflict" };
+  const notice = job.appointmentStart ? await loadCancellationNotice(jobId) : null;
 
   const toRemove = await planCalendarRelease({ id: jobId, ...job });
   const now = new Date();
 
-  const updated = await db
-    .update(jobs)
-    .set({
+  const { cancelled, noticeQueued } = await cancelInOneTransaction({
+    jobId,
+    status: job.status as JobLifecycleStatus,
+    appointmentStart: job.appointmentStart,
+    now,
+    set: {
       lifecycleStatus: "cancelled",
       cancelledAt: now,
       appointmentStart: null,
@@ -480,20 +793,17 @@ export async function cancelJob(input: {
       calendarPreviousEventId: toRemove,
       calendarSyncState: "not_required",
       deadlineExceptionAt: null,
-      updatedAt: now,
-    })
-    .where(
-      and(
-        eq(jobs.id, jobId),
-        eq(jobs.lifecycleStatus, job.status),
-        job.appointmentStart
-          ? eq(jobs.appointmentStart, job.appointmentStart)
-          : isNull(jobs.appointmentStart),
-        isNull(jobs.cancelledAt),
-      ),
-    )
-    .returning({ id: jobs.id });
-  if (updated.length === 0) return { status: "conflict" };
+    },
+    notice: noticeFor(notice, {
+      jobId,
+      asked: input.tellThem === true,
+      appointmentStart: job.appointmentStart,
+      now,
+      linkFollows: false,
+    }),
+    invitation: null,
+  });
+  if (!cancelled) return { status: "conflict" };
 
   /* Tenant links stop working: the job is not theirs to book any more. */
   try {
@@ -519,6 +829,7 @@ export async function cancelJob(input: {
         previousStart: job.appointmentStart?.toISOString() ?? null,
         engineerUnassigned: job.assignedEngineerId !== null,
         previousEngineerId: job.assignedEngineerId,
+        cancellationEmailQueued: noticeQueued,
       },
     });
   } catch {
@@ -547,6 +858,7 @@ export async function cancelJob(input: {
     engineerRemoved: job.assignedEngineerId !== null,
     invitationQueued: false,
     calendar,
+    notice: noticeOutcome(notice, input.tellThem === true, noticeQueued),
   };
 }
 

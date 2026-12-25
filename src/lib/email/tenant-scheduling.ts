@@ -15,7 +15,7 @@ import { formatLongDate, isoDateInZone } from "@/lib/booking/time";
 /**
  * What a tenant is sent.
  *
- * Two messages, one rule above all others: **a tenant sees no money.** Not the
+ * Three messages, one rule above all others: **a tenant sees no money.** Not the
  * price, not the appliance count it was derived from, not who is being
  * invoiced, not the agency's terms. They are not paying and what their
  * landlord's agent is charged is nobody's business but the agency's — the same
@@ -201,6 +201,77 @@ export function renderTenantAppointmentEmail(
     "There is nothing for you to pay.",
     "",
     `Reference ${facts.reference}. Need to change it? Call or WhatsApp ${business.phoneDisplay} and quote the reference.`,
+    "",
+    LEGAL_LINE,
+  ].join("\n");
+
+  return { subject, preheader, html: shell({ preheader, body, footer }), text };
+}
+
+export type CancellationFacts = {
+  reference: string;
+  address: string;
+  postcode: string;
+  /** The time that was cancelled. Never the job's current appointment. */
+  appointmentStart: Date;
+  /** A fresh booking link was queued with the cancellation. */
+  linkFollows: boolean;
+  timeZone: string;
+};
+
+/**
+ * "Your appointment is cancelled."
+ *
+ * It names the cancelled time everywhere a reader might stop, because another
+ * time may have been agreed before this arrives, and says plainly that only
+ * this one is off. **No reason, and nobody else's details**: why BSCJ or an
+ * agency called a visit off is not for this email to say.
+ *
+ * Built only from what was frozen when it was queued, so a retry is the same
+ * message and the provider can recognise it.
+ */
+export function renderAppointmentCancelledEmail(facts: CancellationFacts): RenderedEmail {
+  const when = facts.appointmentStart.toLocaleString("en-GB", {
+    timeZone: facts.timeZone,
+    dateStyle: "full",
+    timeStyle: "short",
+  });
+
+  const subject = `Your appointment on ${when} is cancelled`;
+  const preheader = "You do not need to wait in for us at that time.";
+  const lead = "This appointment is cancelled. Nobody will call, so you do not need to wait in for us at that time.";
+  const other = "This is only about the time above. If you have agreed another time with us, that one still stands.";
+  const next = facts.linkFollows
+    ? "We are sending you a booking link separately, so you can choose a new time."
+    : `If you have any questions, or need a new time, call or WhatsApp ${business.phoneDisplay}.`;
+
+  const body = [
+    heading("Your appointment is cancelled"),
+    paragraph(lead),
+    detailPanel([
+      { label: "Cancelled", value: escapeHtml(when) },
+      { label: "Property", value: `${escapeHtml(facts.address)}<br />${escapeHtml(facts.postcode)}` },
+    ]),
+    paragraph(next),
+    paragraph(other),
+  ].join("");
+
+  const contact = `Call or WhatsApp ${business.phoneDisplay} and quote the reference.`;
+  const footer = note(`Reference ${escapeHtml(facts.reference)}. ${contact}`);
+
+  const text = [
+    "Your appointment is cancelled",
+    "",
+    lead,
+    "",
+    `Cancelled: ${when}`,
+    `Property:  ${facts.address}, ${facts.postcode}`,
+    "",
+    next,
+    "",
+    other,
+    "",
+    `Reference ${facts.reference}. ${contact}`,
     "",
     LEGAL_LINE,
   ].join("\n");

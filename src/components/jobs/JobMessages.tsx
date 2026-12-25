@@ -2,6 +2,9 @@ import { reason } from "@/lib/notifications/reason-text";
 import { bookingConfig } from "@/lib/booking/config";
 import type { JobNotification } from "@/lib/notifications/outbox";
 
+/** The kind as stored, like the literals in `label` below. */
+const CANCELLATION = "tenant-appointment-cancelled";
+
 /**
  * Every message this job has queued, and what became of it.
  *
@@ -56,7 +59,18 @@ export function JobMessages({
                       : "; a message still queued then goes to the new tenant by itself."}
                   </p>
                 )}
+              {n.kind === CANCELLATION &&
+                (n.state === "failed" ||
+                  (n.state === "pending" && n.lastError !== null) ||
+                  (n.state === "cancelled" && n.lastError === "cancelled_time_passed")) && (
+                  <p className="mt-1 rounded-lg bg-navy-50 px-3 py-2 text-xs text-navy-800">
+                    <strong>What to do.</strong> Ring the {who(n.recipient)}: they may still be
+                    expecting the cancelled visit.
+                    {n.state === "failed" ? " Failed messages can be sent again from Reconciliation." : ""}
+                  </p>
+                )}
               {n.recipient === "tenant" &&
+                n.kind !== CANCELLATION &&
                 n.lastError === "tenant_email_missing" &&
                 (n.state === "pending" || n.state === "failed") && (
                   <p className="mt-1 rounded-lg bg-navy-50 px-3 py-2 text-xs text-navy-800">
@@ -88,6 +102,7 @@ export function JobMessages({
 function label(kind: string): string {
   if (kind === "tenant-scheduling-invitation") return "Invitation to book";
   if (kind === "tenant-appointment-confirmation") return "Appointment confirmation";
+  if (kind === CANCELLATION) return "Appointment cancellation";
   if (kind === "late-booking-exception") return "Late-booking alert";
   if (kind === "certificate-release") return "Gas safety record email";
   if (kind === "invoice-issue") return "Invoice email";
@@ -109,6 +124,7 @@ const SMS_NAMED = [
   "tenant_mobile_missing",
   "tenant_mobile_invalid",
   "tenant_office_contact",
+  "tenant_prefers_text",
   "sms_outcome_unknown",
   "sms_undelivered",
   "sms_rejected",

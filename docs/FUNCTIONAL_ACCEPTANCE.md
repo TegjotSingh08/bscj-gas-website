@@ -31,8 +31,8 @@ holds**; in particular:
    has an email.
 4. **B4 Cancel the job** needs a reason and the typed word, keeps what you typed
    if refused, ends the job, and is refused with a live invoice or work under way.
-5. **B5** Both cancels leave **nothing sent to anybody**; the office tells the
-   tenant and the agency.
+5. **B5** Both cancels leave **nothing sent to anybody** unless the office ticks
+   the cancellation email (added 25 December 2026); the office tells the agency.
 6. **B6 Phone width (375px)**: the controls, the date/time picker, the return
    form and the engineer's notice are usable without sideways scrolling.
 7. **B7 Submitted means submitted**: a save from a second device after submission
@@ -102,8 +102,8 @@ only after C passes. None of this is needed to accept the code.
 - Whether a **released** certificate should be reopenable for correction by the
   engineer (today: release a new version; the engineer uploads a PDF or the
   office releases the correction).
-- Whether the office should tell the tenant/agency automatically about a
-  cancellation (today: nothing is sent; the page says so).
+- Whether the agency should be emailed about a cancellation (today: it is not;
+  the tenant is emailed only if the office ticks the box, and the page says so).
 - Owner configuration items already listed in `docs/READINESS_MATRIX.md`.
 
 ---
