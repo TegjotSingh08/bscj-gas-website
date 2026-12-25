@@ -193,6 +193,8 @@ export function describeError(lastError: string | null): string | null {
     case "agency_deactivated":
     case "customer_deactivated":
       return "The account this was addressed to has been deactivated.";
+    case "agency_notice_settled":
+      return "What the agency was being told had been answered or changed before this went. Nothing was sent, and that was right.";
     case "approved_address_changed":
       return "The address changed after somebody approved the send, so it was not sent to the new one. Approve it again if that is still right.";
     case "payer_missing":

@@ -55,6 +55,7 @@ import {
 import { getDocument } from "@/lib/storage/documents";
 import { createSchedulingToken } from "@/lib/scheduling/token";
 import { resolveAppOrigin } from "@/lib/config/origin";
+import { noticeStillTrue } from "@/lib/agency-notices/service";
 import { retryOutlook } from "./queue-state";
 import { issueCredential } from "@/lib/auth/credentials";
 import { CREDENTIAL_LIFETIME_HOURS } from "@/lib/auth/credential-token";
@@ -68,6 +69,7 @@ import {
   appointmentFromKey,
   APPOINTMENT_SCOPED_KINDS,
   approvalFromKey,
+  AGENCY_NOTICE_KIND_LIST,
   cancellationFromKey,
   certificateFromKey,
   confirmationKey,
@@ -136,6 +138,7 @@ const ALL_KINDS: string[] = [
   OUTBOX_KINDS.confirmation,
   OUTBOX_KINDS.lateBooking,
   OUTBOX_KINDS.cancellation,
+  ...AGENCY_NOTICE_KIND_LIST,
   OUTBOX_KINDS.certificate,
   OUTBOX_KINDS.invoice,
   OUTBOX_KINDS.invoiceReceipt,
@@ -494,6 +497,11 @@ async function deliverRow(row: ClaimedRow): Promise<RowOutcome> {
   // for this one kind, the job being cancelled is the news.
   if (row.kind === OUTBOX_KINDS.cancellation) {
     return deliverCancellation(db, row, loaded);
+  }
+
+  // The same, for an agency. What it was asked may also have been answered since.
+  if (AGENCY_NOTICE_KIND_LIST.includes(row.kind as never)) {
+    return deliverAgencyNotice(db, row);
   }
 
   // Called off, either way. Nothing else about it is worth sending.
@@ -1691,6 +1699,16 @@ async function deliverCancellation(
       reference: job.reference,
       idempotencySuffix: `cancelled-${row.id}`,
     }),
+  );
+}
+
+async function deliverAgencyNotice(db: NonNullable<ReturnType<typeof getDb>>, row: ClaimedRow): Promise<RowOutcome> {
+  const notice = await noticeStillTrue(row);
+  if (!notice.ok) return stand(db, row.id, notice.reason);
+  return finish(
+    db,
+    row,
+    await sendOutboxEmail({ kind: "agency-notice", to: notice.to, email: notice.email, reference: notice.reference, idempotencySuffix: `agency-${row.id}` }),
   );
 }
 

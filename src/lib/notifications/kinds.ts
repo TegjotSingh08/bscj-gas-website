@@ -28,6 +28,17 @@ export const OUTBOX_KINDS = {
   */
   cancellation: "tenant-appointment-cancelled",
   /*
+    Three things an agency may need telling about a job: further work waiting
+    for its answer, a visit only it can unblock, and a visit or job that is off.
+
+    Queued only when an administrator presses the button for that one message,
+    after reading it. Keyed on exactly what it is about (see
+    `agency-notices/model.ts`) and checked again before it goes.
+  */
+  agencyApproval: "agency-approval-needed",
+  agencyAccess: "agency-access-needed",
+  agencyCancelled: "agency-visit-cancelled",
+  /*
     A released certificate, to one explicitly chosen recipient.
 
     Keyed on the certificate **version** and the recipient, so a corrected
@@ -86,6 +97,13 @@ export type OutboxKind = (typeof OUTBOX_KINDS)[keyof typeof OUTBOX_KINDS];
 export const ACCOUNT_SCOPED_KINDS: OutboxKind[] = [
   OUTBOX_KINDS.accountInvitation,
   OUTBOX_KINDS.passwordReset,
+];
+
+/** To an agency, about a job. The worker checks these against the job as it is now, cancelled or not. */
+export const AGENCY_NOTICE_KIND_LIST: OutboxKind[] = [
+  OUTBOX_KINDS.agencyApproval,
+  OUTBOX_KINDS.agencyAccess,
+  OUTBOX_KINDS.agencyCancelled,
 ];
 
 /** Who a row is for. A role, never an address — resolved at send time. */

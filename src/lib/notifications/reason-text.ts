@@ -33,6 +33,12 @@ export function reason(code: string | null): string {
       return "the tenant who was told that time is no longer on the job, and the new one was never told it";
     case "told_customer_replaced":
       return "the customer who was told that time is no longer on the job";
+    case "agency_notice_settled":
+      return "it had been answered, sorted out or changed by the time it was due to go";
+    case "agency_deactivated":
+      return "the agency's account is switched off";
+    case "approved_address_changed":
+      return "the address changed after somebody approved it";
     case "agent_email_missing":
       return "no email address on file for the agency";
     case "bscj_email_missing":
