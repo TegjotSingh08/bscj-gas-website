@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { agencyNoticeOffers } from "@/lib/agency-notices/service";
+import { AgencyNotices } from "../AgencyNotices";
 import { notFound } from "next/navigation";
 
 import { requireAdmin } from "@/lib/auth/session";
@@ -166,6 +168,7 @@ export default async function AdminJobPage({
     openReturn,
     monthlyBilling,
     invoiceAddresses,
+    agencyNotices,
   ] = await Promise.all([
       listEngineers(scope),
       jobTimeline(scope, job.id),
@@ -179,6 +182,7 @@ export default async function AdminJobPage({
       latestOpenReturn(job.id),
       monthlyBillingFor(job.id),
       serviceAddressFacts([job.id]),
+      job.agentOrganisationId ? agencyNoticeOffers(job.id) : [],
     ]);
 
   /*
@@ -793,6 +797,7 @@ export default async function AdminJobPage({
           <JobBillingHold jobId={job.id} held={jobHold ? { reason: jobHold.reason } : null} />
         </section>
 
+        <AgencyNotices jobId={job.id} offers={agencyNotices} />
         <JobMessages notifications={notifications} jobReference={job.reference}>
           {/* Only where a tenant still has something to choose. The action refuses the rest anyway. */}
           {!access && officeFacts?.appointmentSource === "own" && job.tenancyId && ["tenant_outreach", "awaiting_tenant", "scheduled"].includes(status) && <ResendInvitation jobId={job.id} />}
