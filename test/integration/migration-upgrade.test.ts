@@ -491,8 +491,8 @@ describe("the owner's command, run against the baseline", () => {
   test("the counts are the ones db:status will print", async () => {
     assert.deepEqual(
       await shape(),
-      { tables: 34, enums: 24 },
-      "34 tables and 24 enums: the whole chain, through 0021",
+      { tables: 37, enums: 24 },
+      "37 tables and 24 enums: the whole chain, through 0022",
     );
   });
 
@@ -509,7 +509,7 @@ describe("the owner's command, run against the baseline", () => {
       before.map((r) => r.hash),
       "and none was rewritten",
     );
-    assert.deepEqual(await shape(), { tables: 34, enums: 24 });
+    assert.deepEqual(await shape(), { tables: 37, enums: 24 });
 
     /*
       The ledger has one row per migration and no duplicate of any of them,
@@ -817,8 +817,8 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
   test("the counts are the ones db:status will print after the upgrade", async () => {
     assert.deepEqual(
       await shape(),
-      { tables: 34, enums: 24 },
-      "34 tables, 24 enums: the whole chain",
+      { tables: 37, enums: 24 },
+      "37 tables, 24 enums: the whole chain",
     );
   });
 
@@ -839,7 +839,7 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
       after.map((r) => r.created_at),
       before.map((r) => r.created_at),
     );
-    assert.deepEqual(await shape(), { tables: 34, enums: 24 });
+    assert.deepEqual(await shape(), { tables: 37, enums: 24 });
     assert.equal(
       await count(
         `select count(*)::text as n from (
@@ -907,6 +907,7 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
     );
 
     // Newest first: 0018's table goes before the count below is taken.
+    await conn.client.query(readFileSync("drizzle/down/0022_website_sources_and_further_work_billing.down.sql", "utf8"));
     await conn.client.query(readFileSync("drizzle/down/0021_tenant_mobile_messaging.down.sql", "utf8"));
     await conn.client.query(readFileSync("drizzle/down/0020_portfolio_import_links.down.sql", "utf8"));
     await conn.client.query(readFileSync("drizzle/down/0018_monthly_agency_billing.down.sql", "utf8"));
@@ -944,7 +945,7 @@ describe("upgrading from 0012 (the historical 13-applied baseline)", () => {
    "not returned" afterwards and that nothing is rewritten.
    ========================================================================== */
 
-describe("upgrading the deployed pilot from 14 applied (0013) to 22 (0014 to 0021)", () => {
+describe("upgrading the deployed pilot from 14 applied (0013) to 23 (0014 to 0022)", () => {
   let seeded: { documentIds: string[]; jobId: string };
 
   test("the baseline is the owner's: 14 applied, newest is 0013's timestamp, no return columns", async () => {
@@ -987,7 +988,7 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 22 (0014 to 002
     assert.equal(entry.idx, 14);
   });
 
-  test("npm run db:migrate applies 0014 to 0021 and nothing else, leaving every earlier row alone", async () => {
+  test("npm run db:migrate applies 0014 to 0022 and nothing else, leaving every earlier row alone", async () => {
     const before = await applied();
     const output = runOwnerMigrateCommand();
     assert.match(
@@ -997,17 +998,17 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 22 (0014 to 002
     );
 
     const after = await applied();
-    assert.equal(after.length, before.length + 8, "exactly eight migrations were applied");
+    assert.equal(after.length, before.length + 9, "exactly nine migrations were applied");
     for (const [index, row] of before.entries()) {
       assert.equal(after[index].hash, row.hash, `row ${index} was not rewritten`);
       assert.equal(after[index].created_at, row.created_at);
     }
-    const added = ["0014_document_returned_for_correction", "0015_payments_and_billing_automation", "0016_vacant_property_access", "0017_invoice_payer_per_agency", "0018_monthly_agency_billing", "0019_invoice_address_correction", "0020_portfolio_import_links", "0021_tenant_mobile_messaging"];
+    const added = ["0014_document_returned_for_correction", "0015_payments_and_billing_automation", "0016_vacant_property_access", "0017_invoice_payer_per_agency", "0018_monthly_agency_billing", "0019_invoice_address_correction", "0020_portfolio_import_links", "0021_tenant_mobile_messaging", "0022_website_sources_and_further_work_billing"];
     for (const [offset, tag] of added.entries()) {
       assert.equal(after[before.length + offset].hash, hashOf(tag), tag);
       assert.equal(Number(after[before.length + offset].created_at), JOURNAL.entries[14 + offset].when, tag);
     }
-    assert.deepEqual(await shape(), { tables: 34, enums: 24 }, "five tables (0015), one table (0016), two enums (0016) and two tables (0018, 0020) were added; 0019 adds one column");
+    assert.deepEqual(await shape(), { tables: 37, enums: 24 }, "five tables (0015), one table (0016), two enums (0016) and two tables (0018, 0020), three tables (0022) were added; 0019 adds one column");
   });
 
   test("the columns are nullable, the old rows read as not returned, the draft is untouched", async () => {
@@ -1176,6 +1177,7 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 22 (0014 to 002
 
   test("reversing 0016 drops only its objects and leaves the job and property alone", async () => {
     // Newest first: 0018's table goes before the counts below are taken.
+    await conn.client.query(readFileSync("drizzle/down/0022_website_sources_and_further_work_billing.down.sql", "utf8"));
     await conn.client.query(readFileSync("drizzle/down/0021_tenant_mobile_messaging.down.sql", "utf8"));
     await conn.client.query(readFileSync("drizzle/down/0020_portfolio_import_links.down.sql", "utf8"));
     await conn.client.query(readFileSync("drizzle/down/0018_monthly_agency_billing.down.sql", "utf8"));
@@ -1243,8 +1245,8 @@ describe("upgrading the deployed pilot from 14 applied (0013) to 22 (0014 to 002
   });
 });
 
-describe("upgrading the pilot as it now stands: 16 applied (through 0015) to 22 (0016 to 0021)", () => {
-  test("only 0016 to 0021 are applied; existing rows are untouched, read as 'unconfirmed' and bill the landlord; an old-style insert still works", async () => {
+describe("upgrading the pilot as it now stands: 16 applied (through 0015) to 23 (0016 to 0022)", () => {
+  test("only 0016 to 0022 are applied; existing rows are untouched, read as 'unconfirmed' and bill the landlord; an old-style insert still works", async () => {
     await emptyTheDatabase();
     await migrate(conn.db as never, { migrationsFolder: stageFolder({ upTo: 16 }) });
     assert.equal((await applied()).length, 16);
@@ -1258,7 +1260,7 @@ describe("upgrading the pilot as it now stands: 16 applied (through 0015) to 22 
     const output = runOwnerMigrateCommand();
     assert.match(output, new RegExp(`Journal\\s+: ${ALL_COUNT} migrations, ordered, newest ${NEWEST.tag}`));
     const after = await applied();
-    assert.equal(after.length, 22, "exactly six migrations were applied");
+    assert.equal(after.length, 23, "exactly seven migrations were applied");
     for (const [index, row] of before.entries()) assert.equal(after[index].hash, row.hash);
     assert.equal(after[16].hash, hashOf("0016_vacant_property_access"));
     assert.equal(after[17].hash, hashOf("0017_invoice_payer_per_agency"));
@@ -1322,6 +1324,9 @@ describe("0018 on a database that already holds invoices", () => {
     JSON.stringify((await conn.client.query(`select to_jsonb(t) - 'revision' - 'billing_cycle' - 'invoice_address_correction' as row from ${table} t order by id`)).rows);
   const ids = { individual: "", draft: "", voided: "", lineOnly: "" };
 
+  // 0022 adds one empty column to a line; every other value must be exactly as it was.
+  const lines = async () => String(await snapshot("invoice_line")).replaceAll('"remedial_id":null,', "");
+
   test("live invoices, per-job or by line, claim their jobs; voided ones do not; no existing row changes", async () => {
     await emptyTheDatabase();
     await migrate(conn.db as never, { migrationsFolder: stageFolder({ upTo: 18 }) });
@@ -1364,10 +1369,10 @@ describe("0018 on a database that already holds invoices", () => {
     await line(byLine, ids.lineOnly);
     await line(byLine, ids.lineOnly);
 
-    const before = [await snapshot("invoice"), await snapshot("invoice_line"), await snapshot("job"), await snapshot("agent_organisation")];
+    const before = [await snapshot("invoice"), await lines(), await snapshot("job"), await snapshot("agent_organisation")];
     runOwnerMigrateCommand();
     assert.deepEqual(
-      [await snapshot("invoice"), await snapshot("invoice_line"), await snapshot("job"), await snapshot("agent_organisation")],
+      [await snapshot("invoice"), await lines(), await snapshot("job"), await snapshot("agent_organisation")],
       before,
     );
     const claims = await q(`select job_id, invoice_id from invoice_job order by job_id`);
@@ -1385,13 +1390,14 @@ describe("0018 on a database that already holds invoices", () => {
   });
 
   test("reversing 0018 drops only its objects; every invoice and line remains", async () => {
-    const before = [await snapshot("invoice"), await snapshot("invoice_line")];
+    const before = [await snapshot("invoice"), await lines()];
     const down = readFileSync("drizzle/down/0018_monthly_agency_billing.down.sql", "utf8");
+    await conn.client.query(readFileSync("drizzle/down/0022_website_sources_and_further_work_billing.down.sql", "utf8"));
     await conn.client.query(readFileSync("drizzle/down/0021_tenant_mobile_messaging.down.sql", "utf8"));
     await conn.client.query(readFileSync("drizzle/down/0020_portfolio_import_links.down.sql", "utf8"));
     await conn.client.query(down);
     assert.deepEqual(await shape(), { tables: 32, enums: 24 });
-    assert.deepEqual([await snapshot("invoice"), await snapshot("invoice_line")], before);
+    assert.deepEqual([await snapshot("invoice"), await lines()], before);
     await conn.client.query(down);
   });
 });
@@ -1422,7 +1428,7 @@ describe("reversing 0020", () => {
     const before = await properties();
     const down = readFileSync("drizzle/down/0020_portfolio_import_links.down.sql", "utf8");
     await conn.client.query(down);
-    assert.deepEqual(await shape(), { tables: 33, enums: 24 });
+    assert.deepEqual(await shape(), { tables: 36, enums: 24 });
     assert.equal(await properties(), before);
     assert.equal((await conn.client.query(`select count(*)::int as n from information_schema.columns where table_name = 'portfolio_import' and column_name = 'source'`)).rows[0].n, 0);
     await conn.client.query(down);
@@ -1447,5 +1453,43 @@ describe("reversing 0021", () => {
       assert.equal((await conn.client.query(`select count(*)::int as n from information_schema.columns where table_name = $1 and column_name = $2`, [table, column])).rows[0].n, 0, `${table}.${column}`);
     }
     await conn.client.query(down);
+  });
+});
+
+describe("0022: website booking sources and billing further work", () => {
+  test("only a job whose own timeline says it came from the website calendar gets a source, and a moved one's entry is unknown", async () => {
+    await emptyTheDatabase();
+    await migrate(conn.db as never, { migrationsFolder: stageFolder({ upTo: 22 }) });
+    const { seed } = await import("../support/fixtures");
+    const fixture = await seed(conn);
+    const add = async (reference: string, event: string, source: string | null, moved = false) => {
+      const { rows } = await conn.client.query(
+        `insert into job (reference, product_id, property_id, customer_id, billing_customer_id, price_total_pence, customer_snapshot, price_snapshot, property_snapshot, scheduling_method, source, lifecycle_status, idempotency_key, calendar_event_id)
+         select $1, product_id, property_id, customer_id, billing_customer_id, price_total_pence, customer_snapshot, price_snapshot, property_snapshot, 'self_booked', 'website_self', 'scheduled', $1, $2 from job where id = $3 returning id`,
+        [reference, event, fixture.jobId],
+      );
+      if (source) await conn.client.query(`insert into activity (job_id, kind, actor, detail) values ($1, 'job.created', 'system', $2)`, [rows[0].id, JSON.stringify({ source })]);
+      if (moved) await conn.client.query(`insert into activity (job_id, kind, actor) values ($1, 'appointment.rescheduled', 'office')`, [rows[0].id]);
+      return rows[0].id as string;
+    };
+    const added = await add("BSCJ-AAAAAA", "event-added", "website_calendar");
+    const moved = await add("BSCJ-BBBBBB", "event-new", "website_calendar", true);
+    await add("BSCJ-CCCCCC", "event-own", "website_self");
+    await add("BSCJ-DDDDDD", "event-silent", null);
+    const before = JSON.stringify((await conn.client.query("select * from job order by id")).rows);
+
+    await migrate(conn.db as never, { migrationsFolder: stageFolder({ upTo: ALL_COUNT }) });
+    const { rows } = await conn.client.query("select job_id, calendar_event_id, calendar_key from website_booking_source order by calendar_event_id nulls last");
+    assert.deepEqual(rows, [
+      { job_id: added, calendar_event_id: "event-added", calendar_key: null },
+      { job_id: moved, calendar_event_id: null, calendar_key: null },
+    ]);
+    assert.equal(JSON.stringify((await conn.client.query("select * from job order by id")).rows), before);
+
+    const down = readFileSync("drizzle/down/0022_website_sources_and_further_work_billing.down.sql", "utf8");
+    await conn.client.query(down);
+    await conn.client.query(down);
+    assert.deepEqual(await shape(), { tables: 34, enums: 24 });
+    assert.equal(JSON.stringify((await conn.client.query("select * from job order by id")).rows), before);
   });
 });

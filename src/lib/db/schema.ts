@@ -36,6 +36,7 @@ import {
   date,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -1554,6 +1555,54 @@ export const invoices = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------------------
+// Bookings that came from the public website's own calendar
+// ---------------------------------------------------------------------------
+
+/**
+ * Where a job added from the website's calendar came from.
+ *
+ * Written once, with the job. The appointment on the job is what this office works to; the entry in the website's
+ * calendar is what the customer was told, and this office can only read it. Keeping them apart is what stops a
+ * change made here from being mistaken for a change made there.
+ */
+export const websiteBookingSources = pgTable(
+  "website_booking_source",
+  {
+    jobId: uuid("job_id")
+      .primaryKey()
+      .references(() => jobs.id, { onDelete: "restrict" }),
+    /** The entry's id. Null only for a job recorded before this table existed whose entry can no longer be told. */
+    calendarEventId: text("calendar_event_id"),
+    /** A fingerprint of the calendar it was read from, never the address. Null when that was not kept. */
+    calendarKey: text("calendar_key"),
+    /** What the entry said when it was last read and agreed by a person. */
+    entryVersion: text("entry_version"),
+    entryStart: timestamp("entry_start", { withTimezone: true }),
+    entryEnd: timestamp("entry_end", { withTimezone: true }),
+    entryCancelled: boolean("entry_cancelled").notNull().default(false),
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    addedBy: uuid("added_by").references(() => appUsers.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("website_booking_source_event_key").on(table.calendarEventId)],
+);
+
+/**
+ * An entry in the website's calendar that a person has said is a test.
+ *
+ * Held by the entry's own id and never inferred. It only takes the entry off the list of bookings to add; the entry
+ * itself is not touched. Restoring keeps the row, so who marked it and why is not lost.
+ */
+export const websiteBookingMarks = pgTable("website_booking_mark", {
+  calendarEventId: text("calendar_event_id").primaryKey(),
+  reason: text("reason").notNull(),
+  markedBy: uuid("marked_by").references(() => appUsers.id, { onDelete: "set null" }),
+  markedAt: timestamp("marked_at", { withTimezone: true }).notNull().defaultNow(),
+  restoredBy: uuid("restored_by").references(() => appUsers.id, { onDelete: "set null" }),
+  restoredAt: timestamp("restored_at", { withTimezone: true }),
+});
+
 /**
  * Which live invoice a job is on.
  *
@@ -1592,6 +1641,8 @@ export const invoiceLines = pgTable(
       .notNull()
       .references(() => invoices.id, { onDelete: "cascade" }),
     jobId: uuid("job_id").references(() => jobs.id, { onDelete: "restrict" }),
+    /** The approved further work this line charges, when it charges one. Kept after a void, as evidence. */
+    remedialId: uuid("remedial_id").references((): AnyPgColumn => remedials.id, { onDelete: "restrict" }),
     description: text("description").notNull(),
     quantity: integer("quantity").notNull().default(1),
     unitPricePence: integer("unit_price_pence").notNull(),
@@ -1601,7 +1652,28 @@ export const invoiceLines = pgTable(
   (table) => [
     index("invoice_line_invoice_idx").on(table.invoiceId),
     index("invoice_line_job_idx").on(table.jobId),
+    index("invoice_line_remedial_idx").on(table.remedialId),
   ],
+);
+
+/**
+ * Which live invoice a piece of approved further work is on.
+ *
+ * The same guarantee `invoice_job` gives a job: the primary key means it can be charged at most once, whatever the
+ * route. Written with the line, removed when the invoice is voided or the line is taken off a draft.
+ */
+export const invoiceRemedials = pgTable(
+  "invoice_remedial",
+  {
+    remedialId: uuid("remedial_id")
+      .primaryKey()
+      .references((): AnyPgColumn => remedials.id, { onDelete: "restrict" }),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("invoice_remedial_invoice_idx").on(table.invoiceId)],
 );
 
 // ---------------------------------------------------------------------------
@@ -1643,6 +1715,9 @@ export const remedials = pgTable(
     }),
     approvedAt: timestamp("approved_at", { withTimezone: true }),
     declinedReason: text("declined_reason"),
+    /** When approved work was marked as carried out, and by whom. Null on work settled before this was kept. */
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    completedBy: uuid("completed_by").references(() => appUsers.id, { onDelete: "set null" }),
     /** Follow-up work raised to carry this out. */
     followUpJobId: uuid("follow_up_job_id"),
     createdBy: uuid("created_by").references(() => appUsers.id, {
