@@ -174,6 +174,18 @@ describe("recording the work as done", () => {
   });
 });
 
+describe("finishing a visit that found further work", () => {
+  const attended = (hasOpenRemedial: boolean) =>
+    facts({ lifecycleStatus: "remedial_required", assignedEngineerId: ME, hasOpenRemedial });
+
+  test("it cannot close while anything is unsettled, and can once nothing is", () => {
+    assert.equal(canComplete(attended(true), ME), false);
+    assert.match(completeRefusal(attended(true), ME)!, /not settled/i);
+    assert.equal(canComplete(attended(false), ME), true);
+    assert.equal(canComplete(attended(false), SOMEBODY_ELSE), false);
+  });
+});
+
 describe("only one action is ever offered at a time", () => {
   test("no status offers both start and complete", () => {
     /*

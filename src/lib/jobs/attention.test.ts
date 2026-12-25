@@ -55,6 +55,7 @@ describe("each signal produces its own reason", () => {
     [{ risk: "overdue" }, "deadline_overdue"],
     [{ risk: "urgent" }, "deadline_urgent"],
     [{ hasRemedialAwaitingApproval: true }, "remedial_awaiting_approval"],
+    [{ hasRemedialNotAsked: true }, "remedial_not_asked"],
   ];
 
   for (const [input, expected] of cases) {
@@ -130,7 +131,7 @@ describe("the badge and the reasons never disagree", () => {
           for (const calendarCleanupOutstanding of booleans) {
             for (const messageFailed of booleans) {
               for (const hasDeadlineException of booleans) {
-                for (const hasRemedialAwaitingApproval of booleans) {
+                for (const [hasRemedialAwaitingApproval, hasRemedialNotAsked] of [[false, false], [true, false], [false, true], [true, true]]) {
                   const input = clean({
                     lifecycleStatus,
                     risk,
@@ -139,6 +140,7 @@ describe("the badge and the reasons never disagree", () => {
                     messageFailed,
                     hasDeadlineException,
                     hasRemedialAwaitingApproval,
+                    hasRemedialNotAsked,
                   });
                   const { needed, reasons } = attentionFor(input);
                   assert.equal(

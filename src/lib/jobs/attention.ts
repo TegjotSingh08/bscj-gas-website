@@ -38,6 +38,8 @@ export const ATTENTION_REASONS = [
   "deadline_urgent",
   /** A remedial is waiting on somebody's approval. */
   "remedial_awaiting_approval",
+  /** Further work is written down and nobody has been asked about it yet. */
+  "remedial_not_asked",
 ] as const;
 
 export type AttentionReason = (typeof ATTENTION_REASONS)[number];
@@ -59,6 +61,7 @@ export type AttentionInput = {
   hasDeadlineException: boolean;
   risk: DeadlineRisk | null;
   hasRemedialAwaitingApproval: boolean;
+  hasRemedialNotAsked?: boolean;
 };
 
 /**
@@ -71,7 +74,8 @@ export function toAttentionFacts(input: AttentionInput): AttentionFacts {
   return {
     lifecycleStatus: input.lifecycleStatus,
     risk: input.risk,
-    hasRemedialAwaitingApproval: input.hasRemedialAwaitingApproval,
+    // Both are further work that waits on a person; only the reasons below tell them apart.
+    hasRemedialAwaitingApproval: input.hasRemedialAwaitingApproval || Boolean(input.hasRemedialNotAsked),
     /*
       Both kinds of calendar trouble are "the diary and the database
       disagree", which is the one thing the boolean is for. They are separate
@@ -105,6 +109,7 @@ export function attentionReasons(
   if (input.hasRemedialAwaitingApproval) {
     reasons.push("remedial_awaiting_approval");
   }
+  if (input.hasRemedialNotAsked) reasons.push("remedial_not_asked");
   if (input.hasDeadlineException) reasons.push("deadline_exception");
   if (input.risk === "urgent") reasons.push("deadline_urgent");
   if (input.calendarCleanupOutstanding) reasons.push("calendar_left_behind");
@@ -133,7 +138,8 @@ export const ATTENTION_LABELS: Readonly<Record<AttentionReason, string>> = {
   deadline_exception: "Booked after the requested date",
   deadline_overdue: "Past the requested date",
   deadline_urgent: "Requested date is close",
-  remedial_awaiting_approval: "Remedial waiting for approval",
+  remedial_awaiting_approval: "Further work waiting for an answer",
+  remedial_not_asked: "Further work to price or ask about",
 };
 
 /** A one-line explanation of what to do, for the queue on the dashboard. */
@@ -149,5 +155,7 @@ export const ATTENTION_NOTES: Readonly<Record<AttentionReason, string>> = {
   deadline_overdue: "The date the customer asked for has passed.",
   deadline_urgent: "The date the customer asked for is within the week.",
   remedial_awaiting_approval:
-    "Work was found that is beyond the standing authority. Nothing proceeds until it is approved or declined.",
+    "The agency has been asked in its portal and has not answered. Nothing was emailed or texted, so ring them if it is urgent.",
+  remedial_not_asked:
+    "The engineer found something. Put an estimate on it and ask, in the Further work section below.",
 };

@@ -14,6 +14,8 @@ import { ChangeAccess } from "./ChangeAccess";
 import { getJobAccess } from "@/lib/access/service";
 import { PortalNav } from "../../PortalNav";
 import { ReassignTenant } from "./ReassignTenant";
+import { FurtherWork } from "./FurtherWork";
+import { agencyRemedials } from "@/lib/jobs/remedial-actions";
 import { describeCustomerStatus } from "@/lib/jobs/customer-status";
 import { includesGasSafetyRecord } from "@/lib/booking/products";
 import { shortDate, jobTone } from "@/lib/portal/dashboard";
@@ -68,6 +70,8 @@ export default async function AgencyJobPage({
   const certificates = await listAgencyJobCertificates(organisationId, id);
   // Scoped to this agency inside the query; the key-safe code is never returned to it.
   const access = await getJobAccess(id, { kind: "agency", organisationId });
+  // Only what BSCJ has asked about; scoped to this agency inside the query.
+  const furtherWork = await agencyRemedials(organisationId, id);
 
   const {
     job,
@@ -196,6 +200,16 @@ export default async function AgencyJobPage({
             notifications={[]}
             audience="agent"
           />
+        )}
+
+        {furtherWork === null ? (
+          <p role="status" className="mt-6 rounded-3xl bg-white p-5 text-sm font-semibold text-navy-900 shadow-card ring-1 ring-navy-900/5">
+            Further work on this job could not be loaded just now. Please try again, or call us.
+          </p>
+        ) : (
+          furtherWork.length > 0 && (
+            <FurtherWork jobId={job.id} items={furtherWork} finished={job.lifecycleStatus === "completed" || job.lifecycleStatus === "cancelled"} />
+          )
         )}
 
         <div className="mt-6 grid gap-6 lg:grid-cols-3 lg:items-start">

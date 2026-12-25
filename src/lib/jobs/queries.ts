@@ -143,7 +143,7 @@ function attentionCondition(today: string): SQL {
       sql`EXISTS (
         SELECT 1 FROM "remedial"
         WHERE "remedial"."job_id" = ${jobs.id}
-          AND "remedial"."status" = 'awaiting_approval'
+          AND "remedial"."status" IN ('recorded', 'awaiting_approval')
       )`,
     )!,
   )!;
@@ -373,6 +373,11 @@ export async function listJobs(
         WHERE "remedial"."job_id" = ${jobs.id}
           AND "remedial"."status" = 'awaiting_approval'
       )`,
+      remedialNotAsked: sql<boolean>`EXISTS (
+        SELECT 1 FROM "remedial"
+        WHERE "remedial"."job_id" = ${jobs.id}
+          AND "remedial"."status" = 'recorded'
+      )`,
     })
     .from(jobs)
     .leftJoin(customers, eq(customers.id, jobs.customerId))
@@ -403,6 +408,7 @@ export async function listJobs(
         hasDeadlineException: row.deadlineExceptionAt !== null,
         risk,
         hasRemedialAwaitingApproval: Boolean(row.remedialAwaitingApproval),
+        hasRemedialNotAsked: Boolean(row.remedialNotAsked),
       };
 
       return {
@@ -594,6 +600,11 @@ export async function getJob(scope: AccessScope, id: string) {
         WHERE "remedial"."job_id" = ${jobs.id}
           AND "remedial"."status" = 'awaiting_approval'
       )`,
+      remedialNotAsked: sql<boolean>`EXISTS (
+        SELECT 1 FROM "remedial"
+        WHERE "remedial"."job_id" = ${jobs.id}
+          AND "remedial"."status" = 'recorded'
+      )`,
     })
     .from(jobs)
     .leftJoin(customers, eq(customers.id, jobs.customerId))
@@ -624,6 +635,7 @@ export async function getJob(scope: AccessScope, id: string) {
       hasDeadlineException: row.job.deadlineExceptionAt !== null,
       risk,
       hasRemedialAwaitingApproval: Boolean(row.remedialAwaitingApproval),
+      hasRemedialNotAsked: Boolean(row.remedialNotAsked),
     }),
   };
 }

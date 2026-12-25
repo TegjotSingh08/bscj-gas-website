@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -15,6 +17,8 @@ import {
 import type { JobLifecycleStatus } from "@/lib/jobs/lifecycle";
 import { EngineerHeader } from "../../EngineerHeader";
 import { CompleteWork, StartWork } from "../../WorkControls";
+import { FurtherWork } from "../../FurtherWork";
+import { engineerRemedials } from "@/lib/jobs/remedial-actions";
 import { EngineerKeys } from "../../EngineerKeys";
 import { AccessCard } from "@/components/access/AccessCard";
 import { getJobAccess } from "@/lib/access/service";
@@ -69,10 +73,12 @@ export default async function EngineerJobPage({
 
   const timeZone = bookingConfig.timeZone;
   const status = job.lifecycleStatus as JobLifecycleStatus;
+  const furtherWork = await engineerRemedials(scope, job.id);
   const facts = {
     lifecycleStatus: status,
     assignedEngineerId: job.assignedEngineerId,
     hasAppointment: job.appointmentStart !== null,
+    hasOpenRemedial: furtherWork?.hasOpen ?? false,
   };
 
   const address = [job.houseOrName, job.street, job.town]
@@ -94,6 +100,8 @@ export default async function EngineerJobPage({
 
   const startable = canStart(facts, user.id);
   const completable = canComplete(facts, user.id);
+  /* Attended and not finished: when something found can still be written down. */
+  const visitOpen = status === "in_progress" || status === "remedial_required";
 
   /*
     Only once the visit has started. Before that the handoff card is not
@@ -223,12 +231,29 @@ export default async function EngineerJobPage({
             <p className="text-sm font-semibold text-navy-800">
               {status === "completed"
                 ? "This job is done."
-                : (startRefusal(facts, user.id) ??
+                : ((status === "remedial_required" ? completeRefusal(facts, user.id) : null) ??
+                  startRefusal(facts, user.id) ??
                   completeRefusal(facts, user.id) ??
                   "There is nothing to do on this job right now.")}
             </p>
           )}
         </section>
+
+        {furtherWork === null ? (
+          <p role="status" className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5 text-sm font-semibold text-navy-900">
+            Further work on this job could not be read just now. Reload the page, or ring the office.
+          </p>
+        ) : (
+          (visitOpen || furtherWork.items.length > 0) && (
+            <FurtherWork
+              jobId={job.id}
+              itemId={randomUUID()}
+              items={furtherWork.items}
+              canRecord={visitOpen && job.assignedEngineerId === user.id}
+              mayDoOnVisit={furtherWork.mayDoOnVisit}
+            />
+          )
+        )}
 
         {/*
           Offered from the moment somebody is on site, and still there once

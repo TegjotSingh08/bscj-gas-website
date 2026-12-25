@@ -33,6 +33,8 @@ export type WorkFacts = {
   assignedEngineerId: string | null;
   /** A job with no time agreed cannot be turned up to. */
   hasAppointment: boolean;
+  /** Further work was found and is not settled yet, so the job cannot close over it. Only completion asks. */
+  hasOpenRemedial?: boolean;
 };
 
 /** Why an action is not available, in words a person can act on. */
@@ -107,6 +109,7 @@ export function startRefusal(facts: WorkFacts, actorId: string): string | null {
   if (facts.lifecycleStatus === "in_progress") return "Already started.";
   if (facts.lifecycleStatus === "completed") return "This job is finished.";
   if (facts.lifecycleStatus === "cancelled") return "This job was cancelled.";
+  if (facts.lifecycleStatus === "remedial_required") return "Already attended.";
   if (facts.assignedEngineerId === null) {
     return "Nobody is allocated to this job yet.";
   }
@@ -116,19 +119,28 @@ export function startRefusal(facts: WorkFacts, actorId: string): string | null {
   return "This job is not ready to be started.";
 }
 
-/** Whether this engineer may record the work as done. */
+/**
+ * Whether this engineer may record the work as done.
+ *
+ * From the visit itself, or from `remedial_required` once every piece of
+ * further work on the job has been done, declined or withdrawn.
+ */
 export function canComplete(facts: WorkFacts, actorId: string): boolean {
-  if (facts.lifecycleStatus !== "in_progress") return false;
+  if (facts.lifecycleStatus !== "in_progress" && facts.lifecycleStatus !== "remedial_required") return false;
   if (facts.assignedEngineerId !== actorId) return false;
-  return canTransition("in_progress", "completed");
+  if (facts.hasOpenRemedial) return false;
+  return canTransition(facts.lifecycleStatus, "completed");
 }
 
 export function completeRefusal(facts: WorkFacts, actorId: string): string | null {
   if (canComplete(facts, actorId)) return null;
   if (facts.lifecycleStatus === "completed") return "Already recorded as done.";
   if (facts.lifecycleStatus === "cancelled") return "This job was cancelled.";
-  if (facts.lifecycleStatus !== "in_progress") {
+  if (facts.lifecycleStatus !== "in_progress" && facts.lifecycleStatus !== "remedial_required") {
     return "Start the job before recording it as done.";
+  }
+  if (facts.hasOpenRemedial && facts.assignedEngineerId === actorId) {
+    return "Further work on this job is not settled yet. You can record the job as done once the office has settled it.";
   }
   return "This job is allocated to somebody else.";
 }
