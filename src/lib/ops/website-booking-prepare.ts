@@ -2,9 +2,8 @@
  * One website booking, made ready for a person to review. Pure.
  *
  * It works out the exact record the normal booking path would have written,
- * and separately lists what a person still has to confirm. It writes nothing,
- * and nothing calls the recording code from here: adding a booking to a live
- * dashboard is a separate, approved step.
+ * and separately lists what a person still has to confirm. It writes nothing.
+ * `website-booking-add.ts` records it, once a person has answered.
  *
  * Certificate, invoice, payment, engineer and "did the visit happen" are never
  * in the draft. The calendar does not know them, so nor does this.

@@ -6,6 +6,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   activities,
+  billingHolds,
   customers,
   jobs,
   properties,
@@ -97,6 +98,23 @@ export type PersistBookingInput = {
   durationMinutes: number;
 };
 
+/**
+ * Said only when the office adds an older website booking from the calendar.
+ * The live booking path never passes it, and without it nothing below differs.
+ */
+export type OfficeIntake = {
+  /** The administrator who reviewed it. */
+  addedBy: string;
+  bookedAt: Date | null;
+  termsVersion: string | null;
+  /** The owner's own answer. Null when the visit has not happened yet. */
+  completed: { finishedAt: Date; engineerId: string | null } | null;
+};
+
+/** Shown on the job beside the button that releases the hold. */
+export const INTAKE_HOLD_REASON =
+  "Added from the website calendar after the visit. Check whether it has already been invoiced or paid for before releasing this.";
+
 export type PersistBookingResult =
   | { status: "created"; jobId: string }
   /** A retry. The job was already recorded and nothing was written. */
@@ -125,6 +143,7 @@ function customerTypeColumn(
 
 export async function persistWebsiteBooking(
   input: PersistBookingInput,
+  intake?: OfficeIntake,
 ): Promise<PersistBookingResult> {
   const db = getDb();
   if (!db) return { status: "not_configured" };
@@ -283,7 +302,15 @@ export async function persistWebsiteBooking(
         appointmentEnd: input.appointmentEnd,
         durationMinutes: input.durationMinutes,
         schedulingMethod: "self_booked",
-        lifecycleStatus: initialStatus({ tenantWillSchedule: false }),
+        lifecycleStatus: intake?.completed
+          ? "completed"
+          : initialStatus({ tenantWillSchedule: false }),
+        ...(intake?.completed
+          ? {
+              completedAt: intake.completed.finishedAt,
+              assignedEngineerId: intake.completed.engineerId,
+            }
+          : {}),
         calendarEventId: input.calendarEventId,
         // The event already exists — this runs after it was written. There is
         // nothing pending and nothing to retry.
@@ -295,9 +322,47 @@ export async function persistWebsiteBooking(
         jobId,
         propertyId,
         kind: "job.created",
-        actor: "system",
-        detail: { source: "website_self", reference: input.reference },
+        actor: intake ? `user:${intake.addedBy}` : "system",
+        detail: intake
+          ? {
+              source: "website_calendar",
+              reference: input.reference,
+              bookedAt: intake.bookedAt?.toISOString() ?? null,
+              termsVersion: intake.termsVersion,
+            }
+          : { source: "website_self", reference: input.reference },
       }),
+      /*
+        A finished visit is written with everything that keeps it quiet, in the
+        same transaction. The billing sweep invoices and emails any completed
+        job whose finish time is after automation was switched on, so without
+        the hold a job added this afternoon could be billed tonight, for a
+        visit that may have been paid for at the door. The hold is the ordinary
+        one: visible on the job, and released there by a person.
+      */
+      ...(intake?.completed
+        ? [
+            db.insert(billingHolds).values({
+              subjectType: "job",
+              subjectId: jobId,
+              source: "admin",
+              reason: INTAKE_HOLD_REASON,
+              createdBy: intake.addedBy,
+            }),
+            db.insert(activities).values({
+              jobId,
+              propertyId,
+              kind: "job.completed",
+              actor: `user:${intake.addedBy}`,
+              detail: {
+                source: "website_calendar",
+                completedAt: intake.completed.finishedAt.toISOString(),
+                engineerId: intake.completed.engineerId,
+                noteRecorded: false,
+              },
+            }),
+          ]
+        : []),
     ] as const;
 
     await db.batch(writes as unknown as Parameters<typeof db.batch>[0]);

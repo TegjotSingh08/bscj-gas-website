@@ -8,6 +8,7 @@ import { productFor } from "@/lib/booking/products";
 import { FIELD_SOURCES, UNKNOWN_FROM_CALENDAR, type Decision, type PlannedBooking } from "@/lib/ops/website-booking-plan";
 import { readWebsiteBookings } from "@/lib/ops/website-bookings";
 import { AdminNav } from "../AdminNav";
+import { UNAVAILABLE } from "./unavailable";
 
 export const metadata: Metadata = {
   title: "Website bookings",
@@ -25,12 +26,6 @@ const LABELS: Readonly<Record<Decision, { label: string; tone: Tone }>> = {
   cancelled: { label: "Cancelled in the calendar", tone: "neutral" },
 };
 
-const UNAVAILABLE = {
-  calendar_not_connected: "This office is not connected to the booking calendar, so website bookings cannot be listed. That does not mean there are none.",
-  calendar_unavailable: "The booking calendar could not be read just now. That does not mean there are no bookings. Reload the page to try again.",
-  database_unavailable: "The recorded jobs could not be read, so nothing here can be called recorded or not. Reload the page to try again.",
-} as const;
-
 const when = (value: Date | null, withTime = true) =>
   value
     ? value.toLocaleString("en-GB", { timeZone: bookingConfig.timeZone, weekday: "short", day: "numeric", month: "short", year: "numeric", ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}) })
@@ -39,10 +34,10 @@ const when = (value: Date | null, withTime = true) =>
 /**
  * Bookings the public website took, as the calendar holds them.
  *
- * Read-only: there is no button here because there is nothing safe to press.
- * The live website keeps no database, so these entries are the only full
- * record of a booking it took. Turning one into a job needs answers the
- * calendar does not have, from a person, one booking at a time.
+ * This list only reads. The live website keeps no database, so these entries
+ * are the only full record of a booking it took. Turning one into a job needs
+ * answers the calendar does not have, so each has its own review page, and
+ * there is no way to add several at once.
  */
 export default async function WebsiteBookingsPage() {
   const { user } = await requireAdmin();
@@ -54,7 +49,7 @@ export default async function WebsiteBookingsPage() {
     <>
       <AdminNav userName={user.name} current="website" />
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 lg:pt-8">
-        <OpsHeader title="Website bookings" intro="What the booking calendar holds from the public website, compared with the jobs recorded here. This page only reads. It changes nothing and contacts nobody." />
+        <OpsHeader title="Website bookings" intro="What the booking calendar holds from the public website, compared with the jobs recorded here. You can review a booking that is not recorded and add it, one at a time. Nobody is contacted." />
 
         {found.status !== "ok" ? (
           <div className="mt-6">
@@ -78,18 +73,18 @@ export default async function WebsiteBookingsPage() {
             )}
 
             {outside > 0 && (
-              <OpsPanel title="Before one of these can become a job here" id="questions" className="mt-6">
+              <OpsPanel title="Before you add one of these" id="questions" className="mt-6">
                 <div className="grid gap-5 text-sm leading-relaxed md:grid-cols-2">
                   <div>
                     <h3 className="font-bold">What only you can say</h3>
                     <ul className="ops-muted mt-2 list-disc pl-5">{UNKNOWN_FROM_CALENDAR.map((q) => <li key={q}>{q}</li>)}</ul>
                   </div>
                   <div>
-                    <h3 className="font-bold">Where the rest would come from</h3>
+                    <h3 className="font-bold">Where the rest comes from</h3>
                     <ul className="ops-muted mt-2 list-disc pl-5">{FIELD_SOURCES.map((f) => <li key={f.field}>{f.field}: {f.source}.</li>)}</ul>
                   </div>
                 </div>
-                <p className="ops-muted mt-4 text-sm leading-relaxed">Adding them is a separate, approved step. It would go one booking at a time, send nothing, and create no invoice, payment or certificate.</p>
+                <p className="ops-muted mt-4 text-sm leading-relaxed">Adding a booking asks whether the visit happened, when it finished and who attended. It sends nothing, and creates no invoice, payment or certificate.</p>
               </OpsPanel>
             )}
           </>
@@ -123,6 +118,7 @@ function Row({ row, now }: { row: PlannedBooking; now: Date }) {
       </dl>
       {reasons.length > 0 && <p className="mt-3 text-sm">{reasons.join(" ")}</p>}
       {unrecorded && past && <p className="ops-muted mt-3 text-sm">The appointment has passed. Whether the visit happened, and whether it was paid for, is not known here.</p>}
+      {decision === "needs_review" && <p className="mt-3"><Link href={`/admin/website-bookings/${encodeURIComponent(booking.reference)}`} className="ops-button">Review and add<span className="sr-only"> {booking.reference}</span></Link></p>}
       {jobId && <p className="mt-3 text-sm"><Link href={`/admin/jobs/${jobId}`} className="ops-link">{decision === "possible_duplicate" ? "Open the similar job" : "Open the job"}</Link></p>}
     </li>
   );
