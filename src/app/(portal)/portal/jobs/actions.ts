@@ -111,7 +111,7 @@ export async function bookWorkAction(
 
   // "Not yours" and "no such property" are the same answer, deliberately.
   if (result.status === "not_found") return { message: "Not found." };
-  if (result.status === "not_configured" || result.status === "failed") {
+  if (result.status === "not_configured" || result.status === "failed" || result.status === "price_changed") {
     return { message: "That job could not be created. Please try again." };
   }
 

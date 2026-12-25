@@ -21,11 +21,11 @@ import { invitationRow } from "@/lib/notifications/kinds";
 import { generateJobReference } from "./reference";
 import { initialStatus } from "./lifecycle";
 import { createSchedulingToken } from "@/lib/scheduling/token";
-import { loadAgreement } from "@/lib/pricing/agreement";
+import { loadAgreement, type ResolvedAgreement } from "@/lib/pricing/agreement";
 import { resolvePrice } from "@/lib/pricing/resolve";
 import { buildPriceSnapshot } from "@/lib/pricing/snapshot";
-import { calculatePrice } from "@/lib/booking/pricing";
-import { productFor, type ProductId } from "@/lib/booking/products";
+import { calculatePrice, MAX_APPLIANCES } from "@/lib/booking/pricing";
+import { productFor, productList, type ProductId } from "@/lib/booking/products";
 
 /**
  * An agency booking work against one of its own properties.
@@ -69,10 +69,18 @@ export type CreateAgentJobInput = {
    * possible when there is one.
    */
   access?: AccessInput;
+  /**
+   * The total the caller last showed the agency, for a batch that takes a while
+   * to work through. It can only **refuse**: when the server's own price differs,
+   * nothing is written. It never sets, and is never stored as, a price.
+   */
+  onlyAtPence?: number;
 };
 
 export type CreateAgentJobResult =
   | { status: "created"; jobId: string; reference: string }
+  /** `onlyAtPence` was given and the price is now something else. Nothing was written. */
+  | { status: "price_changed" }
   /** The access answers were incomplete. `errors` are keyed by field. */
   | { status: "invalid"; errors: Record<string, string> }
   /**
@@ -219,6 +227,9 @@ export async function createAgentJob(
       extraAppliances: breakdown.extraAppliances,
       extraAppliancePence: Math.round(product.extraAppliancePrice * 100),
     });
+    if (input.onlyAtPence !== undefined && priceSnapshot.totalPence !== input.onlyAtPence) {
+      return { status: "price_changed" };
+    }
 
     // -- The job -----------------------------------------------------------
     const billingCustomer = await billingCustomerForNewJob(db, organisationId, row.landlord.id);
@@ -411,8 +422,34 @@ export async function quoteAgentJob(
   productId: ProductId,
   applianceCount: number,
 ): Promise<{ totalPence: number; source: string; listPricePence: number }> {
-  const product = productFor(productId);
+  return quoteUnder(await loadAgreement(organisationId, todayIso()), productId, applianceCount);
+}
+
+/**
+ * Every price the agency could be shown, from one reading of its agreement.
+ *
+ * For a page of many properties: the same figures as `quoteAgentJob`, without
+ * asking the pricing tables again for each row.
+ */
+export async function quoteAllAgentJobs(
+  organisationId: string,
+): Promise<{ productId: ProductId; byAppliances: Record<number, number> }[]> {
   const agreement = await loadAgreement(organisationId, todayIso());
+  return productList.map((product) => {
+    const byAppliances: Record<number, number> = {};
+    for (let count = 1; count <= MAX_APPLIANCES; count += 1) {
+      byAppliances[count] = quoteUnder(agreement, product.id, count).totalPence;
+    }
+    return { productId: product.id, byAppliances };
+  });
+}
+
+function quoteUnder(
+  agreement: ResolvedAgreement,
+  productId: ProductId,
+  applianceCount: number,
+): { totalPence: number; source: string; listPricePence: number } {
+  const product = productFor(productId);
   const resolved = resolvePrice({
     productId: product.id,
     agreementId: agreement.agreementId,

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { PropertyTick, SelectProperties } from "@/components/portal/SelectProperties";
 import { requireAgent } from "@/lib/auth/session";
+import { propertiesWithOpenWork } from "@/lib/jobs/batch-service";
 import { listPortfolio, portfolioSummary } from "@/lib/portfolio/queries";
 import { deadlineRisk } from "@/lib/compliance/renewal";
 import { shortDate } from "@/lib/portal/dashboard";
@@ -51,12 +53,16 @@ export default async function PortfolioPage({
   const { user, organisationId, organisationName } = await requireAgent();
   const { q = "" } = await searchParams;
 
-  const [rows, summary] = await Promise.all([
+  const [rows, summary, openWork] = await Promise.all([
     listPortfolio(organisationId, q),
     portfolioSummary(organisationId),
+    propertiesWithOpenWork(organisationId),
   ]);
 
   const today = todayIso();
+  const tick = (row: NonNullable<typeof rows>[number]) => (
+    <PropertyTick id={row.id} label={`${row.houseOrName} ${row.street}, ${row.postcode}`} open={openWork?.has(row.id) ?? false} />
+  );
 
   return (
     <>
@@ -148,16 +154,19 @@ export default async function PortfolioPage({
             </Link>
           </div>
         ) : (
-          <>
+          <SelectProperties>
             {/* Phones: a card per property, so nothing scrolls sideways. */}
             <ul className="mt-6 grid gap-3 md:hidden">
               {rows.map((row) => {
                 const risk = row.dueDate ? deadlineRisk(row.dueDate, today) : null;
                 return (
                   <li key={row.id} className="rounded-3xl bg-white shadow-card ring-1 ring-navy-900/5 p-4">
-                    <Link href={`/portal/portfolio/${row.id}`} className="block break-words py-1 text-base font-extrabold text-navy-900 underline">
-                      {row.houseOrName} {row.street}
-                    </Link>
+                    <div className="flex items-start gap-1">
+                      {tick(row)}
+                      <Link href={`/portal/portfolio/${row.id}`} className="block min-w-0 break-words py-2 text-base font-extrabold text-navy-900 underline">
+                        {row.houseOrName} {row.street}
+                      </Link>
+                    </div>
                     <p className="text-sm text-navy-700">{[row.town, row.postcode].filter(Boolean).join(", ")}</p>
                     <p className="mt-2 text-sm text-navy-800">
                       Landlord:{" "}
@@ -187,6 +196,7 @@ export default async function PortfolioPage({
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-navy-200 bg-navy-50 text-xs uppercase tracking-wide text-navy-700">
                   <tr>
+                    <th className="w-11 py-3 pl-4"><span className="sr-only">Select</span></th>
                     <th className="px-4 py-3 font-bold">Property</th>
                     <th className="px-4 py-3 font-bold">Landlord</th>
                     <th className="px-4 py-3 font-bold">Tenant</th>
@@ -198,6 +208,7 @@ export default async function PortfolioPage({
                     const risk = row.dueDate ? deadlineRisk(row.dueDate, today) : null;
                     return (
                       <tr key={row.id} className="hover:bg-navy-50">
+                        <td className="py-2 pl-4">{tick(row)}</td>
                         <td className="px-4 py-3">
                           <Link href={`/portal/portfolio/${row.id}`} className="font-bold text-navy-900 underline">
                             {row.houseOrName} {row.street}
@@ -229,7 +240,7 @@ export default async function PortfolioPage({
                 </tbody>
               </table>
             </div>
-          </>
+          </SelectProperties>
         )}
       </main>
     </>
