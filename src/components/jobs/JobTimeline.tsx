@@ -1,4 +1,3 @@
-import { formatPence } from "@/lib/invoices/model";
 import { CONTACT_OUTCOMES, isContactOutcome } from "@/lib/jobs/arrange";
 import type { TimelineEntry } from "@/lib/jobs/queries";
 
@@ -110,7 +109,7 @@ function detailLine(entry: TimelineEntry, timeZone: string): string | null {
   }
 
   if (entry.kind.startsWith("remedial.") && typeof d.item === "number") {
-    const amount = typeof d.estimatePence === "number" ? `, ${formatPence(d.estimatePence)}` : "";
+    const amount = typeof d.estimatePence === "number" ? `, £${(d.estimatePence / 100).toFixed(2)}` : "";
     const onVisit = d.doneOnVisit === true ? ", done on the visit" : "";
     return `Item ${d.item}${amount}${onVisit}`;
   }
