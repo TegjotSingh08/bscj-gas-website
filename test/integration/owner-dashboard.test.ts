@@ -284,4 +284,21 @@ describe("website bookings against recorded jobs", () => {
     assert.notEqual(decision("bscjstranger1").decision, "recorded");
     assert.equal(await count(), before);
   });
+
+  test("a prepared booking is accepted by the normal recording code once, with no message, invoice or certificate", async () => {
+    const { prepareWebsiteBooking } = await import("../../src/lib/ops/website-booking-prepare");
+    const source = { ...event("bscjprepared1", "2026-10-14T09:00:00Z"), end: new Date("2026-10-14T09:45:00Z") };
+    source.description = source.description.replace("Email:", "Customer type: Homeowner\nEmail:").replace("Price:", "Appliances: 1\nPrice:");
+    const { draft } = prepareWebsiteBooking(planWebsiteBookings([readWebsiteBooking(source as never)], [])[0]!, NOW);
+    assert.ok(draft);
+    const made = (table: string) => q<{ n: number }>(`select count(*)::int as n from ${table}`).then((r) => r[0].n);
+    const others = ["outbound_email", "invoice", "certificate", "payment"];
+    const before = await Promise.all(others.map(made));
+    const first = await persistWebsiteBooking(draft);
+    assert.equal(first.status, "created");
+    assert.equal((await persistWebsiteBooking(draft)).status, "exists");
+    assert.deepEqual(await Promise.all(others.map(made)), before);
+    const [job] = await q<{ reference: string; lifecycle_status: string; completed_at: null }>(`select reference, lifecycle_status, completed_at from job where calendar_event_id = 'bscjprepared1'`);
+    assert.deepEqual([job.reference, job.lifecycle_status, job.completed_at], [bookingReference("bscjprepared1"), "scheduled", null], "a past date is not a finished visit");
+  });
 });

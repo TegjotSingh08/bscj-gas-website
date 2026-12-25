@@ -24,18 +24,31 @@ database holds 1 job, and it is none of them.
 | The £90 booking | 96 | 14 October 2026 | 11 October 2026 | No |
 | The newest £45 booking | P0 | 28 December 2026 | 23 December 2026 | No |
 
-There is only one £90 booking, but a price is not proof. There are six at £45. **The owner needs to confirm both
-endings from the confirmation emails.** Whether either visit happened or was paid for is not in the calendar.
+**The owner confirmed both on 25 December 2026.** They were checked again that day: both are still in the calendar and
+neither is in the pilot's database. The owner said the £90 job is completed. Its finish time, who attended and payment
+have not been given, so they are not assumed.
+
+### Dry run, 25 December 2026
+
+| | 96 | P0 |
+| --- | --- | --- |
+| Details the job record needs | All there | All there |
+| Agreed price against the price list | Matches, £90 for 2 appliances | Matches, £45 for 1 appliance |
+| Customer type | Landlord, no tenant named | Homeowner |
+| Still to confirm | When the visit finished; who attended; whether a tenant or anybody else was involved; the address split | The appointment still stands; the address split |
 
 ## What is built (tested here, not deployed)
 
 - **Website bookings**, a page in the office that lists these entries and says which are recorded. It has no buttons.
+- `npm run bookings:prepare -- 96 P0` works out the record each named booking would become and lists what a person must
+  confirm. Details are shown only as "present" or "none given". It cannot write. In a test, a prepared made-up booking was
+  accepted once by the normal recording code, and created no message, invoice, payment or certificate.
 - `npm run bookings:plan`, the same comparison printed with names, addresses and references masked.
 
 A booking is matched to a job only by calendar id or reference. The same price, service or date is never a match; the
 same postcode and time is raised as a question.
 
-## Bringing them in: a proposal, not built
+## Bringing them in: a proposal. The step that writes is not built
 
 | Field | Source |
 | --- | --- |
