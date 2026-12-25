@@ -49,11 +49,15 @@ export type WorkRefusal = {
  * Reassignment while the work is in progress is deliberately allowed: an
  * engineer being swapped mid-job is a real operational event, and making it
  * illegal only means somebody does it by editing the database.
+ *
+ * The same goes for a visit waiting on further work. Only the engineer named on
+ * it can close it, so without this one who has left would strand it for good.
  */
 const ASSIGNABLE: readonly JobLifecycleStatus[] = [
   "scheduled",
   "engineer_assigned",
   "in_progress",
+  "remedial_required",
 ];
 
 export function canAssign(facts: WorkFacts): boolean {
@@ -70,9 +74,6 @@ export function assignRefusal(facts: WorkFacts): string | null {
   }
   if (facts.lifecycleStatus === "completed") return "This job is finished.";
   if (facts.lifecycleStatus === "cancelled") return "This job was cancelled.";
-  if (facts.lifecycleStatus === "remedial_required") {
-    return "This job has been attended and is waiting on a remedial, so there is nothing to allocate.";
-  }
   return "A tenant has not chosen a time yet, so there is nothing to allocate.";
 }
 

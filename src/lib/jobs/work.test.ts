@@ -62,6 +62,10 @@ describe("allocating work", () => {
     );
   });
 
+  test("a visit waiting on further work can be moved, because only its engineer can close it", () => {
+    assert.equal(canAssign(facts({ lifecycleStatus: "remedial_required", assignedEngineerId: ME })), true);
+  });
+
   test("a finished or cancelled job cannot be allocated", () => {
     for (const status of ["completed", "cancelled"] as JobLifecycleStatus[]) {
       assert.equal(canAssign(facts({ lifecycleStatus: status })), false, status);

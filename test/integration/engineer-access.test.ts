@@ -1,3 +1,5 @@
+process.env.AUTH_SECRET = "an-integration-test-secret-of-sufficient-length";
+
 import { after, before, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -6,6 +8,7 @@ import { seed, type Fixture } from "../support/fixtures";
 import { setDbForTesting } from "../../src/lib/db/client";
 import { currentIdentity } from "../../src/lib/auth/app-user";
 import { issueCredential } from "../../src/lib/auth/credentials";
+import { assignEngineer } from "../../src/lib/jobs/work-actions";
 import { openJobsFor, setEngineerAccess } from "../../src/lib/engineers/access";
 
 /**
@@ -81,6 +84,19 @@ describe("stopping an engineer's access", () => {
     const { rows } = await conn.client.query("select assigned_engineer_id from job where id = $1", [fx.jobId]);
     assert.equal(rows[0].assigned_engineer_id, fx.engineerUserId);
     assert.equal(await openJobsFor(office(), fx.otherEngineerUserId), 0);
+  });
+
+  test("their visit waiting on further work can go to somebody else, who keeps it where it was", async () => {
+    await conn.client.query(
+      "update job set lifecycle_status = 'remedial_required', appointment_start = now(), appointment_end = now() + interval '1 hour' where id = $1",
+      [fx.jobId],
+    );
+    await setEngineerAccess({ session: office(), userId: fx.engineerUserId, isActive: false });
+    assert.equal((await assignEngineer({ session: office(), jobId: fx.jobId, engineerId: fx.otherEngineerUserId })).ok, true);
+    const { rows } = await conn.client.query("select assigned_engineer_id, lifecycle_status from job where id = $1", [fx.jobId]);
+    assert.deepEqual(rows, [{ assigned_engineer_id: fx.otherEngineerUserId, lifecycle_status: "remedial_required" }]);
+    // And nobody can be put back on a job while stopped.
+    assert.equal((await assignEngineer({ session: office(), jobId: fx.jobId, engineerId: fx.engineerUserId })).ok, false);
   });
 
   test("an office or agency account cannot be stopped here, nor the other engineer", async () => {

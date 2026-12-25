@@ -330,12 +330,13 @@ export async function createProperty(
   }
 }
 
+/** The query builder wraps the driver's error, so the code may be on the cause rather than on what was thrown. */
 function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    (error as { code?: string }).code === "23505"
-  );
+  for (let at = error, depth = 0; typeof at === "object" && at !== null && depth < 5; depth += 1) {
+    if ((at as { code?: unknown }).code === "23505") return true;
+    at = (at as { cause?: unknown }).cause;
+  }
+  return false;
 }
 
 export async function updateProperty(
