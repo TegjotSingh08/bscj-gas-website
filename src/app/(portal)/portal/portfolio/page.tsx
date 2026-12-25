@@ -82,6 +82,7 @@ export default async function PortfolioPage({
             )}
           </div>
           <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">
+            <Link href="/portal/records" className="col-span-2 inline-flex min-h-12 items-center justify-center rounded-xl border border-edge px-5 py-3 text-sm font-bold text-navy-900 hover:border-navy-600">Download records</Link>
             <Link
               href="/portal/portfolio/import"
               className="inline-flex items-center justify-center text-center min-h-12 rounded-xl border border-edge px-5 py-3 text-sm font-bold text-navy-900 hover:border-navy-600"
