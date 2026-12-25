@@ -14,6 +14,7 @@ import {
   outboundEmails,
   schedulingTokens,
   tenancies,
+  websiteBookingSources,
 } from "@/lib/db/schema";
 import { jobOnIssuedInvoice } from "@/lib/invoices/claims";
 import {
@@ -27,6 +28,7 @@ import {
 import { cancelSupersededNotifications } from "@/lib/notifications/outbox";
 import { decideInvitationResend } from "@/lib/notifications/resend-guard";
 import type { JobLifecycleStatus } from "@/lib/jobs/lifecycle";
+import { appointmentSource, SOURCE_COLUMNS } from "./appointment-source";
 import {
   decideCancellationNotice,
   lastTold,
@@ -69,6 +71,8 @@ export type OfficeFacts = OfficeJobFacts & {
   propertyId: string;
   agentOrganisationId: string | null;
   tenancyId: string | null;
+  /** When a person last agreed the website's calendar entry. Null when booked here, or never checked. */
+  websiteCheckedAt: Date | null;
 };
 
 /** What the page needs to preview and offer the four acts. */
@@ -86,8 +90,11 @@ export async function loadOfficeFacts(jobId: string): Promise<OfficeFacts | null
       appointmentStart: jobs.appointmentStart,
       assignedEngineerId: jobs.assignedEngineerId,
       tenancyId: jobs.tenancyId,
+      ...SOURCE_COLUMNS,
+      websiteCheckedAt: websiteBookingSources.checkedAt,
     })
     .from(jobs)
+    .leftJoin(websiteBookingSources, eq(websiteBookingSources.jobId, jobs.id))
     .where(eq(jobs.id, jobId))
     .limit(1);
   if (!job) return null;
@@ -130,6 +137,8 @@ export async function loadOfficeFacts(jobId: string): Promise<OfficeFacts | null
     agentOrganisationId: job.agentOrganisationId,
     tenancyId: job.tenancyId,
     accessArranged: Boolean(arranged),
+    appointmentSource: appointmentSource(job),
+    websiteCheckedAt: job.websiteCheckedAt,
     lifecycleStatus: job.lifecycleStatus as JobLifecycleStatus,
     hasAppointment: job.appointmentStart !== null,
     engineerAssigned: job.assignedEngineerId !== null,

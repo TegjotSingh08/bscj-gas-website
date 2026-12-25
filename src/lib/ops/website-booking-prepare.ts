@@ -42,6 +42,7 @@ export function prepareWebsiteBooking(planned: PlannedBooking, now: Date): Prepa
   const { booking: b, decision, reasons } = planned;
   const stop = (why: string): PreparedBooking => ({ draft: null, blocked: [why, ...reasons], confirm: [] });
   if (decision === "recorded" || decision === "recorded_differs") return stop("It is already recorded.");
+  if (decision === "marked_test") return stop("It is marked as a test. Restore it on the website bookings list before adding it.");
   if (decision === "cancelled") return stop("It was cancelled.");
   if (decision === "possible_duplicate") return stop("It may already be recorded under another reference.");
   if (decision === "incomplete") return stop("The calendar entry is missing something.");

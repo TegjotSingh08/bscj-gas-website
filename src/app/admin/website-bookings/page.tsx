@@ -8,6 +8,7 @@ import { productFor } from "@/lib/booking/products";
 import { FIELD_SOURCES, UNKNOWN_FROM_CALENDAR, type Decision, type PlannedBooking } from "@/lib/ops/website-booking-plan";
 import { readWebsiteBookings } from "@/lib/ops/website-bookings";
 import { AdminNav } from "../AdminNav";
+import { MarkAsTest, RestoreBooking } from "./TestMarks";
 import { UNAVAILABLE } from "./unavailable";
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ const LABELS: Readonly<Record<Decision, { label: string; tone: Tone }>> = {
   needs_review: { label: "Not recorded here", tone: "info" },
   incomplete: { label: "Not recorded, details missing", tone: "warn" },
   cancelled: { label: "Cancelled in the calendar", tone: "neutral" },
+  marked_test: { label: "Marked as a test", tone: "neutral" },
 };
 
 const when = (value: Date | null, withTime = true) =>
@@ -42,7 +44,9 @@ const when = (value: Date | null, withTime = true) =>
 export default async function WebsiteBookingsPage() {
   const { user } = await requireAdmin();
   const found = await readWebsiteBookings();
-  const count = (wanted: Decision[]) => (found.status === "ok" ? found.rows.filter((r) => wanted.includes(r.decision)).length : 0);
+  const rows = found.status === "ok" ? found.rows.filter((r) => r.decision !== "marked_test") : [];
+  const tests = found.status === "ok" ? found.rows.filter((r) => r.decision === "marked_test") : [];
+  const count = (wanted: Decision[]) => rows.filter((r) => wanted.includes(r.decision)).length;
   const outside = count(["needs_review", "incomplete", "possible_duplicate"]);
 
   return (
@@ -61,15 +65,24 @@ export default async function WebsiteBookingsPage() {
         ) : (
           <>
             <p className="mt-6 text-sm" role="status">
-              <strong>{found.rows.length}</strong> website {found.rows.length === 1 ? "booking" : "bookings"} with an appointment between {when(found.from, false)} and {when(found.to, false)}.{" "}
-              <strong>{outside}</strong> not recorded here.
+              <strong>{rows.length}</strong> website {rows.length === 1 ? "booking" : "bookings"} with an appointment between {when(found.from, false)} and {when(found.to, false)}.{" "}
+              <strong>{outside}</strong> not recorded here.{tests.length > 0 && ` ${tests.length} marked as ${tests.length === 1 ? "a test is" : "tests are"} not counted.`}
             </p>
-            {found.rows.length === 0 ? (
-              <div className="mt-4"><Empty>The calendar was read and holds no website bookings in that period.</Empty></div>
+            {rows.length === 0 ? (
+              <div className="mt-4"><Empty>{tests.length > 0 ? "Every website booking in that period is marked as a test." : "The calendar was read and holds no website bookings in that period."}</Empty></div>
             ) : (
               <ul className="mt-4 grid gap-3">
-                {found.rows.map((row) => <Row key={row.booking.eventId} row={row} now={new Date()} />)}
+                {rows.map((row) => <Row key={row.booking.eventId} row={row} now={new Date()} />)}
               </ul>
+            )}
+
+            {tests.length > 0 && (
+              <details className="mt-6">
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-bold">Marked as tests ({tests.length})</summary>
+                <ul className="mt-2 grid gap-3">
+                  {tests.map((row) => <Row key={row.booking.eventId} row={row} now={new Date()} />)}
+                </ul>
+              </details>
             )}
 
             {outside > 0 && (
@@ -95,7 +108,7 @@ export default async function WebsiteBookingsPage() {
 }
 
 function Row({ row, now }: { row: PlannedBooking; now: Date }) {
-  const { booking, decision, jobId, reasons } = row;
+  const { booking, decision, jobId, reasons, mark } = row;
   const past = booking.start !== null && booking.start < now;
   const unrecorded = ["needs_review", "incomplete", "possible_duplicate"].includes(decision);
   return (
@@ -119,6 +132,13 @@ function Row({ row, now }: { row: PlannedBooking; now: Date }) {
       {reasons.length > 0 && <p className="mt-3 text-sm">{reasons.join(" ")}</p>}
       {unrecorded && past && <p className="ops-muted mt-3 text-sm">The appointment has passed. Whether the visit happened, and whether it was paid for, is not known here.</p>}
       {decision === "needs_review" && <p className="mt-3"><Link href={`/admin/website-bookings/${encodeURIComponent(booking.reference)}`} className="ops-button">Review and add<span className="sr-only"> {booking.reference}</span></Link></p>}
+      {mark && (
+        <>
+          <p className="mt-3 text-sm [overflow-wrap:anywhere]">Marked {when(mark.markedAt)}{mark.markedByName && ` by ${mark.markedByName}`}: {mark.reason}</p>
+          <RestoreBooking eventId={booking.eventId} reference={booking.reference} />
+        </>
+      )}
+      {unrecorded && <MarkAsTest eventId={booking.eventId} reference={booking.reference} />}
       {jobId && <p className="mt-3 text-sm"><Link href={`/admin/jobs/${jobId}`} className="ops-link">{decision === "possible_duplicate" ? "Open the similar job" : "Open the job"}</Link></p>}
     </li>
   );

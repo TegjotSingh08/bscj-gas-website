@@ -64,7 +64,7 @@ export type CalendarSyncReport = {
   failed: number;
   /** The job moved again while this ran; a newer attempt will finish it. */
   superseded: number;
-  /** No longer needs an event at all — cancelled, completed, or moved. */
+  /** No longer needs an event at all (cancelled, completed or moved), or the appointment is in the website's calendar. */
   skipped: number;
 };
 
@@ -72,7 +72,8 @@ export type CalendarCleanupReport = {
   considered: number;
   cleaned: number;
   /** Left on the queue: Google could not be reached, or the replacement is
-   * not confirmed present yet and removing the old one would leave nothing. */
+   * not confirmed present yet and removing the old one would leave nothing, or
+   * the entry is in the website's calendar and is not ours to remove. */
   pending: number;
   /**
    * Events found from the timeline rather than from the column, and removed.

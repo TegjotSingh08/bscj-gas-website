@@ -9,7 +9,9 @@ import {
   properties,
   schedulingTokens,
   tenancies,
+  websiteBookingSources,
 } from "@/lib/db/schema";
+import { appointmentSource, SOURCE_COLUMNS } from "./appointment-source";
 import { hashToken, isWellFormedToken } from "./token";
 import { normaliseJobReference } from "@/lib/jobs/reference";
 import { normalisePostcode } from "@/lib/address/format";
@@ -97,6 +99,8 @@ const SELECT = {
   organisationIsActive: agentOrganisations.isActive,
   /** Set when the tenancy this job was raised for has ended. */
   tenancyEndedOn: tenancies.endedOn,
+  /** Whether the appointment is in the website's calendar rather than this office's. */
+  ...SOURCE_COLUMNS,
 };
 
 /** The statuses a tenant may act on. Anything else is not theirs to change. */
@@ -122,10 +126,14 @@ function tenantMayAct(row: {
   job: typeof jobs.$inferSelect;
   organisationIsActive: boolean | null;
   tenancyEndedOn: string | null;
+  sourceJobId: string | null;
+  sourceCalendarKey: string | null;
 }): boolean {
   if (!SCHEDULABLE.includes(row.job.lifecycleStatus)) return false;
   /* See the note at the top: the person it was raised for has moved out. */
   if (row.tenancyEndedOn) return false;
+  /* In the website's calendar: nobody can change it through this office. */
+  if (appointmentSource(row) !== "own") return false;
   if (row.job.agentOrganisationId && row.organisationIsActive === false) {
     return false;
   }
@@ -153,6 +161,7 @@ export async function loadTenantJob(
       eq(agentOrganisations.id, jobs.agentOrganisationId),
     )
     .leftJoin(tenancies, eq(tenancies.id, jobs.tenancyId))
+    .leftJoin(websiteBookingSources, eq(websiteBookingSources.jobId, jobs.id))
     .where(eq(jobs.id, jobId))
     .limit(1);
 
@@ -289,6 +298,7 @@ export async function accessByReference(
       eq(agentOrganisations.id, jobs.agentOrganisationId),
     )
     .leftJoin(tenancies, eq(tenancies.id, jobs.tenancyId))
+    .leftJoin(websiteBookingSources, eq(websiteBookingSources.jobId, jobs.id))
     .where(
       and(
         eq(jobs.reference, reference),

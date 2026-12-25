@@ -11,7 +11,9 @@ import {
   jobs,
   properties,
   tenancies,
+  websiteBookingSources,
 } from "@/lib/db/schema";
+import { lockWebsiteEntry, requireNotMarkedAsTest } from "@/lib/ops/website-entry-lock";
 import { initialStatus } from "./lifecycle";
 import { resolvePrice } from "@/lib/pricing/resolve";
 import { buildPriceSnapshot } from "@/lib/pricing/snapshot";
@@ -109,6 +111,8 @@ export type OfficeIntake = {
   termsVersion: string | null;
   /** The owner's own answer. Null when the visit has not happened yet. */
   completed: { finishedAt: Date; engineerId: string | null } | null;
+  /** Which calendar the entry was read from (its fingerprint), what it said, and when. */
+  entry: { calendarKey: string | null; version: string; readAt: Date };
 };
 
 /** Shown on the job beside the button that releases the hold. */
@@ -237,6 +241,7 @@ export async function persistWebsiteBooking(
     // Order matters: a foreign key is checked as each statement runs, so the
     // customer must be written before the property that references it.
     const writes = [
+      ...(intake ? [lockWebsiteEntry(db, input.calendarEventId), requireNotMarkedAsTest(db, input.calendarEventId)] : []),
       ...(foundCustomer
         ? []
         : [
@@ -318,6 +323,24 @@ export async function persistWebsiteBooking(
         source: "website_self",
         idempotencyKey: input.idempotencyKey,
       }),
+      /*
+        Where the calendar entry really is, kept with the job. Without it this
+        office would take the entry for one of its own and try to move it.
+      */
+      ...(intake
+        ? [
+            db.insert(websiteBookingSources).values({
+              jobId,
+              calendarEventId: input.calendarEventId,
+              calendarKey: intake.entry.calendarKey,
+              entryVersion: intake.entry.version,
+              entryStart: input.appointmentStart,
+              entryEnd: input.appointmentEnd,
+              checkedAt: intake.entry.readAt,
+              addedBy: intake.addedBy,
+            }),
+          ]
+        : []),
       db.insert(activities).values({
         jobId,
         propertyId,

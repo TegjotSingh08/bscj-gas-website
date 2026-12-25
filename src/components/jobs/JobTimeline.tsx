@@ -28,6 +28,8 @@ export const KIND_LABELS: Readonly<Record<string, string>> = {
   "job.completed": "Work recorded as done",
   "appointment.scheduled": "Appointment booked",
   "appointment.rescheduled": "Appointment moved",
+  "appointment.matched_to_website": "Appointment changed to match the website calendar",
+  "website_booking.checked": "Website calendar entry checked",
   "certificate.uploaded": "Gas safety record sent to the office",
   "certificate.email_queued": "Certificate email queued",
   "certificate.email_reapproved": "Certificate email approved again",
@@ -97,7 +99,7 @@ function detailLine(entry: TimelineEntry, timeZone: string): string | null {
         })
       : null;
 
-  if (entry.kind === "appointment.scheduled" || entry.kind === "appointment.rescheduled") {
+  if (entry.kind === "appointment.scheduled" || entry.kind === "appointment.rescheduled" || entry.kind === "appointment.matched_to_website") {
     const start = at(d.start);
     const previous = at(d.previousStart);
     if (start && previous) return `Moved from ${previous} to ${start}`;

@@ -1,12 +1,13 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { assertCan } from "@/lib/auth/roles";
 import type { Session } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
-import { appUsers, jobs } from "@/lib/db/schema";
+import { appUsers, jobs, websiteBookingMarks } from "@/lib/db/schema";
+import { calendarKey, websiteCalendarId } from "@/lib/google/calendar-identity";
 import { persistWebsiteBooking } from "@/lib/jobs/persist-booking";
 import { checkAnswers, type AnswerErrors, type Answers, type RawAnswers } from "./website-booking-answers";
 import { planWebsiteBookings } from "./website-booking-plan";
@@ -95,12 +96,13 @@ export async function addWebsiteBooking(input: {
 
   const saved = await persistWebsiteBooking(
     { ...draft, ...answers.address },
-    { addedBy: session.user.id, bookedAt: planned.booking.bookedAt, termsVersion: planned.booking.termsVersion, completed: answers.completed },
+    { addedBy: session.user.id, bookedAt: planned.booking.bookedAt, termsVersion: planned.booking.termsVersion, completed: answers.completed, entry: { calendarKey: calendarKey(websiteCalendarId()), version: found.version, readAt: now } },
   );
   if (saved.status !== "created") {
     // Two presses at once: the database refused this one whole. Say what happened, not that it failed.
     const winner = saved.status === "exists" ? saved.jobId : await jobForEntry(db, draft.calendarEventId);
     if (winner) return refused("Somebody has just added this booking. It was not added twice.", winner);
+    if (await isMarked(db, draft.calendarEventId)) return refused("Somebody has just marked this booking as a test, so it was not added.");
     return refused("The booking could not be recorded. It is safe to try again: it cannot be added twice.");
   }
 
@@ -122,6 +124,15 @@ async function jobForEntry(db: NonNullable<ReturnType<typeof getDb>>, eventId: s
     return job?.id ?? null;
   } catch {
     return null;
+  }
+}
+
+async function isMarked(db: NonNullable<ReturnType<typeof getDb>>, eventId: string): Promise<boolean> {
+  try {
+    const rows = await db.select({ id: websiteBookingMarks.calendarEventId }).from(websiteBookingMarks).where(and(eq(websiteBookingMarks.calendarEventId, eventId), isNull(websiteBookingMarks.restoredAt)));
+    return rows.length > 0;
+  } catch {
+    return false;
   }
 }
 

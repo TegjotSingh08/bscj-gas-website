@@ -114,7 +114,7 @@ function Review({ found, now, engineers }: { found: Extract<Awaited<ReturnType<t
               <li>It sends nothing to anybody and changes nothing in the calendar.</li>
               <li>It creates no invoice, payment, certificate or renewal.</li>
               <li>A visit that went ahead is added with a billing hold, so it is not invoiced automatically. Release the hold on the job page once you know whether it has been paid for.</li>
-              {websiteCalendarIsSeparate() && <li>The website uses a separate calendar. Adding a visit that is still to come does not block its time in this office’s calendar, and moving or cancelling it here will not change the website’s entry.</li>}
+              {websiteCalendarIsSeparate() && <li>The website uses a separate calendar. Adding a visit that is still to come does not block its time in this office’s calendar, and it cannot be moved or cancelled here. That is done in the website’s calendar, then checked from the job page.</li>}
             </ul>
           </OpsPanel>
         </>

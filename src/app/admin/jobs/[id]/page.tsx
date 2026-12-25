@@ -60,12 +60,13 @@ import { officeRemedials } from "@/lib/jobs/remedial-actions";
 import { isoDateInZone } from "@/lib/booking/time";
 import { AdminNav } from "../../AdminNav";
 import { AppointmentControls } from "../AppointmentControls";
+import { WebsiteEntry } from "../WebsiteEntry";
 import { AccessCard } from "@/components/access/AccessCard";
 import { accessInitialFromView, toLondonLocalInput } from "@/lib/access/form";
 import { getJobAccess } from "@/lib/access/service";
 import { ConfirmCollection, KeysButtons, SetAccess } from "../AccessControls";
 import { loadCancellationNotice, loadOfficeFacts } from "@/lib/scheduling/office";
-import { canReinvite, officeOptions } from "@/lib/scheduling/office-effects";
+import { canReinvite, externalRefusal, officeOptions } from "@/lib/scheduling/office-effects";
 import { loadAvailability } from "@/lib/booking/availability";
 import { fetchJobDeadline } from "@/lib/scheduling/deadline-lookup";
 import { isDeadlinePast, toNotice } from "@/lib/scheduling/deadline";
@@ -254,6 +255,8 @@ export default async function AdminJobPage({
   );
   const officeFacts = await loadOfficeFacts(job.id);
   const office = officeFacts ? officeOptions(officeFacts) : null;
+  /* Held in the website's calendar: read here, changed there. */
+  const websiteEntryWhy = externalRefusal(officeFacts?.appointmentSource);
   /* Who would be told of a cancellation, and if nobody can be, why. A failed read offers nothing rather than guessing. */
   const cancellationNotice = job.appointmentStart
     ? await loadCancellationNotice(job.id).catch(() => null)
@@ -421,6 +424,10 @@ export default async function AdminJobPage({
             />
           </dl>
         </section>
+
+        {officeFacts && websiteEntryWhy && (
+          <WebsiteEntry jobId={job.id} why={websiteEntryWhy} open={!["completed", "cancelled"].includes(job.lifecycleStatus)} checked={when(officeFacts.websiteCheckedAt)} />
+        )}
 
         {office && officeFacts && (
           <AppointmentControls
@@ -788,7 +795,7 @@ export default async function AdminJobPage({
 
         <JobMessages notifications={notifications} jobReference={job.reference}>
           {/* Only where a tenant still has something to choose. The action refuses the rest anyway. */}
-          {!access && job.tenancyId && ["tenant_outreach", "awaiting_tenant", "scheduled"].includes(status) && <ResendInvitation jobId={job.id} />}
+          {!access && officeFacts?.appointmentSource === "own" && job.tenancyId && ["tenant_outreach", "awaiting_tenant", "scheduled"].includes(status) && <ResendInvitation jobId={job.id} />}
         </JobMessages>
         </div>
 

@@ -62,7 +62,7 @@ same postcode and time is raised as a question.
 - **The calendar is read again when you add it.** If the entry has changed since the page was opened, or is cancelled,
   incomplete, already recorded, or at the same postcode and time as another job, it is refused with the reason.
 - **No duplicates:** pressing twice, or two people pressing at once, makes one job.
-- **All or nothing:** customer, property, job, finish time, engineer, history and billing hold are saved together or not at all.
+- **All or nothing:** customer, property, job, calendar source, finish time, engineer, history and billing hold are saved together or not at all.
 - **It sends nothing**, writes nothing to the calendar, and creates no invoice, payment, certificate or renewal.
 - **Provenance:** the job's history says it came from the website calendar, when the customer booked, and who added it. The
   audit entry holds the reference, the answer about the visit and the engineer's id. No customer details.
@@ -81,5 +81,45 @@ A visit added as "Not happened yet" has no hold. When it is later marked done, i
 - An engineer cannot be put on a job that is already finished, so "Not recorded here" cannot be filled in later.
 - A wrong service, price, time or customer cannot be corrected on the page. A price the price list does not give is refused.
 - **If the website uses a separate calendar** (`BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID`), adding a visit still to come does not
-  block its time in this office's calendar, and moving or cancelling the job here does not change the website's entry. The
-  page says so. Both need doing by hand.
+  block its time in this office's calendar. Block it there by hand.
+
+## After it is added: whose calendar the appointment is in
+
+Built and tested here, not deployed. Needs migration 0022.
+
+Adding a booking also saves where its entry is: the entry's id, a fingerprint of the calendar it was read from (never the
+address), what the entry said, who added it and when.
+
+| The job's appointment is | When | What this office can do |
+| --- | --- | --- |
+| Ours | Booked here, or the entry is in this office's own calendar | Move and cancel as usual |
+| In the website's calendar | The saved calendar is a different one | Read it. Not change it |
+| Not known | Added before the calendar was saved | The same as the website's calendar |
+
+For the last two, booking, moving, cancelling the appointment, cancelling the job, the tenant's link and reference, and a
+fresh invitation are all refused before anything is written. The calendar code also refuses to write or delete, and never
+says that it did. Allocating an engineer, doing the visit, the certificate and the invoice all work as normal.
+
+To change one: speak to the customer, change the entry in the website calendar, then press **Check the website calendar** on
+the job.
+
+| What the check finds | What is offered |
+| --- | --- |
+| A new time | Use that time on the job. An engineer already on the job stays on it: tell them yourself |
+| Cancelled or deleted | Cancel the job here. Refused once the visit has started, is finished, or is on an issued invoice |
+| Not there at all | Nothing. That is not proof the customer cancelled |
+| A different service or price | Nothing. It is shown for a person to settle |
+| Other details edited | Record that you have seen it. The details are not copied to the job |
+| The calendar cannot be read | "Could not check", never "no change" |
+
+Checking writes nothing. Applying reads the entry and the job again, and is refused if either changed after you looked. It
+sends no message, makes no refund and does not write to a calendar.
+
+A job added before its calendar was saved shows as not known. If its entry id is known, checking and confirming saves the
+calendar. If not, it has to be settled by a person.
+
+## Test bookings
+
+An administrator can mark a booking that is not recorded as a test, with a reason. It moves to "Marked as tests", is left out
+of the counts and cannot be added until it is restored. Nothing is marked automatically, the calendar entry is not
+touched, and marking and restoring are both in the audit log. A booking already recorded as a job cannot be marked.

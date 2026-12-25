@@ -28,6 +28,18 @@ describe("the capability", () => {
   });
 });
 
+describe("an appointment in the website's calendar", () => {
+  test("offers none of the four acts, nor a fresh link, and says what to do instead", () => {
+    for (const appointmentSource of ["external", "external_unknown"] as const) {
+      for (const f of [scheduled({ appointmentSource }), facts({ appointmentSource })]) {
+        for (const option of Object.values(officeOptions(f))) assert.ok(!option.allowed && /change the entry in the website calendar/.test(option.reason));
+        assert.equal(canReinvite(f).ok, false);
+      }
+    }
+    assert.deepEqual(officeOptions(scheduled({ appointmentSource: "own" })), officeOptions(scheduled()));
+  });
+});
+
 describe("a job whose access was arranged without a tenant", () => {
   const arranged = (over: Partial<OfficeJobFacts> = {}) =>
     facts({ lifecycleStatus: "awaiting_scheduling", hasTenant: false, tenantHasEmail: false, accessArranged: true, ...over });
