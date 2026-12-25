@@ -19,7 +19,7 @@ Emails to other people are refused and will show as failed while the first setti
 
 ## 1. One email arrives
 
-- **Do:** request one job for the test property. The tenant's booking link is queued.
+- **Do:** in Renewal follow-up, choose the test agency and property. The page must show the named inbox and the button must say "Create 1 job and send 1 link". Press it once.
 - **Side effects:** 1 email to the named inbox. **Most allowed: 1 message, 1 request.** No text messages.
 - **Passed when:** it is in the inbox (say if it went to spam), the sender name is right, the link opens the test job on the pilot
   address, and the office shows it as accepted by the provider. "Accepted" on its own is not a pass.
@@ -28,7 +28,7 @@ Emails to other people are refused and will show as failed while the first setti
 
 **1b, only once the next version is on the pilot. One email to an agency.** Give "Acceptance Lettings (TEST)" the same named inbox. On a
 test job, record further work, enter £1.00 and ask the agency. Under **Tell the agency**, read the email and send it. **Most allowed: 1 message.**
-Passed when it arrives once, reads the same as the preview, holds no price, and its link asks for a sign-in. Then decline the work.
+Passed when it arrives once, reads the same as the preview, holds no price, and its link asks for a sign-in. Then decline the work. While it is waiting, the job page should say who pays is not settled, because the test landlord is billed.
 
 ## 2. Book, move and cancel in the test calendar
 
@@ -58,7 +58,11 @@ Passed when it arrives once, reads the same as the preview, holds no price, and 
   engineer says which boiler fields they could not honestly fill in. **Write their words down: those answers are still needed.**
 - **Clean up:** withdraw the further work and cancel the job.
 
-## 5. Restore rehearsal
+## 5. Restore rehearsal (separate: agree it on its own)
+
+**What it covers:** whether the database can be brought back. Not files, calendar entries, settings or emails. **Cost:** Neon counts extra branches and their
+storage towards the plan, and may charge beyond what the plan includes. Which plan the pilot is on has not been checked. The owner looks
+at Neon's Billing page first and says what it shows; Claude does not guess.
 
 - **Do:** in Neon, look at whether the plan already allows another branch at no cost. **If it would cost anything, stop.** Otherwise make a
   branch called `restore-test-<date>` from an earlier time. Point nothing at it. Claude reads counts from it with a private file only the owner makes.

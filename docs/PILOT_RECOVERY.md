@@ -223,23 +223,8 @@ monthly invoice exists, fix forward instead of going back past `f010415`.
 
 ## C. The next version: awaiting approval, nothing done
 
-It adds one database change, `0022`: three new tables, three new empty columns, nothing renamed or removed. **The change goes first and the
-code second.** The build on the pilot now, `a0ddcc1`, runs unchanged on a database that has it. The new code does not run without it.
-
-| | Who | Step | Go on only if |
-| --- | --- | --- | --- |
-| 1 | Owner | Nobody uses the pilot, and nobody adds a website booking, until step 6 is done | |
-| 2 | Owner | Neon, pilot project: create `pre-0022-<date>` from the primary, at the current time | Claude reads the same counts from both |
-| 3 | Claude, once approved | `BSCJ_PILOT=1 npm run db:status`, note the time, `BSCJ_PILOT=1 npm run db:migrate` | 22 applied before; no error |
-| 4 | Claude | `db:status`, then `db:release-check -- --since <time>` | 23 applied, 37 tables, "Nothing left behind" |
-| 5 | Owner, once approved | Push `v2-compliance-platform` from GitHub Desktop, after Claude has moved the local branch forward | Vercel says Ready |
-| 6 | Owner | Sign in. Open Website bookings and Renewal follow-up. Change nothing | Both open |
-
-**Website bookings already added.** `0022` marks them as held in a calendar that is not known, so they cannot be moved here by mistake.
-One added between steps 3 and 5 is protected too, but cannot be checked against its entry from the job page.
-
-**Going back after step 5:** Instant Rollback to `a0ddcc1`. Leave the database change in place. Until you go forward again, do not move an
-added website booking and do not void an invoice that charges further work. An agency email still waiting would wait, not go.
+**The step-by-step checklist, stop conditions and way back are in `RELEASE_CANDIDATE_2026-12-25.md`.** It adds one database
+change, `0022`, which goes on before the code.
 
 ## After either route: still not proved
 

@@ -123,3 +123,9 @@ calendar. If not, it has to be settled by a person.
 An administrator can mark a booking that is not recorded as a test, with a reason. It moves to "Marked as tests", is left out
 of the counts and cannot be added until it is restored. Nothing is marked automatically, the calendar entry is not
 touched, and marking and restoring are both in the audit log. A booking already recorded as a job cannot be marked.
+
+## The engineer, when the website calendar gives a new time
+
+The check looks at this office's hours and notice, both calendars, the day's limit and the engineer's other visits with the usual gap.
+If all are clear the engineer stays, and the page says they have not been asked. If anything clashes or cannot be read, the page says why, the
+engineer comes off, and the job goes back to "Scheduled" and is listed as needing an engineer. The history keeps who was on it and why they came off. Nobody is messaged.

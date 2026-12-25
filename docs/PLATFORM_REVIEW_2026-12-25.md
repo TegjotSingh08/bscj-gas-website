@@ -8,7 +8,7 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 - **The system can take one small agency from first import to a paid invoice.** Every step is built and tested here.
 - **What holds up January is decisions and live checks, not features.** Most are the owner's and small: prices, terms, policies.
 - **The pilot runs `a0ddcc1`**, accepted by the owner on 25 December.
-- **A newer version is ready on this computer and is not on the pilot.** It needs one database change first (`0022`). See `PILOT_RECOVERY.md`, part C.
+- **A newer version is ready on this computer and is not on the pilot.** It needs one database change first (`0022`). See `RELEASE_CANDIDATE_2026-12-25.md`.
 
 ## Progress by area
 
@@ -35,7 +35,7 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 | Backup | A restore point exists | A real restore has never been tried |
 | **Website bookings know whose calendar they are in.** The office cannot pretend to move one, and can check it against the entry | Tested here | Next pilot release |
 | **Mark a website booking as a test**, and undo it | Tested here | Next pilot release |
-| **Approved further work goes on the draft invoice**, once, at the approved amount | Tested here | Next pilot release. Who pays when the agency approves and the landlord is billed |
+| **Approved further work goes on the draft invoice**, once, at the approved amount | Tested here | Next pilot release. If the agency approved it and somebody else is billed, it waits until that payer's agreement is recorded |
 | **Email the agency** about an approval, a visit it must unblock, or a cancellation | Tested here | Next pilot release; one real email |
 | **Renewal follow-up**: one agency's due work, then request it for them | Tested here | Next pilot release. No reminder timetable is agreed |
 | Failed sign-ins in the audit log | Tested here | Next pilot release |
@@ -73,7 +73,7 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 - What to do for a tenant with no email, and whether BSCJ holds agency keys.
 - CP12 renewal interval, and who is reminded.
 - When to email an agency and when to ring. The office can now do both; nothing goes by itself.
-- Who pays for further work the agency approved when the landlord is billed for the job. Today it goes to whoever the job bills.
+- Who pays for further work the agency approved when the landlord is billed for the job. It is held, not charged, until the payer's agreement is recorded. Decide what evidence is enough, ideally in the agency agreement.
 - Whether engineers should see the amount they may spend without asking. Today they ring the office.
 
 **3. Worth doing next, after a real agency has used it**
@@ -115,6 +115,7 @@ browser checks. After release the pilot's pages, refusals and record counts were
 
 **The next version**, on this computer, with made-up data:
 
+- **After the final operational review:** 2,897 unit tests and 616 related database tests pass (54 for billing and the website calendar, 562 for everything beside them). The complete database suite was not repeated.
 - 2,895 unit tests, types, lint (no errors, one old warning) and the production build pass on the final code.
 - The complete database suite passed once after everything was joined: **918 of 918**. After it, one protection was added (a
   website booking with no source record is never treated as ours); the 220 tests around bookings, access and calendars were run
