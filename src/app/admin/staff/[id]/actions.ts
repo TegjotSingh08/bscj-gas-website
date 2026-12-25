@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/auth/session";
+import { setEngineerAccess } from "@/lib/engineers/access";
 import { saveEngineerProfile } from "@/lib/engineers/profile-store";
 
 /**
@@ -76,4 +77,24 @@ export async function saveEngineerProfileAction(
     message:
       "Saved. New certificates this engineer starts will use these details; records already in progress keep what has been typed on them.",
   };
+}
+
+export type EngineerAccessState = { message?: string; error?: string };
+
+/** Stops or restores one engineer's sign-in. The store refuses any account that is not an engineer's. */
+export async function setEngineerAccessAction(
+  _previous: EngineerAccessState,
+  form: FormData,
+): Promise<EngineerAccessState> {
+  const session = await requireAdmin();
+  const userId = String(form.get("userId") ?? "");
+  const wanted = form.get("isActive");
+  if (wanted !== "true" && wanted !== "false") return { error: "Reload the page and try again." };
+  if (wanted === "false" && form.get("sure") !== "on") return { error: "Tick the box to confirm. Nothing was changed." };
+
+  const result = await setEngineerAccess({ session, userId, isActive: wanted === "true" });
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/admin/staff");
+  revalidatePath(`/admin/staff/${userId}`);
+  return { message: result.message };
 }

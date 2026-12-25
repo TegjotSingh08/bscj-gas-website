@@ -15,11 +15,10 @@ export const dynamic = "force-dynamic";
 /**
  * The engineers BSCJ holds certificate details for.
  *
- * **Deliberately not an account-management screen.** It does not create
- * accounts, send invitations, reset passwords, change roles or suspend
- * anybody — those exist elsewhere and are not what this release is about.
- * What it does is answer one question for each engineer: are their
- * certificate details on file, and under which company?
+ * It does not create accounts, send invitations, reset passwords or change
+ * roles. It answers one question for each engineer: are their certificate
+ * details on file, and under which company? Each engineer's own page can also
+ * stop their sign-in, for a lost phone or somebody who has left.
  *
  * Engineers only. An administrator does not carry out inspections and an
  * agency user is not BSCJ's staff, so listing either here would invite
@@ -42,9 +41,8 @@ export default async function AdminStaffPage() {
           automatically when they open a job.
         </p>
         <p className="mt-2 max-w-2xl text-xs text-navy-600">
-          This is certificate detail, not account detail. It changes nothing
-          about who can sign in, and it is not BSCJ&rsquo;s business identity —
-          invoices and branding come from{" "}
+          To stop an engineer signing in, open them below. These details are
+          not BSCJ&rsquo;s business identity: invoices and branding come from{" "}
           <Link href="/admin/settings" className="underline">
             Business details
           </Link>

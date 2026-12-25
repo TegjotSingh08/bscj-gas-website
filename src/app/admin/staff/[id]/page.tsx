@@ -8,7 +8,9 @@ import {
   describeProfileGaps,
   isProfileEmpty,
 } from "@/lib/engineers/certificate-profile";
+import { openJobsFor } from "@/lib/engineers/access";
 import { AdminNav } from "../../AdminNav";
+import { EngineerAccess } from "./EngineerAccess";
 import { EngineerProfileForm } from "./EngineerProfileForm";
 
 export const metadata: Metadata = {
@@ -37,6 +39,7 @@ export default async function EngineerProfilePage({
   const engineer = await getEngineerWithProfile(session, id);
   if (!engineer) notFound();
 
+  const openJobs = await openJobsFor(session, engineer.user.id);
   const gaps = describeProfileGaps(engineer.profile);
   const empty = isProfileEmpty(engineer.profile);
 
@@ -131,8 +134,10 @@ export default async function EngineerProfilePage({
           </p>
         )}
 
+        <EngineerAccess userId={engineer.user.id} isActive={engineer.user.isActive} openJobs={openJobs} />
+
         <p className="mt-6 text-xs text-navy-600">
-          Changing these never rewrites a certificate that has been submitted
+          Changing the certificate details never rewrites a certificate that has been submitted
           or issued — those carry a copy of what was true when they were drawn
           — and never overwrites a record an engineer is part-way through.
         </p>

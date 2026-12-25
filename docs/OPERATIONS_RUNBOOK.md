@@ -22,7 +22,9 @@ For the person running the office. Each row says where to look, what to do, and 
 | **The certificate is wrong and already released** | The customer may have it | Release a corrected version, and tell the people who have the old one | Delete anything |
 | **The invoice is wrong** | An issued invoice cannot be edited | Void it with a reason and issue another. Both numbers are kept | Reuse a number |
 | **A payment was recorded by mistake** | | Stop and ask for help before issuing anything else | Void a paid invoice to hide it |
-| **An engineer leaves, or a phone is lost** | Somebody may still be able to sign in | Reset the password at once. Move their open jobs to somebody else | Share accounts |
+| **An engineer leaves, or loses a phone** | Somebody may still be able to sign in | **Engineers**, open them, **Stop access**. It signs them out everywhere at once. Move their open jobs to somebody else. After a lost phone, let them sign in again once they have a new password | Rely on a password reset alone: a leaver still has the email it goes to |
+| **An agency user leaves, or loses a phone** | The same | **Agencies**, open the agency, suspend that person | Suspend the whole agency |
+| **The office phone or password is lost** | Somebody may reach everything | Use **Forgotten your password?** at once: a new password signs every device out. For a lost sign-in code, see `OPERATIONS_SECURITY.md` | Share accounts |
 | **Nobody can sign in** | Usually the code and database do not match after a release | See `PILOT_RECOVERY.md`. Do not take bookings on the pilot until fixed | Reset passwords |
 | **The website shows no times** | Google Calendar or Redis cannot be read | The booking page offers another way to book. Check both services' status | Turn off checks to force a booking |
 
