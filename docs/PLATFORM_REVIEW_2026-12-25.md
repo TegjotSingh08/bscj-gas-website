@@ -48,7 +48,7 @@ it passed on this computer with made-up data. **"Live" means it was seen working
 
 | | Needs | Who |
 | --- | --- | --- |
-| 1 | Sign-in on the pilot confirmed | Owner, two minutes |
+| 1 | ~~Sign-in on the pilot confirmed~~ Done, 25 December | |
 | 2 | Security key added, then the new version released to the pilot | Owner, then Claude once approved |
 | 3 | The agency's prices, or "list prices" | Owner |
 | 4 | Business details on the pilot: legal name, footer, how to pay | Owner |

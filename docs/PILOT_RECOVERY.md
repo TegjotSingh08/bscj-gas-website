@@ -181,7 +181,7 @@ B2 then brings the new dashboard.
 The owner confirmed Production was `f010415` and that the restore point `pre-0016-2026-12-25` matched, then approved it.
 The six changes were applied without error. Afterwards: 22 applied, 34 tables, the release check said "Nothing left
 behind", and the counts were unchanged (1 job, 1 draft invoice, 0 certificates, 4 sent messages, 4 accounts). The pages
-answer. **The owner still has to confirm that signing in works.** Keep the restore point until B2 is accepted.
+answer. The owner signed in successfully later that day. Keep the restore point until B2 is accepted.
 
 What was planned, for the record:
 
