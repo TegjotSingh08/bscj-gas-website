@@ -5,8 +5,8 @@ Prepared 25 December 2026. **`0022` was applied to the pilot database at 16:44 U
 | | |
 | --- | --- |
 | Release | `0d538d0`, exactly. Later commits on `work/system-baseline` only change these documents and are not deployed |
-| On the pilot now | Code `a0ddcc1`; database 23 changes, 37 tables |
-| After the code release | Code `0d538d0`; database unchanged |
+| On the pilot now | Code `0d538d0`; database 23 changes, 37 tables |
+| Before | Code `a0ddcc1` |
 | Database change | `0022_website_sources_and_further_work_billing`. **It must be on the database before the new code runs.** The new code reads its tables on the job page |
 | New settings | None needed |
 | Public website | Not part of this. It is a different Vercel project (`bscj-gas-website`) serving `main` at `ea3ccdd`, which is not touched |
@@ -36,7 +36,13 @@ Prepared 25 December 2026. **`0022` was applied to the pilot database at 16:44 U
 ## Code release, 26 December 2026
 
 - The owner signed in after `0022`: the pilot and the £45.00 draft invoice display normally. The only record that changed since `0022` is that sign-in's own time.
-- The owner approved releasing exactly `0d538d0`. The local `v2-compliance-platform` was moved forward to it (27 commits, no merge). **Waiting for the owner to press Push origin.**
+- The owner approved releasing exactly `0d538d0`. The local `v2-compliance-platform` was moved forward to it (27 commits, no merge). The owner pushed it.
+- **Live since 03:34 UTC.** GitHub's branch and Vercel's pilot production deployment are both `0d538d0`, and the pilot address serves styling that only that version can produce.
+- **Checked without signing in or changing anything:** 7 public pages open; `/`, `/book` and the portal sign-in display properly at phone size with no browser errors; the booking
+  page read availability; 13 office, agency and engineer addresses send a signed-out visitor to sign in; the timed job refuses a caller without its key.
+- **Database:** all 37 tables identical before the push, after it, and after 03:45 UTC when the timed job was next due. Nothing waiting to send. Whether the timed job ran cannot be seen from here.
+- **Public website:** not changed. It was still serving a page cached 20 days earlier, and has no office or portal pages.
+- **Waiting for step 9:** the owner signs in and looks at the new pages. Nothing behind sign-in has been checked on the live pilot.
 
 ## Outstanding setup (not part of this release)
 
@@ -118,7 +124,7 @@ Expected today: 22, 1, 1, 1, 0, 0, 4, 11. It must be taken **before** `0022` and
 
 ## Going back
 
-**Going back is not always safe.** The build on the pilot now, `a0ddcc1`, runs on the new database, but it does not know the new records and can damage them.
+**Going back is not always safe.** The previous build, `a0ddcc1`, runs on the new database, but it does not know the new records and can damage them.
 In particular, **saving a draft invoice there rewrites every line and drops the link between a further-work charge and its approval.** It also lets the
 amount be changed, and it issues the invoice without checking the approval or who agreed to pay.
 
