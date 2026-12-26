@@ -42,12 +42,16 @@ Prepared 25 December 2026. **`0022` was applied to the pilot database at 16:44 U
   page read availability; 13 office, agency and engineer addresses send a signed-out visitor to sign in; the timed job refuses a caller without its key.
 - **Database:** all 37 tables identical before the push, after it, and after 03:45 UTC when the timed job was next due. Nothing waiting to send. Whether the timed job ran cannot be seen from here.
 - **Public website:** not changed. It was still serving a page cached 20 days earlier, and has no office or portal pages.
-- **Waiting for step 9:** the owner signs in and looks at the new pages. Nothing behind sign-in has been checked on the live pilot.
+- **Step 9 done, 26 December:** the owner signed in and said all four pages open (Overview, the completed job, Website bookings, Renewal follow-up). The release is accepted.
+  Afterwards the only records that differed from before the push were the sign-in time and one log line for a document opened at 20:05 UTC.
+- **Still not tested on this version:** real email, calendar changes, file storage and the engineer's phone. See `EXTERNAL_ACCEPTANCE.md`; each needs its own yes.
 
 ## Outstanding setup (not part of this release)
 
 - **Business details on the pilot are blank.** The office correctly warns, and will not issue an invoice until they are filled in. The £45.00 draft stays a draft.
   The owner supplies and enters them. Nobody fills them in on the owner's behalf, or guesses them.
+  Eight are needed before an invoice can be issued: trading name, legal entity, address, postcode, email, payment terms, how to pay, footer wording.
+  Payment terms for a single job have not been decided. All other fields are optional.
 
 ## Database change 0022
 
