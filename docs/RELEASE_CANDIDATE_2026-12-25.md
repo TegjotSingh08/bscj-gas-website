@@ -1,6 +1,6 @@
 # Release candidate for the pilot
 
-Prepared 25 December 2026. **`0022` was applied to the pilot database at 16:44 UTC that day, with the owner's approval. The code has not been pushed or deployed, and this document is not permission to do it.**
+Prepared 25 December 2026. **`0022` was applied to the pilot database at 16:44 UTC that day, with the owner's approval. The code release was approved on 26 December; see "Code release" for where it stands.**
 
 | | |
 | --- | --- |
@@ -32,6 +32,16 @@ Prepared 25 December 2026. **`0022` was applied to the pilot database at 16:44 U
 - **Structure:** every column (473), rule (400), index (144) and list type (24) is the same as on the tested practice copy. Nothing invalid.
 - **Afterwards:** release check says "Nothing left behind". The pilot still runs `a0ddcc1`; its public and sign-in pages answer. Nobody signed in as part of this check.
 - **Restore point:** left alone. Keep it until the code release has been accepted.
+
+## Code release, 26 December 2026
+
+- The owner signed in after `0022`: the pilot and the £45.00 draft invoice display normally. The only record that changed since `0022` is that sign-in's own time.
+- The owner approved releasing exactly `0d538d0`. The local `v2-compliance-platform` was moved forward to it (27 commits, no merge). **Waiting for the owner to press Push origin.**
+
+## Outstanding setup (not part of this release)
+
+- **Business details on the pilot are blank.** The office correctly warns, and will not issue an invoice until they are filled in. The £45.00 draft stays a draft.
+  The owner supplies and enters them. Nobody fills them in on the owner's behalf, or guesses them.
 
 ## Database change 0022
 
