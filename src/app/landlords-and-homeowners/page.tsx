@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { LandlordChoice } from "@/components/LandlordChoice";
 import { AfterBooking } from "@/components/AfterBooking";
 import { AreasCovered } from "@/components/AreasCovered";
 import { BookPanel } from "@/components/BookPanel";
@@ -32,6 +33,7 @@ export default function LandlordsPage() {
       />
 
       <Band>
+        <LandlordChoice chooseHref="/book" idPrefix="landlords" />
         <Heading title="What happens after you book" />
         <div className="mt-12">
           <AfterBooking idPrefix="landlords" />

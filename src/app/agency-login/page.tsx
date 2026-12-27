@@ -7,7 +7,7 @@ import { pageOpenGraph } from "@/lib/metadata";
 import { portalLoginHref } from "@/lib/config/publication";
 
 export const metadata: Metadata = {
-  title: "Agency login",
+  title: "Login",
   description: "How to get access to the BSCJ agency portal.",
   alternates: { canonical: "/agency-login" },
   openGraph: pageOpenGraph("/agency-login"),
@@ -20,18 +20,18 @@ export default function AgencyLoginPage() {
   return (
     <>
       <Hero
-        eyebrow="Agency login"
-        title={portal ? "Sign in to the BSCJ agency portal" : "Agency portal access"}
+        eyebrow="Login"
+        title={portal ? "Sign in to BSCJ" : "Agency portal access"}
         lede={
           portal
-            ? "For agencies whose account BSCJ has opened."
+            ? "For letting agents with an account, our engineers and the BSCJ office."
             : "Portal accounts are opened by BSCJ, by arrangement. Talk to us and we will show you the portal and agree what you need."
         }
       >
         {portal ? (
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <a href={portal.signIn} data-analytics-id="agency-login-signin" className="rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-navy-900 hover:bg-flame-400">
-              Sign in to the portal
+              Go to login
             </a>
             <a href={portal.forgot} className="rounded-xl border-2 border-white/40 px-8 py-4 text-center text-base font-bold text-white hover:border-white">
               Forgotten your password?

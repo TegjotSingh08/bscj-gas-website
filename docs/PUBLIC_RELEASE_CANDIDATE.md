@@ -69,7 +69,7 @@ candidate has been released and accepted: `docs/TENANT_ARRANGING_CANDIDATE.md` o
 
 - **`BSCJ_AGENCY_PAGE=1` is needed, on Production, before the merge.** It is read while the site is built. Without it the
   build shows the old-style private homepage and the agency pages are "not found" (checked: both builds work).
-- Leave `BSCJ_PORTAL_URL` unset. "Agency login" then opens a page saying access is by arrangement.
+- `BSCJ_PORTAL_URL` is the platform's bare https address. Set it, for Production, only when the platform with the one login page is live. "Login" then opens it directly. Unset, "Login" opens a page saying access is by arrangement.
 - Nothing else changes. Existing Google, Upstash and Resend settings stay as they are.
 
 ## Release day

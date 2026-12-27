@@ -39,7 +39,7 @@ const navLinks = [
 /**
  * The navigation once the agency pages are published. Two visitors, two groups:
  * nobody has to work out which "how it works" is theirs. Booking is the solid
- * button and the agency login the outlined one beside it.
+ * button and the login the outlined one beside it.
  */
 const b2bNavGroups = [
   {
@@ -57,7 +57,6 @@ const b2bNavGroups = [
       { href: "/how-it-works", label: "How it works for agents" },
       { href: "/portfolio-management", label: "Portfolio portal" },
       { href: "/request-a-demo", label: "Request a demonstration" },
-      { href: "/agency-login", label: "Agency login" },
     ],
   },
   {
@@ -123,7 +122,7 @@ function PhoneIcon() {
   );
 }
 
-export function Header({ b2b = false }: { b2b?: boolean }) {
+export function Header({ b2b = false, loginHref = "/agency-login" }: { b2b?: boolean; loginHref?: string }) {
   const shownOnDesktop = b2b ? b2bDesktopLinks : desktopLinks;
   const pathname = usePathname();
   const menuId = useId();
@@ -225,14 +224,12 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
           {b2b && (
             <>
               <Link
-                href="/agency-login"
+                href={loginHref}
                 data-analytics-id="header-agency-login"
-                aria-current={isCurrent("/agency-login") ? "page" : undefined}
+                aria-current={isCurrent(loginHref) ? "page" : undefined}
                 className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border-2 border-navy-200 px-3 text-sm font-bold text-navy-900 hover:border-navy-800 aria-[current=page]:border-navy-800 sm:px-4"
               >
-                {/* 320px phones have no room for both words beside the menu. */}
-                <span className="hidden min-[360px]:inline">Agency login</span>
-                <span className="min-[360px]:hidden">Login</span>
+                Login
               </Link>
               {/* Below 768px the bar at the foot of the screen carries this button. */}
               <Link
@@ -310,7 +307,15 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
             <ul>{navLinks.map(menuItem)}</ul>
           )}
           {b2b && (
-            <div className="pb-3 pt-3">
+            <div className="grid gap-2 pb-3 pt-3">
+              <Link
+                href={loginHref}
+                onClick={() => setOpen(false)}
+                data-analytics-id="menu-login"
+                className="flex min-h-12 items-center justify-center rounded-lg border-2 border-navy-200 text-base font-bold text-navy-900"
+              >
+                Login
+              </Link>
               <a
                 href={business.phoneHref}
                 data-analytics-id="menu-call"
