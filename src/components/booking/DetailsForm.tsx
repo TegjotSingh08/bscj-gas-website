@@ -295,7 +295,11 @@ export function DetailsForm({
               optional
               value={values.tenantPhone}
               serverError={shownErrors.tenantPhone}
-              hint="So we can arrange access directly with them."
+              hint={
+                values.customerType === "letting-agent"
+                  ? "So we can arrange access directly with them."
+                  : "In case we need to reach them about the visit."
+              }
               onChange={(value) => set("tenantPhone", value)}
             />
           </>
@@ -338,7 +342,7 @@ export function DetailsForm({
         */}
         <button
           type="submit"
-          className="rounded-xl bg-flame-500 px-8 py-4 text-base font-bold text-white hover:bg-flame-600 sm:flex-1"
+          className="rounded-xl bg-flame-500 px-8 py-4 text-base font-bold text-navy-900 hover:bg-flame-400 sm:flex-1"
         >
           Review booking
         </button>

@@ -3,18 +3,21 @@
 ## Brand
 
 - Public business name: BSCJ Gas & Heating
-- Legal company name: Supreme Gas Ltd
-- Companies House number: 12212412
-- Registered office: Marshall Industrial Estate, Unit 11b, Sedgley Street, Wolverhampton, England, WV2 3AJ
-- Incorporated: 17 September 2019
-- SIC code: 43220 - Plumbing, heat and air-conditioning installation
-- Company status: Active
-- Source: Companies House record, verified 19 August 2026
+- Legal company name: BSCJ SOLUTIONS LTD (the published terms before this release named Supreme Gas Ltd, 12212412)
+- Companies House number: 17513104
+- Registered office: Suite Ra01, 195–197 Wood Street, London, United Kingdom, E17 3NU
+- Incorporated: 12 October 2026
+- Source: Companies House record supplied by the owner, recorded 29 November 2026
 - Domain:www.bscj-solutions.com 
 - Public telephone: 07494949648
 - WhatsApp number: 07494949648
 - Public email: hello@bscj-solutions.com
 - Gas Safe registration number:632741
+- Engineering (owner, 27 December 2026): carried out by an engineer who works with BSCJ as a **subcontractor**. There is **no
+  written agreement yet**. The engineer has their own restricted login to the platform for assigned jobs. NOT confirmed:
+  whether the contract is with a person or a company, their data-protection role, direct calendar access, forwarded
+  emails, downloads, and records kept outside the platform. Public wording says "subcontractor" and nothing more about the
+  relationship. Never describe the engineer as an employee.
 - Engineer identity: maintained privately outside this repository.
   Decided 22 August 2026, and tightened on 24 August 2026 to remove the name
   from the repository altogether. The engineer's personal name must not appear
@@ -24,7 +27,8 @@
   level, or as "a Gas Safe registered engineer". The application never needs
   the name, so it is not held in `src/lib/business.ts`, not in configuration
   and not in an environment variable.
-- Verified years of experience: 10 Years in the industry
+- Years of experience: 10 Years in the industry (**not to be published**, 23 December 2026: whose experience it is
+  has not been confirmed)
 
 ## CP12 Service
 
@@ -33,7 +37,7 @@
 - Additional appliance price: £15/appliance
 - VAT (INTERNAL ONLY, do not publish): the £45 is VAT inclusive. Decided 19 August 2026 that the website must present the price simply as "£45 total" and must not use VAT wording anywhere public. Do not add VAT wording back without an explicit instruction.
 - Typical appointment duration: 45 minutes
-- Certificate delivery time: Physical Certificate completed at property - digital certificate emailed same day free of charge
+- Certificate delivery time: Physical Certificate completed at property - digital certificate emailed same day free of charge (**do not publish "same day"**, 23 December 2026: not confirmed as always met. Public wording is "emailed to you free of charge")
 - Payment method: Pay after completion
 - What the £45 covers (CONFIRMED 24 August 2026): the gas safety inspection and
   the resulting record. The charge is for CARRYING OUT the inspection, so it is
@@ -169,6 +173,8 @@ Any change must be made here first, then reflected on the site.
   duration vs scheduling buffer".
 - Maximum bookings per day: 8. Counted as bookings, not as minutes, so a day
   of bundles is a longer day than a day of CP12s.
+  Held at the moment of confirming, not only when times are listed: see
+  `DAILY_LIMIT_RELEASE.md`.
 - Minimum booking notice: 12 hours	
 - Maximum advance booking period: 30 days
 
@@ -275,8 +281,8 @@ first, then in `business.ts`, then bump `TERMS_VERSION`.
 
 - Gas Safe registered: Yes
 - Gas Safe number: 632741
-- Fully insured: Yes
-- Years of experience: 10 Years in Gas industry 
+- Fully insured: Yes (**not to be published**, 23 December 2026: no insurance in BSCJ SOLUTIONS LTD's name has been confirmed)
+- Years of experience: 10 Years in Gas industry (**not to be published**, see above)
 - Family-run business: Yes
 - Current verified review rating: N/A - build up once reviews start rolling in
 - Current verified review count: N/A - build up once reviews start rolling in

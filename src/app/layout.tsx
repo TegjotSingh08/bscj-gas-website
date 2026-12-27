@@ -5,6 +5,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { StickyMobileCTA } from "@/components/StickyMobileCTA";
 import { business, cp12 } from "@/lib/business";
+import { b2bSitePublished } from "@/lib/config/publication";
 import { JsonLd, localBusinessSchema } from "@/lib/schema";
 
 const inter = Inter({
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
     default: `Gas Safety Certificate Wolverhampton ${cp12.priceDisplay} | ${business.name}`,
     template: `%s | ${business.name}`,
   },
-  description: `Fixed-price ${cp12.priceDisplay} gas safety certificates (CP12) in Wolverhampton from a Gas Safe registered engineer. Book online, pay after completion, digital certificate emailed the same day.`,
+  description: `Fixed-price ${cp12.priceDisplay} gas safety certificates (CP12) in Wolverhampton from a Gas Safe registered engineer. Book online, pay after completion, digital certificate by email.`,
   applicationName: business.name,
   authors: [{ name: business.legalName }],
   openGraph: {
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
     siteName: business.name,
     url: business.url,
     title: `Gas Safety Certificate Wolverhampton ${cp12.priceDisplay} | ${business.name}`,
-    description: `Fixed-price ${cp12.priceDisplay} CP12 gas safety certificates in Wolverhampton. Gas Safe registered. Book online in under a minute.`,
+    description: `Fixed-price ${cp12.priceDisplay} CP12 gas safety certificates in Wolverhampton. Carried out by a Gas Safe registered engineer. Book online.`,
   },
   robots: { index: true, follow: true },
   alternates: { canonical: "/" },
@@ -36,7 +37,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-GB" className={`${inter.variable} h-full`}>
+    <html lang="en-GB" data-scroll-behavior="smooth" className={`${inter.variable} h-full`}>
       <body className="flex min-h-full flex-col">
         <a
           href="#main"
@@ -44,11 +45,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <Header />
+        <Header b2b={b2bSitePublished()} />
         <main id="main" className="flex-1">
           {children}
         </main>
-        <Footer />
+        <Footer b2b={b2bSitePublished()} />
         <StickyMobileCTA />
         <JsonLd data={localBusinessSchema} />
       </body>

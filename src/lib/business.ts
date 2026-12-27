@@ -8,7 +8,7 @@
 
 export const business = {
   name: "BSCJ Gas & Heating",
-  legalName: "Supreme Gas Ltd",
+  legalName: "BSCJ SOLUTIONS LTD",
   domain: "www.bscj-solutions.com",
   url: "https://www.bscj-solutions.com",
 
@@ -20,7 +20,11 @@ export const business = {
   emailGeneral: "hello@bscj-solutions.com",
   emailBooking: "admin@bscj-solutions.com",
 
-  gasSafeNumber: "632741",
+  /*
+    No Gas Safe registration number is held here, on purpose. The number on record was recorded for the previous
+    trading arrangement and has **not** been confirmed as BSCJ SOLUTIONS LTD's, so nothing public prints it or
+    describes the business as registered. Public copy says the work is carried out by a Gas Safe registered engineer.
+  */
   /**
    * The engineer's personal name is deliberately NOT held here.
    *
@@ -30,9 +34,7 @@ export const business = {
    * The name stays in docs/business-details.md as an internal record only.
    * See the assertion in src/lib/public-content.test.ts.
    */
-  yearsExperience: 10,
   familyRun: true,
-  insured: true,
 } as const;
 
 export const cp12 = {
@@ -58,8 +60,9 @@ export const cp12 = {
     "That is the total price for the inspection and your certificate, and there is no separate call-out fee. If we find more gas appliances than you told us about, or anything that needs repair, we will explain the cost and agree it with you before doing any extra work.",
   durationMinutes: 45,
   payment: "Pay after completion",
+  /** No delivery time: "the same day" was a promise with nothing to show it is always met. */
   certificateDelivery:
-    "Physical certificate completed at your property, with a digital copy emailed the same day free of charge",
+    "Physical certificate completed at your property, with a digital copy emailed to you free of charge",
 } as const;
 
 /**
@@ -270,20 +273,12 @@ export const legal: {
   registeredAddress: string | null;
   icoRegistrationNumber: string | null;
 } = {
-  companyNumber: "12212412",
+  // Companies House, BSCJ SOLUTIONS LTD, incorporated 12 October 2026.
+  companyNumber: "17513104",
   registeredAddress:
-    "Marshall Industrial Estate, Unit 11b, Sedgley Street, Wolverhampton, England, WV2 3AJ",
+    "Suite Ra01, 195–197 Wood Street, London, United Kingdom, E17 3NU",
   // Not yet confirmed. Stays null until verified — never invent it.
   icoRegistrationNumber: null,
 };
 
-/** Registered office, split for structured data. Verified at Companies House. */
-export const registeredOffice = {
-  streetAddress: "Marshall Industrial Estate, Unit 11b, Sedgley Street",
-  addressLocality: "Wolverhampton",
-  addressRegion: "West Midlands",
-  postalCode: "WV2 3AJ",
-  addressCountry: "GB",
-} as const;
-
-export const lastUpdated = "19 August 2026";
+export const lastUpdated = "27 December 2026";

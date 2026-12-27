@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cp12, inspectionScope } from "@/lib/business";
 import { bundleSavingFor, products } from "@/lib/booking/products";
+import { bookHref } from "@/lib/booking/requested-product";
 
 /** Derived from the CP12 price and extra-appliance rate — never hardcoded. */
 const priceTiers = [
@@ -48,7 +49,7 @@ export function PricingCards() {
 
   return (
     <>
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* 1 — the entry offer, and the one the hero sends people here for. */}
         <div className="flex flex-col rounded-2xl border-2 border-flame-500 bg-white p-6 shadow-lg">
           <p className="text-xs font-bold uppercase tracking-wider text-flame-600">
@@ -57,7 +58,7 @@ export function PricingCards() {
           <h3 className="mt-2 text-lg font-extrabold text-navy-900">
             {certificate.name}
           </h3>
-          <p className="mt-3 flex items-baseline gap-2">
+          <p className="mt-3 flex flex-wrap items-baseline gap-2">
             <span className="text-5xl font-extrabold leading-none tracking-tight text-navy-900">
               {certificate.priceDisplay}
             </span>
@@ -74,7 +75,7 @@ export function PricingCards() {
               "Full safety check by a Gas Safe registered engineer",
               "No separate CP12 call-out charge",
               "Physical certificate completed at your property",
-              "Digital copy emailed the same day, free of charge",
+              "Digital copy emailed to you, free of charge",
               `Typically takes about ${certificate.durationMinutes} minutes`,
               `${cp12.payment} — nothing to pay upfront`,
             ]}
@@ -82,7 +83,7 @@ export function PricingCards() {
           <Link
             href="/book"
             data-analytics-id="pricing-book"
-            className="mt-6 block rounded-xl bg-flame-500 px-6 py-4 text-center text-base font-bold text-white hover:bg-flame-600"
+            className="mt-6 block rounded-xl bg-flame-500 px-6 py-4 text-center text-base font-bold text-navy-900 hover:bg-flame-400"
           >
             Book CP12 — {certificate.priceDisplay}
           </Link>
@@ -96,7 +97,7 @@ export function PricingCards() {
           <h3 className="mt-2 text-lg font-extrabold text-navy-900">
             {service.name}
           </h3>
-          <p className="mt-3 flex items-baseline gap-2">
+          <p className="mt-3 flex flex-wrap items-baseline gap-2">
             <span className="text-5xl font-extrabold leading-none tracking-tight text-navy-900">
               {service.priceDisplay}
             </span>
@@ -117,7 +118,7 @@ export function PricingCards() {
             ]}
           />
           <Link
-            href="/book"
+            href={bookHref(service.id)}
             data-analytics-id="pricing-book-service"
             className="mt-6 block rounded-xl border-2 border-navy-900 px-6 py-4 text-center text-base font-bold text-navy-900 hover:bg-navy-900 hover:text-white"
           >
@@ -140,7 +141,7 @@ export function PricingCards() {
           <h3 className="mt-2 text-lg font-extrabold text-navy-900">
             {bundle.name}
           </h3>
-          <p className="mt-3 flex items-baseline gap-2">
+          <p className="mt-3 flex flex-wrap items-baseline gap-2">
             <span className="text-5xl font-extrabold leading-none tracking-tight text-navy-900">
               {bundle.priceDisplay}
             </span>
@@ -171,7 +172,7 @@ export function PricingCards() {
             ]}
           />
           <Link
-            href="/book"
+            href={bookHref(bundle.id)}
             data-analytics-id="pricing-book-bundle"
             className="mt-6 block rounded-xl bg-navy-900 px-6 py-4 text-center text-base font-bold text-white hover:bg-navy-800"
           >

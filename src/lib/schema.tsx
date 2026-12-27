@@ -3,10 +3,10 @@ import {
   business,
   cp12,
   legal,
-  registeredOffice,
   serviceAreas,
 } from "./business";
 import { productList } from "./booking/products";
+import { bookHref } from "./booking/requested-product";
 import { faqs } from "./faqs";
 
 /**
@@ -24,22 +24,16 @@ export const localBusinessSchema = {
   url: business.url,
   telephone: `+44${business.phone.slice(1)}`,
   email: business.emailGeneral,
-  description: `Gas Safe registered gas engineers providing fixed-price ${cp12.priceDisplay} gas safety certificates (CP12) in Wolverhampton and the surrounding area.`,
-  // `areaServed` says where work is carried out. The single `address` below is
-  // the registered office — BSCJ has no premises in any other town listed, and
-  // none is claimed.
+  description: `Fixed-price ${cp12.priceDisplay} gas safety certificates (CP12) in Wolverhampton and the surrounding area, carried out by a Gas Safe registered engineer.`,
+  /*
+    `areaServed` says where work is carried out. No `address` is published: the company's registered office is in
+    London and is not premises customers deal with, and no trading premises has been confirmed. The registered office
+    is stated, as such, on the site's legal pages.
+  */
   areaServed: serviceAreas.map((area) => ({
     "@type": "City",
     name: area,
   })),
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: registeredOffice.streetAddress,
-    addressLocality: registeredOffice.addressLocality,
-    addressRegion: registeredOffice.addressRegion,
-    postalCode: registeredOffice.postalCode,
-    addressCountry: registeredOffice.addressCountry,
-  },
   identifier: legal.companyNumber
     ? {
         "@type": "PropertyValue",
@@ -62,11 +56,7 @@ export const localBusinessSchema = {
       closes: "20:00",
     },
   ],
-  hasCredential: {
-    "@type": "EducationalOccupationalCredential",
-    credentialCategory: "Gas Safe Register",
-    identifier: business.gasSafeNumber,
-  },
+  // No `hasCredential`: no registration has been confirmed as this company's own.
   // No `employee` Person node: the engineer's name is not published anywhere
   // customer-facing, and structured data is published content.
 } as const;
@@ -93,8 +83,10 @@ export const serviceSchema = {
     price: product.price,
     priceCurrency: "GBP",
     availability: "https://schema.org/InStock",
-    description: `Fixed total price covering ${product.includes}. Additional appliances ${product.extraApplianceDisplay} each.`,
-    url: `${business.url}/book`,
+    description: product.appliancePricing
+      ? `Fixed total price covering ${product.includes}. Additional appliances ${product.extraApplianceDisplay} each.`
+      : `Fixed total price covering ${product.includes}.`,
+    url: `${business.url}${bookHref(product.id)}`,
     priceSpecification: {
       "@type": "PriceSpecification",
       price: product.price,

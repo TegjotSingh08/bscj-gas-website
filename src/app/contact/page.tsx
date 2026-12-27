@@ -109,7 +109,7 @@ export default function ContactPage() {
             <Link
               href="/book"
               data-analytics-id="contact-book"
-              className="mt-4 inline-block rounded-xl bg-flame-500 px-6 py-3 text-sm font-bold text-white hover:bg-flame-600"
+              className="mt-4 inline-block rounded-xl bg-flame-500 px-6 py-3 text-sm font-bold text-navy-900 hover:bg-flame-400"
             >
               Book online
             </Link>
@@ -135,7 +135,8 @@ export default function ContactPage() {
             Registered office: {legal.registeredAddress}
           </p>
           <p className="mt-2">
-            Gas Safe Register No. {business.gasSafeNumber} — verify at{" "}
+            Gas work is carried out by a Gas Safe registered engineer. Ask to
+            see their ID card, and check it at{" "}
             <a
               href="https://www.gassaferegister.co.uk"
               target="_blank"

@@ -15,6 +15,9 @@ import { business } from "@/lib/business";
  * "17" tile — and they cannot be recoloured to match the label beneath them.
  * Three small paths cost nothing; an icon library for three icons would.
  *
+ * On /book itself the booking cell goes: it led to the page already open, and
+ * the room is better spent on the form.
+ *
  * Bottom padding respects the iPhone home-indicator inset. The matching
  * reserve on `body` lives in globals.css, so the bar can never sit over a
  * field, an error, a checkbox or the confirm button.
@@ -68,11 +71,12 @@ export function StickyMobileCTA() {
   const onBookingPage = pathname === "/book";
 
   const cell =
-    "flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-bold leading-none";
+    "flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-center text-xs font-bold leading-tight";
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 border-t border-navy-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(11,27,48,0.10)] md:hidden">
-      <div className="grid grid-cols-3">
+    <nav aria-label="Book or contact us" className="fixed inset-x-0 bottom-0 z-50 border-t border-navy-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(11,27,48,0.10)] md:hidden">
+      {/* The booking cell is wider so its label can say what is being booked. */}
+      <div className={`grid ${onBookingPage ? "grid-cols-2" : "grid-cols-[1fr_1fr_1.9fr]"}`}>
         <a
           href={business.phoneHref}
           data-analytics-id="sticky-call"
@@ -93,21 +97,18 @@ export function StickyMobileCTA() {
           <WhatsAppIcon />
           WhatsApp
         </a>
-        <Link
-          href="/book"
-          data-analytics-id="sticky-book"
-          aria-label="Book a gas safety certificate online"
-          aria-current={onBookingPage ? "page" : undefined}
-          className={`${cell} ${
-            onBookingPage
-              ? "bg-flame-600 text-white"
-              : "bg-flame-500 text-white hover:bg-flame-600"
-          }`}
-        >
-          <CalendarIcon />
-          Book
-        </Link>
+        {!onBookingPage && (
+          <Link
+            href="/book"
+            data-analytics-id="sticky-book"
+            aria-label="Book a gas safety check online"
+            className={`${cell} bg-flame-500 text-navy-900 hover:bg-flame-400`}
+          >
+            <CalendarIcon />
+            Book a gas safety check
+          </Link>
+        )}
       </div>
-    </div>
+    </nav>
   );
 }

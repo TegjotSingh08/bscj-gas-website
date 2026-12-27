@@ -11,11 +11,26 @@ import {
   cp12,
   sameDayMessaging,
 } from "@/lib/business";
+import { HomeB2B } from "@/components/b2b/HomeB2B";
+import { pageOpenGraph } from "@/lib/metadata";
+import { b2bSitePublished } from "@/lib/config/publication";
 import { JsonLd, faqSchema, serviceSchema } from "@/lib/schema";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-};
+export function generateMetadata(): Metadata {
+  if (!b2bSitePublished()) return { alternates: { canonical: "/" } };
+  return {
+    title: { absolute: `Gas Safety Checks & Boiler Servicing Wolverhampton | ${business.name}` },
+    description:
+      `Book a gas safety check in Wolverhampton online for a fixed ${cp12.priceDisplay}, ${cp12.payment.toLowerCase()}. For letting agents, BSCJ contacts tenants and arranges the visits.`,
+    alternates: { canonical: "/" },
+    openGraph: {
+      ...pageOpenGraph("/"),
+      title: "Gas safety for your home or your whole portfolio | BSCJ",
+      description:
+        "Fixed-price gas safety checks and boiler servicing in Wolverhampton. Book online, or talk to us about the properties you manage.",
+    },
+  };
+}
 
 const steps = [
   {
@@ -33,12 +48,17 @@ const steps = [
 ];
 
 export default function HomePage() {
+  if (b2bSitePublished()) return <HomeB2B />;
+  return <PrivateCustomerHome />;
+}
+
+function PrivateCustomerHome() {
   return (
     <>
       <section className="bg-gradient-to-b from-navy-900 to-navy-800 pb-8 pt-5 sm:pb-16 sm:pt-16">
         <div className="mx-auto max-w-6xl px-4">
           <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-flame-400 sm:px-4 sm:py-1.5 sm:text-xs">
-            Gas Safe Registered
+            Gas Safe registered engineer
           </p>
 
           {/*
@@ -84,7 +104,7 @@ export default function HomePage() {
             <Link
               href="/book"
               data-analytics-id="hero-book"
-              className="rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-white hover:bg-flame-600"
+              className="rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-navy-900 hover:bg-flame-400"
             >
               Book your CP12 — {cp12.priceDisplay}
             </Link>
@@ -113,7 +133,7 @@ export default function HomePage() {
               "No separate call-out fee",
               "No deposit",
               cp12.payment,
-              "Same-day digital copy",
+              "Digital copy by email",
               `Extra appliances ${cp12.extraApplianceDisplay} each`,
             ].map((point) => (
               <li key={point} className="flex items-center gap-1.5">
@@ -172,7 +192,7 @@ export default function HomePage() {
                 key={step.title}
                 className="rounded-2xl border border-navy-100 bg-white p-6"
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-flame-500 text-lg font-extrabold text-white">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-flame-500 text-lg font-extrabold text-navy-900">
                   {index + 1}
                 </span>
                 <h3 className="mt-4 text-lg font-bold text-navy-900">
@@ -207,7 +227,7 @@ export default function HomePage() {
             </p>
             <Link
               href="/gas-safety-certificate-wolverhampton"
-              className="mt-6 inline-block font-bold text-flame-600 underline underline-offset-4 hover:text-flame-500"
+              className="mt-6 inline-block font-bold text-flame-600 underline underline-offset-4 hover:text-flame-700"
             >
               Read more about gas safety certificates in Wolverhampton →
             </Link>
@@ -256,10 +276,10 @@ export default function HomePage() {
             </p>
             <ul className="mt-6 space-y-3 text-base text-navy-800">
               {[
-                "Give us your tenant's name and number at the booking stage and we arrange access directly with them",
+                "Choose the time yourself, then let your tenant know. You can give us their number in case we need to reach them",
                 "Tell us about parking or key access up front so the visit is not wasted",
                 "Evening slots up to 20:00, so tenants do not need time off work",
-                "Digital certificate emailed the same day — forward it straight to your tenant",
+                "Digital certificate by email — forward it straight to your tenant",
                 "Managing several properties? Book each one from the same calendar, or call and we will set them up together",
               ].map((item) => (
                 <li key={item} className="flex gap-3">
@@ -335,7 +355,7 @@ export default function HomePage() {
               },
               {
                 title: "One engineer, not a call centre",
-                body: `The same Gas Safe registered engineer does the work, with ${business.yearsExperience} years in the gas industry behind them. You deal with the person who turns up.`,
+                body: "The same Gas Safe registered engineer does the work. You deal with the person who turns up.",
               },
             ].map((item) => (
               <div
@@ -352,7 +372,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="areas" className="scroll-mt-20 bg-navy-50 py-12 sm:py-16">
+      <section id="areas" className="bg-navy-50 py-12 sm:py-16">
         <div className="mx-auto max-w-6xl px-4">
           <h2 className="text-center text-2xl font-extrabold text-navy-900 sm:text-4xl">
             Areas we cover

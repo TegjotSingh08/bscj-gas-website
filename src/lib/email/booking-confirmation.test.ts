@@ -112,7 +112,9 @@ describe("content is correct in both formats", () => {
     test(`${format}: company identity in the footer`, () => {
       const output = render()[format];
       assert.ok(output.includes(business.legalName));
-      assert.ok(output.includes(business.gasSafeNumber));
+      // The engineer is described as registered; no register number is attributed to the company.
+      assert.ok(output.includes("Gas Safe registered engineer"));
+      assert.equal(output.includes("632741"), false);
       if (legal.companyNumber) {
         assert.ok(output.includes(legal.companyNumber));
       }

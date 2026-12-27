@@ -1,5 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { PREVIOUS_TERMS_VERSION } from "./terms";
 
 import {
   CANCELLATION_PERIOD_DAYS,
@@ -281,5 +283,21 @@ describe("what the customer is told", () => {
       // No jargon, no regulation numbers, no blame.
       assert.ok(!/regulation|statutory instrument|clause/i.test(message));
     }
+  });
+});
+
+describe("the superseded terms stay available and are never current", () => {
+  test("the previous version is not accepted for a new booking, the current one is", () => {
+    assert.equal(isCurrentTermsVersion(PREVIOUS_TERMS_VERSION), false);
+    assert.equal(isCurrentTermsVersion(TERMS_VERSION), true);
+  });
+
+  test("the current version is a later date than the one it replaced (no backdating)", () => {
+    assert.ok(TERMS_VERSION > PREVIOUS_TERMS_VERSION);
+    assert.ok(TERMS_VERSION >= "2026-12-27", "stamped before the release was prepared");
+  });
+
+  test("a copy of the previous terms is published at its own address", () => {
+    assert.ok(existsSync(`src/app/terms/${PREVIOUS_TERMS_VERSION}/page.tsx`));
   });
 });

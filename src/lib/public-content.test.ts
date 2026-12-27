@@ -157,7 +157,7 @@ describe("no engineer identity is published", () => {
 
   test("work is still attributed, at business level", () => {
     // Removing a name must not remove the trust signal it sat next to.
-    assert.ok(schemaSource.includes("Gas Safe Register"));
+    assert.ok(schemaSource.includes("Gas Safe registered engineer"));
     assert.ok(schemaSource.includes("business.name"));
   });
 });
@@ -183,10 +183,10 @@ describe("the advertised service area matches the booking rule", () => {
     assert.equal(areaServedBlocks?.length, 2);
   });
 
-  test("no premises are claimed outside the registered office", () => {
-    // areaServed says where work is done; exactly one address is published.
-    assert.equal(schemaSource.match(/"@type": "PostalAddress"/g)?.length, 1);
-    assert.ok(schemaSource.includes("registeredOffice.streetAddress"));
+  test("no premises are claimed: structured data publishes no address", () => {
+    // areaServed says where work is done. The registered office is in London and is not premises, so it is not
+    // published as the business's address; no trading premises has been confirmed.
+    assert.equal(schemaSource.includes("PostalAddress"), false);
   });
 
   test("the areas answer points at the postcode check, not at a town name", () => {
@@ -441,7 +441,10 @@ describe("the fixed mobile action bar", () => {
   });
 
   test("every action is labelled for a screen reader", () => {
-    assert.equal((bar.match(/aria-label=/g) ?? []).length, 3);
+    // Three actions, and the bar itself, which is a labelled landmark.
+    assert.match(bar, /<nav aria-label="Book or contact us"/);
+    const actions = bar.replace(/<nav aria-label="[^"]*"/, "<nav");
+    assert.equal((actions.match(/aria-label=/g) ?? []).length, 3);
   });
 
   test("icons are inline SVG, not emoji", () => {
@@ -625,6 +628,18 @@ describe("the commercial offer is stated accurately", () => {
         "unbeatable",
         "number one",
       ]),
+      [],
+    );
+  });
+
+  test("no years of experience, insurance or same-day certificate is promised: none is confirmed", () => {
+    // Same-day *appointments* by phone are a separate, approved message, so the
+    // rule is about certificates and copies. `insurance` is not used at all.
+    const promises =
+      /years?.{0,12}experience|yearsExperience|years in the (gas )?industry|\binsured\b|\binsurance\b|(certificate|copy)[^.;]{0,60}\bsame[- ]day\b|same[- ]day (digital|certificate|copy)/i;
+    const archived = /src\/app\/terms\/2026-08-31\//;
+    assert.deepEqual(
+      [...copy].filter(([file, c]) => !archived.test(file) && promises.test(c.replace(/\s+/g, " "))).map(([file]) => file),
       [],
     );
   });
@@ -923,5 +938,110 @@ describe("both prices are stated up front", () => {
       ]),
       [],
     );
+  });
+});
+
+describe("the homepage's two audiences", () => {
+  const home = withoutComments(copy.get("src/components/b2b/HomeB2B.tsx") ?? "");
+  const panel = withoutComments(copy.get("src/components/b2b/PrivateBooking.tsx") ?? "");
+
+  test("the private booking panel exists once, and comes before the agency headline", () => {
+    // One element at every width: a second copy for phones would give screen
+    // readers and the Tab key two of everything, or an order that is not the
+    // one on screen.
+    assert.equal((home.match(/<PrivateBooking\b/g) ?? []).length, 1);
+    assert.match(home, /lead=\{<PrivateBooking \/>\}/);
+    const parts = withoutComments(copy.get("src/components/b2b/parts.tsx") ?? "");
+    assert.ok(parts.indexOf("{lead &&") < parts.indexOf("<h1"));
+    assert.equal(/\border-(first|last|\d)|(^|[\s"])(sm:|lg:)?hidden\b|-reverse/.test(panel), false);
+  });
+
+  test("it leads to the booking page, with a quieter way to the other services", () => {
+    assert.match(panel, /href="\/book"/);
+    assert.match(panel, /href="\/landlords-and-homeowners"/);
+  });
+
+  test("agency services and login stay on the homepage", () => {
+    assert.match(home, /<PrimaryActions \/>/);
+    assert.match(home, /href="\/letting-agents"/);
+  });
+});
+
+describe("the agency-facing site (B2B release)", () => {
+  const b2bFiles = [...copy].filter(
+    ([file]) => file.includes("/b2b/") || /src\/app\/(letting-agents|portfolio-management|how-it-works|gas-safety-and-boiler-servicing|landlords-and-homeowners|request-a-demo|commercial-enquiries|agency-login)\//.test(file),
+  );
+
+  test("the pages exist in the scanned copy", () => {
+    assert.ok(b2bFiles.length >= 9, `only ${b2bFiles.length} B2B files found`);
+  });
+
+  test("no B2B file names another business, a register number or a credential", () => {
+    const offenders = b2bFiles
+      .filter(([, c]) => /Supreme Gas|12212412|632741|Gas Safe Register No|hasCredential/i.test(c))
+      .map(([f]) => f);
+    assert.deepEqual(offenders, []);
+  });
+
+  test("no B2B file links straight to a portal route this release does not serve", () => {
+    const offenders = b2bFiles
+      .filter(([, c]) => /href="\/(portal|admin|engineer|schedule|account)\b/.test(c))
+      .map(([f]) => f);
+    assert.deepEqual(offenders, []);
+  });
+
+  test("software and billing that are not in service are not sold as though they were", () => {
+    // Monthly billing, card payment and reminders are not offered. The portal
+    // is something BSCJ shows people, so nobody is told they can log in to it.
+    const offenders = b2bFiles
+      .filter(([, c]) =>
+        /monthly (consolidated )?(invoic|billing)|pay (online )?by card|automatic (reminder|renewal)|coming soon|you can (actually )?log in|in your portal|start(ed)? (today|immediately)|never (miss|be surprised)/i.test(c),
+      )
+      .map(([f]) => f);
+    assert.deepEqual(offenders, []);
+  });
+
+  test("every page that shows a portal screenshot labels it as demonstration data", () => {
+    const parts = copy.get("src/components/b2b/parts.tsx") ?? "";
+    assert.match(parts, /Demonstration data\./);
+    const raw = b2bFiles.filter(([f, c]) => c.includes("/demo/") && !f.endsWith("parts.tsx"));
+    assert.ok(raw.length > 0, "the screenshots should still be in use");
+    for (const [file, c] of raw) {
+      const shots = c.match(/src="\/demo\//g)?.length ?? 0;
+      const labelled = c.match(/<Screenshot\b/g)?.length ?? 0;
+      assert.equal(labelled, shots, `${file} shows a demo image outside <Screenshot>`);
+      assert.match(c, /[Ff]ictional/);
+    }
+  });
+
+  test("no B2B file invents customers, testimonials, statistics or savings", () => {
+    const offenders = b2bFiles
+      .filter(([, c]) => /testimonial|trusted by|\d+\+? (agencies|agents|customers|properties managed)|% (saving|cheaper)|case study/i.test(c))
+      .map(([f]) => f);
+    assert.deepEqual(offenders, []);
+  });
+});
+
+describe("terms and privacy say what the website does", () => {
+  const flat = (file: string) => copy.get(file)!.replace(/\s+/g, " ");
+
+  test("a private landlord tells their own tenant; a letting agent's tenant is contacted by BSCJ", () => {
+    const terms = flat("src/app/terms/page.tsx");
+    assert.match(terms, /Please tell your tenant about it/);
+    assert.match(terms, /we will contact them to arrange or confirm the appointment/);
+    assert.doesNotMatch(terms, /arranging that with your tenant is your responsibility/);
+  });
+
+  test("the privacy page names who handles a booking, and promises no automatic deletion", () => {
+    const privacy = flat("src/app/privacy/page.tsx");
+    for (const name of ["Google Calendar", "Vercel", "Resend", "Upstash", "Postcodes.io", "subcontractor", "outside the UK"]) {
+      assert.ok(privacy.includes(name), name);
+    }
+    assert.match(privacy, /not deleted automatically/);
+    assert.doesNotMatch(privacy, /embedded|Appointment Scheduling|ICO registration|registered with the ICO/i);
+  });
+
+  test("no unanswered placeholder is published on either", () => {
+    assert.doesNotMatch(flat("src/app/privacy/page.tsx"), />[^<{]*\[[A-Za-z][^\]]*\]/);
   });
 });

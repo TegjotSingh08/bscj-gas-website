@@ -36,6 +36,46 @@ const navLinks = [
   { href: "/terms", label: "Terms" },
 ];
 
+/**
+ * The navigation once the agency pages are published. Two visitors, two groups:
+ * nobody has to work out which "how it works" is theirs. Booking is the solid
+ * button and the agency login the outlined one beside it.
+ */
+const b2bNavGroups = [
+  {
+    title: "Your home or rental",
+    links: [
+      { href: "/gas-safety-certificate-wolverhampton", label: "Gas safety checks" },
+      { href: "/gas-safety-and-boiler-servicing", label: "Boiler servicing" },
+      { href: "/landlords-and-homeowners", label: "Homeowners & landlords" },
+    ],
+  },
+  {
+    title: "Letting agents",
+    links: [
+      { href: "/letting-agents", label: "For letting agents" },
+      { href: "/how-it-works", label: "How it works for agents" },
+      { href: "/portfolio-management", label: "Portfolio portal" },
+      { href: "/request-a-demo", label: "Request a demonstration" },
+      { href: "/agency-login", label: "Agency login" },
+    ],
+  },
+  {
+    title: "BSCJ",
+    links: [
+      { href: "/about", label: "About" },
+      { href: "/contact", label: "Contact" },
+    ],
+  },
+];
+
+const b2bDesktopLinks = [
+  { href: "/letting-agents", label: "Letting agents" },
+  { href: "/portfolio-management", label: "Portfolio management" },
+  { href: "/how-it-works", label: "How it works" },
+  { href: "/landlords-and-homeowners", label: "Homeowners & landlords" },
+];
+
 /** Desktop shows the four that earn the space. */
 const desktopLinks = navLinks.filter((link) =>
   ["/gas-safety-certificate-wolverhampton", "/book", "/about", "/contact"].includes(
@@ -83,7 +123,8 @@ function PhoneIcon() {
   );
 }
 
-export function Header() {
+export function Header({ b2b = false }: { b2b?: boolean }) {
+  const shownOnDesktop = b2b ? b2bDesktopLinks : desktopLinks;
   const pathname = usePathname();
   const menuId = useId();
   const toggleRef = useRef<HTMLButtonElement | null>(null);
@@ -137,42 +178,76 @@ export function Header() {
     return path === "/" ? pathname === "/" : pathname.startsWith(path);
   };
 
+  const menuItem = (link: { href: string; label: string }) => (
+    <li key={link.href}>
+      <Link
+        href={link.href}
+        onClick={() => setOpen(false)}
+        aria-current={isCurrent(link.href) ? "page" : undefined}
+        className="flex min-h-12 items-center border-b border-navy-100 text-base font-bold text-navy-800 aria-[current=page]:text-flame-600"
+      >
+        {link.label}
+      </Link>
+    </li>
+  );
+
   return (
     <header className="sticky top-0 z-40 border-b border-navy-100 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:py-3">
-        <Link href="/" className="flex min-w-0 flex-col leading-tight">
-          <span className="truncate text-base font-extrabold tracking-tight text-navy-900 sm:text-lg">
-            BSCJ <span className="text-flame-600">Gas &amp; Heating</span>
+      <div className={`mx-auto flex items-center justify-between gap-2 px-4 py-2.5 sm:py-3 ${b2b ? "max-w-7xl flex-wrap sm:px-6" : "max-w-6xl"}`}>
+        <Link href="/" className={`flex min-w-0 flex-col leading-tight ${b2b ? "max-w-full shrink-0" : ""}`}>
+          <span className="text-base font-extrabold tracking-tight text-navy-900 sm:text-lg">
+            BSCJ <span className="text-brand-mark">Gas &amp; Heating</span>
           </span>
           {/*
-            "· Wolverhampton" only once there is room for it. At 320px the full
-            line truncated to "Gas Safe Registered · Wolv…", which reads worse
-            than simply not saying it.
+            Only what there is room for. At 320px the agency-site line pushed
+            the buttons on to a second row, so it waits for 360px.
           */}
-          <span className="text-[11px] font-medium text-navy-600 sm:text-xs">
-            Gas Safe Registered
-            <span className="hidden min-[380px]:inline"> · Wolverhampton</span>
+          <span className={`text-xs font-medium text-navy-700 ${b2b ? "hidden min-[360px]:block" : ""}`}>
+            {b2b ? "Gas safety & boiler servicing" : "Gas Safe registered engineer"}
+            {!b2b && <span className="hidden min-[380px]:inline"> · Wolverhampton</span>}
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-6 md:flex" aria-label="Main">
-          {desktopLinks.map((link) => (
+        <nav className={`hidden items-center ${b2b ? "mx-auto max-w-full flex-wrap gap-x-6 xl:flex" : "gap-5 md:flex"}`} aria-label="Main">
+          {shownOnDesktop.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               aria-current={isCurrent(link.href) ? "page" : undefined}
-              className="text-sm font-semibold text-navy-700 hover:text-flame-600 aria-[current=page]:text-flame-600"
+              className="whitespace-nowrap py-3 text-sm font-semibold text-navy-700 hover:text-flame-600 aria-[current=page]:text-flame-600"
             >
               {link.label}
             </Link>
           ))}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className={`flex items-center gap-2 ${b2b ? "ml-auto max-w-full flex-wrap justify-end" : "shrink-0"}`}>
+          {b2b && (
+            <>
+              <Link
+                href="/agency-login"
+                data-analytics-id="header-agency-login"
+                aria-current={isCurrent("/agency-login") ? "page" : undefined}
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border-2 border-navy-200 px-3 text-sm font-bold text-navy-900 hover:border-navy-800 aria-[current=page]:border-navy-800 sm:px-4"
+              >
+                {/* 320px phones have no room for both words beside the menu. */}
+                <span className="hidden min-[360px]:inline">Agency login</span>
+                <span className="min-[360px]:hidden">Login</span>
+              </Link>
+              {/* Below 768px the bar at the foot of the screen carries this button. */}
+              <Link
+                href="/book"
+                data-analytics-id="header-book-check"
+                className="hidden min-h-11 items-center whitespace-nowrap rounded-lg bg-flame-500 px-4 text-sm font-bold text-navy-900 hover:bg-flame-400 md:inline-flex"
+              >
+                Book a gas safety check
+              </Link>
+            </>
+          )}
           <a
             href={business.phoneHref}
             data-analytics-id="header-call"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-navy-800 px-3 text-sm font-bold text-white hover:bg-navy-900 sm:px-4"
+            className={`min-h-11 items-center gap-1.5 rounded-lg bg-navy-800 px-3 text-sm font-bold text-white hover:bg-navy-900 sm:px-4 ${b2b ? "hidden 2xl:inline-flex" : "inline-flex"}`}
           >
             <PhoneIcon />
             <span className="sm:hidden">Call</span>
@@ -187,7 +262,7 @@ export function Header() {
             aria-controls={menuId}
             aria-label={open ? "Close menu" : "Open menu"}
             data-analytics-id="header-menu"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border-2 border-navy-200 text-navy-900 hover:border-navy-600 md:hidden"
+            className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-2 border-navy-200 text-navy-900 hover:border-navy-600 ${b2b ? "xl:hidden" : "md:hidden"}`}
           >
             <MenuIcon open={open} />
           </button>
@@ -202,23 +277,49 @@ export function Header() {
         ref={panelRef}
         id={menuId}
         hidden={!open}
-        className="border-t border-navy-100 bg-white md:hidden"
+        className={`max-h-[calc(100dvh-8rem)] overflow-y-auto overscroll-contain border-t border-navy-100 bg-white md:max-h-[calc(100dvh-5rem)] ${b2b ? "xl:hidden" : "md:hidden"}`}
       >
         <nav aria-label="Mobile" className="mx-auto max-w-6xl px-4 py-2">
-          <ul>
-            {navLinks.map((link) => (
-              <li key={link.href}>
-                <Link
-                  href={link.href}
-                  onClick={() => setOpen(false)}
-                  aria-current={isCurrent(link.href) ? "page" : undefined}
-                  className="flex min-h-12 items-center border-b border-navy-100 text-base font-bold text-navy-800 last:border-0 aria-[current=page]:text-flame-600"
-                >
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {b2b && (
+            <Link
+              href="/book"
+              onClick={() => setOpen(false)}
+              data-analytics-id="menu-book-check"
+              className="my-2 flex min-h-14 flex-col justify-center rounded-lg border-2 border-flame-500 bg-flame-500/10 px-4 py-2 text-base font-bold text-navy-900"
+            >
+              Book a gas safety check
+              <span className="text-sm font-medium text-navy-700">
+                For homeowners and private landlords
+              </span>
+            </Link>
+          )}
+          {b2b ? (
+            <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-3">
+              {b2bNavGroups.map((group) => (
+                <div key={group.title} className="pt-3">
+                  <p id={`${menuId}-${group.title}`} className="text-sm font-bold text-flame-700">
+                    {group.title}
+                  </p>
+                  <ul aria-labelledby={`${menuId}-${group.title}`}>
+                    {group.links.map(menuItem)}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <ul>{navLinks.map(menuItem)}</ul>
+          )}
+          {b2b && (
+            <div className="pb-3 pt-3">
+              <a
+                href={business.phoneHref}
+                data-analytics-id="menu-call"
+                className="flex min-h-12 items-center justify-center rounded-lg border-2 border-navy-800 text-base font-bold text-navy-900"
+              >
+                Call {business.phoneDisplay}
+              </a>
+            </div>
+          )}
         </nav>
       </div>
     </header>

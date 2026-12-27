@@ -24,7 +24,7 @@ export function Confirmation({ booking }: { booking: ConfirmedBooking }) {
 
   return (
     <section aria-labelledby="booking-confirmed" role="status">
-      <div className="rounded-2xl border-2 border-trust-600 bg-trust-50 p-6 text-center sm:p-8">
+      <div className="rounded-2xl border-2 border-trust-600 bg-trust-50 p-[min(1.5rem,7.5vw)] text-center max-[17rem]:px-0 sm:p-8">
         <p
           aria-hidden="true"
           className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-trust-600 text-3xl text-white"
@@ -51,16 +51,16 @@ export function Confirmation({ booking }: { booking: ConfirmedBooking }) {
       {notice.kind === "sent" && (
         <section
           aria-labelledby="confirmation-email-sent"
-          className="mt-4 rounded-2xl border-2 border-navy-200 bg-navy-50 p-5 sm:p-6"
+          className="mt-4 rounded-2xl border-2 border-navy-200 bg-navy-50 p-[min(1.25rem,6.25vw)] sm:p-6"
         >
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-3 max-[17rem]:flex-col">
             <span
               aria-hidden="true"
               className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy-800 text-base text-white"
             >
               ✉
             </span>
-            <div className="min-w-0">
+            <div className="min-w-0 max-[17rem]:w-full">
               <h3
                 id="confirmation-email-sent"
                 className="text-sm font-bold uppercase tracking-wide text-navy-700"
@@ -88,7 +88,7 @@ export function Confirmation({ booking }: { booking: ConfirmedBooking }) {
         did not go through.
       */}
       {notice.kind === "failed" && (
-        <div className="mt-4 rounded-2xl border-2 border-flame-500 bg-flame-400/15 p-5">
+        <div className="mt-4 rounded-2xl border-2 border-flame-500 bg-flame-400/15 p-[min(1.25rem,6.25vw)]">
           <p className="text-sm font-bold text-navy-900">{notice.heading}</p>
           <p className="mt-1 text-sm leading-relaxed text-navy-800">
             {notice.body}
@@ -96,7 +96,7 @@ export function Confirmation({ booking }: { booking: ConfirmedBooking }) {
         </div>
       )}
 
-      <div className="mt-5 rounded-2xl border border-navy-100 bg-white p-6">
+      <div className="mt-5 rounded-2xl border border-navy-100 bg-white p-[min(1.5rem,7.5vw)]">
         <dl className="space-y-4">
           <div>
             <dt className="text-sm font-semibold text-navy-600">When</dt>
@@ -159,7 +159,7 @@ export function Confirmation({ booking }: { booking: ConfirmedBooking }) {
           </ul>
         </div>
 
-        <div className="mt-6 rounded-xl bg-navy-50 p-5">
+        <div className="mt-6 rounded-xl bg-navy-50 p-[min(1.25rem,6.25vw)]">
           <p className="text-sm font-bold text-navy-900">
             Need to change or cancel?
           </p>
@@ -172,7 +172,7 @@ export function Confirmation({ booking }: { booking: ConfirmedBooking }) {
             <a
               href={business.phoneHref}
               data-analytics-id="confirmation-call"
-              className="rounded-xl bg-navy-800 px-6 py-3 text-center text-sm font-bold text-white hover:bg-navy-900"
+              className="rounded-xl bg-navy-800 px-[min(1.5rem,7.5vw)] py-3 text-center text-sm font-bold text-white hover:bg-navy-900"
             >
               Call {business.phoneDisplay}
             </a>
@@ -181,7 +181,7 @@ export function Confirmation({ booking }: { booking: ConfirmedBooking }) {
               target="_blank"
               rel="noopener noreferrer"
               data-analytics-id="confirmation-whatsapp"
-              className="rounded-xl border-2 border-trust-600 px-6 py-3 text-center text-sm font-bold text-trust-600"
+              className="rounded-xl border-2 border-trust-600 px-[min(1.5rem,7.5vw)] py-3 text-center text-sm font-bold text-trust-600"
             >
               WhatsApp us
             </a>

@@ -138,6 +138,10 @@ The same applies if Upstash has an outage. The system never treats a failure to
 reach Redis as evidence that a slot is free, and the Google Calendar check
 before writing any appointment is never skipped.
 
+One exception: with seven of a day's eight places gone, the last is not given out
+online while the store cannot be reached, because nothing could stop two people
+getting it. The customer is asked to call or WhatsApp.
+
 Rate limiting also falls back to counting per server instance, which is weaker
 than counting globally but still limits abuse.
 

@@ -74,7 +74,7 @@ export function TimePicker({
           <button
             type="button"
             onClick={onChangeDate}
-            className="mt-4 rounded-xl bg-flame-500 px-6 py-3 text-sm font-bold text-white hover:bg-flame-600"
+            className="mt-4 rounded-xl bg-flame-500 px-6 py-3 text-sm font-bold text-navy-900 hover:bg-flame-400"
           >
             Pick another date
           </button>
@@ -94,7 +94,7 @@ export function TimePicker({
                   "flex min-h-14 flex-col items-center justify-center rounded-xl border-2 text-base font-bold transition disabled:cursor-default",
                   isReserved
                     ? "border-trust-600 bg-trust-50 text-navy-900"
-                    : "border-navy-200 bg-white text-navy-900 hover:border-flame-500 hover:bg-flame-500 hover:text-white disabled:opacity-50",
+                    : "border-navy-200 bg-white text-navy-900 hover:border-flame-500 hover:bg-flame-500 hover:text-navy-900 disabled:opacity-50",
                 ].join(" ")}
               >
                 {slot.label}

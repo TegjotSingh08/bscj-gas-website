@@ -31,8 +31,23 @@ import { getPartsInZone, zonedTimeToUtc } from "./time";
  * never been in force publicly, so there is no earlier wording under that
  * version for a customer to have accepted. The version that goes live is the
  * one that describes all three services.
+ *
+ * Bumped to the publication date because the contracting company changed:
+ * the terms now name BSCJ SOLUTIONS LTD (company number 17513104) and its
+ * registered office, and describe the engineer, not the company, as Gas Safe
+ * registered. Sections 7, 8 and 16 say who arranges access: a private landlord
+ * tells their own tenant, and BSCJ contacts a letting agent's. Payment,
+ * cancellation, liability and the 14-day right are
+ * unchanged. The previous version stays readable at /terms/2026-08-31, and
+ * each existing booking keeps the version it accepted (it is written into the
+ * calendar event and the confirmation email at booking time and is never
+ * rewritten). **The version is the effective date: it must be the day the
+ * release goes live, so re-stamp it if publication is on another day.**
  */
-export const TERMS_VERSION = "2026-08-31";
+export const TERMS_VERSION = "2026-12-27";
+
+/** The version this one replaced, still published for those who accepted it. */
+export const PREVIOUS_TERMS_VERSION = "2026-08-31";
 
 /** Shape check only — the current version is the single source of truth. */
 const VERSION_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

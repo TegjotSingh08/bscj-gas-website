@@ -4,6 +4,9 @@
   --color-navy-50: #f2f6fb;
   --color-navy-100: #e3ecf7;
   --color-navy-200: #c2d5ec;
+  --color-navy-300: #8ba7ca;
+  --color-navy-400: #58759b;
+  --color-navy-500: #46618a;
   --color-navy-600: #1c3a63;
   --color-navy-700: #16304f;
   --color-navy-800: #112643;
@@ -11,7 +14,11 @@
 
   --color-flame-400: #ffab2e;
   --color-flame-500: #f78d09;
-  --color-flame-600: #db7304;
+  /* Text orange: 5.0:1 on white. #db7304, the brand mark, is only 3.2:1. */
+  --color-flame-600: #b45309;
+  --color-flame-700: #984506;
+  --color-flame-50: #fff6e9;
+  --color-brand-mark: #db7304;
 
   --color-trust-600: #0f7a52;
   --color-trust-50: #eaf6f1;
@@ -22,6 +29,8 @@
 
 html {
   scroll-behavior: smooth;
+  /* Anything scrolled to, or reached with the keyboard, stops clear of the header. */
+  scroll-padding-top: 5rem;
 }
 
 body {
@@ -29,6 +38,55 @@ body {
   color: var(--color-navy-900);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  /* A word longer than its line breaks instead of leaving the screen. */
+  overflow-wrap: break-word;
+}
+
+/*
+  Large text on a phone. `rem` here is the reader's own default text size, so a
+  normal 320px phone (20rem) never matches and the usual layout is untouched.
+*/
+@media (max-width: 17rem) {
+  body {
+    hyphens: auto;
+    hyphenate-limit-chars: 8 3 3;
+  }
+  h1,
+  h2,
+  h3 {
+    hyphenate-limit-chars: 6 3 3;
+  }
+  /* A hyphen that is not really there would misstate an email or an address. */
+  dd,
+  a[href^="mailto:"],
+  .break-words {
+    hyphens: manual;
+  }
+  /* It wraps to three rows here: fixed in place it would cover a third of the screen. */
+  header.sticky {
+    position: static;
+  }
+}
+
+/*
+  Two columns while both have room for their longest word, one when they do
+  not. Sized from the text, so it responds to enlarged text at any width.
+*/
+@layer components {
+  .grid-pairs {
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, max(var(--pair-min, 8.5rem), calc(50% - 0.5rem))), 1fr)
+    );
+  }
+
+  /* Buttons side by side: they narrow first, and take a new line only when a word would not fit. */
+  @media (min-width: 40rem) {
+    .action-row > * {
+      flex: 1 1 min-content;
+      max-width: max-content;
+    }
+  }
 }
 
 /*
@@ -39,14 +97,25 @@ body {
   button or a validation error would otherwise end up underneath it.
 */
 @media (max-width: 767px) {
+  /* The keyboard moves focus by scrolling, so it needs the same room as the content. */
+  html {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
   body {
     padding-bottom: calc(4rem + env(safe-area-inset-bottom));
   }
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-flame-500);
+  outline: 3px solid var(--color-flame-600);
   outline-offset: 2px;
+}
+
+/* On navy the lighter orange is the one that stands out. */
+.premium-hero :focus-visible,
+.bg-navy-900 :focus-visible,
+.to-navy-800 :focus-visible {
+  outline-color: var(--color-flame-400);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -58,5 +127,75 @@ body {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Premium marketing surfaces: layered navy with an orange glow, and a faint grid. */
+.premium-hero {
+  background:
+    radial-gradient(56rem 28rem at 88% -8%, rgba(247, 141, 9, 0.22), transparent 62%),
+    radial-gradient(48rem 30rem at -8% 108%, rgba(60, 105, 170, 0.32), transparent 60%),
+    linear-gradient(180deg, #07142a 0%, #0b1b30 55%, #10264a 100%);
+}
+.premium-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 70% 30%, #000 0%, transparent 70%);
+  -webkit-mask-image: radial-gradient(ellipse at 70% 30%, #000 0%, transparent 70%);
+}
+
+/* The booking panel: a lit edge rather than a glow, so it reads as the surface to use. */
+.book-panel {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.6),
+    0 0 0 5px rgba(255, 171, 46, 0.28),
+    0 32px 70px -28px rgba(0, 0, 0, 0.7);
+}
+
+/* The homepage's private-customer panel: lifted from the hero by light, edged once in orange. */
+.private-booking {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.07));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.24),
+    0 24px 48px -30px rgba(0, 0, 0, 0.8);
+}
+.private-booking::before {
+  content: "";
+  position: absolute;
+  inset-block: 1.25rem;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-flame-500);
+}
+
+/* A line joining the four steps, drawn only where they sit side by side. */
+@media (min-width: 64rem) {
+  .after-steps > li:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 2.75rem;
+    right: -1.5rem;
+    top: 1.375rem;
+    height: 2px;
+    background: linear-gradient(90deg, var(--color-flame-500), var(--color-navy-100));
+  }
+}
+
+/*
+  The grid drifts by a few pixels, slowly. Transform only, so the browser moves
+  a finished layer and repaints nothing. Never added on a phone, or for a reader
+  who has asked for less motion.
+*/
+@media (prefers-reduced-motion: no-preference) and (min-width: 64rem) {
+  .premium-grid {
+    animation: grid-drift 26s ease-in-out infinite alternate;
+  }
+  @keyframes grid-drift {
+    to {
+      transform: translate3d(-28px, 14px, 0);
+    }
   }
 }

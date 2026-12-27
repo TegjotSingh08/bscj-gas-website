@@ -4,6 +4,8 @@ import { pageOpenGraph } from "@/lib/metadata";
 import { TrustRow } from "@/components/TrustRow";
 import { PricingCards } from "@/components/PricingCards";
 import { bundleSavingFor, products } from "@/lib/booking/products";
+import { bookHref } from "@/lib/booking/requested-product";
+import { AfterBooking } from "@/components/AfterBooking";
 import { FAQ } from "@/components/FAQ";
 import { AreasCovered } from "@/components/AreasCovered";
 import { CTABand } from "@/components/CTABand";
@@ -22,7 +24,7 @@ import {
 
 export const metadata: Metadata = {
   title: `Gas Safety Certificate Wolverhampton ${cp12.priceDisplay} | CP12 Landlord Certificate`,
-  description: `Fixed-price ${cp12.priceDisplay} gas safety certificate (CP12) in Wolverhampton. Gas Safe registered engineer, ${cp12.payment.toLowerCase()}, digital certificate emailed the same day. Book online.`,
+  description: `Fixed-price ${cp12.priceDisplay} gas safety certificate (CP12) in Wolverhampton. Gas Safe registered engineer, ${cp12.payment.toLowerCase()}, digital certificate by email. Book online.`,
   alternates: { canonical: "/gas-safety-certificate-wolverhampton" },
   openGraph: {
     ...pageOpenGraph("/gas-safety-certificate-wolverhampton"),
@@ -38,15 +40,16 @@ export default function GasSafetyCertificateWolverhamptonPage() {
 
   return (
     <>
-      <section className="bg-gradient-to-b from-navy-900 to-navy-800 pb-14 pt-12">
-        <div className="mx-auto max-w-6xl px-4">
-          <nav aria-label="Breadcrumb" className="text-xs text-navy-200">
+      <section className="premium-hero relative overflow-hidden pb-10 pt-6 sm:pb-16 sm:pt-10">
+        <div className="premium-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+        <div className="relative mx-auto max-w-6xl px-4">
+          <nav aria-label="Breadcrumb" className="hidden text-sm text-navy-200 sm:block">
             <Link href="/" className="hover:text-flame-400">Home</Link>
             <span className="px-2" aria-hidden="true">/</span>
             <span className="text-white">Gas Safety Certificate Wolverhampton</span>
           </nav>
 
-          <h1 className="mt-5 max-w-3xl text-4xl font-extrabold leading-tight text-white sm:text-5xl">
+          <h1 className="max-w-3xl text-balance text-[2rem] font-extrabold leading-[1.1] tracking-tight text-white sm:mt-5 sm:text-5xl">
             Gas Safety Certificate (CP12) in Wolverhampton
           </h1>
           {/*
@@ -73,7 +76,7 @@ export default function GasSafetyCertificateWolverhamptonPage() {
             <Link
               href="/book"
               data-analytics-id="cp12hero-book"
-              className="rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-white hover:bg-flame-600"
+              className="rounded-xl bg-flame-500 px-8 py-4 text-center text-base font-bold text-navy-900 hover:bg-flame-400"
             >
               Book your CP12 — {cp12.priceDisplay}
             </Link>
@@ -91,6 +94,15 @@ export default function GasSafetyCertificateWolverhamptonPage() {
       <section className="border-b border-navy-100 bg-navy-50 py-8">
         <div className="mx-auto max-w-6xl px-4">
           <TrustRow />
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 pt-16">
+        <h2 className="text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">
+          What happens after you book
+        </h2>
+        <div className="mt-10">
+          <AfterBooking idPrefix="cp12" />
         </div>
       </section>
 
@@ -182,7 +194,7 @@ export default function GasSafetyCertificateWolverhamptonPage() {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b-2 border-navy-200 text-navy-600">
-                <th scope="col" className="py-3 font-semibold">&nbsp;</th>
+                <th scope="col" className="py-3 font-semibold"><span className="sr-only">What you get</span></th>
                 <th scope="col" className="py-3 font-semibold">Gas safety check (CP12)</th>
                 <th scope="col" className="py-3 font-semibold">Boiler service</th>
               </tr>
@@ -231,7 +243,7 @@ export default function GasSafetyCertificateWolverhamptonPage() {
           . One appointment, your gas safety check completed and your boiler
           serviced for the year ahead.{" "}
           <Link
-            href="/book"
+            href={bookHref(bundle.id)}
             data-analytics-id="cp12compare-book-bundle"
             className="font-bold text-flame-600 underline underline-offset-4"
           >
@@ -244,11 +256,6 @@ export default function GasSafetyCertificateWolverhamptonPage() {
         </h2>
         <p className="mt-4 text-base leading-relaxed text-navy-800">
           {sameDayMessaging.long}
-        </p>
-        <p className="mt-4 text-base leading-relaxed text-navy-800">
-          If your tenant will be letting the engineer in rather than you, add
-          their contact details when you book so we can arrange the visit
-          directly with them.
         </p>
       </article>
 

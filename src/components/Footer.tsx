@@ -1,25 +1,20 @@
 import Link from "next/link";
-import {
-  availability,
-  business,
-  serviceAreaCopy,
-  serviceAreas,
-} from "@/lib/business";
+import { availability, business, serviceAreaCopy, serviceAreas, legal } from "@/lib/business";
 
-export function Footer() {
+export function Footer({ b2b = false }: { b2b?: boolean }) {
   return (
     <footer className="mt-20 border-t border-navy-100 bg-navy-900 text-navy-100">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <p className="text-lg font-extrabold text-white">
             BSCJ <span className="text-flame-400">Gas &amp; Heating</span>
           </p>
           <p className="mt-3 text-sm leading-relaxed text-navy-200">
-            Family-run, Gas Safe registered gas engineers serving Wolverhampton
-            and the surrounding area.
+            A family-run business serving Wolverhampton and the surrounding
+            area, with a Gas Safe registered engineer.
           </p>
           <p className="mt-4 text-sm text-navy-200">
-            <span className="font-bold text-white">Gas Safe Registered</span>
+            <span className="font-bold text-white">Gas Safe registered engineer</span>
             <br />
             <a
               href="https://www.gassaferegister.co.uk"
@@ -27,7 +22,7 @@ export function Footer() {
               rel="noopener noreferrer"
               className="underline underline-offset-4 hover:text-flame-400"
             >
-              Verify us on the Gas Safe Register
+              Check an ID card on the Gas Safe Register
             </a>
           </p>
         </div>
@@ -72,7 +67,7 @@ export function Footer() {
           <h2 className="text-sm font-bold uppercase tracking-wide text-white">
             Areas Covered
           </h2>
-          <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm text-navy-200">
+          <ul className="grid-pairs mt-4 grid [--pair-min:6rem] [overflow-wrap:normal] gap-x-4 gap-y-2 text-sm text-navy-200">
             {serviceAreas.map((area) => (
               <li key={area}>{area}</li>
             ))}
@@ -87,6 +82,23 @@ export function Footer() {
             Site
           </h2>
           <ul className="mt-4 space-y-2 text-sm">
+            {b2b &&
+              [
+                ["/landlords-and-homeowners", "Prices for homes and rentals"],
+                ["/gas-safety-and-boiler-servicing", "Boiler servicing"],
+                ["/letting-agents", "For letting agents"],
+                ["/how-it-works", "How it works for agents"],
+                ["/portfolio-management", "Portfolio portal"],
+                ["/request-a-demo", "Request a demonstration"],
+                ["/commercial-enquiries", "Commercial enquiries"],
+                ["/agency-login", "Agency login"],
+              ].map(([href, label]) => (
+                <li key={href}>
+                  <Link href={href} className="inline-flex min-h-11 items-center hover:text-flame-400">
+                    {label}
+                  </Link>
+                </li>
+              ))}
             <li>
               <Link href="/gas-safety-certificate-wolverhampton" className="inline-flex min-h-11 items-center hover:text-flame-400">
                 Gas Safety Certificate
@@ -114,9 +126,15 @@ export function Footer() {
       <div className="border-t border-navy-800">
         <div className="mx-auto max-w-6xl px-4 py-6 text-xs leading-relaxed text-navy-200">
           <p>
-            {business.name} is a trading name of {business.legalName}. Gas Safe
-            Register No. {business.gasSafeNumber}.
+            {business.name} is a trading name of {business.legalName}, company number{" "}
+            {legal.companyNumber}. Registered office: {legal.registeredAddress}.
           </p>
+          {b2b && (
+            <p className="mt-2">
+              We coordinate your gas safety inspections and boiler servicing,
+              with work carried out by Gas Safe registered engineers.
+            </p>
+          )}
           <p className="mt-2">
             © {new Date().getFullYear()} {business.legalName}. All rights reserved.
           </p>

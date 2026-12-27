@@ -12,8 +12,8 @@ import { products } from "@/lib/booking/products";
 import { JsonLd, breadcrumbSchema, serviceSchema } from "@/lib/schema";
 
 export const metadata: Metadata = {
-  title: "Book a Gas Safety Certificate Online",
-  description: `Book your ${cp12.priceDisplay} CP12 gas safety certificate in Wolverhampton. Pick a slot from the engineer's live calendar — confirmed instantly, ${cp12.payment.toLowerCase()}.`,
+  title: "Book a Gas Safety Certificate or Boiler Service Online",
+  description: `Book a ${cp12.priceDisplay} gas safety certificate (CP12) or a ${products["boiler-service"].priceDisplay} boiler service in Wolverhampton. Pick a slot from the engineer's live calendar — confirmed instantly, ${cp12.payment.toLowerCase()}.`,
   alternates: { canonical: "/book" },
   openGraph: pageOpenGraph("/book"),
 };
@@ -30,10 +30,11 @@ export default function BookPage() {
         block below is ~180px, and the four trust cards are now one line on a
         phone and the full row from `sm` up.
       */}
-      <section className="bg-gradient-to-b from-navy-900 to-navy-800 pb-6 pt-6 sm:pb-12 sm:pt-12">
-        <div className="mx-auto max-w-6xl px-4">
-          <h1 className="text-2xl font-extrabold leading-tight text-white sm:text-4xl lg:text-5xl">
-            Book your gas safety certificate
+      <section className="premium-hero relative overflow-hidden pb-6 pt-6 sm:pb-10 sm:pt-10">
+        <div className="premium-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+        <div className="relative mx-auto max-w-6xl px-4">
+          <h1 className="text-balance text-2xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
+            Book a gas safety check or boiler service
           </h1>
 
           {/*
@@ -48,8 +49,8 @@ export default function BookPage() {
 
           {/* The reassurance a phone needs, in one line. */}
           <p className="mt-1.5 text-sm text-navy-100 sm:hidden">
-            Gas Safe registered · {business.yearsExperience} years&rsquo;
-            experience · nothing to pay now
+            Gas Safe registered engineer · family-run business ·
+            nothing to pay now
           </p>
 
           <p className="mt-4 hidden max-w-2xl text-lg leading-relaxed text-navy-100 sm:block">
@@ -78,8 +79,8 @@ export default function BookPage() {
       </section>
 
       <section className="mx-auto max-w-5xl px-4 pb-12 pt-8 sm:pb-16">
-        <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
-          <div className="rounded-2xl border border-navy-100 bg-white p-6">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
+          <div className="rounded-2xl border border-navy-100 bg-white p-[min(1.5rem,7.5vw)]">
             <h2 className="text-lg font-bold text-navy-900">
               Before you book
             </h2>
@@ -92,8 +93,8 @@ export default function BookPage() {
                 runs on gas.
               </li>
               <li>
-                If a tenant will be letting us in, have their name and number
-                ready.
+                If a tenant will be letting us in, pick a time that suits them.
+                You can give us their name and number too.
               </li>
               <li>
                 Tell us about parking or access issues so we arrive prepared.
@@ -101,7 +102,7 @@ export default function BookPage() {
             </ul>
           </div>
 
-          <div className="rounded-2xl border border-navy-100 bg-white p-6">
+          <div className="rounded-2xl border border-navy-100 bg-white p-[min(1.5rem,7.5vw)]">
             <h2 className="text-lg font-bold text-navy-900">
               Changing your booking
             </h2>
@@ -133,7 +134,7 @@ export default function BookPage() {
             </ul>
           </div>
 
-          <div className="rounded-2xl border border-navy-100 bg-white p-6">
+          <div className="rounded-2xl border border-navy-100 bg-white p-[min(1.5rem,7.5vw)]">
             <h2 className="text-lg font-bold text-navy-900">
               Rather not book online?
             </h2>
@@ -144,7 +145,7 @@ export default function BookPage() {
               <a
                 href={business.phoneHref}
                 data-analytics-id="bookpage-call"
-                className="rounded-lg bg-navy-800 px-4 py-3 text-center text-sm font-bold text-white hover:bg-navy-900"
+                className="rounded-lg bg-navy-800 px-[min(1rem,5vw)] py-3 text-center text-sm font-bold text-white hover:bg-navy-900"
               >
                 Call {business.phoneDisplay}
               </a>
@@ -153,7 +154,7 @@ export default function BookPage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 data-analytics-id="bookpage-whatsapp"
-                className="rounded-lg border-2 border-trust-600 px-4 py-3 text-center text-sm font-bold text-trust-600"
+                className="rounded-lg border-2 border-trust-600 px-[min(1rem,5vw)] py-3 text-center text-sm font-bold text-trust-600"
               >
                 WhatsApp us
               </a>

@@ -52,7 +52,7 @@ function H2({ id, children }: { id: string; children: React.ReactNode }) {
   return (
     <h2
       id={id}
-      className="mt-11 scroll-mt-24 text-2xl font-extrabold text-navy-900"
+      className="mt-11 scroll-mt-4 text-2xl font-extrabold text-navy-900"
     >
       {children}
     </h2>
@@ -96,7 +96,10 @@ export default function TermsPage() {
         Terms &amp; Conditions
       </h1>
       <p className="mt-3 text-sm font-semibold text-navy-600">
-        Version {TERMS_VERSION} · in effect from {TERMS_EFFECTIVE_FROM}
+        Version {TERMS_VERSION} · in effect from {TERMS_EFFECTIVE_FROM} ·{" "}
+        <Link href="/terms/2026-08-31" className="underline">
+          previous version (2026-08-31)
+        </Link>
       </p>
 
       <div className="mt-8 rounded-2xl border-2 border-navy-200 bg-navy-50 p-5 sm:p-6">
@@ -169,7 +172,8 @@ export default function TermsPage() {
         . This is our registered office, not a shop — we come to you.
       </P>
       <P>
-        Gas Safe Register number {business.gasSafeNumber}. You can check it at{" "}
+        Gas work is carried out by a Gas Safe registered engineer. You can check
+        an engineer&rsquo;s ID card at{" "}
         <a
           href="https://www.gassaferegister.co.uk"
           target="_blank"
@@ -231,7 +235,7 @@ export default function TermsPage() {
       {/* 5 */}
       <H2 id="price">5. Price</H2>
       <P>
-        We offer two services, and you choose which one you are booking before
+        We offer three services, and you choose which one you are booking before
         you pick a time. The price you see on the review screen is the price for
         the service you selected.
       </P>
@@ -298,7 +302,7 @@ export default function TermsPage() {
           <>
             <strong>
               Repairs, replacement parts and remedial work are not included in
-              either price.
+              any of these prices.
             </strong>{" "}
             They are a separate service.
           </>,
@@ -347,9 +351,8 @@ export default function TermsPage() {
         confirm the address on screen before the booking is made.
       </P>
       <P>
-        If you are a landlord or letting agent booking on behalf of a tenant,
-        give us the tenant&rsquo;s name and number so we can arrange access
-        directly with them.
+        If a tenant will be letting us in, you can give us their name and number
+        when you book. Section 8 explains how we use them.
       </P>
 
       {/* 8 */}
@@ -357,13 +360,30 @@ export default function TermsPage() {
       <P>
         Someone aged 18 or over must be at the property to let the engineer in
         and to give access to the boiler, the gas meter and every gas appliance
-        being checked. If you are a landlord, arranging that with your tenant is
-        your responsibility.
+        being checked or serviced.
+      </P>
+      <P>
+        <strong>If you are a private landlord</strong>, you choose the
+        appointment time when you book. Please tell your tenant about it and make
+        sure that someone can let the engineer in. If you give us your
+        tenant&rsquo;s details, we use them only if we need to reach them about
+        the visit.
+      </P>
+      <P>
+        <strong>If you are a letting agent</strong>, give us the tenant&rsquo;s
+        contact details and we will contact them to arrange or confirm the
+        appointment. If nobody can be there, you can agree another way in with us
+        beforehand, such as collecting keys or using an access code.
+      </P>
+      <P>
+        Arranging an appointment does not guarantee access. We cannot make anyone
+        agree to a visit or be at home. Section 14 explains what happens if we
+        cannot get in.
       </P>
       <P>
         Please also tell us in advance about anything that affects getting to
-        the property or the appliances — parking restrictions, key safes, gated
-        access, pets, or an appliance that is boxed in.
+        the property or the appliances, such as parking restrictions, key safes,
+        gated access, pets, or an appliance that is boxed in.
       </P>
 
       {/* 9 */}
@@ -502,7 +522,7 @@ export default function TermsPage() {
       <Bullets
         items={[
           "Give us accurate details when you book, and tell us if they change.",
-          "Make sure someone aged 18 or over is there to let the engineer in.",
+          "Make sure someone aged 18 or over is there to let the engineer in, unless you are a letting agent and have agreed another way in with us.",
           "Give the engineer safe access to the boiler, the meter and every gas appliance.",
           "Tell us about anything at the property that affects safe working.",
           "Pay for the check once it has been carried out.",
@@ -606,8 +626,7 @@ export default function TermsPage() {
         </p>
         <p className="mt-4">
           I/We [*] hereby give notice that I/We [*] cancel my/our [*] contract
-          for the supply of the following service: gas safety check
-          (CP12).
+          for the supply of the following service: [the service you booked].
         </p>
         <p className="mt-4">Ordered on [date of booking],</p>
         <p className="mt-2">Booking reference,</p>

@@ -5,6 +5,11 @@ import { bookingConfig, bookingConfigFor } from "@/lib/booking/config";
 import { productFor } from "@/lib/booking/products";
 import { calculatePrice } from "@/lib/booking/pricing";
 import {
+  givePlaceBack,
+  REQUEST_PLACE_SECONDS,
+  takePlace,
+} from "@/lib/booking/day-places";
+import {
   checkHold,
   findCompletedBooking,
   markBookingCompleted,
@@ -17,7 +22,6 @@ import {
   rateLimits,
 } from "@/lib/booking/rate-limit";
 import { bookingSchema, customerTypeLabels } from "@/lib/booking/schema";
-import { isSlotStillAvailable } from "@/lib/booking/slots";
 import { bookingReference } from "@/lib/booking/reference";
 import {
   cancellationPeriodLastDate,
@@ -48,6 +52,26 @@ import {
 } from "@/lib/google/calendar";
 
 export const dynamic = "force-dynamic";
+
+/** Why a time could not be given, in the customer's words. */
+const PLACE_REFUSALS = {
+  day_busy: {
+    status: 409,
+    message: "Someone else is confirming a booking for that day. Please try again in a moment.",
+  },
+  day_full: {
+    status: 409,
+    message: "Sorry — that day is now fully booked. Please choose another date.",
+  },
+  slot_taken: {
+    status: 409,
+    message: "Sorry — that appointment has just been taken. Please choose another time.",
+  },
+  cannot_tell: {
+    status: 503,
+    message: "We can't confirm that day online just now. Please call or WhatsApp us and we will book you in.",
+  },
+} as const;
 
 const postcodes = new PostcodesIoProvider();
 
@@ -231,20 +255,32 @@ export async function POST(request: Request) {
   const end = new Date(start.getTime() + product.durationMinutes * 60000);
   const now = new Date();
 
-  try {
-    // Re-check availability against Google immediately before writing.
-    const windowStart = new Date(start.getTime() - 24 * 60 * 60000);
-    const windowEnd = new Date(start.getTime() + 24 * 60 * 60000);
-    const busy = await fetchBusyPeriods(windowStart, windowEnd);
+  const eventId = buildEventId(data.slotStart, data.idempotencyKey);
 
-    if (!isSlotStillAvailable(data.slotStart, busy, now, config)) {
+  try {
+    /*
+      The day's limit and the time itself, decided afresh and shared with the office
+      platform: see `day-places.ts`. A place is taken before anything is written, so
+      two confirmations for different times on one day cannot both have the last one.
+    */
+    const place = await takePlace({
+      start,
+      end,
+      owner: eventId,
+      seconds: REQUEST_PLACE_SECONDS,
+      config,
+      // Asked immediately before writing, and after the shared places.
+      readTaken: () =>
+        fetchBusyPeriods(
+          new Date(start.getTime() - 24 * 60 * 60000),
+          new Date(start.getTime() + 24 * 60 * 60000),
+        ),
+    });
+    if (place.status !== "taken_for_you") {
+      const refusal = PLACE_REFUSALS[place.status];
       return NextResponse.json(
-        {
-          error: "slot_taken",
-          message:
-            "Sorry — that appointment has just been taken. Please choose another time.",
-        },
-        { status: 409 },
+        { error: place.status, message: refusal.message },
+        { status: refusal.status },
       );
     }
 
@@ -302,7 +338,7 @@ export async function POST(request: Request) {
     ].join("\n");
 
     const event = await createEvent({
-      eventId: buildEventId(data.slotStart, data.idempotencyKey),
+      eventId,
       summary: `${product.calendarName} — ${property.formattedAddress}`,
       description,
       location: property.formattedAddress,
@@ -419,6 +455,17 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
+    // The calendar refused, so there is no visit. Any other failure may still have
+    // been written: that place is left to run out rather than given away.
+    if (
+      error instanceof CalendarNotConfiguredError ||
+      (error instanceof CalendarApiError &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        ![408, 429].includes(error.status))
+    ) {
+      await givePlaceBack(start, eventId);
+    }
     if (error instanceof DuplicateBookingError) {
       // A repeat submission of the same attempt. Nothing new was created.
       return NextResponse.json(
