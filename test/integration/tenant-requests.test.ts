@@ -2,7 +2,9 @@ process.env.AUTH_SECRET = "an-integration-test-secret-of-sufficient-length";
 process.env.TZ = "UTC";
 process.env.BSCJ_TENANT_REQUESTS = "1";
 process.env.GOOGLE_CALENDAR_ID = "office@calendar.example.invalid";
-delete process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID;
+process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID = process.env.GOOGLE_CALENDAR_ID;
+process.env.UPSTASH_REDIS_REST_URL = "https://store.example.invalid";
+process.env.BSCJ_WEBSITE_HOLD_STORE = "store.example.invalid";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
@@ -115,7 +117,8 @@ beforeEach(async () => {
   diary.clear(); kept.clear(); jar.clear();
   sent = []; mailDown = false; calendarDown = false; duringWrite = null; caller = "203.0.113.1";
   process.env.BSCJ_TENANT_REQUESTS = "1";
-  delete process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID;
+  process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID = process.env.GOOGLE_CALENDAR_ID;
+  process.env.BSCJ_WEBSITE_HOLD_STORE = "store.example.invalid";
   globalThis.fetch = (async (url: string) => {
     const code = decodeURIComponent(String(url).split("/").pop()!);
     if (code.startsWith("ZZ")) return new Response("{}", { status: 404 });
@@ -253,11 +256,14 @@ describe("asking", () => {
     assert.ok(sent.every((m) => m.to === "office@fixture.example.invalid"));
   });
 
-  test("closed unless switched on, and closed while the website keeps a different calendar", async () => {
+  test("closed unless switched on, and closed while the website keeps a different calendar or a different store of held times", async () => {
     delete process.env.BSCJ_TENANT_REQUESTS;
     await assert.rejects(ask(), /NOT_FOUND/);
     process.env.BSCJ_TENANT_REQUESTS = "1";
     process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID = "website@calendar.example.invalid";
+    await assert.rejects(ask(), /NOT_FOUND/);
+    process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID = process.env.GOOGLE_CALENDAR_ID;
+    process.env.BSCJ_WEBSITE_HOLD_STORE = "other.example.invalid";
     await assert.rejects(ask(), /NOT_FOUND/);
     assert.equal((await requests()).length, 0);
   });

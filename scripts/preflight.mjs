@@ -29,6 +29,7 @@ if (existsSync(".env.local")) {
 const { appOriginStatus } = await import("../src/lib/config/origin.ts");
 const { storageStatus } = await import("../src/lib/storage/documents.ts");
 const { isCronConfigured } = await import("../src/lib/ops/cron-auth.ts");
+const { sharedDiaryProblems } = await import("../src/lib/config/shared-diary.ts");
 
 const set = (name) => Boolean(process.env[name] && process.env[name].trim());
 const all = (...names) => names.every(set);
@@ -64,6 +65,9 @@ const checks = [
       ["Redis (holds, limits)", "UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN",
        all("UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"), false,
        "Without it, holds and rate limits fall back to a weaker per-instance counter."],
+      ["One diary with the website", "BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID / BSCJ_WEBSITE_HOLD_STORE",
+       sharedDiaryProblems().length === 0, false,
+       sharedDiaryProblems().join(" ") || "Same calendar and same store of held times, as far as these settings say."],
       ["Tenant link pepper", "SCHEDULING_TOKEN_SECRET", set("SCHEDULING_TOKEN_SECRET"), false,
        "Optional by design: tenant tokens are already 32 random bytes. Defence in depth."],
     ],

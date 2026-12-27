@@ -156,6 +156,7 @@ export function isolatedEnvironment(): NodeJS.ProcessEnv {
     BSCJ_AGENCY_PAGE: "",
     // So does the page where a private landlord asks for their tenant to be contacted.
     BSCJ_TENANT_REQUESTS: "",
+    BSCJ_WEBSITE_HOLD_STORE: "",
 
     /*
       **Development, and it has to be a development *build* to mean anything.**
@@ -228,7 +229,7 @@ export function isolatedEnvironment(): NodeJS.ProcessEnv {
       CRON_SECRET: "fixture-cron-secret-not-real",
       BSCJ_TEST_FIXTURES: "1",
       /* `BSCJ_FIXTURE_TENANT_REQUESTS=1`: the feature on, which needs one shared calendar rather than two. */
-      ...(process.env.BSCJ_FIXTURE_TENANT_REQUESTS === "1" ? { BSCJ_TENANT_REQUESTS: "1", BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID: "", BOOKING_NOTIFICATION_EMAIL: "office@example.invalid" } : {}),
+      ...(process.env.BSCJ_FIXTURE_TENANT_REQUESTS === "1" ? { BSCJ_TENANT_REQUESTS: "1", BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID: "fixture-calendar", BSCJ_WEBSITE_HOLD_STORE: "fixture-redis.invalid", BOOKING_NOTIFICATION_EMAIL: "office@example.invalid" } : {}),
       BSCJ_FIXTURE_STATE: path.join(tmpdir(), "bscj-disposable-fixture-state.json"),
       NODE_OPTIONS: `--import ${path.join(SERVER_CWD, "scripts/browser-fixtures.mjs")} ${process.env.NODE_OPTIONS ?? ""}`,
     });
