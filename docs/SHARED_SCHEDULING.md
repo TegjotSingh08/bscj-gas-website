@@ -83,7 +83,7 @@ To run it: `BSCJ_WEBSITE_ROOT=<website folder> node --conditions=react-server --
 ## Order of release
 
 1. Website, branch `work/public-day-limit`. Safe alone, and it merges without conflict with the marketing candidate.
-2. Platform, still on its own diary.
+2. Platform, still on its own diary. Steps for 1 and 2: `ROLLOUT_2026-12-29.md`.
 3. The switch below, with `BSCJ_WEBSITE_DAY_PLACES=shared-1` set **only after checking that step 1 is live**.
 4. The live acceptance checks in `TENANT_ARRANGING_CANDIDATE.md`, then tenant arranging.
 
