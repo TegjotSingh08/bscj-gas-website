@@ -15,7 +15,9 @@ Prepared 27 December 2026. It replaces stage 2 and stage 3 of `ROLLOUT_2026-12-2
 > Owner: dashboard, website bookings and the tenant lock look right. The engineer's own account signed in at 22:56 UTC; what was on
 > its screen has not been reported. **Not checked live: an agency signing in** (last did so in October; tested here only).
 >
-> Ready, not approved: `177eda1`, cancelled website bookings out of the main list and a clearer "Mark as a test" button.
+> **Then `177eda1`, approved and released on the platform at 23:29 UTC**: cancelled website bookings out of the main list and a clearer "Mark as a
+> test" button. GitHub record 8890468120, `bscj-v2-pilot-kpmprhctt-tegjotsingh08.vercel.app`. Records unchanged. To go back from it: the
+> `ikaxlo636` address above.
 
 ## What was live before (read 27 December 2026, 22:13 UTC)
 
