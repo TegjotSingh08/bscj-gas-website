@@ -522,7 +522,7 @@ export function BookingFlow() {
         return;
       }
 
-      if (data.error === "slot_taken") {
+      if (data.error === "slot_taken" || data.error === "day_full") {
         dispatch({ type: "expired" });
         setFormError(data.message);
         await refreshAvailability(productId, null);
@@ -536,7 +536,8 @@ export function BookingFlow() {
         return;
       }
 
-      if (data.error === "duplicate") {
+      // The time is still reserved after "day_busy", so pressing again is enough.
+      if (data.error === "duplicate" || data.error === "day_busy" || data.error === "cannot_tell") {
         setFormError(data.message);
         return;
       }

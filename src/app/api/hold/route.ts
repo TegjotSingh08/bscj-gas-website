@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { bookingConfig, bookingConfigFor } from "@/lib/booking/config";
+import { findPlaces, withPlaces } from "@/lib/booking/day-places";
 import {
   acquireHold,
   HOLD_DURATION_SECONDS,
@@ -16,6 +17,7 @@ import {
   rateLimits,
 } from "@/lib/booking/rate-limit";
 import { isSlotStillAvailable } from "@/lib/booking/slots";
+import { isoDateInZone } from "@/lib/booking/time";
 import {
   CalendarApiError,
   CalendarNotConfiguredError,
@@ -97,9 +99,11 @@ export async function POST(request: Request) {
   try {
     const windowStart = new Date(new Date(slotStart).getTime() - 24 * 60 * 60000);
     const windowEnd = new Date(new Date(slotStart).getTime() + 24 * 60 * 60000);
+    // Places first, then the calendar: see `day-places.ts`.
+    const places = await findPlaces([isoDateInZone(new Date(slotStart), config.timeZone)]);
     const busy = await fetchBusyPeriods(windowStart, windowEnd);
 
-    if (!isSlotStillAvailable(slotStart, busy, now, config)) {
+    if (!isSlotStillAvailable(slotStart, withPlaces(busy, places), now, config)) {
       return NextResponse.json(
         {
           error: "slot_taken",

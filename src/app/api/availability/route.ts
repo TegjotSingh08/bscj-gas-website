@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { bookingConfig, bookingConfigFor } from "@/lib/booking/config";
 import { isProductId, productFor, DEFAULT_PRODUCT_ID } from "@/lib/booking/products";
+import { findPlaces, withPlaces } from "@/lib/booking/day-places";
 import { findHeldSlots, isWellFormedToken } from "@/lib/booking/holds";
 import {
   clientKey,
@@ -80,8 +81,10 @@ export async function GET(request: Request) {
   const timeMax = zonedTimeToUtc({ ...last, hour: 23, minute: 59 }, bookingConfig.timeZone);
 
   try {
+    // Places taken but not in the calendar yet, read before it: see `day-places.ts`.
+    const places = await findPlaces(dates);
     const busy = await fetchBusyPeriods(timeMin, timeMax);
-    const days = buildAvailability(dates, busy, now, config);
+    const days = buildAvailability(dates, withPlaces(busy, places), now, config);
 
     // Remove slots reserved by other customers. If the store is unreachable
     // this returns nothing held, and availability falls back to Google alone —

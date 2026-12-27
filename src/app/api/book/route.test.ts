@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 
 import { getPartsInZone, zonedTimeToUtc } from "@/lib/booking/time";
 import { TERMS_VERSION } from "@/lib/booking/terms";
+import { keepPlace } from "@/lib/booking/day-places";
+import { setKvClientForTesting, type KvClient } from "@/lib/kv/store";
 
 /**
  * Transaction-order tests against the real /api/book handler.
@@ -119,6 +121,9 @@ const SLOT_START = slotDaysAhead(3);
 const FAR_SLOT_START = slotDaysAhead(20);
 const HOLD_TOKEN = "a".repeat(64);
 
+/** What the calendar already holds. Empty, and forgetful, except in the tests of the day's limit. */
+let calendarEntries: { start: Date; end: Date }[] | null = null;
+
 mock.module("@/lib/google/calendar", {
   namedExports: {
     fetchBusyPeriods: async () => {
@@ -131,7 +136,11 @@ mock.module("@/lib/google/calendar", {
           },
         ];
       }
-      return [];
+      if (!calendarEntries) return [];
+      const seen = [...calendarEntries];
+      // Long enough for a second request to read the same calendar, if nothing stops it.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return seen;
     },
     createEvent: async (input: {
       description: string;
@@ -146,9 +155,10 @@ mock.module("@/lib/google/calendar", {
         error.name = "CalendarApiError";
         throw new CalendarApiError("calendar down", 502);
       }
+      calendarEntries?.push({ start: input.start, end: input.end });
       return { id: "event-abc123", htmlLink: "https://example.invalid" };
     },
-    buildEventId: () => "event-abc123",
+    buildEventId: (slot: string, key: string) => `event-${slot}-${key}`,
     CalendarApiError: class CalendarApiError extends Error {
       readonly status: number;
       constructor(message: string, status: number) {
@@ -295,6 +305,8 @@ function bookingRequest(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   calls = [];
+  calendarEntries = null;
+  setKvClientForTesting(null);
   calendarBehaviour = "succeeds";
   emailBehaviour = "sent";
   holdBehaviour = "valid";
@@ -1411,5 +1423,61 @@ describe("the standalone boiler service is a fixed £60", () => {
     );
     assert.equal((await bundle.json()).booking.priceTotal, 105);
     assert.equal(eventMinutes(), 60);
+  });
+});
+
+/** The rules themselves are in `lib/booking/day-places.test.ts`; this is the route using them. */
+describe("eight bookings a day, shared with the office platform", () => {
+  function sharedStore(): KvClient {
+    const data = new Map<string, string>();
+    return {
+      setIfAbsent: async (key, value) => !data.has(key) && Boolean(data.set(key, value)),
+      get: async (key) => data.get(key) ?? null,
+      set: async (key, value) => void data.set(key, value),
+      deleteIfEqual: async (key, value) => data.get(key) === value && data.delete(key),
+      ttl: async (key) => (data.has(key) ? 60 : -2),
+      mget: async (keys) => keys.map((key) => data.get(key) ?? null),
+      incrementWithTtl: async () => 1,
+    };
+  }
+  const entry = (hoursBefore: number) => {
+    const start = new Date(new Date(SLOT_START).getTime() - hoursBefore * 3_600_000);
+    return { start, end: new Date(start.getTime() + 45 * 60_000) };
+  };
+  const fill = (count: number) => { calendarEntries = Array.from({ length: count }, (_, i) => entry(i + 5)); };
+
+  test("seven taken, two confirming different times together: one booking", async () => {
+    setKvClientForTesting(sharedStore());
+    fill(7);
+    const both = await Promise.all([
+      POST(bookingRequest({ idempotencyKey: "attempt-early", slotStart: slotDaysAhead(3, 16) })),
+      POST(bookingRequest({ idempotencyKey: "attempt-late", slotStart: slotDaysAhead(3, 18) })),
+    ]);
+    assert.deepEqual(both.map((response) => response.status).sort(), [200, 409]);
+    const refused = both.find((response) => response.status === 409)!;
+    assert.equal((await refused.json()).error, "day_full");
+    assert.equal(calendarEntries!.length, 8);
+    assert.equal(calls.filter((call) => call === "resend:send").length, 1);
+  });
+
+  test("a visit the office has saved counts before the calendar shows it, and once afterwards", async () => {
+    setKvClientForTesting(sharedStore());
+    const start = new Date(slotDaysAhead(3, 18));
+    const visit = { start, end: new Date(start.getTime() + 45 * 60_000) };
+    await keepPlace({ ...visit, owner: "job:fixture", seconds: 60 });
+    fill(7);
+    assert.equal((await (await POST(bookingRequest())).json()).error, "day_full");
+    fill(6);
+    calendarEntries!.push(visit);
+    assert.equal((await POST(bookingRequest())).status, 200);
+  });
+
+  test("if the store cannot be reached, the last place is not given out online", async () => {
+    fill(7);
+    const response = await POST(bookingRequest());
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).message, /call or WhatsApp/);
+    fill(6);
+    assert.equal((await POST(bookingRequest())).status, 200);
   });
 });
