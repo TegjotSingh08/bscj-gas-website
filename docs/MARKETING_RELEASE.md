@@ -2,6 +2,9 @@
 
 Built from `origin/main` (`ea3ccdd`, which matches the live site as observed) plus the B2B public site and the public legal-identity change. **It contains no portal, admin, engineer, tenant, payment, database or webhook code**, so there is nothing V2 to hide.
 
+> **Superseded, 27 December 2026.** The current candidate, its release day steps and the way back are in
+> `docs/PUBLIC_RELEASE_CANDIDATE.md`. What follows is history and background.
+
 > **Status, 22 December 2026.** `711c498` was pushed as `release/marketing-only` and has a Preview, which the
 > owner likes. It is **not on the public site**, which still serves `ea3ccdd`. Corrections to claims, phone
 > layout and readability are in the local branch `work/marketing-claims-quality`, not pushed. Read
