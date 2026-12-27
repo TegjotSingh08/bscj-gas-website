@@ -44,7 +44,7 @@ import { getPartsInZone, zonedTimeToUtc } from "./time";
  * rewritten). **The version is the effective date: it must be the day the
  * release goes live, so re-stamp it if publication is on another day.**
  */
-export const TERMS_VERSION = "2026-12-29";
+export const TERMS_VERSION = "2026-12-27";
 
 /** The version this one replaced, still published for those who accepted it. */
 export const PREVIOUS_TERMS_VERSION = "2026-08-31";

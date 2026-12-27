@@ -7,7 +7,7 @@
 | Branch | `release/public-website` (on this computer only) |
 | Made from | `750cecb` (approved design, phone layout, private booking) and `5c46770` (eight a day held at the moment of confirming), plus the terms and privacy wording |
 | Live now | `main` at `ea3ccdd`, released 31 August 2026 |
-| Terms and privacy date | **29 December 2026.** If it goes live on another day, change `TERMS_VERSION` in `src/lib/booking/terms.ts` and `lastUpdated` in `src/lib/business.ts` to that day |
+| Terms and privacy date | **27 December 2026.** If it goes live on another day, change `TERMS_VERSION` in `src/lib/booking/terms.ts` and `lastUpdated` in `src/lib/business.ts` to that day |
 
 Tenant arranging, the agency portal and the office platform are not in it and it does not need them.
 
@@ -74,7 +74,7 @@ candidate has been released and accepted: `docs/TENANT_ARRANGING_CANDIDATE.md` o
 
 ## Release day
 
-1. If it is not 29 December, change the two dates above. Leave `PREVIOUS_TERMS_VERSION` alone. Run tests, types, lint and
+1. If it is not 27 December, change the two dates above. Leave `PREVIOUS_TERMS_VERSION` alone. Run tests, types, lint and
    build.
 2. Confirm GitHub's `main` is still `ea3ccdd`.
 3. Add `BSCJ_AGENCY_PAGE` = `1` for Production in Vercel, project `bscj-gas-website`.
