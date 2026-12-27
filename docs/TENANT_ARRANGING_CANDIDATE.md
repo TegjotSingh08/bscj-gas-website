@@ -33,19 +33,20 @@ A prepared or copied message is not counted as sent. Only "Mark contacted" recor
 
 1. **One diary.** The website and the pilot platform use different Google calendars and different hold stores. A tenant
    could be offered a time a website customer already has. The platform must use the website's calendar **and** its Upstash
-   store. The page refuses to open while the calendars differ. It **cannot** detect a different hold store, so that is a
-   check by hand.
+   store. The page refuses to open unless settings name both and they match. The two sites also follow different
+   hours and daily limits, which the owner has to settle. Plan, checks and way back: `SHARED_SCHEDULING.md`.
    The same gap already applies to agency tenants choosing times on the pilot.
 2. **Terms.** When the contract is made, how the 14-day right to cancel works, and the wording beside the "Send request and
    agree to pay" button. Needs an adviser. The platform's `/terms` and `/privacy` must match the website's.
-3. **Tenant privacy page** (`/schedule/privacy`): wording to approve, including the subcontractor's role.
+3. **Tenant privacy page** (`/schedule/privacy`): wording to approve. The subcontractor's data-protection role is not settled
+   and there is no written agreement: `SUBCONTRACTOR_AGREEMENT_DRAFT.md`.
 4. **Somebody to work the queue.** A request waits until the office accepts it.
 
 **Settings, when approved**
 
 | Where | Setting |
 | --- | --- |
-| Platform | `BSCJ_TENANT_REQUESTS=1`, `BOOKING_NOTIFICATION_EMAIL`, the shared calendar and Upstash settings |
+| Platform | The settings in `SHARED_SCHEDULING.md` first, then `BOOKING_NOTIFICATION_EMAIL` and `BSCJ_TENANT_REQUESTS=1` |
 | Website, last of all | `BSCJ_TENANT_REQUEST_ORIGIN` = the platform's address, then rebuild |
 
 **To confirm:** a tenant who has not replied after **3 days** comes back to the office's list. That figure is a proposal.
@@ -77,7 +78,7 @@ appointments stay in the office queue and can be finished or cancelled there.
 
 All on this computer with made-up people and fake calendar, storage and email. This is not proof about the live accounts.
 
-- 2,895 unit tests and 960 database tests pass (25 of them for this feature, 3 for the retention report). Types and the
+- 2,898 unit tests and 963 database tests pass (25 of them for this feature, 3 for what an engineer can read). Types and the
   production build pass; lint has no errors.
 - `test/integration/tenant-requests.test.ts` covers the same form sent twice at once, two tenants choosing one time, an
   entry already in the calendar, a failed calendar write, a failed email retried without a second one, no price or
