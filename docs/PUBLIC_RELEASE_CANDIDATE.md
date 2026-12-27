@@ -8,10 +8,13 @@ the owner's explicit approval.
 | | |
 | --- | --- |
 | Branch | `work/public-booking` (on this computer only) |
-| Code commit | `373fee5` (a later commit adds only this document) |
+| Code commit | `36e366a` (later commits change only documents). It replaces `373fee5` |
 | Built on | `93b3ad8`, the corrected marketing work, which came from the approved design `711c498` |
 | Live now | `main` at `ea3ccdd`, released 31 August 2026 |
 | Merge | 0 commits behind `main`, so it merges cleanly |
+
+**Tenant scheduling is not in this release.** "Ask BSCJ to arrange a time with my tenant" is absent from every page here.
+It is a later, separate candidate: see "Next, not now" below.
 
 **Three separate things.** This release is the first one only.
 
@@ -55,18 +58,27 @@ No further landing page is needed.
 
 **Needs a decision (recommended before adverts start):**
 
-1. **Terms, section 8** says a landlord must arrange access with the tenant. The website, and section 7, say BSCJ
-   contacts the tenant. New customers would be agreeing to the opposite of what they read. Wording is ready in
-   `docs/session-2026-12-22/TERMS_TENANT_ACCESS_PROPOSAL.md`. It can use the same new terms date as the release.
+1. **Terms, section 8.** The owner has decided that a private landlord chooses the time and tells the tenant, and the
+   website now says so. The live section 8 agrees for landlords but is wrong for letting agents, whose tenants BSCJ
+   contacts, and section 7 says something different again. New wording:
+   `docs/session-2026-12-27/WORDING_FOR_APPROVAL.md`.
 2. **Privacy page** is out of date. It describes an embedded Google booking form that no longer exists, and leaves out
-   services that handle booking details. The live site has the same fault. Wording is ready in
-   `docs/session-2026-12-22/PRIVACY.md` and needs facts from the owner: ICO registration, how long records are kept,
-   and that the engineer works through a separate business.
+   services that handle booking details. The live site has the same fault. Wording is in the same document. Still
+   missing: ICO status, what the subcontractor receives and keeps, and approval of how long records are kept.
 
 **Not blocking, left off the site until confirmed:** a Gas Safe registration number and whose it is, insurance, years of
 experience, agency prices. Terms have not been reviewed by a solicitor.
 
 **Unrelated:** the business details needed on operational invoices are a separate setup task on the pilot.
+
+## Next, not now: the second landlord choice
+
+Branch `work/public-tenant-option`, commit `164e602`, is this candidate plus the two choices on `/book` and
+`/landlords-and-homeowners`. The second choice is a plain link to the platform. This website sends the platform nothing
+and holds no key to it.
+
+The link appears only if `BSCJ_TENANT_REQUEST_ORIGIN` is set when the site is built. **Do not set it** until the platform
+candidate has been released and accepted: `docs/TENANT_ARRANGING_CANDIDATE.md` on `work/tenant-arranging`.
 
 ## Configuration
 
@@ -98,7 +110,8 @@ any rebuild.
 
 All on this computer, with a fake calendar, fake storage and fake email. This is not proof about the live accounts.
 
-- 807 tests, types and lint pass. Production builds with the agency pages on and off.
+- 807 tests, types and lint pass on `36e366a`. Production builds with the agency pages on and off.
+- The checks from here down were made on `373fee5`. Only words changed after it.
 - `node test/support/marketing-only-check.mjs`: 18 of 18, including one booking, one calendar entry of 45 minutes, no
   duplicate on repeat, every internal link working, nothing outside contacted.
 - In a browser: home panel to confirmed booking on a 375px phone; six `/book` links; loading, no free dates, diary

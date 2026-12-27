@@ -1,7 +1,13 @@
 # Terms and privacy: wording for approval
 
-27 December 2026. **Review draft. No page has been changed.** Text in **[square brackets]** is an unanswered fact and
+27 December 2026, updated the same day with the owner's answers. **Review draft. The terms and privacy pages have not
+been changed.** Text in **[square brackets]** is an unanswered fact and
 must not be published. Not legal advice; neither page has been reviewed by a solicitor.
+
+**Confirmed by the owner:** a separate subcontractor business does the engineering; there is no formal deletion process
+today; routine information should be reviewed at around one year (a proposal, not yet in force); and private landlords get
+two choices, "I'll choose a time and arrange access" or "Ask BSCJ to arrange a time with my tenant". Only the first is on
+this website. **ICO: not answered. Nothing here claims registration or exemption.**
 
 This replaces the two earlier proposals (`TERMS_TENANT_ACCESS_PROPOSAL.md` and `PRIVACY.md`, 22 to 24 December). The
 earlier terms proposal treated private landlords like agencies. That was wrong and is withdrawn.
@@ -10,7 +16,8 @@ earlier terms proposal treated private landlords like agencies. That was wrong a
 
 1. The customer picks the date and time. It is confirmed at once. BSCJ does not arrange it.
 2. "Tenant name" and "Tenant phone" appear for a landlord or letting agent. Both are **optional**. The note under the
-   number says "So we can arrange access directly with them."
+   number says "In case we need to reach them about the visit." A letting agent sees "So we can arrange access directly
+   with them."
 3. The website sends **nothing** to the tenant. The details go into the calendar entry and the email to BSCJ. Any
    contact is somebody at BSCJ doing it by hand.
 4. The confirmation page and email tell the customer that someone aged 18 or over must let the engineer in. They do not
@@ -36,7 +43,9 @@ earlier terms proposal treated private landlords like agencies. That was wrong a
 > Someone aged 18 or over must be at the property to let the engineer in and to give access to the boiler, the gas meter
 > and every gas appliance being checked or serviced.
 >
-> **[Private landlords: paragraph A or B]**
+> **If you are a private landlord**, you choose the appointment time when you book. Please tell your tenant about it and
+> make sure that someone can let the engineer in. If you give us your tenant's details, we use them only if we need to
+> reach them about the visit.
 >
 > **If you are a letting agent**, give us the tenant's contact details and we will contact them to arrange or confirm the
 > appointment. If nobody can be there, you can agree another way in with us beforehand, such as collecting keys or using
@@ -48,19 +57,19 @@ earlier terms proposal treated private landlords like agencies. That was wrong a
 > Please also tell us in advance about anything that affects getting to the property or the appliances, such as parking
 > restrictions, key safes, gated access, pets, or an appliance that is boxed in.
 
-**A. The landlord tells the tenant**
+The other version, where BSCJ confirms the time with a private landlord's tenant, is withdrawn: the owner has chosen that
+the landlord does it.
 
-> **If you are a private landlord**, you choose the appointment time when you book. Please tell your tenant about it and
-> make sure that someone can let the engineer in. If you give us your tenant's details, we use them only if we need to
-> reach them about the visit.
+### Extra terms, only if "Ask BSCJ to arrange a time with my tenant" is switched on
 
-**B. BSCJ tells the tenant**
+Do not publish these with this release. They need an adviser as well as the owner, because they say when the contract
+starts and how the 14-day right to cancel works when the date is chosen later.
 
-> **If you are a private landlord**, you choose the appointment time when you book. If you give us your tenant's details,
-> we will contact them to confirm it, and tell you if we cannot reach them. You are still responsible for making sure
-> that someone can let the engineer in. If you do not give us their details, please tell your tenant yourself.
-
-B is a promise of work by hand on every such booking, because nothing in the website does it.
+> **If you ask us to arrange a time with your tenant**, sending the request does not book an appointment or reserve a time.
+> We check it and then contact your tenant, using the details you give us, so that they can choose a time. The appointment
+> is confirmed when they choose one, and we email you the date. You are the customer and you pay the price shown when you
+> sent the request. Your tenant does not. You can withdraw the request, free of charge, by calling or messaging us.
+> **[When the contract is made, and how the cancellation period is counted: adviser.]**
 
 ### Two lines that must match
 
@@ -70,18 +79,18 @@ B is a promise of work by hand on every such booking, because nothing in the web
 - **Section 16**, second point. Now: "Make sure someone aged 18 or over is there to let the engineer in." Proposed: add
   "unless you are a letting agent and have agreed another way in with us".
 
-### Website lines to correct in the final candidate
+### Website lines corrected
 
-Candidate `373fee5` says more than has been decided about private landlords. Words only; no design change.
+Done in `36e366a`. Words only, no design change.
 
-| Where | Now | A | B |
-| --- | --- | --- | --- |
-| "Letting the engineer in", tenant box | "BSCJ contacts them about the appointment, so you do not have to pass messages on." | "Tell them the time you booked. You can give us their number in case we need to reach them." | "Give us their name and number and we will contact them to confirm the time. Someone still needs to be there." |
-| Same section, "Nobody lives there" | "Talk to us before you book, so that we can agree how to get in." | "Someone aged 18 or over still needs to be there. If that is difficult, call us before you book." | Same as A |
-| Booking form, under tenant phone | "So we can arrange access directly with them." | "In case we need to reach them about the visit." | "So we can confirm the appointment with them." |
-| Question "Does someone need to be at the property?" | "...so we can arrange the visit directly with them." | Match A | Match B |
+| Where | Now says |
+| --- | --- |
+| "Letting the engineer in", tenant box | The landlord tells the tenant the time, and can give a number in case BSCJ needs to reach them |
+| Same section, "Nobody lives there" | Someone aged 18 or over still needs to be there; call first if that is difficult |
+| Booking form, under tenant phone | "In case we need to reach them about the visit." Letting agents keep the old note, which is right for them |
+| Question "Does someone need to be at the property?" | Matches the above |
 
-For a letting agent the form's note stays "So we can arrange access directly with them." The agency pages already match.
+## Privacy page
 
 ## Privacy page
 
@@ -95,6 +104,29 @@ For a letting agent the form's note stays "So we can arrange access directly wit
 | Postcodes.io | The postcode only |
 | Vercel | Hosts the site. If an email fails, the log keeps the booking reference and reason only |
 | Google's own booking page | Only if the customer uses the "Alternative booking page" link |
+
+### What the subcontractor business receives
+
+Read from the code. This is what the systems can show; what is really passed on in calls and messages is not recorded.
+
+| Channel | What it carries | Does the subcontractor see it? |
+| --- | --- | --- |
+| Website calendar entry | Customer name, phone, email and type; address; tenant name and phone; access notes; appliances; **price**; terms and early-start lines | **Unknown.** Only if the calendar is shared with them |
+| Booking notice email to BSCJ | The same contact, address, tenant and access details | **Unknown.** Only if it is forwarded |
+| Calls, texts, WhatsApp | Not recorded anywhere | **Unknown** |
+| Platform, engineer's screen (pilot) | Address, time, service, reference; tenant name and phone; customer name and phone; access notes, and key-safe details for their own jobs. No price or email address | Yes, for jobs assigned to them, once they use it |
+| Platform certificate form (pilot) | Address, tenant name and phone, customer name, company and phone, agency name and postcode | Yes, for their own jobs |
+| Platform calendar entry (pilot) | Service, reference, address, access note | **Unknown.** Only if shared |
+
+**Still unknown:** whether they act only on BSCJ's instructions or decide some things themselves (their data-protection
+role), whether there is a written agreement covering personal information, what they keep in their own phones, paperwork
+or certificate records, and for how long. Certificates may be a record they must keep in their own right.
+
+### How tenants are contacted
+
+- **This website:** no message goes to a tenant. BSCJ may ring or message by hand if there is a problem.
+- **Agency jobs, and the new landlord request if it is switched on:** BSCJ emails a private booking link, or staff send a
+  prepared message themselves. The platform records that contact was made and when. It does not send texts or WhatsApps.
 
 Access notes can include a key safe or gate code, because the form suggests it. Those codes then sit in the calendar and
 in the email to BSCJ until somebody deletes them.
@@ -125,7 +157,7 @@ in the email to BSCJ until somebody deletes them.
 **If you give us a tenant's details**
 
 > Please make sure they know you have done so and why. We use those details only to arrange access for the work you
-> booked. **[How we contact them: phone, text, WhatsApp or email.]**
+> booked. We may call or message them if there is a problem with the visit.
 
 **Who else handles your information**
 
@@ -143,15 +175,18 @@ in the email to BSCJ until somebody deletes them.
 > If you use our alternative booking page instead, that page belongs to Google and you give your details to Google
 > directly. If you message us on WhatsApp, that conversation is handled by WhatsApp under its own terms.
 >
-> **[Engineer: what is shared, and the engineer's business relationship with BSCJ.]**
+> **The engineer.** The work is carried out by a separate business that we use as a subcontractor. We give them what they
+> need for your visit: the address, the time, the service, access instructions, and a name and number to call. **[Whether
+> they receive anything else, and their data-protection role: check the agreement first.]**
 >
 > **[Information handled outside the UK: which companies, where, and the protection in place.]**
 
 **How long we keep it**
 
 > If you do not finish booking, your chosen time is released after 30 minutes. Counts of repeated requests are kept for up
-> to 10 minutes. **[Appointments, tenant details and booking emails: period.] [Access codes: period.] [Certificates:
-> period.] [Accounting records: period.] [Enquiries that do not become bookings: period.]**
+> to 10 minutes. **[Then the approved periods from the table below. Until they are approved and somebody is carrying them
+> out, the page should say: "We do not yet have fixed periods for everything else. You can ask us to delete your details,
+> and we will tell you if there is something we have to keep, and why."]**
 
 **Cookies**
 
@@ -161,16 +196,34 @@ in the email to BSCJ until somebody deletes them.
 Everything else stays: who we are, no selling or advertising use, your rights, how to complain, and changes. The "Last
 updated" date becomes the release day. If advertising tools or customer lists are ever used, the page must change first.
 
+## How long to keep things: proposal for approval
+
+**Nothing is deleted automatically today, and nothing here switches that on.** "Review" means a person looks and decides.
+A review is put off while there is an unpaid invoice, a complaint, a claim or unfinished work.
+
+| Information | Proposal | Why |
+| --- | --- | --- |
+| Key-safe and gate codes | Remove when the job ends. Today the platform hides them from the engineer at that point but still stores them | No use afterwards, and the most harmful if seen |
+| Access notes, key holders, tenant name and number | Review 12 months after the visit | The owner's one-year figure. Covers a follow-up or the next yearly check |
+| Calendar entries, booking emails, WhatsApp messages | Review 12 months after the visit | They hold copies of the same details, so clearing one place is not enough |
+| Enquiries and requests that never became a visit | Review 12 months after the last contact | Same |
+| Customer name, address and job record | While they are a customer, then with their invoices | Needed to make sense of invoices and certificates |
+| Gas safety certificates | Keep at least 2 years **[adviser: longer, and whose duty]** | Landlords must keep each record for 2 years. BSCJ's own duty is not confirmed |
+| Invoices, payments, refunds | Keep 6 years from the end of the financial year **[accountant to confirm]** | Usual company tax record period |
+| Complaints, disputes, failed access evidence | Keep until settled, then 6 years **[adviser]** | Usual time limit for contract claims |
+| Terms accepted, cancellations, who did what and when | Keep with the invoice it belongs to | Evidence of what was agreed |
+
+**Renewals.** Each yearly check is a new job with its own certificate and invoice. It never replaces or removes last
+year's. The one-year review clears contact details that are no longer needed, not certificates or accounts.
+
 ### Facts still needed
 
 1. **ICO**: is BSCJ SOLUTIONS LTD registered, or checked and exempt? The number, if there is one.
-2. **Engineer**: how does the engineer's business work with BSCJ, and which customer details does it receive and keep? No
-   name will be published.
-3. **Retention**: how long each is really kept, and who deletes it: appointments and booking emails (with tenant details),
-   access codes, certificates, accounting records, enquiries and WhatsApp messages.
-4. **Tenants**: how BSCJ contacts them, and where any note of that is kept.
-5. **Suppliers**: have the data terms with Google, Vercel, Resend and Upstash been accepted, and where do they hold data?
-6. **Adviser**: who will check the legal basis wording? The page now says BSCJ must keep gas safety records for two years.
+2. **Subcontractor**: is there a written agreement? Is the calendar shared with them or are emails forwarded? What do they
+   keep, and for how long?
+3. **Retention**: yes or no to the table above, and who does the review.
+4. **Suppliers**: have the data terms with Google, Vercel, Resend and Upstash been accepted, and where do they hold data?
+5. **Adviser**: who will check the legal basis wording? The page now says BSCJ must keep gas safety records for two years.
    In the 1998 Regulations that duty is written for landlords.
 
 ## Once approved
