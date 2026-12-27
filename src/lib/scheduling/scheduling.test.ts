@@ -318,7 +318,7 @@ describe("what the tenant surface will not accept or reveal", () => {
 
   test("availability is revalidated at confirmation, not trusted from the hold", () => {
     assert.match(confirm, /isSlotStillAvailable\(/);
-    assert.match(confirm, /isDayFullyBooked\(/);
+    assert.match(confirm, /countBookingsOnDate\(/);
     assert.match(confirm, /checkHold\(/);
     assert.match(confirm, /acquireDailyBookingLock\(/);
   });

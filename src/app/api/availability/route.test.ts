@@ -14,13 +14,10 @@ import assert from "node:assert/strict";
  */
 
 let busy: { start: Date; end: Date }[] = [];
-/** Customer bookings the calendar already holds, for the daily cap. */
-let bookings: { id: string; start: Date }[] = [];
 
 mock.module("@/lib/google/calendar", {
   namedExports: {
     fetchBusyPeriods: async () => busy,
-    fetchBookingEvents: async () => bookings,
     CalendarApiError: class CalendarApiError extends Error {},
     CalendarNotConfiguredError: class CalendarNotConfiguredError extends Error {},
   },
@@ -43,14 +40,15 @@ mock.module("@/lib/booking/holds", {
  * to offer it to the next customer who asked.
  */
 let reservations: { start: Date; end: Date }[] = [];
-let supersededEventIds: string[] = [];
 let reservationsAvailable = true;
 
+const { withReservations } = await import("@/lib/booking/reservations");
 mock.module("@/lib/booking/reservations", {
   namedExports: {
+    withReservations,
     fetchUnsyncedReservations: async () =>
       reservationsAvailable
-        ? { status: "ok", reservations, supersededEventIds }
+        ? { status: "ok", reservations }
         : { status: "unavailable" },
   },
 });
@@ -93,9 +91,7 @@ async function slots(query = ""): Promise<
 
 beforeEach(() => {
   busy = [];
-  bookings = [];
   reservations = [];
-  supersededEventIds = [];
   reservationsAvailable = true;
 });
 
@@ -142,16 +138,16 @@ describe("availability is asked for one product at a time", () => {
     }
   });
 
-  test("neither product is offered a start after 21:00", async () => {
+  test("no product is offered a start after 19:00", async () => {
     for (const query of [
       "",
       "?product=boiler-service",
       "?product=cp12-boiler-service",
     ]) {
       const labels = new Set((await slots(query)).map((slot) => slot.label));
-      assert.equal(labels.has("20:00"), true, `20:00 missing for "${query}"`);
-      assert.equal(labels.has("21:00"), true, `21:00 missing for "${query}"`);
-      assert.equal(labels.has("22:00"), false, `22:00 offered for "${query}"`);
+      assert.equal(labels.has("19:00"), true, `19:00 missing for "${query}"`);
+      assert.equal(labels.has("20:00"), false, `20:00 offered for "${query}"`);
+      assert.equal(labels.has("21:00"), false, `21:00 offered for "${query}"`);
     }
   });
 
@@ -259,12 +255,9 @@ describe("blocking events, weekends and the daily cap", () => {
     return (londonHour - 12) * 60;
   }
 
-  /** `count` customer bookings on a date, at successive hours. */
-  function bookingsOn(date: string, count: number) {
-    return Array.from({ length: count }, (_, index) => ({
-      id: `bscj-${date}-${index}`,
-      start: busyOn(date, 10 + index, 11 + index).start,
-    }));
+  /** `count` calendar entries on a date, before opening, so only the count can close it. */
+  function entriesOn(date: string, count: number) {
+    return Array.from({ length: count }, (_, index) => busyOn(date, index, index + 1));
   }
 
   test("15:00 and 16:00 are offered when the calendar is free", async () => {
@@ -336,37 +329,30 @@ describe("blocking events, weekends and the daily cap", () => {
     }
   });
 
-  test("a blocking event costs times but not one of the ten bookings", async () => {
+  test("seven entries leave the day open; an eighth, of any kind, closes it", async () => {
     const weekday = await firstDateOnWeekday(3);
-    busy = [busyOn(weekday, 15, 17)];
-    bookings = [];
+    busy = entriesOn(weekday, 7);
+    assert.ok((await labelsOn(weekday)).length > 0, "a seventh entry closed the day");
 
-    const labels = await labelsOn(weekday);
-    assert.ok(
-      labels.length > 0,
-      "an ordinary diary entry closed the day as though it were a booking",
-    );
-    assert.equal(labels.includes("15:00"), false);
-  });
-
-  test("nine bookings still leave the day open", async () => {
-    const weekday = await firstDateOnWeekday(3);
-    bookings = bookingsOn(weekday, 9);
-
-    assert.ok((await labelsOn(weekday)).length > 0, "a ninth booking closed the day");
-  });
-
-  test("ten bookings offer nothing further that day", async () => {
-    const weekday = await firstDateOnWeekday(3);
-    bookings = bookingsOn(weekday, 10);
-
+    busy = entriesOn(weekday, 8);
     assert.deepEqual(await labelsOn(weekday), []);
+  });
+
+  test("an appointment Google has not been told about takes a place too", async () => {
+    const weekday = await firstDateOnWeekday(3);
+    busy = entriesOn(weekday, 7);
+    reservations = [busyOn(weekday, 12, 13)];
+    assert.deepEqual(await labelsOn(weekday), []);
+
+    // Its write landed and only the answer was lost: Google has it, so it is counted once.
+    busy = [...entriesOn(weekday, 6), busyOn(weekday, 12, 13)];
+    assert.ok((await labelsOn(weekday)).length > 0, "one visit used two places");
   });
 
   test("a full day does not close the days around it", async () => {
     const weekday = await firstDateOnWeekday(3);
     const sunday = await firstDateOnWeekday(0);
-    bookings = bookingsOn(weekday, 10);
+    busy = entriesOn(weekday, 8);
 
     assert.deepEqual(await labelsOn(weekday), []);
     assert.ok((await labelsOn(sunday)).length > 0, "a full day closed another day");
@@ -441,60 +427,3 @@ describe("a committed appointment is not offered twice", () => {
   });
 });
 
-
-describe("a reschedule in flight does not close a day early", () => {
-  test("the event a job moved away from stops counting toward the cap", async () => {
-    /*
-      Until cleanup runs, one job is a Google booking at its old time and a
-      Postgres reservation at its new one. Counting both spends two of the
-      day's ten places on one visit — which, at nine bookings, closes the day
-      a booking early.
-    */
-    const day = (await slots())[0].startIso.slice(0, 10);
-    const at = (hour: number) =>
-      new Date(`${day}T${String(hour).padStart(2, "0")}:00:00.000Z`);
-
-    /*
-      Eight real bookings, plus the event a ninth job has moved away from,
-      plus that job's new time as a Postgres reservation. Ten by a naive
-      count, nine in truth.
-    */
-    bookings = Array.from({ length: 8 }, (_, i) => ({
-      id: `real-${i}`,
-      start: at(9),
-    }));
-    bookings.push({ id: "the-event-it-left", start: at(9) });
-
-    reservations = [{ start: at(18), end: at(19) }];
-    supersededEventIds = ["the-event-it-left"];
-
-    const { body } = await availability();
-    const target = body.days!.find((d) => d.date === day)!;
-
-    assert.ok(
-      target.slots.length > 0,
-      "a job counted twice closed the day one booking early",
-    );
-  });
-
-  test("without the discount the same day would be full", async () => {
-    // The control: the fix is doing the work, not the arithmetic being lenient.
-    const day = (await slots())[0].startIso.slice(0, 10);
-    const at = (hour: number) =>
-      new Date(`${day}T${String(hour).padStart(2, "0")}:00:00.000Z`);
-
-    bookings = Array.from({ length: 8 }, (_, i) => ({
-      id: `real-${i}`,
-      start: at(9),
-    }));
-    bookings.push({ id: "the-event-it-left", start: at(9) });
-
-    reservations = [{ start: at(18), end: at(19) }];
-    supersededEventIds = [];
-
-    const { body } = await availability();
-    const target = body.days!.find((d) => d.date === day)!;
-
-    assert.equal(target.slots.length, 0, "the control case was not full");
-  });
-});

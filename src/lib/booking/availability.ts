@@ -6,33 +6,28 @@ import { findHeldSlots } from "./holds";
 import {
   bookableDates,
   buildAvailability,
-  countBookingsByDate,
   type DayAvailability,
   type Interval,
 } from "./slots";
 import { parseIsoDate, zonedTimeToUtc } from "./time";
-import { fetchUnsyncedReservations } from "./reservations";
+import { fetchUnsyncedReservations, withReservations } from "./reservations";
 import {
   CalendarNotConfiguredError,
-  fetchBookingEvents,
   fetchBusyPeriods,
-  type BookingEvent,
 } from "@/lib/google/calendar";
 
 /**
  * What is bookable, in one place.
  *
  * Extracted so the public API route, the tenant's page and the pre-write
- * re-check all ask the same question of the same three sources instead of each
+ * re-check all ask the same question of the same sources instead of each
  * assembling their own version of it. The engine itself is still pure and
  * still lives in `slots.ts`; this is the I/O around it.
  *
- * Three sources, and each answers something the others cannot:
+ * Two sources, and each answers something the others cannot:
  *
  * - **Google free/busy** — which times are occupied, by anything at all,
- *   including the engineer's own diary.
- * - **Google events** — how many of those are customers, which is what the
- *   daily cap counts.
+ *   including the engineer's own diary, and so how full each day is.
  * - **Postgres** — appointments that are committed but whose calendar write is
  *   `pending` or `failed`, and which Google therefore cannot report. See
  *   `reservations.ts`.
@@ -85,12 +80,8 @@ export async function loadAvailability(input: {
   );
 
   let busy: Interval[];
-  let bookings: BookingEvent[];
   try {
-    [busy, bookings] = await Promise.all([
-      fetchBusyPeriods(timeMin, timeMax),
-      fetchBookingEvents(timeMin, timeMax),
-    ]);
+    busy = await fetchBusyPeriods(timeMin, timeMax);
   } catch (error) {
     if (error instanceof CalendarNotConfiguredError) {
       return { status: "not_configured" };
@@ -117,34 +108,9 @@ export async function loadAvailability(input: {
     not been told about.
   */
   const reserved = await fetchUnsyncedReservations(timeMin, timeMax, input.ownJobId);
-  const reservations = reserved.status === "ok" ? reserved.reservations : [];
 
-  /*
-    A job mid-reschedule is in Google at its old time and in Postgres at its
-    new one, until cleanup removes the old event. Counting both would spend two
-    of the day's ten places on one visit — so the superseded event is dropped
-    from the count. Its *times* still block their slot, which is right: the
-    entry really is in the diary until it is deleted.
-  */
-  const superseded = new Set(
-    reserved.status === "ok" ? reserved.supersededEventIds : [],
-  );
-
-  const bookingCounts = countBookingsByDate(
-    [
-      ...bookings.filter((booking) => !superseded.has(booking.id)),
-      ...reservations.map((slot) => ({ start: slot.start })),
-    ],
-    config,
-  );
-
-  const days = buildAvailability(
-    dates,
-    [...busy, ...reservations],
-    now,
-    config,
-    bookingCounts,
-  );
+  // The same call, on the same rules, as the public website makes.
+  const days = buildAvailability(dates, withReservations(busy, reserved), now, config);
 
   // Slots reserved by another customer in Redis. An unreachable store returns
   // nothing held, and availability falls back to the two checks above.

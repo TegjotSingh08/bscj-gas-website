@@ -160,12 +160,12 @@ separately:
 
 Consequences:
 
-- The last CP12 start is 21:00 (21:00-21:45).
-- The last hour-long start is also 21:00 (21:00-22:00), with the buffer running
-  internally to 22:15.
-- No appointment of any product is offered starting after 21:00.
+- The last CP12 start is 19:00 (19:00-19:45).
+- The last hour-long start is also 19:00 (19:00-20:00), with the buffer running
+  internally to 20:15.
+- No appointment of any product is offered starting after 19:00.
 - Between two bookings the 15 minute buffer is still enforced in full, so a
-  21:00-22:00 appointment blocks any other job from 20:45 to 22:15.
+  19:00-20:00 appointment blocks any other job from 18:45 to 20:15.
 
 ## Availability Messaging
 
@@ -185,38 +185,35 @@ Any change must be made here first, then reflected on the site.
 ## Availability
 
 - Working days: Monday - Friday + Sunday
-- Working hours: 10:00 - 22:00
+- Working hours: 10:00 - 20:00
 - Appointment length: 45 minutes for a CP12, 60 minutes for CP12 + Annual
   Boiler Service, 60 minutes allocated for a standalone Annual Boiler Service.
   Set per product, never globally.
 - Buffer between appointments: 15 minutes. Internal only - see "Appointment
   duration vs scheduling buffer".
-- Maximum bookings per day: 8. Counted as bookings, not as minutes, so a day
-  of bundles is a longer day than a day of CP12s.
+- Maximum per day: 8. See "What counts toward the daily limit". Not counted in
+  minutes, so a day of bundles is a longer day than a day of CP12s.
 - Minimum booking notice: 12 hours	
 - Maximum advance booking period: 30 days
 
 ## What counts toward the daily limit
 
-DECIDED 1 September 2026, when the cap rose to 10.
+DECIDED 27 December 2026: the live website's rules apply everywhere, to public
+and tenant bookings alike. This replaces the 1 September 2026 decision (10
+customer bookings, diary entries not counted), which was never on the live site.
 
-The limit is **10 customer bookings per local Europe/London calendar date**. It
-is enforced by this website, never assumed to be enforced by Google.
+The limit is **8 per local Europe/London calendar date**, enforced by the site.
 
-**Counts toward the ten:** an appointment booked through this site. These are
-identified on the calendar by the private extended property `bscjBooking=1`
-that every new booking carries, or by the event id prefix `bscj` that every
-booking this site has ever written carries - including the ones taken before
-the property existed. Cancelled events do not count.
+**Every calendar entry that starts that day counts**, whoever put it there: a
+booking, the school run, a dentist appointment. The count is of the busy periods
+Google reports, exactly as the live website counts them, so:
 
-**Does not count:** anything else on the engineer's calendar. The recurring
-weekday school run, a dentist appointment, a personal entry. These still
-**block the times they cover**, through the normal Google free/busy check, but
-they are not customers and must not spend the day's capacity.
+- entries that touch or overlap are reported by Google as one, and use one place;
+- an entry marked "free" in Google does not count and does not block;
+- an entry over several days counts only on the day it starts, but blocks them all.
 
-This distinction is the reason free/busy alone is not enough: it returns start
-and end times only, with no way to tell a customer from a school run. The count
-therefore comes from a separate read of the events list.
+The platform also counts a visit it has booked but not yet managed to write to
+the calendar, because Google cannot report it.
 
 **The school run is not modelled in code.** There is no hardcoded 15:00-17:00
 rule anywhere. Those slots are generated normally and disappear only because
@@ -230,7 +227,9 @@ lock on its own local date while it counts and writes. Two customers
 confirming for the same day at the same moment are serialised, and the second
 counts after the first has landed. If the reservation store is unreachable the
 booking still proceeds on the Google count alone, which is the protection that
-existed before the cap was enforced at all.
+existed before the cap was enforced at all. The live website does not take this
+lock, so with one shared diary the two sites confirming different times in the
+same moment could still reach nine.
 
 ## Service Areas
 

@@ -49,7 +49,6 @@ let heldSlots = new Set<string>();
 mock.module("@/lib/google/calendar", {
   namedExports: {
     fetchBusyPeriods: async () => ({ status: "ok", periods: [] }),
-    fetchBookingEvents: async () => ({ status: "ok", events: [] }),
     createCalendarEvent: async (input: { start: Date; end: Date }) => {
       const event = {
         id: `evt-${calendar.length + 1}`,

@@ -13,7 +13,7 @@ import {
  * The cap itself is decided from Google Calendar, which is the only source of
  * truth for what has actually been booked. But counting and then writing is
  * two steps, and two requests confirming for the same day at the same moment
- * could both count nine and both write a tenth. This serialises them: a
+ * could both count seven and both write. This serialises them: a
  * booking holds a short lock on its own local date while it counts and writes,
  * so the second request counts *after* the first has landed.
  *
@@ -21,7 +21,7 @@ import {
  * booking still proceeds on the Google count alone — which is exactly the
  * protection that existed before this module, and the same posture the
  * 30-minute slot holds take. Failing bookings closed because Redis is down
- * would be a worse outcome than the rare chance of an eleventh appointment.
+ * would be a worse outcome than the rare chance of one appointment too many.
  */
 
 /**

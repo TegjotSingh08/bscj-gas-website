@@ -33,8 +33,8 @@ A prepared or copied message is not counted as sent. Only "Mark contacted" recor
 
 1. **One diary.** The website and the pilot platform use different Google calendars and different hold stores. A tenant
    could be offered a time a website customer already has. The platform must use the website's calendar **and** its Upstash
-   store. The page refuses to open unless settings name both and they match. The two sites also follow different
-   hours and daily limits, which the owner has to settle. Plan, checks and way back: `SHARED_SCHEDULING.md`.
+   store. The page refuses to open unless settings name both and they match. Both now follow the live
+   website's rules: 10:00 to 20:00, eight a day counting every calendar entry. Plan, checks and way back: `SHARED_SCHEDULING.md`.
    The same gap already applies to agency tenants choosing times on the pilot.
 2. **Terms.** When the contract is made, how the 14-day right to cancel works, and the wording beside the "Send request and
    agree to pay" button. Needs an adviser. The platform's `/terms` and `/privacy` must match the website's.
@@ -58,7 +58,7 @@ With a made-up landlord and tenant whose email addresses belong to BSCJ, and the
 1. Page closed before the switch, open after. Website bookings appear as taken times.
 2. Send a request. One job, one office email, nothing to the tenant, nothing in the calendar.
 3. Accept it. One tenant email, link works, wrong postcode refused, no price shown.
-4. Choose a time. One calendar entry, landlord told, that time gone from the website.
+4. The last time offered is 19:00. Choose a time. One calendar entry, landlord told, that time gone from the website.
 5. Press the tenant link again: it says already booked. Cancel the job: it says cancelled, and the calendar entry goes.
 6. Only then set the website's link.
 
@@ -78,7 +78,7 @@ appointments stay in the office queue and can be finished or cancelled there.
 
 All on this computer with made-up people and fake calendar, storage and email. This is not proof about the live accounts.
 
-- 2,898 unit tests and 963 database tests pass (25 of them for this feature, 3 for what an engineer can read). Types and the
+- 2,890 unit tests and 973 database tests pass (29 of them for this feature, 9 for what an engineer can read). Types and the
   production build pass; lint has no errors.
 - `test/integration/tenant-requests.test.ts` covers the same form sent twice at once, two tenants choosing one time, an
   entry already in the calendar, a failed calendar write, a failed email retried without a second one, no price or
@@ -87,4 +87,5 @@ All on this computer with made-up people and fake calendar, storage and email. T
   referrer; nothing requested from another site. The built scripts for the tenant pages hold no prices either.
 - Not checked: a real phone, a screen reader, the live accounts.
 
-Pictures: `docs/session-2026-12-27/tenant-evidence/`.
+Pictures: `docs/session-2026-12-27/tenant-evidence/`. Picture 4 was taken before the hours changed and may show 20:00 and
+21:00, which are no longer offered. Picture 6 shows the times now, picture 7 a closed job on the engineer's screen.

@@ -86,7 +86,7 @@ mock.module("@/lib/db/client", {
   namedExports: { getDb: () => (configured ? makeDb() : null) },
 });
 
-const { fetchUnsyncedReservations } = await import("./reservations");
+const { fetchUnsyncedReservations, withReservations } = await import("./reservations");
 
 const WINDOW_START = new Date("2026-10-01T00:00:00.000Z");
 const WINDOW_END = new Date("2026-10-02T00:00:00.000Z");
@@ -134,7 +134,7 @@ describe("what still holds a slot", () => {
 
   test("an appointment already in Google is NOT counted here", async () => {
     // Otherwise it would block its own slot twice and spend two of the day's
-    // ten places on one visit.
+    // places on one visit.
     rows = [row({ calendarSyncState: "synced" })];
     const result = await fetchUnsyncedReservations(WINDOW_START, WINDOW_END);
     assert.equal((result as { reservations: unknown[] }).reservations.length, 0);
@@ -232,48 +232,19 @@ describe("a database outage is reported, never read as 'nothing reserved'", () =
 });
 
 
-describe("a job mid-reschedule is not counted twice", () => {
-  test("the event it moved away from is reported so it can be discounted", async () => {
-    /*
-      Between the move and the cleanup the job is in Google at its old time and
-      in Postgres at its new one. Anything counting bookings sees two, and on
-      the same date that spends two of the day's ten places on one visit.
-    */
-    rows = [row({ calendarPreviousEventId: "event-it-left" })];
+describe("Google's list and this office's, put together", () => {
+  const slot = (from: string, to: string) => ({ start: new Date(`2026-09-09T${from}:00Z`), end: new Date(`2026-09-09T${to}:00Z`) });
 
-    const result = await fetchUnsyncedReservations(WINDOW_START, WINDOW_END);
-
-    assert.equal(result.status, "ok");
-    assert.deepEqual(
-      (result as { supersededEventIds: string[] }).supersededEventIds,
-      ["event-it-left"],
-    );
+  test("Google's own entries pass through untouched and only what it cannot show is added", () => {
+    const google = [slot("09:00", "10:00"), slot("09:30", "11:00")];
+    const unsent = slot("14:00", "14:45");
+    assert.deepEqual(withReservations(google, { status: "ok", reservations: [unsent] }), [...google, unsent]);
+    assert.deepEqual(withReservations(google, { status: "unavailable" }), google);
   });
 
-  test("a job with nothing outstanding reports no superseded event", async () => {
-    rows = [row()];
-    const result = await fetchUnsyncedReservations(WINDOW_START, WINDOW_END);
-    assert.deepEqual(
-      (result as { supersededEventIds: string[] }).supersededEventIds,
-      [],
-    );
-  });
-
-  test("the excluded job's superseded event is excluded with it", async () => {
-    rows = [
-      row({ id: "mine", calendarPreviousEventId: "mine-old" }),
-      row({ id: "theirs", calendarPreviousEventId: "theirs-old" }),
-    ];
-
-    const result = await fetchUnsyncedReservations(
-      WINDOW_START,
-      WINDOW_END,
-      "mine",
-    );
-
-    assert.deepEqual(
-      (result as { supersededEventIds: string[] }).supersededEventIds,
-      ["theirs-old"],
-    );
+  test("an appointment Google already covers is not added again; one it covers only partly is", () => {
+    const inside = slot("09:15", "10:00");
+    assert.equal(withReservations([slot("09:00", "10:00")], { status: "ok", reservations: [inside] }).length, 1);
+    assert.equal(withReservations([slot("09:00", "09:45")], { status: "ok", reservations: [inside] }).length, 2);
   });
 });

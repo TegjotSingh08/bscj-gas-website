@@ -4,12 +4,12 @@ import { and, eq, gt, isNotNull, lt, ne, notInArray, sql } from "drizzle-orm";
 
 import { bookingConfigFor } from "@/lib/booking/config";
 import type { ProductId } from "@/lib/booking/products";
-import { fetchUnsyncedReservations } from "@/lib/booking/reservations";
-import { countBookingsByDate, isDayFullyBooked, isSlotStillAvailable } from "@/lib/booking/slots";
+import { fetchUnsyncedReservations, withReservations } from "@/lib/booking/reservations";
+import { countBookingsOnDate, isSlotStillAvailable } from "@/lib/booking/slots";
 import { isoDateInZone, parseIsoDate, zonedTimeToUtc } from "@/lib/booking/time";
 import type { getDb } from "@/lib/db/client";
 import { appUsers, jobs } from "@/lib/db/schema";
-import { fetchBookingEvents, fetchBusyPeriods, fetchWebsiteBookingEvents } from "@/lib/google/calendar";
+import { fetchBusyPeriods } from "@/lib/google/calendar";
 import { calendarKey, officeCalendarId, websiteCalendarId } from "@/lib/google/calendar-identity";
 import { TERMINAL_STATUSES } from "@/lib/jobs/lifecycle";
 
@@ -56,32 +56,23 @@ export async function engineerFit(
     const website = websiteCalendarId()!;
     const separate = calendarKey(website) !== calendarKey(officeCalendarId());
 
-    const [officeBusy, websiteBusy, officeBookings, websiteBookings, reserved] = await Promise.all([
+    const [officeBusy, websiteBusy, reserved] = await Promise.all([
       separate ? fetchBusyPeriods(...around) : [],
       fetchBusyPeriods(...around, website),
-      separate ? fetchBookingEvents(dayStart, dayEnd) : [],
-      fetchWebsiteBookingEvents(dayStart, dayEnd),
       fetchUnsyncedReservations(dayStart, dayEnd, input.jobId),
     ]);
     if (reserved.status !== "ok") throw new Error("reservations");
 
     // The entry itself. If Google has run it together with a neighbour it is not recognised, which reads as busy: the safe way to be wrong.
     const others = websiteBusy.filter((period) => !(period.start.getTime() === start.getTime() && period.end.getTime() === end.getTime()));
-    const busy = [...officeBusy, ...others, ...reserved.reservations].filter((period) => {
-      const gap = config.bufferMinutes * 60_000;
+    const all = withReservations([...officeBusy, ...others], reserved);
+    const gap = config.bufferMinutes * 60_000;
+    const busy = all.filter((period) => {
       return period.start.getTime() < end.getTime() + gap && period.end.getTime() + gap > start.getTime();
     });
     if (busy.length > 0) reasons.push("Something else is in the calendar at that time, or too close to it.");
 
-    const counts = countBookingsByDate(
-      [
-        ...officeBookings,
-        ...websiteBookings.flatMap((booking) => (booking.id !== input.eventId && booking.status !== "cancelled" && booking.start ? [{ start: booking.start }] : [])),
-        ...reserved.reservations,
-      ],
-      config,
-    );
-    if (isDayFullyBooked(counts, date, config)) reasons.push("That day already has as many bookings as this office takes.");
+    if (countBookingsOnDate(all, date, config) >= config.maximumBookingsPerDay) reasons.push("That day already has as many bookings as this office takes.");
   } catch {
     reasons.push(UNREADABLE);
   }

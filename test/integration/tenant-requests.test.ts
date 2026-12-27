@@ -35,7 +35,6 @@ mock.module("@/lib/google/calendar", {
     DuplicateBookingError: class extends Error {},
     isCalendarConfigured: () => true,
     fetchBusyPeriods: async () => [...diary.values()].map(({ start, end }) => ({ start, end })),
-    fetchBookingEvents: async () => [...diary.values()].map(({ id, start }) => ({ id, start })),
     fetchWebsiteBookingEvents: async () => [],
     fetchWebsiteBookingEvent: async () => null,
     fetchEvent: async (id: string) => (diary.has(id) ? { ...diary.get(id)!, status: "confirmed", isBooking: true } : null),
@@ -91,6 +90,7 @@ const { accessByReference, accessByToken, tokenProblem } = await import("../../s
 const { confirmTenantAppointment } = await import("../../src/lib/scheduling/confirm");
 const { settleAppointment } = await import("../../src/lib/scheduling/settle");
 const { acquireHold } = await import("../../src/lib/booking/holds");
+const { loadAvailability } = await import("../../src/lib/booking/availability");
 const { cancelJob } = await import("../../src/lib/scheduling/office");
 const { zonedTimeToUtc } = await import("../../src/lib/booking/time");
 
@@ -266,6 +266,73 @@ describe("asking", () => {
     process.env.BSCJ_WEBSITE_HOLD_STORE = "other.example.invalid";
     await assert.rejects(ask(), /NOT_FOUND/);
     assert.equal((await requests()).length, 0);
+  });
+});
+
+/* The same rules the public website books by: see docs/SHARED_SCHEDULING.md. */
+describe("the tenant is held to the website's own rules", () => {
+  const entry = (at: string, minutes = 45) => { const start = new Date(at); const id = randomUUID(); diary.set(id, { id, start, end: new Date(start.getTime() + minutes * 60_000) }); };
+  const offered = async (at: string, productId: "cp12" | "boiler-service" | "cp12-boiler-service" = "cp12") => {
+    const result = await loadAvailability({ productId });
+    assert.ok(result.status === "ok");
+    return result.days.find((day) => day.slots.some((s) => s.startIso.slice(0, 10) === at.slice(0, 10)))?.slots.map((s) => s.label) ?? [];
+  };
+  const statusOf = (id: string) => q<{ lifecycle_status: string }>(`select lifecycle_status from job where id = $1`, [id]).then((r) => r[0].lifecycle_status);
+
+  test("19:00 is the last time they can have, for every service; 20:00 and 21:00 are refused", async () => {
+    for (const [i, productId] of (["cp12", "boiler-service", "cp12-boiler-service"] as const).entries()) {
+      diary.clear(); kept.clear();
+      const job = await invited({ productId, houseOrName: `${30 + i}` });
+      assert.equal((await offered(slot(12), productId)).at(-1), "19:00", productId);
+      for (const hour of [9, 20, 21]) assert.equal((await choose(job.id, slot(hour))).result.status, "slot_taken", `${productId} ${hour}`);
+      assert.equal(diary.size, 0);
+      assert.equal((await choose(job.id, slot(19))).result.status, "confirmed", productId);
+      const [visit] = [...diary.values()];
+      assert.equal((visit.end.getTime() - visit.start.getTime()) / 60_000, productId === "cp12" ? 45 : 60);
+    }
+  });
+
+  test("seven entries of any kind leave room for one more; with eight the day is full", async () => {
+    const job = await invited();
+    const waiting = await statusOf(job.id);
+    // Early-morning entries: nothing a customer could book, so only the count can stop this.
+    for (let i = 0; i < 7; i += 1) entry(slot(i), 30);
+    assert.ok((await offered(slot(12))).length > 0);
+    entry(slot(7), 30);
+    assert.deepEqual(await offered(slot(12)), []);
+    assert.equal((await choose(job.id, slot(12))).result.status, "day_full");
+    assert.equal(await statusOf(job.id), waiting);
+    diary.delete([...diary.keys()][0]);
+    kept.clear();
+    assert.equal((await choose(job.id, slot(12))).result.status, "confirmed");
+    assert.equal(diary.size, 8);
+  });
+
+  test("a visit whose calendar entry failed still takes a place, and only one once it is written", async () => {
+    const first = await invited();
+    const second = await invited({ houseOrName: "8" });
+    for (let i = 0; i < 7; i += 1) entry(slot(i), 30);
+    calendarDown = true;
+    assert.equal((await choose(first.id, slot(11))).result.status, "confirmed");
+    assert.equal(diary.size, 7);
+    assert.deepEqual(await offered(slot(12)), []);
+    assert.equal((await choose(second.id, slot(14))).result.status, "day_full");
+
+    // It did reach Google after all, and one of the others was removed: seven, not eight.
+    entry(slot(11));
+    diary.delete([...diary.keys()][0]);
+    assert.ok((await offered(slot(12))).length > 0);
+  });
+
+  test("on a full day the last check still lets a visit move within it, but nobody else gets in", async () => {
+    const job = await invited();
+    const other = await invited({ houseOrName: "8" });
+    assert.equal((await choose(job.id, slot(12))).result.status, "confirmed");
+    for (let i = 0; i < 7; i += 1) entry(slot(i), 30);
+    assert.equal((await choose(other.id, slot(16))).result.status, "day_full");
+    const at = slot(18);
+    const moved = await confirmTenantAppointment({ jobId: job.id, slotStart: at, holdToken: await held(at) });
+    assert.equal(moved.status, "confirmed", JSON.stringify(moved));
   });
 });
 

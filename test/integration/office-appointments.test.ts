@@ -43,10 +43,6 @@ mock.module("@/lib/google/calendar", {
       if (calendarDown) throw new FakeCalendarError("down");
       return [...diary.values()].map((e) => ({ start: e.start, end: e.end }));
     },
-    fetchBookingEvents: async () => {
-      if (calendarDown) throw new FakeCalendarError("down");
-      return [...diary.values()].map((e) => ({ id: e.id, start: e.start }));
-    },
     createEvent: async (input: { eventId: string; start: Date; end: Date }) => {
       if (calendarDown) throw new FakeCalendarError("down");
       if (diary.has(input.eventId)) throw new FakeDuplicate("exists");

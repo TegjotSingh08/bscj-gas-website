@@ -18,8 +18,7 @@ import {
 } from "@/lib/booking/rate-limit";
 import { bookingSchema, customerTypeLabels } from "@/lib/booking/schema";
 import {
-  countBookingsByDate,
-  isDayFullyBooked,
+  countBookingsOnDate,
   isSlotStillAvailable,
 } from "@/lib/booking/slots";
 import {
@@ -39,9 +38,7 @@ import { checkServiceArea } from "@/lib/address/service-area";
 import {
   formatLongDate,
   isoDateInZone,
-  parseIsoDate,
   timeLabelInZone,
-  zonedTimeToUtc,
 } from "@/lib/booking/time";
 import { renderBookingConfirmationEmail } from "@/lib/email/booking-confirmation";
 import {
@@ -53,7 +50,7 @@ import {
   sendBookingNotification,
 } from "@/lib/email/send";
 import { persistWebsiteBooking } from "@/lib/jobs/persist-booking";
-import { fetchUnsyncedReservations } from "@/lib/booking/reservations";
+import { fetchUnsyncedReservations, withReservations } from "@/lib/booking/reservations";
 import {
   recordUnpersistedBooking,
   recoverUnpersistedBooking,
@@ -64,7 +61,6 @@ import {
   CalendarNotConfiguredError,
   createEvent,
   DuplicateBookingError,
-  fetchBookingEvents,
   fetchBusyPeriods,
 } from "@/lib/google/calendar";
 
@@ -285,7 +281,7 @@ export async function POST(request: Request) {
   /*
     The daily cap is decided from Google, but counting and then writing is two
     steps. Without this, two customers confirming for the same day at the same
-    moment could both count nine and both write a tenth. The lock serialises
+    moment could both count seven and both write an eighth and a ninth. The lock serialises
     them for that date, so the second one counts after the first has landed.
 
     "unavailable" means there is no reservation store, not that the day is
@@ -326,14 +322,20 @@ export async function POST(request: Request) {
       `lib/booking/reservations.ts`.
     */
     const reserved = await fetchUnsyncedReservations(windowStart, windowEnd);
-    const reservations = reserved.status === "ok" ? reserved.reservations : [];
-    const busyWithReservations = [...busy, ...reservations];
-    // A job mid-reschedule sits in Google at its old time and in Postgres at
-    // its new one. Counting both would spend two of the day's places on one
-    // visit; the superseded event is dropped from the count below.
-    const superseded = new Set(
-      reserved.status === "ok" ? reserved.supersededEventIds : [],
-    );
+    const busyWithReservations = withReservations(busy, reserved);
+
+    // The day's limit, counted as the public website counts it and re-derived
+    // here rather than trusted from whatever the browser was shown.
+    if (countBookingsOnDate(busyWithReservations, bookingDate, config) >= config.maximumBookingsPerDay) {
+      return NextResponse.json(
+        {
+          error: "day_full",
+          message:
+            "Sorry — that day is now fully booked. Please choose another date.",
+        },
+        { status: 409 },
+      );
+    }
 
     if (!isSlotStillAvailable(data.slotStart, busyWithReservations, now, config)) {
       return NextResponse.json(
@@ -341,40 +343,6 @@ export async function POST(request: Request) {
           error: "slot_taken",
           message:
             "Sorry — that appointment has just been taken. Please choose another time.",
-        },
-        { status: 409 },
-      );
-    }
-
-    /*
-      The cap, re-derived here rather than trusted from whatever the browser
-      was shown. Counted in customer bookings, so the engineer's own diary
-      entries block times without consuming the day's capacity.
-    */
-    const dayStart = zonedTimeToUtc(
-      { ...parseIsoDate(bookingDate)!, hour: 0, minute: 0 },
-      bookingConfig.timeZone,
-    );
-    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60000);
-    const bookingCounts = countBookingsByDate(
-      [
-        ...(await fetchBookingEvents(dayStart, dayEnd)).filter(
-          (booking) => !superseded.has(booking.id),
-        ),
-        // Counted once, and only from the set Google cannot report. A `synced`
-        // job is already in the events read above, so including it here would
-        // spend two of the day's ten places on one appointment.
-        ...reservations.map((slot) => ({ start: slot.start })),
-      ],
-      config,
-    );
-
-    if (isDayFullyBooked(bookingCounts, bookingDate, config)) {
-      return NextResponse.json(
-        {
-          error: "day_full",
-          message:
-            "Sorry — that day is now fully booked. Please choose another date.",
         },
         { status: 409 },
       );

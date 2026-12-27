@@ -232,7 +232,6 @@ mock.module("@/lib/google/calendar", {
     CalendarApiError: class CalendarApiError extends Error {},
     CalendarNotConfiguredError: class extends Error {},
     fetchBusyPeriods: async () => [],
-    fetchBookingEvents: async () => [],
     createEvent: async (input: { eventId: string; start: Date; end: Date }) => {
       calendarCalls.push(`create:${input.eventId}`);
       if (createThrows === "duplicate") throw new DuplicateBookingError();
@@ -296,6 +295,7 @@ mock.module("@/lib/booking/daily-limit", {
 mock.module("@/lib/booking/reservations", {
   namedExports: {
     fetchUnsyncedReservations: async () => ({ status: "ok", reservations: [] }),
+    withReservations: (busy: unknown[]) => busy,
   },
 });
 
@@ -338,8 +338,7 @@ mock.module("@/lib/notifications/outbox", {
 
 mock.module("@/lib/booking/slots", {
   namedExports: {
-    countBookingsByDate: () => new Map(),
-    isDayFullyBooked: () => false,
+    countBookingsOnDate: () => 0,
     isSlotStillAvailable: () => true,
   },
 });

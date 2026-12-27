@@ -37,8 +37,10 @@ Read these before making changes:
 - Do not hardcode recurring unavailability such as the weekday school run.
   Slots are generated normally and removed only by a real Google Calendar
   conflict, so deleting the event makes them bookable again with no deploy.
-- The daily limit counts customer bookings only. The engineer's own diary
-  entries block times but never consume one of the ten.
+- The daily limit is 8 and counts every calendar entry that starts that day, the
+  engineer's own included, exactly as the live website does. Decided 27 December
+  2026 for public and tenant bookings alike; it replaces the earlier rule that
+  counted customer bookings only.
 - Do not remove or change the £45 CP12 product. It is the entry offer and its
   price, duration, appliance rule and booking behaviour are fixed.
 - Do not describe what the annual boiler service includes beyond the confirmed

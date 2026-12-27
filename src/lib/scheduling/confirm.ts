@@ -11,17 +11,16 @@ import { bookingConfigFor } from "@/lib/booking/config";
 import { productFor, isProductId } from "@/lib/booking/products";
 import { checkHold } from "@/lib/booking/holds";
 import {
-  countBookingsByDate,
-  isDayFullyBooked,
+  countBookingsOnDate,
   isSlotStillAvailable,
   type Interval,
 } from "@/lib/booking/slots";
-import { fetchUnsyncedReservations } from "@/lib/booking/reservations";
+import { fetchUnsyncedReservations, withReservations } from "@/lib/booking/reservations";
 import {
   acquireDailyBookingLock,
   releaseDailyBookingLock,
 } from "@/lib/booking/daily-limit";
-import { fetchBookingEvents, fetchBusyPeriods } from "@/lib/google/calendar";
+import { fetchBusyPeriods } from "@/lib/google/calendar";
 import { isoDateInZone, parseIsoDate, zonedTimeToUtc } from "@/lib/booking/time";
 import { appointmentSource, SOURCE_COLUMNS } from "./appointment-source";
 import {
@@ -334,9 +333,8 @@ export async function confirmTenantAppointment(
     const dayStart = zonedTimeToUtc({ ...day, hour: 0, minute: 0 }, config.timeZone);
     const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60000);
 
-    const [busy, bookings, reserved] = await Promise.all([
+    const [busy, reserved] = await Promise.all([
       fetchBusyPeriods(windowStart, windowEnd),
-      fetchBookingEvents(dayStart, dayEnd),
       /*
         Committed appointments Google has not been told about yet. Excluding
         this job keeps a tenant from being blocked by their own reservation
@@ -346,32 +344,12 @@ export async function confirmTenantAppointment(
       fetchUnsyncedReservations(dayStart, dayEnd, job.id),
     ]);
 
-    const reservations = reserved.status === "ok" ? reserved.reservations : [];
-    /*
-      Another job mid-reschedule is in Google at its old time and in Postgres
-      at its new one. Counting both would close a day one booking early.
-    */
-    const superseded = new Set(
-      reserved.status === "ok" ? reserved.supersededEventIds : [],
-    );
-
     const ownBlock =
       mode === "reschedule" && job.appointmentStart && job.appointmentEnd
         ? { start: job.appointmentStart, end: job.appointmentEnd }
         : null;
 
-    const effectiveBusy = [
-      ...withoutOwnAppointment(busy, ownBlock),
-      ...reservations,
-    ];
-
-    const bookingCounts = countBookingsByDate(
-      [
-        ...bookings.filter((booking) => !superseded.has(booking.id)),
-        ...reservations.map((slot) => ({ start: slot.start })),
-      ],
-      config,
-    );
+    const effectiveBusy = withReservations(withoutOwnAppointment(busy, ownBlock), reserved);
 
     /*
       A reschedule inside the same day does not consume a new place: the job
@@ -382,22 +360,12 @@ export async function confirmTenantAppointment(
       mode === "reschedule" &&
       job.appointmentStart !== null &&
       isoDateInZone(job.appointmentStart, config.timeZone) === bookingDate;
+    const rules = alreadyCountedToday ? { ...config, maximumBookingsPerDay: Infinity } : config;
 
-    if (
-      !alreadyCountedToday &&
-      isDayFullyBooked(bookingCounts, bookingDate, config)
-    ) {
+    if (countBookingsOnDate(effectiveBusy, bookingDate, rules) >= rules.maximumBookingsPerDay) {
       return { status: "day_full" };
     }
-    if (
-      !isSlotStillAvailable(
-        input.slotStart,
-        effectiveBusy,
-        new Date(),
-        config,
-        alreadyCountedToday ? new Map() : bookingCounts,
-      )
-    ) {
+    if (!isSlotStillAvailable(input.slotStart, effectiveBusy, new Date(), rules)) {
       return { status: "slot_taken" };
     }
 

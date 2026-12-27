@@ -118,10 +118,8 @@ function slotDaysAhead(days: number, hour = 14): string {
 }
 
 /** The last start of the working day, and the one that must never exist. */
-// SEVEN_PM/EIGHT_PM keep their names from when the day ended at 20:00; they
-// now point at 21:00 and 22:00, which are the same two cases.
-const SEVEN_PM = slotDaysAhead(20, 21);
-const EIGHT_PM = slotDaysAhead(20, 22);
+const SEVEN_PM = slotDaysAhead(20, 19);
+const EIGHT_PM = slotDaysAhead(20, 20);
 
 /** Inside the 14-day cancellation period, so an express request is required. */
 const SLOT_START = slotDaysAhead(3);
@@ -130,12 +128,12 @@ const FAR_SLOT_START = slotDaysAhead(20);
 const HOLD_TOKEN = "a".repeat(64);
 
 /**
- * Customer bookings already on the calendar for the day under test.
+ * Entries already on the calendar, of any kind.
  *
  * `createEvent` pushes to it, so a second request in the same test counts the
  * first one — which is what makes the concurrency test meaningful.
  */
-let existingBookings: { id: string; start: Date }[] = [];
+let existingBookings: { id: string; start: Date; end: Date }[] = [];
 
 /** Set only by the concurrency tests. See `meetingPoint`. */
 let bookingReadBarrier: (() => Promise<void>) | null = null;
@@ -154,18 +152,6 @@ class FakeDuplicateBookingError extends Error {
 
 mock.module("@/lib/google/calendar", {
   namedExports: {
-    fetchBookingEvents: async () => {
-      calls.push("google:list-bookings");
-      // Widens the window between counting and writing, so a concurrency test
-      // exercises the guard instead of the scheduler. Null in every other test.
-      // Snapshot at read time, exactly as a real response is: what existed
-      // when Google was asked, not what exists when the caller resumes.
-      // Spreading after the wait let the fake serialise the requests by itself
-      // and quietly hid the race this is here to expose.
-      const answer = [...existingBookings];
-      if (bookingReadBarrier) await bookingReadBarrier();
-      return answer;
-    },
     fetchBusyPeriods: async () => {
       calls.push("google:freebusy");
       if (calendarBehaviour === "slot_busy") {
@@ -176,7 +162,13 @@ mock.module("@/lib/google/calendar", {
           },
         ];
       }
-      return [];
+      // Widens the window between counting and writing, so a concurrency test
+      // exercises the guard instead of the scheduler. Null in every other test.
+      // Snapshot at read time, as a real response is: what existed when Google
+      // was asked, not what exists when the caller resumes.
+      const answer = existingBookings.map(({ start, end }) => ({ start, end }));
+      if (bookingReadBarrier) await bookingReadBarrier();
+      return answer;
     },
     createEvent: async (input: {
       description: string;
@@ -186,7 +178,7 @@ mock.module("@/lib/google/calendar", {
     }) => {
       calls.push("google:create-event");
       lastEvent = input;
-      existingBookings.push({ id: "event-abc123", start: input.start });
+      existingBookings.push({ id: "event-abc123", start: input.start, end: input.end });
       if (calendarBehaviour === "duplicate") {
         // Google refuses an event id it has already seen. The deterministic
         // id means a repeat submission lands here rather than booking twice.
@@ -350,8 +342,10 @@ mock.module("@/lib/jobs/persist-booking", {
 let unsyncedReservations: { start: Date; end: Date }[] = [];
 let reservationsAvailable = true;
 
+const { withReservations } = await import("@/lib/booking/reservations");
 mock.module("@/lib/booking/reservations", {
   namedExports: {
+    withReservations,
     fetchUnsyncedReservations: async () => {
       calls.push("db:reservations");
       return reservationsAvailable
@@ -1216,6 +1210,7 @@ describe("the service being booked is the server's decision", () => {
     const cp12Response = await POST(bookingRequest({ applianceCount: 4 }));
     assert.equal((await cp12Response.json()).booking.priceTotal, 60);
 
+    existingBookings = [];
     const bundleOne = await POST(
       bookingRequest({
         productId: "cp12-boiler-service",
@@ -1225,6 +1220,7 @@ describe("the service being booked is the server's decision", () => {
     );
     assert.equal((await bundleOne.json()).booking.priceTotal, 105);
 
+    existingBookings = [];
     const bundleTwo = await POST(
       bookingRequest({
         productId: "cp12-boiler-service",
@@ -1345,17 +1341,17 @@ describe("both emails name the service that was booked", () => {
  * neither. Confirmed 31 August 2026.
  */
 describe("the 19:00 boundary is enforced at the booking itself", () => {
-  test("a CP12 books at the last start and runs 21:00–21:45", async () => {
+  test("a CP12 books at the last start and runs 19:00–19:45", async () => {
     const response = await POST(bookingRequest({ slotStart: SEVEN_PM }));
     assert.equal(response.status, 200);
 
     const event = calendarEvent();
     assert.equal(eventMinutes(), 45);
-    assert.equal(londonTime(event.start), "21:00");
-    assert.equal(londonTime(event.end), "21:45");
+    assert.equal(londonTime(event.start), "19:00");
+    assert.equal(londonTime(event.end), "19:45");
   });
 
-  test("a bundle books at the last start and runs to exactly 22:00", async () => {
+  test("a bundle books at the last start and runs to exactly 20:00", async () => {
     const response = await POST(
       bookingRequest({ slotStart: SEVEN_PM, productId: "cp12-boiler-service" }),
     );
@@ -1363,15 +1359,15 @@ describe("the 19:00 boundary is enforced at the booking itself", () => {
 
     const event = calendarEvent();
     assert.equal(eventMinutes(), 60);
-    assert.equal(londonTime(event.start), "21:00");
+    assert.equal(londonTime(event.start), "19:00");
     assert.equal(
       londonTime(event.end),
-      "22:00",
+      "20:00",
       "the appointment must end exactly at closing, not before it",
     );
   });
 
-  test("the buffer running to 22:15 is never written into the event", async () => {
+  test("the buffer running to 20:15 is never written into the event", async () => {
     // The customer's appointment is what goes in the diary. The buffer is
     // scheduling protection, and it is applied by widening busy periods when
     // the next slot is offered — never by lengthening this booking.
@@ -1382,34 +1378,34 @@ describe("the 19:00 boundary is enforced at the booking itself", () => {
     assert.notEqual(eventMinutes(), 75);
   });
 
-  test("the confirmation tells the customer 21:00–22:00", async () => {
+  test("the confirmation tells the customer 19:00–20:00", async () => {
     const response = await POST(
       bookingRequest({ slotStart: SEVEN_PM, productId: "cp12-boiler-service" }),
     );
     const body = await response.json();
 
-    assert.equal(body.booking.startLabel, "21:00");
-    assert.equal(body.booking.endLabel, "22:00");
+    assert.equal(body.booking.startLabel, "19:00");
+    assert.equal(body.booking.endLabel, "20:00");
     for (const format of [confirmationEmail().html, confirmationEmail().text]) {
-      assert.ok(format.includes("21:00"));
-      assert.ok(format.includes("22:00"));
+      assert.ok(format.includes("19:00"));
+      assert.ok(format.includes("20:00"));
     }
   });
 
-  test("neither product may start at 22:00", async () => {
+  test("neither product may start at 20:00", async () => {
     for (const productId of ["cp12", "cp12-boiler-service"]) {
       const response = await POST(
         bookingRequest({ slotStart: EIGHT_PM, productId }),
       );
       const body = await response.json();
 
-      assert.equal(response.status, 409, `22:00 accepted for ${productId}`);
+      assert.equal(response.status, 409, `20:00 accepted for ${productId}`);
       assert.equal(body.error, "slot_taken");
       assert.equal(calls.includes("google:create-event"), false);
     }
   });
 
-  test("a 22:00 start is refused before anything is written", async () => {
+  test("a 20:00 start is refused before anything is written", async () => {
     await POST(
       bookingRequest({ slotStart: EIGHT_PM, productId: "cp12-boiler-service" }),
     );
@@ -1443,6 +1439,7 @@ describe("the standalone boiler service is a fixed £60", () => {
 
   test("no appliance count can add a surcharge to it", async () => {
     for (const applianceCount of [1, 3, 4, 5, 12]) {
+      existingBookings = [];
       const response = await POST(
         bookingRequest({
           productId: SERVICE,
@@ -1521,17 +1518,17 @@ describe("the standalone boiler service is a fixed £60", () => {
     }
   });
 
-  test("the last start is valid and runs to exactly 22:00", async () => {
+  test("the last start is valid and runs to exactly 20:00", async () => {
     const response = await POST(
       bookingRequest({ slotStart: SEVEN_PM, productId: SERVICE }),
     );
     assert.equal(response.status, 200);
     assert.equal(eventMinutes(), 60);
-    assert.equal(londonTime(calendarEvent().start), "21:00");
-    assert.equal(londonTime(calendarEvent().end), "22:00");
+    assert.equal(londonTime(calendarEvent().start), "19:00");
+    assert.equal(londonTime(calendarEvent().end), "20:00");
   });
 
-  test("22:00 is refused, as it is for every product", async () => {
+  test("20:00 is refused, as it is for every product", async () => {
     const response = await POST(
       bookingRequest({ slotStart: EIGHT_PM, productId: SERVICE }),
     );
@@ -1543,6 +1540,7 @@ describe("the standalone boiler service is a fixed £60", () => {
     const cp12 = await POST(bookingRequest({ applianceCount: 4 }));
     assert.equal((await cp12.json()).booking.priceTotal, 60);
     assert.equal(eventMinutes(), 45);
+    existingBookings = [];
 
     const bundle = await POST(
       bookingRequest({
@@ -1594,34 +1592,33 @@ describe("the daily booking limit is enforced at the write", () => {
     }
   }
 
-  /** `count` existing customer bookings on the day SLOT_START falls on. */
-  function fillDay(count: number) {
-    const day = new Date(SLOT_START);
-    existingBookings = Array.from({ length: count }, (_, index) => ({
-      id: `bscj-existing-${index}`,
-      start: new Date(day.getTime() - (index + 1) * 60 * 60000),
-    }));
+  /** `count` entries on the day SLOT_START (14:00) falls on, clear of that slot. */
+  function fillDay(count: number, day = new Date(SLOT_START)) {
+    existingBookings = Array.from({ length: count }, (_, index) => {
+      const start = new Date(day.getTime() - (index + 2) * 60 * 60000);
+      return { id: `entry-${index}`, start, end: new Date(start.getTime() + 45 * 60000) };
+    });
   }
 
   test("the cap is checked against Google before the event is written", async () => {
     await POST(bookingRequest());
-    const listed = calls.indexOf("google:list-bookings");
+    const listed = calls.indexOf("google:freebusy");
     const created = calls.indexOf("google:create-event");
 
-    assert.ok(listed >= 0, "the existing bookings were never counted");
+    assert.ok(listed >= 0, "the calendar was never read");
     assert.ok(listed < created, "the cap was checked after the write");
   });
 
-  test("nine existing bookings still permit one more", async () => {
-    fillDay(9);
+  test("seven existing entries still permit one more", async () => {
+    fillDay(7);
     const response = await POST(bookingRequest());
 
     assert.equal(response.status, 200);
     assert.ok(calls.includes("google:create-event"));
   });
 
-  test("ten existing bookings refuse an eleventh, whatever the client sends", async () => {
-    fillDay(10);
+  test("eight existing entries refuse a ninth, whatever the client sends", async () => {
+    fillDay(8);
     const response = await POST(bookingRequest());
     const body = await response.json();
 
@@ -1632,20 +1629,8 @@ describe("the daily booking limit is enforced at the write", () => {
     assert.equal(calls.includes("resend:notify"), false);
   });
 
-  test("ordinary blocking events do not count toward the ten", async () => {
-    // The day is thick with the engineer's own diary, and empty of customers.
-    existingBookings = [];
-    const response = await POST(bookingRequest());
-    assert.equal(response.status, 200);
-  });
-
-  test("bookings on other days do not fill this one", async () => {
-    const otherDay = new Date(new Date(SLOT_START).getTime() + 5 * 24 * 3600_000);
-    existingBookings = Array.from({ length: 10 }, (_, index) => ({
-      id: `bscj-other-${index}`,
-      start: new Date(otherDay.getTime() + index * 60 * 60000),
-    }));
-
+  test("entries on other days do not fill this one", async () => {
+    fillDay(8, new Date(new Date(SLOT_START).getTime() + 5 * 24 * 3600_000));
     assert.equal((await POST(bookingRequest())).status, 200);
   });
 
@@ -1657,7 +1642,7 @@ describe("the daily booking limit is enforced at the write", () => {
    * scheduler, two mocked requests interleave in whatever order their promises
    * happen to resolve, and the test can pass with the guard removed. Parking
    * both requests between counting and writing guarantees the race: with no
-   * lock they both count nine and both write, and with the lock the second
+   * lock they both count seven and both write, and with the lock the second
    * cannot reach the barrier until the first has finished and released.
    */
   function meetingPoint(expected: number, waitMs: number) {
@@ -1682,13 +1667,12 @@ describe("the daily booking limit is enforced at the write", () => {
 
   test("two simultaneous confirmations cannot both take the last slot", async () => {
     /*
-      Nine already booked, and two customers confirming at once. Counting and
-      writing are two steps, so without the per-day lock both would count nine
-      and both would write a tenth — eleven appointments in a day capped at
-      ten. The lock makes the second one count after the first has landed.
+      Seven already there, and two customers confirming at once. Counting and
+      writing are two steps, so without the per-day lock both would count seven
+      and both would write — nine appointments in a day capped at eight. The lock makes the second one count after the first has landed.
     */
     setKvClientForTesting(new FakeKv());
-    fillDay(9);
+    fillDay(7);
     bookingReadBarrier = meetingPoint(2, 250);
 
     const [first, second] = await Promise.all([
@@ -1705,14 +1689,14 @@ describe("the daily booking limit is enforced at the write", () => {
     );
     assert.equal(
       existingBookings.length,
-      10,
-      "the day ended up with more than the ten it allows",
+      8,
+      "the day ended up with more than the eight it allows",
     );
   });
 
   test("the loser is told why, and it is a reason they can act on", async () => {
     setKvClientForTesting(new FakeKv());
-    fillDay(9);
+    fillDay(7);
     bookingReadBarrier = meetingPoint(2, 250);
 
     const responses = await Promise.all([
@@ -1733,12 +1717,12 @@ describe("the daily booking limit is enforced at the write", () => {
 
     assert.equal((await POST(bookingRequest({ idempotencyKey: "release-one" }))).status, 200);
     // If the lock leaked, this would be refused as day_busy rather than booked.
-    assert.equal((await POST(bookingRequest({ idempotencyKey: "release-two" }))).status, 200);
+    assert.equal((await POST(bookingRequest({ idempotencyKey: "release-two", slotStart: slotDaysAhead(3, 16) }))).status, 200);
   });
 
   test("a refused booking still releases the day", async () => {
     setKvClientForTesting(new FakeKv());
-    fillDay(10);
+    fillDay(8);
 
     assert.equal((await POST(bookingRequest({ idempotencyKey: "refused-x" }))).status, 409);
 
@@ -1750,7 +1734,7 @@ describe("the daily booking limit is enforced at the write", () => {
     // Degraded, not broken: the Google count is still the authority, and
     // failing real bookings because Redis is down would be the worse outcome.
     setKvClientForTesting(null);
-    fillDay(9);
+    fillDay(7);
 
     assert.equal((await POST(bookingRequest())).status, 200);
   });

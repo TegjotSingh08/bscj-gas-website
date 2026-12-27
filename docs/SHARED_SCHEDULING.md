@@ -25,19 +25,32 @@ The check relies on those two settings being true. It cannot look inside the web
 - Tests fix the way a held time is written, so a change on one side fails.
 - A visit already in the calendar always wins and is not touched.
 
-## Decision needed first: the two sites follow different rules
+- Both sites' own booking code was given the same 300 made-up calendars, for every service, on dates either side of both
+  clock changes: 900 full lists of times and 10,800 attempts to hold a time. **Every answer was the same.**
 
-| | Website, live now | Platform |
+**These are simulations.** They do not replace the acceptance checks on the released platform listed in
+`TENANT_ARRANGING_CANDIDATE.md`.
+
+## One set of rules
+
+**Decided by the owner on 27 December 2026: the live website's rules, for both.** Now in the platform's code, not released.
+
+| | Was, on the platform | Now, on both |
 | --- | --- | --- |
-| Hours | 10:00 to 20:00, last start 19:00 | 10:00 to 22:00, last start 21:00 |
-| Most in a day | 8, counting every calendar entry | 10, counting customer bookings only |
+| Hours | 10:00 to 22:00, last start 21:00 | 10:00 to 20:00, last start 19:00 |
+| Most in a day | 10, customer bookings only | 8, counting every calendar entry that starts that day |
 
-With one diary, a tenant could choose 20:00 or 21:00, or a ninth or tenth visit, which the website would never offer.
-**The owner has to say which rules apply.** Neither has been changed.
+Already the same, and unchanged: open every day but Saturday, London time, 12 hours' notice, 30 days ahead, 45 or 60
+minutes by service, 15 minutes between visits, times on the hour, and times held for 30 minutes.
+
+The platform now runs the website's own slot code, copied without changes from the live version (`src/lib/booking/slots.ts`
+at `ea3ccdd`). It also counts a visit it has booked but not yet written to Google, which the website never has.
+
+**This applies to agency tenants and the office too**, once released to the pilot: they use the same booking code.
 
 ## Switching over, when approved
 
-1. Settle the rules above and release them to whichever site changes.
+1. Release the platform with the shared rules above. The website needs no change.
 2. Check that no job on the platform has a visit still to come. On 27 December there were none, so nothing has to move.
 3. Tell everyone that **practice bookings on the pilot must stop**. From here they would land in the real diary.
 4. In the platform's settings: the website's calendar in `GOOGLE_CALENDAR_ID` and `BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID`,
@@ -55,6 +68,9 @@ the meantime: its entry stays in the website's calendar.
 
 - If the Upstash store is down, both sites rely on the calendar check alone. Two people confirming in the same moment
   could both get the time. That is already true of the website by itself.
+- Only the platform makes confirmations for one day wait for each other. The two sites confirming different times in the same
+  moment could take a day to nine. One time cannot go to two people that way: the hold stops it.
+- After a visit is moved, its old entry counts until it is removed from Google, usually moments later.
 - If Google cannot be reached when a tenant confirms, the platform keeps the visit and retries. The website cannot see it
   until the entry is written, so after 30 minutes it could offer that time.
 - Attempt limits are counted by internet address, so somebody using both sites uses up one allowance.

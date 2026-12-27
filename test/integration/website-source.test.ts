@@ -41,7 +41,6 @@ mock.module("@/lib/google/calendar", {
         ? website.flatMap((e) => (e.status !== "cancelled" && e.start && e.end ? [{ start: e.start, end: e.end }] : []))
         : [...diary.values()].map((e) => ({ start: e.start, end: e.end }));
     },
-    fetchBookingEvents: async () => [...diary.values()].map((e) => ({ id: e.id, start: e.start })),
     fetchEvent: async (id: string) => (diary.has(id) ? { ...diary.get(id)!, status: "confirmed", isBooking: true } : null),
     eventMatchesAppointment: () => true,
     createEvent: async (e: { eventId: string; start: Date; end: Date }) => {

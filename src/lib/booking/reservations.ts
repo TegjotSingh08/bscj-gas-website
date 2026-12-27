@@ -26,7 +26,7 @@ import { jobs } from "@/lib/db/schema";
  *
  * **Only `pending` and `failed` are counted.** A `synced` job is already in
  * Google, and counting it here as well would block its own slot twice and
- * spend two of the day's ten places on one appointment.
+ * spend two of the day's places on one appointment.
  */
 
 /** Deliberately times only. No customer, no address, no reference. */
@@ -36,20 +36,6 @@ export type ReservationLookup =
   | {
       status: "ok";
       reservations: ReservedAppointment[];
-      /**
-       * Calendar events these jobs have moved *away* from and not yet removed.
-       *
-       * A reschedule leaves the old event in Google until cleanup runs, so for
-       * that window one job appears twice to anything counting: once as a
-       * Google booking at the old time, once as a Postgres reservation at the
-       * new one. On the same date that spends two of the day's ten places on
-       * one visit and can close a day a slot early.
-       *
-       * The old event's *times* still block their slot, which is right — the
-       * entry is really there and the engineer can really see it. Only the
-       * **count** is corrected, by excluding these ids from it.
-       */
-      supersededEventIds: string[];
     }
   /**
    * The database could not answer.
@@ -101,7 +87,6 @@ export async function fetchUnsyncedReservations(
         id: jobs.id,
         start: jobs.appointmentStart,
         end: jobs.appointmentEnd,
-        previousEventId: jobs.calendarPreviousEventId,
       })
       .from(jobs)
       .where(
@@ -115,10 +100,8 @@ export async function fetchUnsyncedReservations(
       );
 
     const reservations: ReservedAppointment[] = [];
-    const supersededEventIds: string[] = [];
     for (const row of rows) {
       if (exceptJobId && row.id === exceptJobId) continue;
-      if (row.previousEventId) supersededEventIds.push(row.previousEventId);
       /*
         A row in an occupying status without times is a contradiction rather
         than a free slot. Skipping it cannot lose a reservation — there is no
@@ -128,11 +111,29 @@ export async function fetchUnsyncedReservations(
       if (!row.start || !row.end) continue;
       reservations.push({ start: row.start, end: row.end });
     }
-    return { status: "ok", reservations, supersededEventIds };
+    return { status: "ok", reservations };
   } catch {
     // Never the driver's message: it can carry the connection string.
     return { status: "unavailable" };
   }
+}
+
+/**
+ * Google's busy periods, plus the appointments it has not been told about.
+ *
+ * One already covered by a busy period is left out: its calendar write landed and
+ * only the answer was lost, so Google is counting it. Google's own list is passed
+ * through untouched, so this office counts a day exactly as the website does.
+ */
+export function withReservations(
+  busy: readonly ReservedAppointment[],
+  lookup: ReservationLookup,
+): ReservedAppointment[] {
+  const reservations = lookup.status === "ok" ? lookup.reservations : [];
+  return [
+    ...busy,
+    ...reservations.filter((slot) => !busy.some((period) => period.start <= slot.start && period.end >= slot.end)),
+  ];
 }
 
 /** Jobs whose calendar write is outstanding, for the reconciliation queue. */

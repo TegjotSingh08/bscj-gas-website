@@ -74,8 +74,7 @@ function slotDaysAhead(days: number, hour: number): string {
 }
 
 const SEVEN_PM = slotDaysAhead(10, 19);
-const NINE_PM = slotDaysAhead(10, 21);
-const TEN_PM = slotDaysAhead(10, 22);
+const EIGHT_PM = slotDaysAhead(10, 20);
 const MIDDAY = slotDaysAhead(10, 12);
 
 async function hold(body: Record<string, unknown>) {
@@ -157,22 +156,32 @@ describe("a reservation is validated against its own product", () => {
   });
 
   test("the last start of the day may be reserved for either product", async () => {
-    const cp12 = await hold({ slotStart: NINE_PM });
+    const cp12 = await hold({ slotStart: SEVEN_PM });
     assert.equal(cp12.status, 200);
     assert.equal(minutes(cp12.body.slotStart, cp12.body.slotEnd), 45);
 
     const bundle = await hold({
-      slotStart: NINE_PM,
+      slotStart: SEVEN_PM,
       productId: "cp12-boiler-service",
     });
     assert.equal(bundle.status, 200);
     assert.equal(minutes(bundle.body.slotStart, bundle.body.slotEnd), 60);
   });
 
-  test("22:00 may be reserved for neither", async () => {
+  test("a day with eight entries reserves nothing; with seven it still does", async () => {
+    const day = new Date(SEVEN_PM).getTime();
+    const entries = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ start: new Date(day - (i + 2) * 3600_000), end: new Date(day - (i + 2) * 3600_000 + 60_000) }));
+    busy = entries(7);
+    assert.equal((await hold({ slotStart: SEVEN_PM })).status, 200);
+    busy = entries(8);
+    assert.equal((await hold({ slotStart: SEVEN_PM })).status, 409);
+  });
+
+  test("20:00 may be reserved for neither", async () => {
     for (const productId of ["cp12", "cp12-boiler-service"]) {
-      const { status, body } = await hold({ slotStart: TEN_PM, productId });
-      assert.equal(status, 409, `22:00 reserved for ${productId}`);
+      const { status, body } = await hold({ slotStart: EIGHT_PM, productId });
+      assert.equal(status, 409, `20:00 reserved for ${productId}`);
       assert.equal(body.error, "slot_taken");
       assert.equal(calls.includes("redis:acquire"), false);
     }
