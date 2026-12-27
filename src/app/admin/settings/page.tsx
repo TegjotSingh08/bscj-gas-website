@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { requireAdmin } from "@/lib/auth/session";
 import { invoiceConfiguration } from "@/lib/invoices/invoices";
+import { suggestedDetails } from "@/lib/settings/suggested-details";
 import { AdminNav } from "../AdminNav";
 import { BusinessDetailsForm } from "./BusinessDetailsForm";
 
@@ -29,6 +30,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminSettingsPage() {
   const { user } = await requireAdmin();
   const config = await invoiceConfiguration();
+  const suggested = suggestedDetails(config.identity, config.terms);
 
   return (
     <>
@@ -44,7 +46,16 @@ export default async function AdminSettingsPage() {
           somebody&rsquo;s accounts.
         </p>
 
-        {config.missing.length > 0 ? (
+        {suggested ? (
+          <p
+            data-testid="settings-suggested"
+            className="mt-4 rounded-2xl border-2 border-flame-500 bg-flame-400/10 px-4 py-3 text-sm font-semibold text-navy-900"
+          >
+            Your confirmed details are filled in below but are not saved yet.
+            Check them, add how to pay, then press Save. You only do this once,
+            and invoices cannot be issued until you have.
+          </p>
+        ) : config.missing.length > 0 ? (
           <p
             role="alert"
             data-testid="settings-missing"
@@ -77,8 +88,8 @@ export default async function AdminSettingsPage() {
         </section>
 
         <BusinessDetailsForm
-          identity={config.identity}
-          terms={config.terms}
+          identity={suggested?.identity ?? config.identity}
+          terms={suggested?.terms ?? config.terms}
           missing={config.missing}
         />
 

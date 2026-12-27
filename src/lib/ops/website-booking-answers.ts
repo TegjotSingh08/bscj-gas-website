@@ -5,8 +5,10 @@
  * whether the visit happened. Service, price, time, customer and reference are
  * not fields here at all, so a form cannot state them.
  *
- * Nothing is defaulted. An unanswered question is an error, and a date that
- * has passed is never taken as an answer.
+ * Nothing is defaulted here. An unanswered question is an error, and a date
+ * that has passed is never taken as an answer. The form starts the finish time
+ * and the engineer with likely values (owner, 27 December 2026), but only after
+ * a person says the visit went ahead, and what arrives is checked the same.
  */
 
 import { londonLocalToIso, toLondonLocalInput } from "../access/form";

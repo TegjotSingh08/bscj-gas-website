@@ -740,3 +740,25 @@ export async function listEngineers(
     .where(and(eq(appUsers.role, "engineer"), eq(appUsers.isActive, true)))
     .orderBy(asc(appUsers.name));
 }
+
+/**
+ * Who a form should start with as the engineer: whoever is on the most recently
+ * finished job, or the only engineer there is. Null when neither says, and only
+ * ever a starting point that a person can change.
+ */
+export async function usualEngineerId(
+  scope: AccessScope,
+  engineers: readonly { id: string }[],
+): Promise<string | null> {
+  const db = getDb();
+  if (!db || engineers.length === 0) return null;
+  if (organisationCondition(jobs.agentOrganisationId, scope) !== undefined) return null;
+
+  const [last] = await db
+    .select({ id: jobs.assignedEngineerId })
+    .from(jobs)
+    .where(and(isNotNull(jobs.completedAt), inArray(jobs.assignedEngineerId, engineers.map((e) => e.id))))
+    .orderBy(desc(jobs.completedAt))
+    .limit(1);
+  return last?.id ?? (engineers.length === 1 ? engineers[0]!.id : null);
+}

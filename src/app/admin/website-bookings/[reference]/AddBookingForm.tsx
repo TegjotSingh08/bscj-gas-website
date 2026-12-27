@@ -22,6 +22,8 @@ export function AddBookingForm({
   initial,
   past,
   latest,
+  finished,
+  usualEngineerKey,
   engineers,
   notRecorded,
 }: {
@@ -31,6 +33,9 @@ export function AddBookingForm({
   /** The appointment time has passed. It changes what is asked, never what is chosen. */
   past: boolean;
   latest: string;
+  /** Starting points only, shown once somebody says the visit went ahead. Both can be changed. */
+  finished: string;
+  usualEngineerKey: string | null;
   engineers: { id: string; name: string }[];
   notRecorded: string;
 }) {
@@ -137,12 +142,13 @@ export function AddBookingForm({
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="finishedAt" className="block text-sm font-semibold">When it finished (UK time)</label>
-              <input id="finishedAt" name="finishedAt" type="datetime-local" max={latest} className={INPUT} aria-invalid={Boolean(errors.finishedAt)} aria-describedby={errors.finishedAt ? "finishedAt-error" : undefined} />
+              <input id="finishedAt" name="finishedAt" type="datetime-local" max={latest} defaultValue={finished} className={INPUT} aria-invalid={Boolean(errors.finishedAt)} aria-describedby={errors.finishedAt ? "finishedAt-hint finishedAt-error" : "finishedAt-hint"} />
+              <p id="finishedAt-hint" className="ops-muted mt-1 text-xs leading-relaxed">Filled in from the appointment. Change it if the visit finished at another time.</p>
               <Problem id="finishedAt-error">{errors.finishedAt}</Problem>
             </div>
             <div>
               <label htmlFor="engineerId" className="block text-sm font-semibold">Who attended</label>
-              <select id="engineerId" name="engineerId" defaultValue="" className={INPUT} aria-invalid={Boolean(errors.engineerId)} aria-describedby={errors.engineerId ? "engineerId-hint engineerId-error" : "engineerId-hint"}>
+              <select id="engineerId" name="engineerId" defaultValue={usualEngineerKey ?? ""} className={INPUT} aria-invalid={Boolean(errors.engineerId)} aria-describedby={errors.engineerId ? "engineerId-hint engineerId-error" : "engineerId-hint"}>
                 <option value="" disabled>Choose</option>
                 {engineers.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                 <option value={notRecorded}>Not recorded here</option>

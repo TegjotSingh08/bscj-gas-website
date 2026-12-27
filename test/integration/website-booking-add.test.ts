@@ -31,6 +31,7 @@ const { releaseHold } = await import("../../src/lib/billing/holds");
 const { drainOutbox } = await import("../../src/lib/notifications/outbox");
 const { bookingReference } = await import("../../src/lib/booking/reference");
 const { INTAKE_HOLD_REASON } = await import("../../src/lib/jobs/persist-booking");
+const { listEngineers, usualEngineerId } = await import("../../src/lib/jobs/queries");
 
 let conn: Connection;
 let fx: Fixture;
@@ -115,6 +116,20 @@ async function automaticBilling() {
   const on = (since: string) => setting("billing_automation", { direct: { enabled: true, enabledSince: since, terms: {}, reminderOffsetsDays: [1], remindersSince: since }, agency: {}, directUsePropertyAddress: true });
   return on;
 }
+
+describe("who the form starts with", () => {
+  test("the engineer on the latest finished job; nobody when it cannot tell; never for an agency", async () => {
+    const office = { kind: "all" } as const;
+    const engineers = await listEngineers(office);
+    assert.equal(engineers.length, 2);
+    assert.equal(await usualEngineerId(office, engineers), null);
+    assert.equal(await usualEngineerId(office, [{ id: fx.otherEngineerUserId }]), fx.otherEngineerUserId, "the only engineer there is");
+    await added(entry("bscjfinished"), done(fx.engineerUserId));
+    assert.equal(await usualEngineerId(office, engineers), fx.engineerUserId);
+    assert.equal(await usualEngineerId(office, engineers.filter((e) => e.id !== fx.engineerUserId)), fx.otherEngineerUserId, "somebody whose access has stopped is not offered");
+    assert.equal(await usualEngineerId({ kind: "organisation", organisationId: fx.organisationId }, engineers), null);
+  });
+});
 
 describe("what is recorded", () => {
   test("a visit still to come becomes one scheduled job, from the entry and the confirmed address only", async () => {

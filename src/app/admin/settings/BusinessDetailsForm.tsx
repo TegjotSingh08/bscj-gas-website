@@ -15,7 +15,8 @@ import type {
  * marking comes from `missingInvoiceIdentityFields` rather than from a list
  * typed here — one place decides what is required, and this screen reports it.
  *
- * Nothing is prefilled with an example. The placeholders are deliberately
+ * Nothing is prefilled with an example. Before the first save the page passes
+ * in the details BSCJ has already confirmed, and says they are not saved. The placeholders are deliberately
  * shapes rather than values: a placeholder that looks like a real company name
  * is one somebody will eventually save by accident.
  */

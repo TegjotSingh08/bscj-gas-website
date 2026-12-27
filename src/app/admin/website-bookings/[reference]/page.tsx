@@ -6,7 +6,7 @@ import { toLondonLocalInput } from "@/lib/access/form";
 import { requireAdmin } from "@/lib/auth/session";
 import { bookingConfig } from "@/lib/booking/config";
 import { productFor } from "@/lib/booking/products";
-import { listEngineers } from "@/lib/jobs/queries";
+import { listEngineers, usualEngineerId } from "@/lib/jobs/queries";
 import { NO_ENGINEER } from "@/lib/ops/website-booking-answers";
 import { prepareWebsiteBooking, splitAddress } from "@/lib/ops/website-booking-prepare";
 import { readOneWebsiteBooking, websiteCalendarIsSeparate } from "@/lib/ops/website-bookings";
@@ -34,6 +34,8 @@ export default async function ReviewWebsiteBookingPage({ params }: { params: Pro
   const { reference } = await params;
   const now = new Date();
   const found = await readOneWebsiteBooking(reference, now);
+  const engineers = found.status === "ok" ? await listEngineers(scope) : [];
+  const usualEngineerKey = await usualEngineerId(scope, engineers);
 
   return (
     <>
@@ -42,7 +44,7 @@ export default async function ReviewWebsiteBookingPage({ params }: { params: Pro
         <Link href="/admin/website-bookings" className="ops-link inline-flex min-h-11 items-center text-sm">Back to website bookings</Link>
         <OpsHeader title={found.status === "ok" ? `Review ${found.planned.booking.reference}` : "Review a website booking"} intro="Check one booking from the website calendar, then add it to the jobs here." />
         {found.status === "ok" ? (
-          <Review found={found} now={now} engineers={await listEngineers(scope)} />
+          <Review found={found} now={now} engineers={engineers} usualEngineerKey={usualEngineerKey} />
         ) : (
           <p role="status" className="ops-panel mt-6 p-5 text-sm leading-relaxed">
             {found.status === "not_found" ? "No website booking with this reference is in the calendar for the past year or the next six months." : <><Badge tone="warn">Unavailable</Badge><span className="mt-3 block">{UNAVAILABLE[found.status]}</span></>}
@@ -53,7 +55,7 @@ export default async function ReviewWebsiteBookingPage({ params }: { params: Pro
   );
 }
 
-function Review({ found, now, engineers }: { found: Extract<Awaited<ReturnType<typeof readOneWebsiteBooking>>, { status: "ok" }>; now: Date; engineers: { id: string; name: string }[] }) {
+function Review({ found, now, engineers, usualEngineerKey }: { found: Extract<Awaited<ReturnType<typeof readOneWebsiteBooking>>, { status: "ok" }>; now: Date; engineers: { id: string; name: string }[]; usualEngineerKey: string | null }) {
   const { planned, text, version } = found;
   const { booking } = planned;
   const { draft, blocked, confirm } = prepareWebsiteBooking(planned, now);
@@ -103,6 +105,9 @@ function Review({ found, now, engineers }: { found: Extract<Awaited<ReturnType<t
               initial={{ houseOrName: split.houseOrName, street: split.street, town: split.town ?? "", postcode: booking.postcode! }}
               past={booking.start < now}
               latest={toLondonLocalInput(now)!}
+              // The booked end, or now if the visit has started and that has not come yet.
+              finished={booking.end && booking.end > booking.start && booking.end < now ? toLondonLocalInput(booking.end)! : toLondonLocalInput(now)!}
+              usualEngineerKey={usualEngineerKey}
               engineers={engineers.map(({ id, name }) => ({ id, name }))}
               notRecorded={NO_ENGINEER}
             />
