@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { pageOpenGraph } from "@/lib/metadata";
+import { LandlordChoice } from "@/components/LandlordChoice";
 import { BookingFlow } from "@/components/booking/BookingFlow";
 import { TrustRow } from "@/components/TrustRow";
 import {
@@ -68,7 +69,8 @@ export default function BookPage() {
       </section>
 
       <section className="mx-auto max-w-3xl px-4 py-6 sm:py-12">
-        <BookingFlow />
+        <LandlordChoice chooseHref="#choose-a-time" idPrefix="book" />
+        <div id="choose-a-time" className="scroll-mt-24"><BookingFlow /></div>
       </section>
 
       {/* Kept for phones, below the booking interface rather than ahead of it. */}
