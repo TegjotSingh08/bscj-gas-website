@@ -41,7 +41,7 @@ export function LookupForm({
           className="mb-4 rounded-xl border-2 border-flame-500 bg-flame-400/10 px-4 py-3 text-sm font-semibold text-navy-900"
         >
           We could not find an appointment with those details. Please check the
-          reference and postcode on your letter.
+          reference in your message and the postcode of the property.
         </p>
       )}
 

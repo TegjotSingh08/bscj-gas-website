@@ -11,6 +11,7 @@
  */
 
 import { availability } from "@/lib/business";
+import { BOOKING_TIME_ZONE } from "./client-constants";
 import {
   DEFAULT_PRODUCT_ID,
   productFor,
@@ -56,7 +57,7 @@ export type BookingConfig = {
 };
 
 const baseConfig: Omit<BookingConfig, "appointmentMinutes"> = {
-  timeZone: "Europe/London",
+  timeZone: BOOKING_TIME_ZONE,
   workingHours: { startMinutes: 10 * 60, endMinutes: 22 * 60 },
   workingWeekdays: WORKING_WEEKDAYS,
   bufferMinutes: 15,

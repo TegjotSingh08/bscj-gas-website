@@ -8,12 +8,11 @@ import { TimePicker } from "@/components/booking/TimePicker";
 import { ReservationBar } from "@/components/booking/ReservationBar";
 import type { DayAvailability, Slot } from "@/components/booking/BookingFlow";
 import type { Reservation } from "@/lib/booking/attempt";
-import { HOLD_WARNING_SECONDS } from "@/lib/booking/holds";
+import { HOLD_WARNING_SECONDS } from "@/lib/booking/client-constants";
 import type { ProductId } from "@/lib/booking/products";
 import { SCHEDULING_CONFIRM_PATH } from "@/lib/scheduling/paths";
 import type { DeadlineNotice } from "@/lib/scheduling/deadline";
 import { laterDatesView } from "@/lib/scheduling/later-dates";
-import { business } from "@/lib/business";
 
 /**
  * The tenant's picker.
@@ -64,6 +63,7 @@ async function loadAvailability(
 
 export function TenantScheduler({
   product,
+  phone,
   existingStart,
   initialDays,
   deadline,
@@ -75,6 +75,8 @@ export function TenantScheduler({
 }: {
   /** Never the whole product: whatever is passed here is written into the tenant's page. */
   product: { id: ProductId; durationMinutes: number };
+  /** Our number, passed in: the module it lives in also holds the price list. */
+  phone: string;
   /** Set when the tenant has already chosen, and is changing their mind. */
   existingStart: string | null;
   /**
@@ -437,15 +439,15 @@ export function TenantScheduler({
         <p className="mb-4 rounded-xl border-2 border-navy-200 bg-white px-4 py-3 text-sm text-navy-700">
           {hasCompliantSlot
             ? `Our diary does not go past ${longDate(deadline.date)} yet, so there are no later dates to show. We open more dates as they get closer.`
-            : `We have no times to offer before ${longDate(deadline.date)}, and our diary does not go past it yet. Call or WhatsApp ${business.phoneDisplay} and we will sort something out.`}
+            : `We have no times to offer before ${longDate(deadline.date)}, and our diary does not go past it yet. Call or WhatsApp ${phone} and we will sort something out.`}
         </p>
       )}
 
       {deadline && offer === "later_taken" && (!reservation || changingTime) && (
         <p className="mb-4 rounded-xl border-2 border-navy-200 bg-white px-4 py-3 text-sm text-navy-700">
           {hasCompliantSlot
-            ? `Every later date we have is already taken, so the times above are the ones left. Call or WhatsApp ${business.phoneDisplay} if none of them work.`
-            : `We have nothing left to offer before ${longDate(deadline.date)}, and the dates after it are taken too. Call or WhatsApp ${business.phoneDisplay} and we will sort something out.`}
+            ? `Every later date we have is already taken, so the times above are the ones left. Call or WhatsApp ${phone} if none of them work.`
+            : `We have nothing left to offer before ${longDate(deadline.date)}, and the dates after it are taken too. Call or WhatsApp ${phone} and we will sort something out.`}
         </p>
       )}
 

@@ -7,6 +7,7 @@ import { includesGasSafetyRecord, productFor } from "@/lib/booking/products";
 import { loadAvailability } from "@/lib/booking/availability";
 import { fetchJobDeadline } from "@/lib/scheduling/deadline-lookup";
 import { isDeadlinePast, toNotice } from "@/lib/scheduling/deadline";
+import { business } from "@/lib/business";
 import { bookingConfig } from "@/lib/booking/config";
 import { TenantScheduler } from "./TenantScheduler";
 
@@ -110,6 +111,7 @@ export default async function AppointmentPage() {
       <TenantScheduler
         /* The two facts the picker needs. The whole product would put its price in the page. */
         product={{ id: product.id, durationMinutes: product.durationMinutes }}
+        phone={business.phoneDisplay}
         existingStart={job.appointmentStart?.toISOString() ?? null}
         initialDays={availability.status === "ok" ? availability.days : null}
         deadline={toNotice(deadline)}

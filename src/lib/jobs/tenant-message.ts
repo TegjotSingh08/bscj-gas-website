@@ -54,7 +54,7 @@ export async function prepareTenantMessage(input: { session: Session; jobId: str
   const who = requesterName({ organisationName: row.organisationName, source: row.job.source, customerSnapshot: row.job.customerSnapshot });
   const text = [
     `Hello${row.tenantName ? ` ${row.tenantName}` : ""}, this is ${business.name}.`,
-    `${who ? `${who} has asked us` : "We have been asked"} to visit ${row.house} ${row.street} for a ${productFor(row.job.productId).name}.`,
+    `${who ? `${who} has asked us` : "We have been asked"} to visit ${row.house} ${row.street}. Service: ${productFor(row.job.productId).name}.`,
     `Please choose a time: ${origin.origin}/schedule/${minted.token}`,
     `You will need the property postcode. Your reference is ${row.job.reference}. The link works until ${formatLongDate(isoDateInZone(minted.expiresAt, bookingConfig.timeZone), bookingConfig.timeZone)}.`,
     `Questions? Call or WhatsApp ${business.phoneDisplay}.`,

@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
@@ -595,3 +595,35 @@ function collect(directory: string): string[] {
   }
   return found;
 }
+
+describe("a tenant's browser is never sent the price list", () => {
+  const root = process.cwd();
+  /** Everything a browser file pulls in by value. Types vanish when it is built. */
+  function reaches(file: string, seen = new Set<string>()): Set<string> {
+    if (seen.has(file)) return seen;
+    seen.add(file);
+    const source = readFileSync(file, "utf8");
+    if (file.endsWith("actions.ts")) return seen; // Runs on the server; the browser gets an address, not the code.
+    for (const [, clause, from] of source.matchAll(/^(?:import|export)\s+([^;]*?)\s*from\s+"([^"]+)"/gm)) {
+      if (/^type\b/.test(clause) || !/^[@.]/.test(from)) continue;
+      const base = from.startsWith("@/") ? path.join(root, "src", from.slice(2)) : path.resolve(path.dirname(file), from);
+      const found = [`${base}.ts`, `${base}.tsx`].find(existsSync);
+      if (found) reaches(found, seen);
+    }
+    return seen;
+  }
+
+  for (const start of ["appointment/TenantScheduler.tsx", "LookupForm.tsx"]) {
+    test(start, () => {
+      const files = [...reaches(path.join(root, "src/app/(schedule)/schedule", start))].map((f) => path.relative(root, f));
+      assert.ok(files.length > 1);
+      for (const priced of ["src/lib/business.ts", "src/lib/booking/products.ts", "src/lib/booking/pricing.ts", "src/lib/booking/config.ts"]) assert.ok(!files.includes(priced), `${start} brings in ${priced}`);
+    });
+  }
+});
+
+/* `no-referrer` makes a browser post forms with a blank origin, which are then refused. `same-origin` still tells other sites nothing. */
+test("the tenant's and landlord's pages keep links to themselves without breaking their own forms", () => {
+  for (const file of ["src/app/(schedule)/schedule/layout.tsx", "src/app/(request)/arrange-with-tenant/layout.tsx"]) assert.match(readFileSync(file, "utf8"), /^  referrer: "same-origin",$/m, file);
+  assert.match(readFileSync("next.config.ts", "utf8"), /tenantJourneyHeaders = \[\s*\{ key: "Referrer-Policy", value: "same-origin" \}/);
+});

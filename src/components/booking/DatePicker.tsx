@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { initialCalendarMonth } from "@/lib/booking/calendar-month";
-import { bookingConfig } from "@/lib/booking/config";
+import { BOOKING_TIME_ZONE } from "@/lib/booking/client-constants";
 import type { DayAvailability } from "./BookingFlow";
 
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -72,7 +72,7 @@ export function DatePicker({
         selectedDate,
         firstBookable,
         now: new Date(),
-        timeZone: bookingConfig.timeZone,
+        timeZone: BOOKING_TIME_ZONE,
       }),
     [selectedDate, firstBookable],
   );

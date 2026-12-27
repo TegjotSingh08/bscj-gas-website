@@ -33,7 +33,8 @@ export const metadata: Metadata = {
   openGraph: { title: "Book your appointment", description, siteName: business.name, locale: "en_GB", type: "website", images: [] },
   twitter: { card: "summary", title: "Book your appointment", description, images: [] },
   alternates: { canonical: null },
-  referrer: "no-referrer",
+  // Not `no-referrer`: a browser then posts forms with a blank origin, and they are refused. See pay/layout.tsx.
+  referrer: "same-origin",
   robots: { index: false, follow: false, nocache: true },
 };
 

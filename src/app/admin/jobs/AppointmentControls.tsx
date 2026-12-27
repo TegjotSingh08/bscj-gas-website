@@ -1,5 +1,6 @@
 "use client";
 
+import { business } from "@/lib/business";
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -250,6 +251,7 @@ export function AppointmentControls({
           {scheduleOption.allowed && (
             <TenantScheduler
               product={product}
+              phone={business.phoneDisplay}
               existingStart={existingStart}
               initialDays={initialDays}
               deadline={deadline}

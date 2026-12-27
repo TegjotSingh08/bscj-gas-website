@@ -35,7 +35,7 @@ import { DEFAULT_PRODUCT_ID, type ProductId } from "./products";
 export const HOLD_DURATION_SECONDS = 1800;
 
 /** Below this, the UI makes the countdown more prominent. */
-export const HOLD_WARNING_SECONDS = 300;
+export { HOLD_WARNING_SECONDS } from "./client-constants";
 
 const HOLD_PREFIX = "booking-hold:";
 const COMPLETED_PREFIX = "booking-done:";

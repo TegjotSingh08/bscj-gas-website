@@ -41,7 +41,7 @@ const securityHeaders = [
  * and the APIs it calls are deliberately not listed. Exported for its test.
  */
 export const tenantJourneyHeaders = [
-  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "Referrer-Policy", value: "same-origin" },
   { key: "Cache-Control", value: "private, no-store" },
   { key: "X-Robots-Tag", value: "noindex, nofollow" },
 ];
