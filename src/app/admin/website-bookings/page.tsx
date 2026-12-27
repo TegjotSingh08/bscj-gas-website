@@ -44,7 +44,8 @@ const when = (value: Date | null, withTime = true) =>
 export default async function WebsiteBookingsPage() {
   const { user } = await requireAdmin();
   const found = await readWebsiteBookings();
-  const rows = found.status === "ok" ? found.rows.filter((r) => r.decision !== "marked_test") : [];
+  const rows = found.status === "ok" ? found.rows.filter((r) => r.decision !== "marked_test" && r.decision !== "cancelled") : [];
+  const cancelled = found.status === "ok" ? found.rows.filter((r) => r.decision === "cancelled") : [];
   const tests = found.status === "ok" ? found.rows.filter((r) => r.decision === "marked_test") : [];
   const count = (wanted: Decision[]) => rows.filter((r) => wanted.includes(r.decision)).length;
   const outside = count(["needs_review", "incomplete", "possible_duplicate"]);
@@ -66,24 +67,18 @@ export default async function WebsiteBookingsPage() {
           <>
             <p className="mt-6 text-sm" role="status">
               <strong>{rows.length}</strong> website {rows.length === 1 ? "booking" : "bookings"} with an appointment between {when(found.from, false)} and {when(found.to, false)}.{" "}
-              <strong>{outside}</strong> not recorded here.{tests.length > 0 && ` ${tests.length} marked as ${tests.length === 1 ? "a test is" : "tests are"} not counted.`}
+              <strong>{outside}</strong> not recorded here.{tests.length > 0 && ` ${tests.length} marked as ${tests.length === 1 ? "a test is" : "tests are"} not counted.`}{cancelled.length > 0 && ` ${cancelled.length} cancelled in the calendar, listed at the end.`}
             </p>
             {rows.length === 0 ? (
-              <div className="mt-4"><Empty>{tests.length > 0 ? "Every website booking in that period is marked as a test." : "The calendar was read and holds no website bookings in that period."}</Empty></div>
+              <div className="mt-4"><Empty>{tests.length + cancelled.length > 0 ? "Every website booking in that period is cancelled or marked as a test." : "The calendar was read and holds no website bookings in that period."}</Empty></div>
             ) : (
               <ul className="mt-4 grid gap-3">
                 {rows.map((row) => <Row key={row.booking.eventId} row={row} now={new Date()} />)}
               </ul>
             )}
 
-            {tests.length > 0 && (
-              <details className="mt-6">
-                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-bold">Marked as tests ({tests.length})</summary>
-                <ul className="mt-2 grid gap-3">
-                  {tests.map((row) => <Row key={row.booking.eventId} row={row} now={new Date()} />)}
-                </ul>
-              </details>
-            )}
+            <Tucked title="Marked as tests" rows={tests} />
+            <Tucked title="Cancelled in the calendar" rows={cancelled} />
 
             {outside > 0 && (
               <OpsPanel title="Before you add one of these" id="questions" className="mt-6">
@@ -104,6 +99,19 @@ export default async function WebsiteBookingsPage() {
         )}
       </main>
     </>
+  );
+}
+
+/** Kept, but out of the way until somebody opens it. */
+function Tucked({ title, rows }: { title: string; rows: PlannedBooking[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <details className="mt-6">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-bold">{title} ({rows.length})</summary>
+      <ul className="mt-2 grid gap-3">
+        {rows.map((row) => <Row key={row.booking.eventId} row={row} now={new Date()} />)}
+      </ul>
+    </details>
   );
 }
 

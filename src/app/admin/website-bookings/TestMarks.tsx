@@ -14,13 +14,13 @@ export function MarkAsTest({ eventId, reference }: { eventId: string; reference:
   const id = `reason-${reference}`;
   return (
     <details className="mt-3 text-sm">
-      <summary className="flex min-h-11 cursor-pointer items-center font-semibold">This was a test<span className="sr-only">: {reference}</span></summary>
-      <form action={action} className="ops-inset p-4">
+      <summary className="ops-button w-fit cursor-pointer list-none">Mark as a test<span className="sr-only">: {reference}</span></summary>
+      <form action={action} className="ops-inset mt-2 p-4">
         <input type="hidden" name="eventId" value={eventId} />
         <label htmlFor={id} className="block font-semibold">How you know it was a test</label>
         <input id={id} name="reason" type="text" required minLength={3} maxLength={200} defaultValue={state.reason} autoComplete="off" className="mt-1 min-h-11 w-full min-w-0 rounded-xl border px-3 text-base" />
         <p className="ops-muted mt-2 text-xs leading-relaxed">It moves to “Marked as tests” and cannot be added as a job until it is restored. The calendar entry is not changed.</p>
-        <button type="submit" disabled={pending} className="ops-button mt-3">{pending ? "Marking…" : "Mark as a test"}</button>
+        <button type="submit" disabled={pending} className="ops-button mt-3">{pending ? "Marking…" : "Yes, it was a test"}</button>
         <Problem state={state} />
       </form>
     </details>
