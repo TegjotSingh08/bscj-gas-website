@@ -34,11 +34,11 @@ const ACCESS = [
   },
   {
     title: "Your tenant will be there",
-    body: "Add their name and number when you book. BSCJ contacts them about the appointment, so you do not have to pass messages on.",
+    body: "Tell them the time you booked. You can give us their name and number in case we need to reach them.",
   },
   {
     title: "Nobody lives there",
-    body: "Talk to us before you book, so that we can agree how to get in.",
+    body: "Someone aged 18 or over still needs to be there. If that is difficult, call us before you book.",
     talk: true,
   },
 ] as const;

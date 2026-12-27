@@ -93,8 +93,8 @@ export default function BookPage() {
                 runs on gas.
               </li>
               <li>
-                If a tenant will be letting us in, have their name and number
-                ready.
+                If a tenant will be letting us in, pick a time that suits them.
+                You can give us their name and number too.
               </li>
               <li>
                 Tell us about parking or access issues so we arrive prepared.

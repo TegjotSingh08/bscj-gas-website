@@ -295,7 +295,11 @@ export function DetailsForm({
               optional
               value={values.tenantPhone}
               serverError={shownErrors.tenantPhone}
-              hint="So we can arrange access directly with them."
+              hint={
+                values.customerType === "letting-agent"
+                  ? "So we can arrange access directly with them."
+                  : "In case we need to reach them about the visit."
+              }
               onChange={(value) => set("tenantPhone", value)}
             />
           </>

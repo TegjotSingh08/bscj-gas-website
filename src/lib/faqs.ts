@@ -66,7 +66,7 @@ export const faqs: Faq[] = [
   {
     question: "Does someone need to be at the property?",
     answer:
-      "Yes — someone aged 18 or over needs to let the engineer in and give access to the boiler, meter and every gas appliance being checked. If your tenant will be the one letting us in, give us their contact details when you book so we can arrange the visit directly with them.",
+      "Yes — someone aged 18 or over needs to let the engineer in and give access to the boiler, meter and every gas appliance being checked. If your tenant will be the one letting us in, tell them the time you booked. You can give us their name and number in case we need to reach them about the visit.",
   },
   {
     question: "What if I need to cancel or move my appointment?",

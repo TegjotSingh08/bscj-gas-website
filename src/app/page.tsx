@@ -276,7 +276,7 @@ function PrivateCustomerHome() {
             </p>
             <ul className="mt-6 space-y-3 text-base text-navy-800">
               {[
-                "Give us your tenant's name and number at the booking stage and we arrange access directly with them",
+                "Choose the time yourself, then let your tenant know. You can give us their number in case we need to reach them",
                 "Tell us about parking or key access up front so the visit is not wasted",
                 "Evening slots up to 20:00, so tenants do not need time off work",
                 "Digital certificate by email — forward it straight to your tenant",
