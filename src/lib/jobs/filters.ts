@@ -65,6 +65,12 @@ export const JOB_VIEWS = [
   "certificate_review",
   /** On site or done, a gas safety record is due, and none has been released or sent in. */
   "certificate_awaiting",
+  /**
+   * The visit is finished and no record has been released, for whatever reason: not
+   * sent in, waiting for the office, or sent back. The job is not finished with, and
+   * the engineer can still see its names and numbers until it is.
+   */
+  "record_unreleased",
   /** Done, and on no invoice (a voided one does not count). */
   "to_invoice",
   /** On an issued or sent invoice that is not paid. */

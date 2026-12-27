@@ -1,22 +1,20 @@
 import "server-only";
 
-import { and, asc, eq, gte, inArray, isNotNull, lt, notInArray, sql, type AnyColumn } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, lt, notInArray, sql, type AnyColumn } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import {
   agentOrganisations,
   appUsers,
-  certificates,
   customers,
-  documents,
   jobs,
   properties,
   tenancies,
 } from "@/lib/db/schema";
 import { assignmentCondition, type AccessScope } from "@/lib/auth/scope";
 import { bookingConfig } from "@/lib/booking/config";
-import { includesGasSafetyRecord, PRODUCT_IDS } from "@/lib/booking/products";
 import { dayBoundsInZone } from "@/lib/booking/time";
+import { contactNeeded, recordNamesNeeded, visitOpen } from "./engineer-visibility";
 import { TERMINAL_STATUSES, type JobLifecycleStatus } from "./lifecycle";
 
 /**
@@ -36,34 +34,13 @@ import { TERMINAL_STATUSES, type JobLifecycleStatus } from "./lifecycle";
  * value that is never loaded cannot be leaked by a later change to what the
  * page renders.
  *
- * **Contact and entry details last only as long as the work does.** How to get in
- * goes when the visit is finished. Names and numbers go then too, unless the gas
- * safety record is still owed or has been sent back, when they are needed to finish
- * it. Decided by what is left to do, never by a number of days, and in the query, so
- * a closed job's details are not loaded. Nothing is deleted: the office still has it.
+ * **Contact and entry details last only as long as the work does.** The rules are in
+ * `engineer-visibility.ts`. They are applied in the query, so what a finished job no
+ * longer needs is not loaded. Nothing is deleted: the office still has it.
  */
 
-const visitOpen = notInArray(jobs.lifecycleStatus, [...TERMINAL_STATUSES]);
-
-const recordOwed = sql`(
-  ${jobs.lifecycleStatus} = 'completed'
-  and ${inArray(jobs.productId, PRODUCT_IDS.filter((id) => includesGasSafetyRecord(id)))}
-  and (
-    not exists (select 1 from ${certificates} where ${certificates.jobId} = ${jobs.id})
-    or exists (
-      select 1 from ${documents} sent_back
-      where sent_back.job_id = ${jobs.id} and sent_back.kind = 'certificate' and sent_back.returned_at is not null
-        and not exists (
-          select 1 from ${documents} answer
-          where answer.job_id = ${jobs.id} and answer.kind = 'certificate' and answer.uploaded_at > sent_back.returned_at
-        )
-    )
-  )
-)`;
-
-const contactNeeded = sql`(${visitOpen} or ${recordOwed})`;
-
 const whileContactNeeded = (column: AnyColumn) => sql<string | null>`case when ${contactNeeded} then ${column} end`;
+const whileOnRecord = (column: AnyColumn) => sql<string | null>`case when ${recordNamesNeeded} then ${column} end`;
 
 /** Anything that is not a UUID is not a job id; Postgres would throw on it. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -93,6 +70,9 @@ export type EngineerJobRow = {
   completedAt: Date | null;
 };
 
+// Somebody who has moved out is not rung about this job, whatever is left to do.
+const currentTenantPhone = sql<string | null>`case when ${contactNeeded} and ${tenancies.endedOn} is null then ${tenancies.phone} end`;
+
 const ROW = {
   id: jobs.id,
   reference: jobs.reference,
@@ -107,8 +87,7 @@ const ROW = {
   postcode: properties.postcode,
   accessNotes: sql<string | null>`case when ${visitOpen} then ${properties.accessNotes} end`,
   tenantName: whileContactNeeded(tenancies.name),
-  // Somebody who has moved out is not rung about this job, whatever is left to do.
-  tenantPhone: sql<string | null>`case when ${contactNeeded} and ${tenancies.endedOn} is null then ${tenancies.phone} end`,
+  tenantPhone: currentTenantPhone,
   tenantEndedOn: tenancies.endedOn,
   customerName: whileContactNeeded(customers.name),
   customerPhone: whileContactNeeded(customers.phone),
@@ -309,11 +288,12 @@ export async function getJobForPrefill(
       street: properties.street,
       town: properties.town,
       postcode: properties.postcode,
-      tenantName: whileContactNeeded(tenancies.name),
-      tenantPhone: whileContactNeeded(tenancies.phone),
+      // A correction brings back the names the record prints, and no number.
+      tenantName: whileOnRecord(tenancies.name),
+      tenantPhone: currentTenantPhone,
       tenantEndedOn: tenancies.endedOn,
-      customerName: whileContactNeeded(customers.name),
-      customerCompany: whileContactNeeded(customers.company),
+      customerName: whileOnRecord(customers.name),
+      customerCompany: whileOnRecord(customers.company),
       customerPhone: whileContactNeeded(customers.phone),
       organisationName: agentOrganisations.name,
       organisationPostcode: agentOrganisations.billingPostcode,

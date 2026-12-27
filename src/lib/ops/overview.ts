@@ -68,6 +68,8 @@ export type Overview = {
   arrange: ArrangeRow[] | null;
   certificatesToReview: number | null;
   certificatesAwaited: number | null;
+  /** Finished visits whose record has never been released, wherever it has got to. */
+  recordsUnreleased: number | null;
   values: JobValues | null;
   money: MoneySummary | null;
   renewals: DueWorkPage | null;
@@ -195,7 +197,7 @@ export async function readOverview(scope: AccessScope, now: Date = new Date()): 
   const today = businessDate(now);
   const month = monthOf(today);
 
-  const [totals, schedule, attention, arrange, certificatesToReview, certificatesAwaited, values, money, renewals, activity, failedMessages] =
+  const [totals, schedule, attention, arrange, certificatesToReview, certificatesAwaited, recordsUnreleased, values, money, renewals, activity, failedMessages] =
     await Promise.all([
       settle(() => jobTotals(scope, now)),
       settle(() => readSchedule(now)),
@@ -203,6 +205,7 @@ export async function readOverview(scope: AccessScope, now: Date = new Date()): 
       listToArrange(scope),
       viewCount(scope, "certificate_review", now),
       viewCount(scope, "certificate_awaiting", now),
+      viewCount(scope, "record_unreleased", now),
       settle(() => readValues(month)),
       settle(() => readMoney(today)),
       settle(() => listDueWork({ range: resolveRange(undefined, undefined, today), today, pageSize: 5 })),
@@ -213,5 +216,5 @@ export async function readOverview(scope: AccessScope, now: Date = new Date()): 
       }),
     ]);
 
-  return { today, month, totals, schedule, attention, arrange, certificatesToReview, certificatesAwaited, values, money, renewals, activity, failedMessages };
+  return { today, month, totals, schedule, attention, arrange, certificatesToReview, certificatesAwaited, recordsUnreleased, values, money, renewals, activity, failedMessages };
 }

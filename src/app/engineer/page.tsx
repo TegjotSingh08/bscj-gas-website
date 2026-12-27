@@ -19,7 +19,9 @@ import { productFor } from "@/lib/booking/products";
 import { StatusPill } from "@/components/jobs/JobLabels";
 import type { JobLifecycleStatus } from "@/lib/jobs/lifecycle";
 import { engineerFollowUps } from "@/lib/jobs/remedial-actions";
+import { listKeysHeld } from "@/lib/access/service";
 import { EngineerHeader } from "./EngineerHeader";
+import { EngineerKeys } from "./EngineerKeys";
 
 export const metadata: Metadata = {
   title: "Today",
@@ -64,10 +66,11 @@ export default async function EngineerDayPage({
   // the parameter chooses which of the caller's own days to show.
   const date = parseIsoDate(requested) ? requested : today;
 
-  const [jobs, next, followUps] = await Promise.all([
+  const [jobs, next, followUps, keys] = await Promise.all([
     listDayJobs(scope, date),
     nextAssignedJob(scope, now),
     engineerFollowUps(user.id),
+    listKeysHeld(user.id),
   ]);
 
   const done = jobs.filter((job) => job.completedAt !== null).length;
@@ -115,6 +118,31 @@ export default async function EngineerDayPage({
               </li>
             ))}
           </ol>
+        )}
+
+        {keys === null && (
+          <p role="status" className="mt-6 text-sm text-navy-700">Keys to return could not be read just now.</p>
+        )}
+        {keys !== null && keys.length > 0 && (
+          <section className="mt-6" aria-labelledby="keys-held">
+            <h2 id="keys-held" className="text-base font-extrabold text-navy-900">Keys you have to return</h2>
+            <ul className="mt-2 grid gap-3">
+              {keys.map((set) => (
+                <li key={set.jobId} className="rounded-2xl border-2 border-navy-200 bg-white px-5 py-4 text-sm text-navy-900 [overflow-wrap:anywhere]">
+                  <p className="font-bold">{set.property}</p>
+                  <p className="text-navy-700">{set.reference}{set.keyReference ? ` · keys marked ${set.keyReference}` : ""}</p>
+                  {set.returnInstructions && <p className="mt-2">{set.returnInstructions}</p>}
+                  {set.collectionAddress && <p className="mt-2">Collected from {set.collectionAddress}{set.collectionHours ? `, open ${set.collectionHours}` : ""}</p>}
+                  {set.contactPhone && (
+                    <a href={`tel:${set.contactPhone}`} className="mt-2 inline-block rounded-xl border-2 border-navy-300 px-4 py-2 font-bold hover:border-flame-500">
+                      Ring {set.contactName ?? "the key holder"} · {set.contactPhone}
+                    </a>
+                  )}
+                  <EngineerKeys jobId={set.jobId} collected returned={false} />
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         {followUps === null && (

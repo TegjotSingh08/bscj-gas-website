@@ -138,6 +138,7 @@ export async function recordKeysEngineerAction(
   if (result.status === "refused") return { error: result.reason };
   if (result.status !== "ok") return { error: "That could not be recorded. Check your connection and try again." };
 
+  revalidatePath("/engineer");
   revalidatePath(`/engineer/jobs/${jobId}`);
   revalidatePath(`/admin/jobs/${jobId}`);
   return { message: event === "collected" ? "Keys recorded as collected." : "Keys recorded as returned." };

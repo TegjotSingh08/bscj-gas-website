@@ -76,7 +76,10 @@ function Body({ o }: { o: Overview }) {
         <Metric label="Today’s visits" value={todays?.length ?? null} note="Appointments on today’s date, not cancelled" href="/admin/jobs?view=today" />
         <Metric label="Needs attention" value={o.attention?.total ?? null} note="A message failed, a date is at risk or the diary is out of step" href="/admin/jobs?view=attention" tone={o.attention?.total ? "warn" : undefined} />
         <Metric label="To arrange" value={waiting} note="Visits where the next move is the office’s" href="/admin/arrange" tone={waiting ? "warn" : undefined} />
-        <Metric label="Certificates to review" value={o.certificatesToReview} note={o.certificatesAwaited === null ? "Jobs with a record waiting to be opened" : `${o.certificatesAwaited} more not sent in by the engineer yet`} href="/admin/jobs?view=certificate_review" tone={o.certificatesToReview ? "warn" : undefined} />
+        <Metric label="Certificates to review" value={o.certificatesToReview} note={[
+          o.certificatesAwaited === null ? "Jobs with a record waiting to be opened" : `${o.certificatesAwaited} more not sent in by the engineer yet`,
+          o.recordsUnreleased ? `${o.recordsUnreleased} finished ${o.recordsUnreleased === 1 ? "visit has" : "visits have"} no released record` : null,
+        ].filter(Boolean).join(". ")} href="/admin/jobs?view=certificate_review" tone={o.certificatesToReview ? "warn" : undefined} />
       </section>
 
       <div className="ops-fit mt-4"><div className="ops-columns">

@@ -7,7 +7,11 @@ import { connect, reset, start, stop, type Connection } from "../support/disposa
 import { seed, type Fixture } from "../support/fixtures";
 import { setDbForTesting } from "../../src/lib/db/client";
 import { scopeFor } from "../../src/lib/auth/scope";
-import { getJobAccess } from "../../src/lib/access/service";
+import { getJobAccess, listKeysHeld, recordKeys } from "../../src/lib/access/service";
+import { includesGasSafetyRecord, PRODUCT_IDS } from "../../src/lib/booking/products";
+import { engineerSight } from "../../src/lib/jobs/engineer-visibility";
+import { parseJobFilters } from "../../src/lib/jobs/filters";
+import { listJobs } from "../../src/lib/jobs/queries";
 import { getAssignedJob, getJobForPrefill, listDayJobs, listUpcomingJobs, nextAssignedJob } from "../../src/lib/jobs/engineer-queries";
 import { listJobCertificates } from "../../src/lib/documents/certificates";
 import { engineerRemedials } from "../../src/lib/jobs/remedial-actions";
@@ -88,22 +92,94 @@ test("a finished visit closes the access note; names and numbers stay until its 
   assert.equal((await listDayJobs(mine(), "2024-01-10"))[0].tenantPhone, null, "nor on the day's list");
 });
 
-test("a record sent back opens them again until it is answered", async () => {
+const sight = async () => (await engineerSight(fx.jobId))!;
+const form = async () => { const p = (await getJobForPrefill(mine(), fx.jobId))!; return { tenant: p.tenantName, tenantPhone: p.tenantPhone, customer: Boolean(p.customerName), customerPhone: p.customerPhone }; };
+
+test("every kind of job, finished: only one that includes a gas safety record stays open for it", async () => {
+  for (const product of PRODUCT_IDS) {
+    await q(`update job set product_id = $2 where id = $1`, [fx.jobId, product]);
+    for (const status of ["engineer_assigned", "in_progress", "remedial_required"]) {
+      await finish(status);
+      assert.deepEqual([(await seen()).tenant, (await sight()).contacts], [TINA, "visit_open"], `${product} ${status}`);
+    }
+    await finish();
+    const recorded = includesGasSafetyRecord(product);
+    assert.equal((await seen()).closed, !recorded, product);
+    assert.equal((await sight()).contacts, recorded ? "record_unreleased" : "closed", product);
+    await finish("cancelled");
+    assert.deepEqual(await seen(), NOBODY, product);
+  }
+  assert.deepEqual(PRODUCT_IDS.filter((id) => !includesGasSafetyRecord(id)), ["boiler-service"], "a new kind of job: decide whether it has a record");
+});
+
+test("a record sent back after a release gives back the names it prints, on its form, and nothing else", async () => {
+  await q(`insert into job_access (job_id, occupancy, method, contact_name, contact_phone, notes, access_hours) values ($1, 'vacant', 'arrange_with_person', 'Kit Keyholder', '+447700900333', 'Alarm by the stairs', 'Mornings')`, [fx.jobId]);
   await finish();
   await q(`update document set uploaded_at = '2024-01-09T12:00:00Z'`); // the fixture's own are dated now
   await release(await document("2024-01-10T12:00:00Z"));
-  await document("2024-01-11T12:00:00Z", "2024-01-12T12:00:00Z");
-  assert.deepEqual((await seen()).tenant, TINA);
-  await document("2024-01-13T12:00:00Z");
   assert.deepEqual(await seen(), NOBODY);
+  assert.deepEqual(await sight(), { contacts: "closed", correctionOpen: false, keysOut: false });
+
+  await document("2024-01-11T12:00:00Z", "2024-01-12T12:00:00Z");
+  assert.deepEqual(await form(), { tenant: "Tina Tenant", tenantPhone: null, customer: true, customerPhone: null });
+  const job = (await getAssignedJob(mine(), fx.jobId))!;
+  assert.deepEqual([job.tenantName, job.tenantPhone, job.customerName, job.customerPhone, job.accessNotes, job.detailsClosed], [null, null, null, null, null, true]);
+  const access = (await getJobAccess(fx.jobId, { kind: "engineer", userId: fx.engineerUserId }))!;
+  assert.deepEqual([access.contactName, access.contactPhone, access.notes, access.accessHours], [null, null, null, null]);
+  assert.equal((await sight()).correctionOpen, true);
+
+  // Only for whoever has the job now.
+  await q(`update job set assigned_engineer_id = $2 where id = $1`, [fx.jobId, fx.adminUserId]);
+  assert.equal(await getJobForPrefill(mine(), fx.jobId), null);
+  assert.equal((await getJobForPrefill(stranger(), fx.jobId))!.tenantName, "Tina Tenant");
+  await q(`update job set assigned_engineer_id = $2 where id = $1`, [fx.jobId, fx.engineerUserId]);
+
+  await document("2024-01-13T12:00:00Z");
+  assert.deepEqual(await seen(), NOBODY, "answered");
+  assert.equal((await sight()).correctionOpen, false);
 });
 
-test("a cancelled job, and a finished one that never has a record, close at once", async () => {
-  await finish("cancelled");
-  assert.deepEqual(await seen(), NOBODY);
-  await finish();
+test("a finished job whose record is never released is listed for the office, however old, and is not called closed", async () => {
+  const listed = async () => (await listJobs({ kind: "all" } as never, parseJobFilters({ view: "record_unreleased" })))!.rows.map((r) => r.id).includes(fx.jobId);
+  assert.equal(await listed(), false, "not finished yet");
+  await finish(); // the visit was in January 2024
+  await q(`update document set uploaded_at = '2024-01-09T12:00:00Z'`);
+  assert.equal(await listed(), true, "not sent in");
+  await document("2024-01-10T12:00:00Z", "2024-01-11T12:00:00Z");
+  assert.equal(await listed(), true, "sent back");
+  const answered = await document("2024-01-12T12:00:00Z");
+  assert.equal(await listed(), true, "waiting for the office");
+  assert.equal((await sight()).contacts, "record_unreleased");
+  assert.equal((await seen()).closed, false);
+  await release(answered);
+  assert.equal(await listed(), false);
+  await q(`delete from certificate where job_id = $1`, [fx.jobId]);
   await q(`update job set product_id = 'boiler-service' where id = $1`, [fx.jobId]);
-  assert.deepEqual(await seen(), NOBODY);
+  assert.equal(await listed(), false, "a boiler service alone never has one");
+});
+
+test("whoever collected the keys can see where they go back until they are back, though the job is cancelled or somebody else's", async () => {
+  await q(`insert into job_access (job_id, occupancy, method, contact_name, contact_phone, collection_address, key_reference, return_instructions, notes, collection_state) values ($1, 'vacant', 'collect_keys', 'Kit Keyholder', '+447700900333', '1 Lettings Row', 'K7', 'Through the door', 'Alarm by the stairs', 'confirmed')`, [fx.jobId]);
+  const engineer = { user: { id: fx.engineerUserId, role: "engineer", email: "e@fixture.example.invalid", name: "E" }, scope: mine() } as never;
+  const somebody = { user: { id: fx.adminUserId, role: "engineer", email: "s@fixture.example.invalid", name: "S" }, scope: stranger() } as never;
+  assert.deepEqual(await listKeysHeld(fx.engineerUserId), []);
+  assert.equal((await recordKeys({ session: engineer, jobId: fx.jobId, event: "collected" })).status, "ok");
+
+  for (const change of [`lifecycle_status = 'cancelled', assigned_engineer_id = null, appointment_start = null, appointment_end = null`, `lifecycle_status = 'engineer_assigned', assigned_engineer_id = '${fx.adminUserId}'`]) {
+    await q(`update job set ${change} where id = $1`, [fx.jobId]);
+    assert.equal(await getAssignedJob(mine(), fx.jobId), null, "the job itself is no longer theirs");
+    const [set] = (await listKeysHeld(fx.engineerUserId))!;
+    assert.deepEqual(Object.keys(set).sort(), ["collectionAddress", "collectionHours", "contactName", "contactPhone", "jobId", "keyReference", "property", "reference", "returnInstructions"]);
+    assert.deepEqual([set.collectionAddress, set.keyReference, set.returnInstructions], ["1 Lettings Row", "K7", "Through the door"]);
+    assert.ok(!/Alarm|Tina/.test(JSON.stringify(set)));
+    assert.deepEqual(await listKeysHeld(fx.adminUserId), [], "nor does it show to anybody else");
+    assert.equal((await sight()).keysOut, true);
+  }
+  await q(`update job set lifecycle_status = 'cancelled', assigned_engineer_id = null where id = $1`, [fx.jobId]);
+  assert.equal((await recordKeys({ session: somebody, jobId: fx.jobId, event: "returned" })).status, "not_found");
+  assert.equal((await recordKeys({ session: engineer, jobId: fx.jobId, event: "returned" })).status, "ok");
+  assert.deepEqual(await listKeysHeld(fx.engineerUserId), []);
+  assert.equal((await sight()).keysOut, false);
 });
 
 test("a tenant who has moved out is not offered to ring, on either screen", async () => {

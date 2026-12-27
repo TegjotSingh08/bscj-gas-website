@@ -142,6 +142,7 @@ const VIEW_LABELS: Readonly<Record<JobView, string>> = {
   attention: "Needs attention",
   certificate_review: "Certificate to review",
   certificate_awaiting: "Certificate not sent in",
+  record_unreleased: "Finished, record not released",
   to_invoice: "Done, not invoiced",
   unpaid: "Unpaid",
   closed: "Closed",

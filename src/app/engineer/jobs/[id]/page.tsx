@@ -162,8 +162,9 @@ export default async function EngineerJobPage({
 
           {job.detailsClosed && (
             <p className="mt-4 text-sm text-navy-700">
-              This job is closed, so names, numbers and access notes are no
-              longer shown. Ask the office if you need them.
+              {returned
+                ? "The names this record needs are filled in on its form. Phone numbers and access details are not shown again for a correction. Ask the office if you need to speak to somebody."
+                : "This job is closed, so names, numbers and access notes are no longer shown. Ask the office if you need them."}
             </p>
           )}
 

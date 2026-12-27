@@ -49,6 +49,7 @@ import {
   type JobFilters,
 } from "./filters";
 import { includesGasSafetyRecord, products } from "@/lib/booking/products";
+import { recordUnreleased } from "./engineer-visibility";
 import { jobOnLiveInvoice, jobOnUnpaidInvoice } from "@/lib/invoices/claims";
 import { jobDeadlineRisk } from "./derived";
 import { TERMINAL_STATUSES, type JobLifecycleStatus } from "./lifecycle";
@@ -264,6 +265,9 @@ function filterConditions(
       break;
     case "certificate_awaiting":
       conditions.push(certificateAwaitingCondition());
+      break;
+    case "record_unreleased":
+      conditions.push(recordUnreleased);
       break;
     case "to_invoice":
       conditions.push(

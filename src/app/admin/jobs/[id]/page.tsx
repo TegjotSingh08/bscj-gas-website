@@ -68,6 +68,8 @@ import { WebsiteEntry } from "../WebsiteEntry";
 import { AccessCard } from "@/components/access/AccessCard";
 import { accessInitialFromView, toLondonLocalInput } from "@/lib/access/form";
 import { getJobAccess } from "@/lib/access/service";
+import { engineerSight } from "@/lib/jobs/engineer-visibility";
+import { EngineerSightNote } from "../EngineerSightNote";
 import { ConfirmCollection, KeysButtons, SetAccess } from "../AccessControls";
 import { loadCancellationNotice, loadOfficeFacts } from "@/lib/scheduling/office";
 import { canReinvite, externalRefusal, officeOptions } from "@/lib/scheduling/office-effects";
@@ -290,6 +292,7 @@ export default async function AdminJobPage({
 
   // Office view: everything, including key-safe details.
   const access = await getJobAccess(job.id, { kind: "office" });
+  const sight = ["completed", "cancelled"].includes(job.lifecycleStatus) ? await engineerSight(job.id) : undefined;
   const [states, arrange, furtherWork] = await Promise.all([
     jobFacts([job.id]).then((all) => all?.get(job.id) ?? null),
     arrangeStepFor(scope, job.id),
@@ -504,6 +507,8 @@ export default async function AdminJobPage({
             </section>
           </>
         )}
+
+        {sight !== undefined && <EngineerSightNote sight={sight} assigned={job.assignedEngineerId !== null} />}
 
         {(includesGasSafetyRecord(job.productId) ||
           pendingDocuments.length > 0 ||

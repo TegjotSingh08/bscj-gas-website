@@ -150,6 +150,54 @@ export async function getJobAccess(jobId: string, viewer: AccessViewerCtx): Prom
   };
 }
 
+export type KeysHeld = {
+  jobId: string;
+  reference: string;
+  /** Enough to tell one set from another. */
+  property: string;
+  keyReference: string | null;
+  contactName: string | null;
+  contactPhone: string | null;
+  collectionAddress: string | null;
+  collectionHours: string | null;
+  returnInstructions: string | null;
+};
+
+/**
+ * Keys this person collected and has not returned, and where they go.
+ *
+ * **By who collected them, not by who has the job.** A visit can be cancelled or
+ * given to somebody else while its keys are in a van, and the person holding them
+ * still has to take them back. Nothing else about such a job comes with it.
+ */
+export async function listKeysHeld(userId: string): Promise<KeysHeld[] | null> {
+  const db = getDb();
+  if (!db) return null;
+  try {
+    const rows = await db
+      .select({
+        jobId: jobs.id,
+        reference: jobs.reference,
+        house: properties.houseOrName,
+        street: properties.street,
+        keyReference: jobAccess.keyReference,
+        contactName: jobAccess.contactName,
+        contactPhone: jobAccess.contactPhone,
+        collectionAddress: jobAccess.collectionAddress,
+        collectionHours: jobAccess.collectionHours,
+        returnInstructions: jobAccess.returnInstructions,
+      })
+      .from(jobAccess)
+      .innerJoin(jobs, eq(jobs.id, jobAccess.jobId))
+      .innerJoin(properties, eq(properties.id, jobs.propertyId))
+      .where(and(eq(jobAccess.keysCollectedBy, userId), sql`${jobAccess.keysCollectedAt} is not null`, isNull(jobAccess.keysReturnedAt)))
+      .orderBy(jobAccess.keysCollectedAt);
+    return rows.map(({ house, street, ...row }) => ({ ...row, property: [house, street].filter(Boolean).join(" ") }));
+  } catch {
+    return null;
+  }
+}
+
 /** The row to insert for a validated arrangement. `null` when a key safe cannot be sealed. */
 export function accessRow(input: {
   jobId: string;
@@ -625,8 +673,8 @@ export type KeysResult =
   | { status: "failed" };
 
 /**
- * "Keys collected" and "Keys returned": one tap each, by the office or by the
- * engineer assigned to the job. Order is enforced in the statement itself, so a
+ * "Keys collected" and "Keys returned": one tap each, by the office, by the
+ * engineer assigned to the job, or (returned only) by whoever collected them. Order is enforced in the statement itself, so a
  * double tap or a stale screen cannot record the same event twice or return keys
  * that were never collected.
  */
@@ -651,7 +699,9 @@ export async function recordKeys(input: {
       .where(eq(jobAccess.jobId, input.jobId))
       .limit(1);
     if (!row) return { status: "not_found" };
-    if (!isAdmin && row.assigned !== session.user.id) return { status: "not_found" };
+    // Whoever collected a set may say it is back, even if the job is no longer theirs.
+    const holding = input.event === "returned" && row.access.keysCollectedBy === session.user.id;
+    if (!isAdmin && row.assigned !== session.user.id && !holding) return { status: "not_found" };
     if (row.access.method !== "collect_keys") {
       return { status: "refused", reason: "This job does not involve collecting keys." };
     }

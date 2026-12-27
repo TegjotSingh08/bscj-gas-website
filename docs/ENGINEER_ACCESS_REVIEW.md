@@ -56,23 +56,37 @@ agency pages refuse the engineer role.
 **The old download is gone.** Its address answers everybody with "removed" and reads nothing. The certificate form inside the
 platform is unchanged. The record of the 22 September download stays.
 
-**Details close when the work is done.** Nothing here is a number of days, so no retention period has been chosen:
+**Details close when the work is done.** Decided by what is left to do, never by a number of days, so no retention period has
+been chosen. The rules are in one file, `src/lib/jobs/engineer-visibility.ts`.
 
-| | The engineer sees it until |
-| --- | --- |
-| Access note, access arrangements, opening hours | The visit is finished or cancelled |
-| Key holder, collection address, return instructions | The same, or until collected keys are marked returned if later |
-| Tenant's and customer's names and phone numbers | The gas safety record is released. If a record is sent back, they show again until it is answered. Jobs with no record: when the visit is finished |
-| A moved-out tenant's phone number | They are marked as moved out, now on the day list as well as the job |
+| The assigned engineer sees | How to get in | Names and phone numbers | Names on the record form |
+| --- | --- | --- | --- |
+| Visit not finished, further work included | Yes | Yes | Yes |
+| Finished, gas safety record not released yet | No | **Yes, still open** | Yes |
+| Finished, boiler service only | No | No | No |
+| Record released | No | No | No |
+| Released, then a replacement sent back for correction | No | No | Yes, until answered |
+| Cancelled | No | No | No |
+
+- **Every service was checked.** CP12, and CP12 with boiler service, have a record. A boiler service alone does not, and
+  closes when the visit is finished. A test fails if a new service is added without deciding this.
+- **"Not released" covers** not sent in, waiting for the office, and sent back before any release. Contact stays because
+  somebody may still have to be rung. Nothing closes it with time.
+- **A correction** gives back the names the record prints, on its form only, to whoever is assigned now. No phone number, no
+  access note, no key-safe code. The office can only send back a record it has not released, so correcting a
+  released one starts when the engineer sends in a replacement. Until then the names on it come from their saved form.
+- **Keys** follow whoever collected them. That login sees which keys, where they go back and who to ring, until they are marked
+  returned, even if the job was cancelled or given to somebody else. Before, that person lost the return details.
+- **A moved-out tenant's phone number** goes when they are marked as moved out.
+
+**The office is told.** A finished job says what the engineer can still see and what would close it. "Finished, record not
+released" is a view in the job list, and the overview gives the number. It never says "closed" for these.
 
 They are left out of the database reading, not just off the page. **Nothing is deleted**: the office sees everything, and the
 job, address, notes on the work, records and history are untouched.
 
 Still visible afterwards, on purpose: the engineer's own saved and submitted gas safety records, which carry the landlord's
 details and any tenant's name written on them.
-
-**To know before releasing it:** a finished job whose record is never released keeps its names and numbers open. The office's
-certificate list is where to chase those.
 
 ## For the owner to decide. Nothing has been changed
 
