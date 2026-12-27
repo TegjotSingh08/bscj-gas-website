@@ -169,6 +169,8 @@ Any change must be made here first, then reflected on the site.
   duration vs scheduling buffer".
 - Maximum bookings per day: 8. Counted as bookings, not as minutes, so a day
   of bundles is a longer day than a day of CP12s.
+  Held at the moment of confirming, not only when times are listed: see
+  `DAILY_LIMIT_RELEASE.md`.
 - Minimum booking notice: 12 hours	
 - Maximum advance booking period: 30 days
 
