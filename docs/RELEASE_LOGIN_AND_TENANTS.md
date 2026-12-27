@@ -1,9 +1,23 @@
 # Release: one Login, then tenants choosing their own time
 
-Prepared 27 December 2026. **Nothing here is live and nothing has been approved.** It replaces stage 2 and stage 3 of
-`ROLLOUT_2026-12-29.md`.
+Prepared 27 December 2026. It replaces stage 2 and stage 3 of `ROLLOUT_2026-12-29.md`.
 
-## What is live now (read 27 December 2026, 22:13 UTC)
+> **Stages A and B were approved and released on 27 December 2026. C and D are not approved.**
+>
+> | | Serving | GitHub record | Vercel address | Go back to |
+> | --- | --- | --- | --- | --- |
+> | Platform, 22:52 UTC | `0e2a3f5` | 8889956476 | `bscj-v2-pilot-ikaxlo636-tegjotsingh08.vercel.app` | `bscj-v2-pilot-qspuobplm-tegjotsingh08.vercel.app` |
+> | Website, 23:24 UTC | `ccf7342`, files identical to `d118d2f` | 8890406878 | `bscj-gas-website-18fbzh9vo-tegjotsingh08.vercel.app` | `bscj-gas-website-i5q3w9cvf-tegjotsingh08.vercel.app` |
+>
+> Checked: 16 public addresses open, private ones are not found on the website, every Login goes to the platform's page, prices as before,
+> times offered for all three services, the landlords' second choice is not shown, `/arrange-with-tenant` is closed on both. The booking
+> ending P0 is identical before and after. Between the two readings the platform's records differ only in two sign-in times.
+> Owner: dashboard, website bookings and the tenant lock look right. The engineer's own account signed in at 22:56 UTC; what was on
+> its screen has not been reported. **Not checked live: an agency signing in** (last did so in October; tested here only).
+>
+> Ready, not approved: `177eda1`, cancelled website bookings out of the main list and a clearer "Mark as a test" button.
+
+## What was live before (read 27 December 2026, 22:13 UTC)
 
 | | Live | To release | Branch on this computer | Go back to |
 | --- | --- | --- | --- | --- |
