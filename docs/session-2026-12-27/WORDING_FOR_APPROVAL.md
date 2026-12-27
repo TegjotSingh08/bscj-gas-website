@@ -4,7 +4,7 @@
 been changed.** Text in **[square brackets]** is an unanswered fact and
 must not be published. Not legal advice; neither page has been reviewed by a solicitor.
 
-**Confirmed by the owner:** a separate subcontractor business does the engineering; there is no formal deletion process
+**Confirmed by the owner:** the engineer works with BSCJ as a subcontractor, with no written agreement yet; there is no formal deletion process
 today; routine information should be reviewed at around one year (a proposal, not yet in force); and private landlords get
 two choices, "I'll choose a time and arrange access" or "Ask BSCJ to arrange a time with my tenant". Only the first is on
 this website. **ICO: not answered. Nothing here claims registration or exemption.**
@@ -105,22 +105,27 @@ Done in `36e366a`. Words only, no design change.
 | Vercel | Hosts the site. If an email fails, the log keeps the booking reference and reason only |
 | Google's own booking page | Only if the customer uses the "Alternative booking page" link |
 
-### What the subcontractor business receives
+### The subcontractor
 
-Read from the code. This is what the systems can show; what is really passed on in calls and messages is not recorded.
+**Confirmed:** the engineer works with BSCJ as a subcontractor. There is **no written agreement**. They have their own login
+to the platform. The login was checked, read only, on 27 December: it has the restricted engineer role.
 
-| Channel | What it carries | Does the subcontractor see it? |
+| Channel | What it carries | Does the engineer see it? |
 | --- | --- | --- |
-| Website calendar entry | Customer name, phone, email and type; address; tenant name and phone; access notes; appliances; **price**; terms and early-start lines | **Unknown.** Only if the calendar is shared with them |
-| Booking notice email to BSCJ | The same contact, address, tenant and access details | **Unknown.** Only if it is forwarded |
-| Calls, texts, WhatsApp | Not recorded anywhere | **Unknown** |
-| Platform, engineer's screen (pilot) | Address, time, service, reference; tenant name and phone; customer name and phone; access notes, and key-safe details for their own jobs. No price or email address | Yes, for jobs assigned to them, once they use it |
-| Platform certificate form (pilot) | Address, tenant name and phone, customer name, company and phone, agency name and postcode | Yes, for their own jobs |
-| Platform calendar entry (pilot) | Service, reference, address, access note | **Unknown.** Only if shared |
+| Platform login (pilot) | For **assigned jobs only**: address, time, service, reference; customer's and tenant's name and phone; access note; key details while the job is open; the gas safety record. **Not** prices, invoices, email addresses or other customers | Yes |
+| Website calendar entry | Customer name, phone, email and type; address; tenant name and phone; access notes; appliances; **price**; terms and early-start lines | **Not confirmed** |
+| Booking notice email to BSCJ | The same contact, address, tenant and access details | **Not confirmed**, only if forwarded |
+| Calls, texts, WhatsApp | Not recorded anywhere | **Not confirmed** |
 
-**Still unknown:** whether they act only on BSCJ's instructions or decide some things themselves (their data-protection
-role), whether there is a written agreement covering personal information, what they keep in their own phones, paperwork
-or certificate records, and for how long. Certificates may be a record they must keep in their own right.
+**Website bookings are not on the platform**, so the login does not explain how the engineer learns about them. That has to
+be answered before the privacy page can be exact.
+
+**Goes further than needed:** finished jobs stay readable for good, and a code typed into the ordinary access note is not
+hidden or encrypted. Details and suggestions: `docs/ENGINEER_ACCESS_REVIEW.md` on `work/tenant-arranging`.
+
+**Data-protection role: not decided.** "Subcontractor" does not settle it. If they only act on BSCJ's instructions with
+customers' information, the law requires a written contract, and there is none. A draft for review is
+`docs/SUBCONTRACTOR_AGREEMENT_DRAFT.md` on the same branch.
 
 ### How tenants are contacted
 
@@ -175,9 +180,9 @@ in the email to BSCJ until somebody deletes them.
 > If you use our alternative booking page instead, that page belongs to Google and you give your details to Google
 > directly. If you message us on WhatsApp, that conversation is handled by WhatsApp under its own terms.
 >
-> **The engineer.** The work is carried out by a separate business that we use as a subcontractor. We give them what they
-> need for your visit: the address, the time, the service, access instructions, and a name and number to call. **[Whether
-> they receive anything else, and their data-protection role: check the agreement first.]**
+> **The engineer.** The work is carried out by an engineer who works with us as a subcontractor. We give them what they need
+> for your visit: the address, the time, the service, access instructions, and a name and number to call. **[Anything else
+> they receive, such as through a shared calendar. Their data-protection role, once decided.]**
 >
 > **[Information handled outside the UK: which companies, where, and the protection in place.]**
 
@@ -219,8 +224,8 @@ year's. The one-year review clears contact details that are no longer needed, no
 ### Facts still needed
 
 1. **ICO**: is BSCJ SOLUTIONS LTD registered, or checked and exempt? The number, if there is one.
-2. **Subcontractor**: is there a written agreement? Is the calendar shared with them or are emails forwarded? What do they
-   keep, and for how long?
+2. **Subcontractor**: how do they get the details of a website booking (shared calendar, forwarded email, call or message)?
+   What do they keep outside the platform, and for how long? Is the contract with them personally or with a company?
 3. **Retention**: yes or no to the table above, and who does the review.
 4. **Suppliers**: have the data terms with Google, Vercel, Resend and Upstash been accepted, and where do they hold data?
 5. **Adviser**: who will check the legal basis wording? The page now says BSCJ must keep gas safety records for two years.

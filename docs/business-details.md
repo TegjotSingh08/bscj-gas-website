@@ -15,6 +15,11 @@
 - WhatsApp number: 07494949648
 - Public email: hello@bscj-solutions.com
 - Gas Safe registration number:632741
+- Engineering (owner, 27 December 2026): carried out by an engineer who works with BSCJ as a **subcontractor**. There is **no
+  written agreement yet**. The engineer has their own restricted login to the platform for assigned jobs. NOT confirmed:
+  whether the contract is with a person or a company, their data-protection role, direct calendar access, forwarded
+  emails, downloads, and records kept outside the platform. Public wording says "subcontractor" and nothing more about the
+  relationship. Never describe the engineer as an employee.
 - Engineer identity: maintained privately outside this repository.
   Decided 22 August 2026, and tightened on 24 August 2026 to remove the name
   from the repository altogether. The engineer's personal name must not appear

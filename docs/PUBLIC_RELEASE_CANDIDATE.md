@@ -64,7 +64,7 @@ No further landing page is needed.
    `docs/session-2026-12-27/WORDING_FOR_APPROVAL.md`.
 2. **Privacy page** is out of date. It describes an embedded Google booking form that no longer exists, and leaves out
    services that handle booking details. The live site has the same fault. Wording is in the same document. Still
-   missing: ICO status, what the subcontractor receives and keeps, and approval of how long records are kept.
+   missing: ICO status, how the subcontractor receives website bookings and what they keep (there is no written agreement yet), and approval of how long records are kept.
 
 **Not blocking, left off the site until confirmed:** a Gas Safe registration number and whose it is, insurance, years of
 experience, agency prices. Terms have not been reviewed by a solicitor.
