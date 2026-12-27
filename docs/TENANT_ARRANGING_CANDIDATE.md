@@ -38,7 +38,7 @@ A prepared or copied message is not counted as sent. Only "Mark contacted" recor
    could be offered a time a website customer already has. The platform must use the website's calendar **and** its Upstash
    store, and the live website must hold the day's limit with the same code. The page refuses to open unless settings say all three. Both now follow the live
    website's rules: 10:00 to 20:00, eight a day counting every calendar entry. Plan, checks and way back: `SHARED_SCHEDULING.md`.
-   The same gap already applies to agency tenants choosing times on the pilot.
+   Agency tenants are held to the same rule from the version in `RELEASE_LOGIN_AND_TENANTS.md`. The live version, `0d538d0`, does not have that lock.
 2. **Terms.** When the contract is made, how the 14-day right to cancel works, and the wording beside the "Send request and
    agree to pay" button. Needs an adviser. The platform's `/terms` and `/privacy` must match the website's.
 3. **Tenant privacy page** (`/schedule/privacy`): wording to approve. The subcontractor's data-protection role is not settled
