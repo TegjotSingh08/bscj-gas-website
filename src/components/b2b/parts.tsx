@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { business } from "@/lib/business";
-import { b2bSitePublished } from "@/lib/config/publication";
+import { b2bSitePublished, loginHref } from "@/lib/config/publication";
 
 /**
  * Shared pieces of the agency-facing public site.
@@ -89,11 +89,11 @@ export function PrimaryActions() {
         <span aria-hidden="true" className="transition group-hover:translate-x-1">→</span>
       </Link>
       <Link
-        href="/agency-login"
+        href={loginHref()}
         data-analytics-id="b2b-agency-login"
         className="inline-flex items-center justify-center rounded-xl border border-white/25 bg-white/5 px-8 py-4 text-center text-base font-bold text-white backdrop-blur transition hover:border-white/60 hover:bg-white/10"
       >
-        Agency login
+        Login
       </Link>
     </div>
   );

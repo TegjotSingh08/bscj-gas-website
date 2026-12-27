@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { loginHref } from "@/lib/config/publication";
 import { availability, business, serviceAreaCopy, serviceAreas, legal } from "@/lib/business";
 
 export function Footer({ b2b = false }: { b2b?: boolean }) {
@@ -91,7 +92,7 @@ export function Footer({ b2b = false }: { b2b?: boolean }) {
                 ["/portfolio-management", "Portfolio portal"],
                 ["/request-a-demo", "Request a demonstration"],
                 ["/commercial-enquiries", "Commercial enquiries"],
-                ["/agency-login", "Agency login"],
+                [loginHref(), "Login"],
               ].map(([href, label]) => (
                 <li key={href}>
                   <Link href={href} className="inline-flex min-h-11 items-center hover:text-flame-400">

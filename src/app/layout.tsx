@@ -5,7 +5,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { StickyMobileCTA } from "@/components/StickyMobileCTA";
 import { business, cp12 } from "@/lib/business";
-import { b2bSitePublished } from "@/lib/config/publication";
+import { b2bSitePublished, loginHref } from "@/lib/config/publication";
 import { JsonLd, localBusinessSchema } from "@/lib/schema";
 
 const inter = Inter({
@@ -45,7 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <Header b2b={b2bSitePublished()} />
+        <Header b2b={b2bSitePublished()} loginHref={loginHref()} />
         <main id="main" className="flex-1">
           {children}
         </main>

@@ -32,15 +32,21 @@ function bareOrigin(value: string | undefined): string | null {
 }
 
 /**
- * Where "Agency login" leads. **Unset until an intended customer-facing portal
- * is approved**, in which case the page says access is by arrangement and links
- * nowhere.
+ * The one login page, on the operations platform. It signs in the office, engineers
+ * and letting agents, and sends each to their own area. **Unset until that address is
+ * approved**, in which case "Login" opens `/agency-login`, which says access is by
+ * arrangement and links nowhere. This site takes no password itself.
  */
 export function portalLoginHref(
   env: NodeJS.ProcessEnv = process.env,
 ): { signIn: string; forgot: string } | null {
   const origin = bareOrigin(env.BSCJ_PORTAL_URL);
-  return origin ? { signIn: `${origin}/portal/login`, forgot: `${origin}/account/forgot` } : null;
+  return origin ? { signIn: `${origin}/login`, forgot: `${origin}/account/forgot` } : null;
+}
+
+/** Where every "Login" on this site leads. Read **at build time**, like the settings it uses. */
+export function loginHref(env: NodeJS.ProcessEnv = process.env): string {
+  return portalLoginHref(env)?.signIn ?? "/agency-login";
 }
 
 /**

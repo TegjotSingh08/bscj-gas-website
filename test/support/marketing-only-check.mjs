@@ -145,7 +145,8 @@ try {
   });
   await check("agency login names no portal while no destination is approved", async () => {
     const html = await (await fetch(BASE + "/agency-login")).text();
-    assert.ok(!html.includes("/portal/login"), "links to /portal/login");
+    for (const to of ["/portal/login", "/admin/login", '/login"']) assert.ok(!html.includes(`"${to}`) && !html.includes(`example${to}`), `links to ${to}`);
+    assert.ok(html.includes('href="/agency-login"'), "Login should lead to the page that explains access");
     assert.ok(html.includes("by arrangement"), "no by-arrangement wording");
   });
 
