@@ -18,6 +18,12 @@ Prepared 27 December 2026. It replaces stage 2 and stage 3 of `ROLLOUT_2026-12-2
 > **Then `177eda1`, approved and released on the platform at 23:29 UTC**: cancelled website bookings out of the main list and a clearer "Mark as a
 > test" button. GitHub record 8890468120, `bscj-v2-pilot-kpmprhctt-tegjotsingh08.vercel.app`. Records unchanged. To go back from it: the
 > `ikaxlo636` address above.
+>
+> **The fictional pilot agency was removed from the platform on 27 December 2026, on the owner's explicit yes.** 33 rows: the agency, its login,
+> one job (`BSCJ-AWZQC6`), its draft invoice (never numbered), certificate file record and draft, renewal, property, tenancy, landlord, tokens,
+> four sent messages, 11 history entries, and the test engineer account. One statement, tried and undone first. Every other row was compared before
+> and after and is identical; all 28 security-log entries remain, with the two removed accounts no longer linked. The test PDF is still in
+> private storage with nothing pointing to it. There is no agency account now, so agency sign-in is checked with the first real agency.
 
 ## What was live before (read 27 December 2026, 22:13 UTC)
 
