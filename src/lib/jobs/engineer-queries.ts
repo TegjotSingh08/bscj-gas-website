@@ -1,18 +1,21 @@
 import "server-only";
 
-import { and, asc, eq, gte, isNotNull, lt, notInArray } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, lt, notInArray, sql, type AnyColumn } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import {
   agentOrganisations,
   appUsers,
+  certificates,
   customers,
+  documents,
   jobs,
   properties,
   tenancies,
 } from "@/lib/db/schema";
 import { assignmentCondition, type AccessScope } from "@/lib/auth/scope";
 import { bookingConfig } from "@/lib/booking/config";
+import { includesGasSafetyRecord, PRODUCT_IDS } from "@/lib/booking/products";
 import { dayBoundsInZone } from "@/lib/booking/time";
 import { TERMINAL_STATUSES, type JobLifecycleStatus } from "./lifecycle";
 
@@ -32,7 +35,35 @@ import { TERMINAL_STATUSES, type JobLifecycleStatus } from "./lifecycle";
  * columns out of the query is stronger than leaving them out of the markup: a
  * value that is never loaded cannot be leaked by a later change to what the
  * page renders.
+ *
+ * **Contact and entry details last only as long as the work does.** How to get in
+ * goes when the visit is finished. Names and numbers go then too, unless the gas
+ * safety record is still owed or has been sent back, when they are needed to finish
+ * it. Decided by what is left to do, never by a number of days, and in the query, so
+ * a closed job's details are not loaded. Nothing is deleted: the office still has it.
  */
+
+const visitOpen = notInArray(jobs.lifecycleStatus, [...TERMINAL_STATUSES]);
+
+const recordOwed = sql`(
+  ${jobs.lifecycleStatus} = 'completed'
+  and ${inArray(jobs.productId, PRODUCT_IDS.filter((id) => includesGasSafetyRecord(id)))}
+  and (
+    not exists (select 1 from ${certificates} where ${certificates.jobId} = ${jobs.id})
+    or exists (
+      select 1 from ${documents} sent_back
+      where sent_back.job_id = ${jobs.id} and sent_back.kind = 'certificate' and sent_back.returned_at is not null
+        and not exists (
+          select 1 from ${documents} answer
+          where answer.job_id = ${jobs.id} and answer.kind = 'certificate' and answer.uploaded_at > sent_back.returned_at
+        )
+    )
+  )
+)`;
+
+const contactNeeded = sql`(${visitOpen} or ${recordOwed})`;
+
+const whileContactNeeded = (column: AnyColumn) => sql<string | null>`case when ${contactNeeded} then ${column} end`;
 
 /** Anything that is not a UUID is not a job id; Postgres would throw on it. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -56,6 +87,8 @@ export type EngineerJobRow = {
   tenantEndedOn: string | null;
   customerName: string | null;
   customerPhone: string | null;
+  /** Nothing is left to do that needs them, so names, numbers and access notes were not read. */
+  detailsClosed: boolean;
   workStartedAt: Date | null;
   completedAt: Date | null;
 };
@@ -72,12 +105,14 @@ const ROW = {
   street: properties.street,
   town: properties.town,
   postcode: properties.postcode,
-  accessNotes: properties.accessNotes,
-  tenantName: tenancies.name,
-  tenantPhone: tenancies.phone,
+  accessNotes: sql<string | null>`case when ${visitOpen} then ${properties.accessNotes} end`,
+  tenantName: whileContactNeeded(tenancies.name),
+  // Somebody who has moved out is not rung about this job, whatever is left to do.
+  tenantPhone: sql<string | null>`case when ${contactNeeded} and ${tenancies.endedOn} is null then ${tenancies.phone} end`,
   tenantEndedOn: tenancies.endedOn,
-  customerName: customers.name,
-  customerPhone: customers.phone,
+  customerName: whileContactNeeded(customers.name),
+  customerPhone: whileContactNeeded(customers.phone),
+  detailsClosed: sql<boolean>`not ${contactNeeded}`,
   workStartedAt: jobs.workStartedAt,
   completedAt: jobs.completedAt,
 } as const;
@@ -274,12 +309,12 @@ export async function getJobForPrefill(
       street: properties.street,
       town: properties.town,
       postcode: properties.postcode,
-      tenantName: tenancies.name,
-      tenantPhone: tenancies.phone,
+      tenantName: whileContactNeeded(tenancies.name),
+      tenantPhone: whileContactNeeded(tenancies.phone),
       tenantEndedOn: tenancies.endedOn,
-      customerName: customers.name,
-      customerCompany: customers.company,
-      customerPhone: customers.phone,
+      customerName: whileContactNeeded(customers.name),
+      customerCompany: whileContactNeeded(customers.company),
+      customerPhone: whileContactNeeded(customers.phone),
       organisationName: agentOrganisations.name,
       organisationPostcode: agentOrganisations.billingPostcode,
       engineerName: appUsers.name,

@@ -9,7 +9,6 @@ import {
   CP12_PAYLOAD_KIND,
   CP12_PREFILL_FIELDS,
   cp12MissingFields,
-  cp12PrefillFilename,
   cp12PropertyLabel,
   type Cp12PrefillFacts,
 } from "./cp12-prefill";
@@ -292,20 +291,15 @@ describe("what the engineer is told is missing", () => {
   });
 });
 
-describe("the download carries nothing private in its name", () => {
-  test("the filename is the reference and nothing else", () => {
-    assert.equal(cp12PrefillFilename("BSCJ-AB1234"), "BSCJ-AB1234-cp12-details.json");
-  });
+test("the property label names the job in the confirmation prompt", () => {
+  assert.equal(cp12PropertyLabel(facts()), "12 Ash Grove, Ash Grove · WV1 1AA");
+});
 
-  test("a reference that is not one cannot become a path", () => {
-    assert.equal(cp12PrefillFilename("../../etc/passwd"), "etcpasswd-cp12-details.json");
-    assert.equal(cp12PrefillFilename(""), "job-cp12-details.json");
-  });
-
-  test("the property label is for the confirmation prompt, not the filename", () => {
-    assert.equal(cp12PropertyLabel(facts()), "12 Ash Grove, Ash Grove · WV1 1AA");
-    assert.equal(cp12PrefillFilename("BSCJ-AB1234").includes("Ash"), false);
-  });
+test("the old download address answers everybody alike and carries nothing", async () => {
+  const { GET } = await import("@/app/api/engineer/jobs/[id]/cp12-prefill/route");
+  const response = GET();
+  assert.equal(response.status, 410);
+  assert.deepEqual(Object.keys(await response.json()).sort(), ["error", "message"]);
 });
 
 /**

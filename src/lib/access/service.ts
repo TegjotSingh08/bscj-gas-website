@@ -36,8 +36,8 @@ import { openSecret, sealSecret, type KeySafeSecret } from "./secret";
  * - *Office* (administrators): everything, including the key-safe details.
  * - *Assigned engineer*: the arrangement for jobs **currently assigned to them**,
  *   and the key-safe details only while the job is open. Reassignment removes
- *   access immediately; completion or cancellation removes the secret (the
- *   keys-returned controls remain, because that is when keys are returned).
+ *   access immediately; completion or cancellation removes the secret, the
+ *   contact and the notes. What returning keys needs stays until they are back.
  * - *Agency*: its own jobs only, **never the key-safe code back** — it entered
  *   it and is told it is saved.
  * Nothing here writes a secret to an activity, an audit event, a log or an
@@ -77,6 +77,8 @@ export type JobAccessView = {
   secret: KeySafeSecret | null;
   /** Stored but unreadable (the deployment secret changed): enter it again. */
   secretUnreadable: boolean;
+  /** The engineer's visit is over, so who to ring and how to get in were left out. */
+  detailsClosed: boolean;
 };
 
 const OPEN_STATUSES = [
@@ -113,6 +115,11 @@ export async function getJobAccess(jobId: string, viewer: AccessViewerCtx): Prom
   const mayOpen =
     viewer.kind === "office" || (viewer.kind === "engineer" && OPEN_STATUSES.includes(row.status));
   const secret = mayOpen && a.secretCiphertext ? openSecret(a.secretCiphertext) : null;
+  // An engineer keeps what the visit needs until it is over, and what returning keys needs until they are back.
+  const closed = viewer.kind === "engineer" && !mayOpen;
+  const keysOut = a.keysCollectedAt !== null && a.keysReturnedAt === null;
+  const forVisit = <T>(value: T) => (closed ? null : value);
+  const forKeys = <T>(value: T) => (closed && !keysOut ? null : value);
 
   return {
     jobId,
@@ -121,24 +128,25 @@ export async function getJobAccess(jobId: string, viewer: AccessViewerCtx): Prom
     method: a.method,
     methodLabel: METHOD_LABELS[a.method],
     occupierEntryConfirmed: a.occupierEntryConfirmed,
-    contactName: a.contactName,
-    contactPhone: a.contactPhone,
-    collectionAddress: a.collectionAddress,
-    keyReference: a.keyReference,
-    collectionHours: a.collectionHours,
-    collectionWindowStart: a.collectionWindowStart,
-    collectionWindowEnd: a.collectionWindowEnd,
+    contactName: forKeys(a.contactName),
+    contactPhone: forKeys(a.contactPhone),
+    collectionAddress: forKeys(a.collectionAddress),
+    keyReference: forKeys(a.keyReference),
+    collectionHours: forKeys(a.collectionHours),
+    collectionWindowStart: forVisit(a.collectionWindowStart),
+    collectionWindowEnd: forVisit(a.collectionWindowEnd),
     collectionState: (a.collectionState as CollectionState | null) ?? null,
     collectionConfirmedAt: a.collectionConfirmedAt,
-    collectionNote: a.collectionNote,
-    returnInstructions: a.returnInstructions,
-    accessHours: a.accessHours,
-    notes: a.notes,
+    collectionNote: forKeys(a.collectionNote),
+    returnInstructions: forKeys(a.returnInstructions),
+    accessHours: forVisit(a.accessHours),
+    notes: forVisit(a.notes),
     keysCollectedAt: a.keysCollectedAt,
     keysReturnedAt: a.keysReturnedAt,
     hasSecret: Boolean(a.secretCiphertext),
     secret,
     secretUnreadable: mayOpen && Boolean(a.secretCiphertext) && secret === null,
+    detailsClosed: closed && !keysOut,
   };
 }
 

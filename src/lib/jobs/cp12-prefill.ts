@@ -376,15 +376,3 @@ export function buildCp12Payload(
     missing: cp12MissingFields(fields, installerSource(facts)),
   };
 }
-
-/**
- * A filename that says what it is without carrying anything private.
- *
- * The reference is an opaque label, not an authorisation and not personal
- * data. No name, no address and no postcode goes in a filename that will sit
- * in somebody's downloads folder and be visible to anything that indexes it.
- */
-export function cp12PrefillFilename(reference: string): string {
-  const safe = reference.replace(/[^A-Za-z0-9-]/g, "") || "job";
-  return `${safe}-cp12-details.json`;
-}

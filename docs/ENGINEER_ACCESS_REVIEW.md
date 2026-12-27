@@ -1,8 +1,11 @@
 # What the engineer's login can see
 
+**Fixes prepared later on 27 December, not released.** They are described under "Fixed in the candidate". Everything before
+that is what the live pilot does today.
+
 27 December 2026. **Read only. No account, permission or live record was changed.** The role and totals were read from the
 pilot database in read-only transactions, without reading names, emails or addresses. The rest is from the code, and
-`test/integration/engineer-reach.test.ts` proves it.
+`test/integration/engineer-reach.test.ts` proves the candidate's behaviour.
 
 ## The accounts
 
@@ -48,13 +51,37 @@ agency pages refuse the engineer role.
 4. **Opening a job page is not recorded.** Downloads and opened PDFs are.
 5. **The test login is still active.**
 
-## Suggested, not done
+## Fixed in the candidate
 
-- Hide contact details and access notes from the engineer 30 days after a job is finished, keeping the certificate.
-  **The 30 days is a proposal.**
-- Stop access for the test login.
-- Turn on the extra sign-in code, the office login first.
-- Remove the old download. The connected certificate form has replaced it.
+**The old download is gone.** Its address answers everybody with "removed" and reads nothing. The certificate form inside the
+platform is unchanged. The record of the 22 September download stays.
+
+**Details close when the work is done.** Nothing here is a number of days, so no retention period has been chosen:
+
+| | The engineer sees it until |
+| --- | --- |
+| Access note, access arrangements, opening hours | The visit is finished or cancelled |
+| Key holder, collection address, return instructions | The same, or until collected keys are marked returned if later |
+| Tenant's and customer's names and phone numbers | The gas safety record is released. If a record is sent back, they show again until it is answered. Jobs with no record: when the visit is finished |
+| A moved-out tenant's phone number | They are marked as moved out, now on the day list as well as the job |
+
+They are left out of the database reading, not just off the page. **Nothing is deleted**: the office sees everything, and the
+job, address, notes on the work, records and history are untouched.
+
+Still visible afterwards, on purpose: the engineer's own saved and submitted gas safety records, which carry the landlord's
+details and any tenant's name written on them.
+
+**To know before releasing it:** a finished job whose record is never released keeps its names and numbers open. The office's
+certificate list is where to chase those.
+
+## For the owner to decide. Nothing has been changed
+
+- Whether the test login should be stopped.
+- Turning on the extra sign-in code, the office login first.
+- How long records are kept at all: `RETENTION_PROPOSAL.md`.
+- Codes typed into the ordinary access note are still stored as plain text. The engineer now loses sight of them when the
+  visit ends, but the office does not.
+- Whether opening a job page should be recorded. It is not.
 
 ## What the system cannot show
 

@@ -98,6 +98,9 @@ export function AccessCard({
           )}
         </div>
       )}
+      {access.detailsClosed && access.method !== "key_safe" && (
+        <p className="mt-1 text-sm text-navy-900">Contact and access details are not shown once the job is closed.</p>
+      )}
       <p className="mt-3 text-xs text-navy-600">
         {OCCUPANCY_LABELS[access.occupancy]} property.
       </p>

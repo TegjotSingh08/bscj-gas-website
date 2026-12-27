@@ -160,8 +160,15 @@ export default async function EngineerJobPage({
             </div>
           )}
 
+          {job.detailsClosed && (
+            <p className="mt-4 text-sm text-navy-700">
+              This job is closed, so names, numbers and access notes are no
+              longer shown. Ask the office if you need them.
+            </p>
+          )}
+
           <div className="mt-4 grid gap-2">
-            {job.tenantEndedOn && (
+            {job.tenantEndedOn && !job.detailsClosed && (
               <p
                 role="note"
                 className="rounded-xl border-2 border-flame-500 bg-white px-4 py-3 text-sm font-semibold text-navy-900"

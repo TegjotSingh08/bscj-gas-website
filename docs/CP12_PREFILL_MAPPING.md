@@ -220,7 +220,10 @@ See `docs/ENGINEER_CERTIFICATE_WORKFLOW.md` for the connected design.
 Two requirements shape this: **no customer data in a URL**, and
 **authorisation decided on the server against the job**.
 
-### The mechanism, as built
+### The mechanism, as first built
+
+**Retired 27 December 2026.** The download address now answers "removed". The connected form gets the same details from
+`/api/engineer/jobs/<id>/certificate/session`. Kept for the reasoning.
 
 1. **The engineer opens their own job** at `/engineer/jobs/<id>` and presses
    *Download CP12 job details*. The control appears once the job is in
