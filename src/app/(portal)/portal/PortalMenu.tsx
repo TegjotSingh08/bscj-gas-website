@@ -87,7 +87,7 @@ export function PortalMenu({
           <p className="mt-2 text-center text-xs text-navy-700">{phoneDisplay}</p>
           <button
             type="button"
-            onClick={() => void signOut({ callbackUrl: "/portal/login" })}
+            onClick={() => void signOut({ callbackUrl: "/login" })}
             className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-edge text-sm font-extrabold text-navy-900 active:bg-navy-50"
           >
             <Icon name="logout" className="h-5 w-5" />

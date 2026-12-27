@@ -3,14 +3,14 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 
+import { SIGN_IN_PATH } from "@/lib/auth/destination";
 import { SIGN_IN_CODES } from "@/lib/auth/sign-in-codes";
 
 /**
- * The sign-in form, shared by the staff area and the agency portal.
+ * The sign-in form, shared by every sign-in page.
  *
- * One credential check, one form. Both audiences are `app_user` rows verified
- * by the same server code; only the branding around them and where they land
- * afterwards differ, so both are props rather than a second component.
+ * One credential check, one form. Everybody is an `app_user` row verified by the
+ * same server code. Once it accepts them, `/login` sends them to their own area.
  *
  * One deliberate rule: **every failure says the same thing.** Distinguishing an
  * unknown address from a wrong password would turn this form into a way to
@@ -46,27 +46,11 @@ const REFUSALS: Record<string, { message: string | null; askForCode: boolean }> 
 const fieldClass =
   "mt-1.5 w-full rounded-xl border-2 border-navy-200 bg-white px-4 py-3 text-base text-navy-900 focus:border-flame-500 focus:outline-none";
 
-/**
- * Only ever a path on this site, so `next` cannot become an open redirect.
- *
- * It must also stay inside the surface the person signed in to: an agency
- * arriving with `?next=/admin` gets their own dashboard, not a redirect loop
- * against a guard that will refuse them anyway.
- */
-function safeNext(value: string | undefined, home: string): string {
-  if (!value) return home;
-  if (!value.startsWith("/") || value.startsWith("//")) return home;
-  if (!value.startsWith(home)) return home;
-  return value;
-}
-
 export function CredentialsForm({
   next,
-  home,
 }: {
+  /** The page they were heading for. The server decides whether it is theirs. */
   next?: string;
-  /** Where this audience belongs: "/admin" or "/portal". */
-  home: string;
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +81,8 @@ export function CredentialsForm({
         setAccepted(refusal.askForCode ? details : null);
         return;
       }
-      window.location.assign(safeNext(next, home));
+      /* The server reads the account and picks the destination. Nothing here knows who this is. */
+      window.location.assign(next ? `${SIGN_IN_PATH}?next=${encodeURIComponent(next)}` : SIGN_IN_PATH);
     } catch {
       setError(NOT_RECOGNISED);
     } finally {

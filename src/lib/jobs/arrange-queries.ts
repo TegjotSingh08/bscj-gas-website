@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { assertCan } from "@/lib/auth/roles";
@@ -126,6 +126,7 @@ async function rowsFor(scope: AccessScope, jobId: string | null): Promise<Arrang
       tenantPhone: Boolean(r.tenantPhone?.trim()),
       invitation: r.invitationState === "sent" || r.invitationState === "failed" || r.invitationState === "pending" ? r.invitationState : "none",
       lastContact: corrected ? null : lastContact,
+      contactSinceInvitation: contactAt !== null && r.invitationAt !== null && contactAt > new Date(r.invitationAt),
       quietDays: lastTouch ? Math.floor((Date.now() - lastTouch) / 86_400_000) : undefined,
       privateRequest,
     });
@@ -160,6 +161,53 @@ async function rowsFor(scope: AccessScope, jobId: string | null): Promise<Arrang
 export async function listToArrange(scope: AccessScope): Promise<ArrangeRow[] | null> {
   try {
     return await rowsFor(scope, null);
+  } catch {
+    return null;
+  }
+}
+
+export type TenantBookedRow = {
+  jobId: string;
+  reference: string;
+  productId: string;
+  organisationName: string | null;
+  address: string;
+  start: Date;
+  /** Whether the appointment is in the diary yet. The time is held for the tenant either way. */
+  diary: "synced" | "pending" | "failed" | "not_required";
+};
+
+/** Visits still to come whose time the tenant chose, soonest first. Null when they could not be read. */
+export async function listTenantBooked(scope: AccessScope, now = new Date()): Promise<TenantBookedRow[] | null> {
+  const db = getDb();
+  if (!db) return null;
+  try {
+    const rows = await db
+      .select({
+        jobId: jobs.id,
+        reference: jobs.reference,
+        productId: jobs.productId,
+        organisationName: sql<string | null>`(select o.name from agent_organisation o where o.id = ${jobs.agentOrganisationId})`,
+        house: properties.houseOrName,
+        street: properties.street,
+        postcode: properties.postcode,
+        start: jobs.appointmentStart,
+        diary: jobs.calendarSyncState,
+      })
+      .from(jobs)
+      .leftJoin(properties, eq(properties.id, jobs.propertyId))
+      .where(organisationCondition(jobs.agentOrganisationId, scope, and(eq(jobs.schedulingMethod, "tenant_selected"), isNotNull(jobs.appointmentStart), gte(jobs.appointmentStart, now), notInArray(jobs.lifecycleStatus, [...TERMINAL_STATUSES]))))
+      .orderBy(asc(jobs.appointmentStart))
+      .limit(100);
+    return rows.map((r) => ({
+      jobId: r.jobId,
+      reference: r.reference,
+      productId: r.productId,
+      organisationName: r.organisationName,
+      address: [[r.house, r.street].filter(Boolean).join(" "), r.postcode].filter(Boolean).join(", "),
+      start: r.start!,
+      diary: r.diary,
+    }));
   } catch {
     return null;
   }

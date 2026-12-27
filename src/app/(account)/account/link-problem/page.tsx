@@ -43,9 +43,9 @@ export default function LinkProblemPage() {
         </Link>
 
         <p className="mt-4 text-xs text-navy-600">
-          Already set your password? Sign in at{" "}
-          <Link href="/portal/login" className="font-bold underline">
-            the agency portal
+          Already set your password? Go to{" "}
+          <Link href="/login" className="font-bold underline">
+            login
           </Link>
           . Still stuck? Call or WhatsApp {business.phoneDisplay}.
         </p>

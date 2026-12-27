@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 
 import { Badge, CouldNotRead, Empty, Metric, OpsHeader, OpsPanel } from "@/components/ops/ui";
 import { StatusBadge } from "@/components/ops/StatusBadge";
@@ -8,9 +8,10 @@ import { ATTENTION_LABELS } from "@/lib/jobs/attention";
 import { requireAdmin } from "@/lib/auth/session";
 import { bookingConfig } from "@/lib/booking/config";
 import { productFor } from "@/lib/booking/products";
-import { isoDateInZone, timeLabelInZone } from "@/lib/booking/time";
+import { dayBoundsInZone, isoDateInZone, timeLabelInZone } from "@/lib/booking/time";
 import { MONTHLY_RECEIVED_TARGET_PENCE } from "@/lib/ops/money";
 import { readOverview, SCHEDULE_DAYS, type Overview } from "@/lib/ops/overview";
+import { upcomingUnrecorded } from "@/lib/ops/website-booking-plan";
 import { readWebsiteBookings } from "@/lib/ops/website-bookings";
 import { KIND_LABELS } from "@/components/jobs/JobTimeline";
 import { AdminNav } from "./AdminNav";
@@ -23,6 +24,8 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 const TZ = bookingConfig.timeZone;
+/** Read once however many parts of the page ask. */
+const websiteBookings = cache(() => readWebsiteBookings());
 const pounds = (pence: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: pence % 100 ? 2 : 0 }).format(pence / 100);
 const dayLabel = (iso: string, style: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }) =>
   new Intl.DateTimeFormat("en-GB", { ...style, timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
@@ -110,7 +113,7 @@ function Schedule({ o }: { o: Overview }) {
       {o.schedule === null ? (
         <CouldNotRead what="The schedule" />
       ) : o.schedule.length === 0 ? (
-        <Empty>No appointments in the next {SCHEDULE_DAYS} days.</Empty>
+        <Empty>No job here has an appointment in the next {SCHEDULE_DAYS} days.</Empty>
       ) : (
         <div className="grid gap-4">
           {[...days].map(([date, list]) => (
@@ -142,7 +145,42 @@ function Schedule({ o }: { o: Overview }) {
           ))}
         </div>
       )}
+      <Suspense fallback={<p className="ops-muted mt-4 text-sm">Checking website bookings…</p>}>
+        <WebsiteVisits today={o.today} />
+      </Suspense>
     </OpsPanel>
+  );
+}
+
+/** Visits only the website's calendar knows about. Kept apart from the jobs above and never counted with them. */
+async function WebsiteVisits({ today }: { today: string }) {
+  const found = await websiteBookings();
+  const from = dayBoundsInZone(today, TZ)?.start ?? new Date();
+  const visits = found.status === "ok" ? upcomingUnrecorded(found.rows, from, SCHEDULE_DAYS) : null;
+  return (
+    <section className="mt-5" aria-labelledby="website-visits">
+      <h3 id="website-visits" className="text-sm font-bold">From the website calendar <span className="ops-muted font-semibold">not jobs here</span></h3>
+      {visits === null ? (
+        <p className="mt-2 text-sm" role="status">Website bookings could not be read. <Link href="/admin/website-bookings" className="ops-link">See why</Link></p>
+      ) : visits.length === 0 ? (
+        <p className="ops-muted mt-2 text-sm">No website booking in the next {SCHEDULE_DAYS} days is missing from the jobs here.</p>
+      ) : (
+        <ul className="mt-2 grid gap-2">
+          {visits.map(({ booking }) => (
+            <li key={booking.eventId}>
+              <Link href="/admin/website-bookings" className="ops-inset ops-row grid gap-x-4 gap-y-1 border border-transparent px-4 py-3 text-sm sm:grid-cols-[3.5rem_minmax(0,1fr)_auto]">
+                <span className="text-base font-extrabold">{timeLabelInZone(booking.start!, TZ)}</span>
+                <span className="min-w-0">
+                  <span className="block font-bold [overflow-wrap:anywhere]">{booking.address ?? "Address not given"}</span>
+                  <span className="ops-muted block">{dayLabel(isoDateInZone(booking.start!, TZ))}, {booking.productId ? productFor(booking.productId).subjectName : "service not given"}</span>
+                </span>
+                <span className="flex flex-wrap items-start gap-2 sm:justify-end"><Badge tone="info">Website booking</Badge></span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -226,7 +264,7 @@ function Money({ o }: { o: Overview }) {
 
 /** Read apart from the rest: the calendar is slower than the database and must not hold the page up. */
 async function WebsiteGap() {
-  const found = await readWebsiteBookings();
+  const found = await websiteBookings();
   const link = <Link href="/admin/website-bookings" className="ops-link">Website bookings</Link>;
   if (found.status !== "ok") return <p>Website bookings could not be compared with this system. {link}</p>;
   const missing = found.rows.filter((row) => ["needs_review", "incomplete", "possible_duplicate"].includes(row.decision)).length;

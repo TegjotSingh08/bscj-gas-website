@@ -4,11 +4,13 @@ import Link from "next/link";
 import { requireEngineer } from "@/lib/auth/session";
 import {
   listDayJobs,
+  listUpcomingJobs,
   nextAssignedJob,
   type EngineerJobRow,
 } from "@/lib/jobs/engineer-queries";
 import { bookingConfig } from "@/lib/booking/config";
 import {
+  dayBoundsInZone,
   formatLongDate,
   isoDateInZone,
   parseIsoDate,
@@ -29,6 +31,9 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = "force-dynamic";
+
+/** How many later visits are listed under the day. */
+const COMING_UP = 20;
 
 /**
  * The day, in the order it happens.
@@ -66,11 +71,12 @@ export default async function EngineerDayPage({
   // the parameter chooses which of the caller's own days to show.
   const date = parseIsoDate(requested) ? requested : today;
 
-  const [jobs, next, followUps, keys] = await Promise.all([
+  const [jobs, next, followUps, keys, upcoming] = await Promise.all([
     listDayJobs(scope, date),
     nextAssignedJob(scope, now),
     engineerFollowUps(user.id),
     listKeysHeld(user.id),
+    listUpcomingJobs(scope, dayBoundsInZone(today, timeZone)?.end ?? now, COMING_UP),
   ]);
 
   const done = jobs.filter((job) => job.completedAt !== null).length;
@@ -119,6 +125,8 @@ export default async function EngineerDayPage({
             ))}
           </ol>
         )}
+
+        <ComingUp jobs={upcoming} timeZone={timeZone} />
 
         {keys === null && (
           <p role="status" className="mt-6 text-sm text-navy-700">Keys to return could not be read just now.</p>
@@ -169,6 +177,46 @@ export default async function EngineerDayPage({
 }
 
 // ---------------------------------------------------------------------------
+
+/**
+ * The timetable after today, by day. Only what is needed to plan a week: when,
+ * what and where. Names, numbers and access notes are on the job itself.
+ */
+function ComingUp({ jobs, timeZone }: { jobs: EngineerJobRow[]; timeZone: string }) {
+  const days = new Map<string, EngineerJobRow[]>();
+  for (const job of jobs) {
+    if (!job.appointmentStart) continue;
+    const day = isoDateInZone(job.appointmentStart, timeZone);
+    days.set(day, [...(days.get(day) ?? []), job]);
+  }
+  return (
+    <section className="mt-8" aria-labelledby="coming-up">
+      <h2 id="coming-up" className="text-base font-extrabold text-navy-900">Coming up</h2>
+      {days.size === 0 ? (
+        <p className="mt-2 text-sm text-navy-700">Nothing is allocated to you after today.</p>
+      ) : (
+        [...days].map(([day, list]) => (
+          <div key={day} className="mt-3">
+            <h3 className="text-sm font-bold text-navy-900">{formatLongDate(day, timeZone)}</h3>
+            <ul className="mt-2 grid gap-2">
+              {list.map((job) => (
+                <li key={job.id}>
+                  <Link href={`/engineer/jobs/${job.id}`} className="grid min-h-12 grid-cols-[3.5rem_minmax(0,1fr)] gap-3 rounded-xl border-2 border-navy-200 bg-white px-4 py-3 text-sm text-navy-900 hover:border-flame-500">
+                    <span className="text-base font-extrabold">{timeLabelInZone(job.appointmentStart!, timeZone)}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      <span className="block font-bold">{[job.houseOrName, job.street].filter(Boolean).join(" ")}, {job.postcode}</span>
+                      <span className="block text-navy-700">{productFor(job.productId).subjectName}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      )}
+    </section>
+  );
+}
 
 /** Yesterday, the date, tomorrow. A diary is read by stepping through it. */
 function DayNav({

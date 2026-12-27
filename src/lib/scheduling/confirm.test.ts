@@ -288,6 +288,7 @@ mock.module("@/lib/booking/holds", {
 /** The day's places are proved in `booking/day-places.test.ts`; here they are given. */
 mock.module("@/lib/booking/day-places", {
   namedExports: {
+    DAY_PLACES_VERSION: "shared-1",
     SAVED_PLACE_SECONDS: 1800,
     takePlace: async (input: { readTaken: () => Promise<unknown> }) => {
       await input.readTaken();

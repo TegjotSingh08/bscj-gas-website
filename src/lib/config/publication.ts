@@ -44,8 +44,8 @@ export const b2bSitePublished = agencyPagePublished;
 /**
  * Where "Agency login" leads.
  *
- * On a deployment that also hosts the portal this is the relative
- * `/portal/login`. A marketing-only deployment (`BSCJ_MARKETING_ONLY=1`) has
+ * On a deployment that also hosts the portal this is the relative `/login`,
+ * the one page that serves the office, engineers and agencies. A marketing-only deployment (`BSCJ_MARKETING_ONLY=1`) has
  * no portal, so `BSCJ_PORTAL_URL` names the origin that does, for example a
  * dedicated portal host. It must be a plain https origin: no credentials, path,
  * query or fragment, so nothing can smuggle a different destination in.
@@ -69,7 +69,7 @@ export function portalLoginHref(
         !url.hash;
       if (plain) {
         return {
-          signIn: `${url.origin}/portal/login`,
+          signIn: `${url.origin}/login`,
           forgot: `${url.origin}/account/forgot`,
         };
       }
@@ -79,5 +79,5 @@ export function portalLoginHref(
     return null;
   }
   if (env.BSCJ_MARKETING_ONLY === "1") return null;
-  return { signIn: "/portal/login", forgot: "/account/forgot" };
+  return { signIn: "/login", forgot: "/account/forgot" };
 }

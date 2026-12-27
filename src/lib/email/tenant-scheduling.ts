@@ -26,6 +26,9 @@ import { formatLongDate, isoDateInZone } from "@/lib/booking/time";
  * who asked for the work, which property, what service, and one link.
  */
 
+/** An invitation is not a booking, and somebody skimming it must not think it is. */
+const NOT_BOOKED = "No appointment is booked yet: please choose a time that suits you.";
+
 export type InvitationFacts = {
   reference: string;
   /** The property, as the tenant would recognise it. */
@@ -66,8 +69,8 @@ export function renderTenantInvitationEmail(
     the wrong case has one more reason to think the message is not genuine.
   */
   const who = facts.requestedBy
-    ? `${facts.requestedBy} has arranged for us to carry out work at your home.`
-    : "We have been asked to carry out work at your home.";
+    ? `${facts.requestedBy} has asked us to visit your home.`
+    : "We have been asked to visit your home.";
   const privacy = `${facts.requestedBy ? "They" : "The person who asked for this visit"} gave us your contact details so that we can arrange it. We use them only for this visit.`;
 
   const subject =
@@ -84,7 +87,7 @@ export function renderTenantInvitationEmail(
   */
   const body = [
     heading("Choose a time that suits you"),
-    paragraph(escapeHtml(who)),
+    paragraph(`${escapeHtml(who)} <strong>${NOT_BOOKED}</strong>`),
     detailPanel([
       { label: "Reference", value: escapeHtml(facts.reference) },
       { label: "Property", value: `${escapeHtml(facts.address)}<br />${escapeHtml(facts.postcode)}` },
@@ -112,7 +115,7 @@ export function renderTenantInvitationEmail(
   const text = [
     "Choose a time that suits you",
     "",
-    who,
+    `${who} ${NOT_BOOKED}`,
     "",
     `Property: ${facts.address}, ${facts.postcode}`,
     `Service:  ${facts.productName}`,

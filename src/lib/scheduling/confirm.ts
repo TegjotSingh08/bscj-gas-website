@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 
+import { tenantsMayChooseTimes } from "@/lib/config/tenant-requests";
 import { getDb } from "@/lib/db/client";
 import { activities, jobAccess, jobs, outboundEmails, properties, websiteBookingSources } from "@/lib/db/schema";
 import { calendarAccessLine } from "@/lib/access/calendar-line";
@@ -238,6 +239,9 @@ export async function confirmTenantAppointment(
 
   /* Held in the website's calendar. Whoever is asking, this office cannot move it. */
   if (appointmentSource(job) !== "own") return { status: "not_schedulable" };
+
+  /* The page says to call instead, but a page left open or a forged request must be refused here. */
+  if (!input.office && !tenantsMayChooseTimes()) return { status: "unavailable" };
 
   const status = job.lifecycleStatus as JobLifecycleStatus;
 

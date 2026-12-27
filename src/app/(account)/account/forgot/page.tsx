@@ -67,7 +67,7 @@ export default async function ForgotPage({
 
         <p className="mt-6 border-t-2 border-navy-100 pt-4 text-xs text-navy-600">
           Remembered it?{" "}
-          <Link href="/portal/login" className="font-bold underline">
+          <Link href="/login" className="font-bold underline">
             Sign in
           </Link>
           .

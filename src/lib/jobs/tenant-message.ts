@@ -10,6 +10,7 @@ import { productFor } from "@/lib/booking/products";
 import { formatLongDate, isoDateInZone } from "@/lib/booking/time";
 import { business } from "@/lib/business";
 import { resolveAppOrigin } from "@/lib/config/origin";
+import { tenantsMayChooseTimes } from "@/lib/config/tenant-requests";
 import { getDb } from "@/lib/db/client";
 import { activities, agentOrganisations, jobAccess, jobs, properties, schedulingTokens, tenancies } from "@/lib/db/schema";
 import { requesterName } from "@/lib/scheduling/requester";
@@ -18,7 +19,7 @@ import { createSchedulingToken } from "@/lib/scheduling/token";
 export type PreparedMessage = { ok: true; text: string; phone: string | null } | { ok: false; error: string };
 
 /**
- * Words for somebody in the office to send a tenant themselves, by text or on the phone.
+ * Words for somebody in the office to send a tenant themselves, by WhatsApp or text.
  *
  * It sends nothing and says so in the job's history: "prepared", never "sent".
  * Whoever sends it records that separately. The link is a new one, because an
@@ -28,6 +29,7 @@ export type PreparedMessage = { ok: true; text: string; phone: string | null } |
 export async function prepareTenantMessage(input: { session: Session; jobId: string }): Promise<PreparedMessage> {
   assertCan(input.session.user.role, "job:schedule");
   if (input.session.scope.kind !== "all") return { ok: false, error: "That job could not be found." };
+  if (!tenantsMayChooseTimes()) return { ok: false, error: "Tenants cannot choose a time online yet, so no link was made. Phone them and book the time they agree." };
   const db = getDb();
   if (!db) return { ok: false, error: "The database is not available." };
 
@@ -55,8 +57,8 @@ export async function prepareTenantMessage(input: { session: Session; jobId: str
   const text = [
     `Hello${row.tenantName ? ` ${row.tenantName}` : ""}, this is ${business.name}.`,
     `${who ? `${who} has asked us` : "We have been asked"} to visit ${row.house} ${row.street}. Service: ${productFor(row.job.productId).name}.`,
-    `Please choose a time: ${origin.origin}/schedule/${minted.token}`,
-    `You will need the property postcode. Your reference is ${row.job.reference}. The link works until ${formatLongDate(isoDateInZone(minted.expiresAt, bookingConfig.timeZone), bookingConfig.timeZone)}.`,
+    `No appointment is booked yet. Please choose a time that suits you: ${origin.origin}/schedule/${minted.token}`,
+    `You will need the property postcode. Your reference is ${row.job.reference}. The link is only for you, so please do not forward it. It works until ${formatLongDate(isoDateInZone(minted.expiresAt, bookingConfig.timeZone), bookingConfig.timeZone)}.`,
     `Questions? Call or WhatsApp ${business.phoneDisplay}.`,
   ].join("\n");
   return { ok: true, text, phone: row.phone };

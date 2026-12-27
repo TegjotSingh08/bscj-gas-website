@@ -14,7 +14,7 @@ describe("marketing-only build", () => {
 
   test("hides every private surface and never the public site or booking", () => {
     const sources = marketingOnlyRewrites(env({ BSCJ_MARKETING_ONLY: "1" })).map((r) => r.source);
-    for (const p of ["/admin", "/portal", "/engineer", "/schedule", "/arrange-with-tenant", "/account", "/pay", "/api/webhooks", "/api/cron", "/api/auth"]) {
+    for (const p of ["/login", "/admin", "/portal", "/engineer", "/schedule", "/arrange-with-tenant", "/account", "/pay", "/api/webhooks", "/api/cron", "/api/auth"]) {
       assert.ok(sources.includes(p) && sources.includes(`${p}/:path*`), p);
     }
     for (const p of ["/book", "/api/book", "/api/availability", "/api/hold", "/api/address", "/", "/agency-login"]) {
@@ -25,7 +25,7 @@ describe("marketing-only build", () => {
 
 describe("where Agency login leads", () => {
   test("relative on a full deployment", () => {
-    assert.equal(portalLoginHref(env({}))?.signIn, "/portal/login");
+    assert.equal(portalLoginHref(env({}))?.signIn, "/login");
   });
   test("a marketing-only deployment with no portal URL links nowhere", () => {
     assert.equal(portalLoginHref(env({ BSCJ_MARKETING_ONLY: "1" })), null);
@@ -33,7 +33,7 @@ describe("where Agency login leads", () => {
   test("a plain https portal origin is used", () => {
     assert.equal(
       portalLoginHref(env({ BSCJ_MARKETING_ONLY: "1", BSCJ_PORTAL_URL: "https://portal.example.test" }))?.signIn,
-      "https://portal.example.test/portal/login",
+      "https://portal.example.test/login",
     );
   });
   test("anything that is not a bare https origin is refused, never half-used", () => {

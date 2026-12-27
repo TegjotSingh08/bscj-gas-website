@@ -85,7 +85,7 @@ const { setDbForTesting } = await import("../../src/lib/db/client");
 const { requestTenantArrangementAction } = await import("../../src/app/(request)/arrange-with-tenant/actions");
 const { acceptTenantRequest, correctRequestTenant, otherOpenWork } = await import("../../src/lib/jobs/tenant-request");
 const { prepareTenantMessage } = await import("../../src/lib/jobs/tenant-message");
-const { arrangeStepFor, listToArrange, logTenantContact } = await import("../../src/lib/jobs/arrange-queries");
+const { arrangeStepFor, listTenantBooked, listToArrange, logTenantContact } = await import("../../src/lib/jobs/arrange-queries");
 const { drainOutbox } = await import("../../src/lib/notifications/outbox");
 const { accessByReference, accessByToken, tokenProblem } = await import("../../src/lib/scheduling/access");
 const { confirmTenantAppointment } = await import("../../src/lib/scheduling/confirm");
@@ -527,6 +527,71 @@ describe("the office's follow-up list", () => {
     await atOnce(drainOutbox, drainOutbox);
     await drainOutbox();
     assert.equal(toTenant().length, 1);
+  });
+
+  test("the office can tell every stage apart, from request to appointment", async () => {
+    const job = await asked();
+    assert.equal(await step(job.id), "check_request");
+    await acceptTenantRequest({ session: admin(), jobId: job.id });
+    assert.equal(await step(job.id), "invitation_waiting");
+    await q(`update outbound_email set state = 'failed' where kind = 'tenant-scheduling-invitation'`);
+    assert.equal(await step(job.id), "invitation_failed");
+    await logTenantContact({ session: admin(), jobId: job.id, outcome: "no_answer" });
+    assert.equal(await step(job.id), "invitation_failed", "nobody has been reached yet");
+    await logTenantContact({ session: admin(), jobId: job.id, outcome: "sent_message" });
+    const contacted = (await arrangeStepFor({ kind: "all" }, job.id))!;
+    assert.equal(contacted.step.code, "waiting_on_tenant");
+    assert.match(contacted.step.next, /email could not be delivered/);
+    assert.deepEqual(await listTenantBooked({ kind: "all" }), []);
+
+    const at = slot(10);
+    await choose(job.id, at);
+    assert.equal(await step(job.id), null);
+    const booked = (await listTenantBooked({ kind: "all" }))!;
+    assert.deepEqual(booked.map((r) => [r.jobId, r.start.toISOString(), r.diary]), [[job.id, at, "synced"]]);
+    assert.ok(!/@|07700|pence|price/i.test(JSON.stringify(booked)));
+    assert.deepEqual(await listTenantBooked({ kind: "all" }, new Date(new Date(at).getTime() + 1)), [], "a visit that has been is not still to come");
+    assert.equal((await listTenantBooked({ kind: "organisation", organisationId: fx.organisationId } as never))!.length, 0, "a private landlord's request is not an agency's");
+  });
+
+  test("while the website keeps its own diary nobody is invited, given a link or booked, and it all carries on afterwards", async () => {
+    const waiting = await invited({ houseOrName: "11" });
+    const at = slot(10);
+    const holdToken = await held(at);
+    sent = [];
+    process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID = "website@calendar.example.invalid";
+    await q(`insert into outbound_email (job_id, kind, recipient, idempotency_key) select job_id, kind, recipient, 'held-one' from outbound_email where job_id = $1 and kind = 'tenant-scheduling-invitation' limit 1`, [waiting.id]);
+    await drainOutbox(); await drainOutbox();
+    assert.equal(sent.length, 0);
+    assert.deepEqual(await q(`select state, attempts from outbound_email where idempotency_key = 'held-one'`), [{ state: "pending", attempts: 0 }]);
+    assert.equal((await prepareTenantMessage({ session: admin(), jobId: waiting.id })).ok, false);
+    assert.equal((await confirmTenantAppointment({ jobId: waiting.id, slotStart: at, holdToken })).status, "unavailable");
+    assert.equal(diary.size, 0);
+
+    process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID = process.env.GOOGLE_CALENDAR_ID;
+    await drainOutbox();
+    assert.equal(toTenant().length, 1);
+    assert.equal((await confirmTenantAppointment({ jobId: waiting.id, slotStart: at, holdToken })).status, "confirmed");
+  });
+
+  test("a time chosen while Google is down is not called confirmed", async () => {
+    const job = await invited();
+    calendarDown = true;
+    await choose(job.id, slot(10));
+    assert.notEqual((await listTenantBooked({ kind: "all" }))![0].diary, "synced");
+  });
+
+  test("the message to send by hand says who asked, that nothing is booked, and holds no price or address beyond the street", async () => {
+    const job = await invited();
+    const message = await prepareTenantMessage({ session: admin(), jobId: job.id });
+    assert.ok(message.ok);
+    assert.match(message.text, /Your landlord, Lena Landlord, has asked us to visit 7 Private Road/);
+    assert.match(message.text, /No appointment is booked yet/);
+    assert.match(message.text, new RegExp(job.reference));
+    assert.ok(!/£|price|pay|confirmed|WV1/i.test(message.text), message.text);
+    const email = toTenant()[0].email;
+    for (const body of [email.html, email.text]) assert.match(body, /No appointment is booked yet/);
+    assert.ok(!/confirmed/i.test(email.text + email.subject));
   });
 
   test("wrong details are corrected here, once, and the job moves on", async () => {

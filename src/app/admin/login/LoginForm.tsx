@@ -10,5 +10,5 @@ import { CredentialsForm } from "@/components/auth/CredentialsForm";
  * failure says the same thing.
  */
 export function LoginForm({ next }: { next?: string }) {
-  return <CredentialsForm next={next} home="/admin" />;
+  return <CredentialsForm next={next} />;
 }

@@ -31,7 +31,7 @@ const { persistWebsiteBooking } = await import("../../src/lib/jobs/persist-booki
 const { createAgentJob } = await import("../../src/lib/jobs/create-agent-job");
 const { bookingReference } = await import("../../src/lib/booking/reference");
 const invoicesLib = await import("../../src/lib/invoices/invoices");
-const { readWebsiteBooking, planWebsiteBookings } = await import("../../src/lib/ops/website-booking-plan");
+const { readWebsiteBooking, planWebsiteBookings, upcomingUnrecorded } = await import("../../src/lib/ops/website-booking-plan");
 
 let conn: Connection;
 let fx: Fixture;
@@ -283,6 +283,13 @@ describe("website bookings against recorded jobs", () => {
     assert.equal(decision(known.eventId).jobId, known.jobId);
     assert.notEqual(decision("bscjstranger1").decision, "recorded");
     assert.equal(await count(), before);
+  });
+
+  test("the overview lists only coming website visits that no job stands for", async () => {
+    const plan = planWebsiteBookings([event("bscjsoon1", "2026-12-16T10:00:00Z"), event("bscjpast1", "2026-12-14T10:00:00Z"), event("bscjlater1", "2026-12-30T10:00:00Z"), event("bscjtoday1", "2026-12-15T11:00:00Z")].map((e) => readWebsiteBooking(e as never)), []);
+    assert.deepEqual(upcomingUnrecorded(plan, NOW, 7).map((r) => r.booking.eventId), ["bscjtoday1", "bscjsoon1"]);
+    assert.deepEqual(upcomingUnrecorded(plan.map((r) => ({ ...r, decision: "recorded" as const })), NOW, 7), []);
+    assert.deepEqual(upcomingUnrecorded(plan.map((r) => ({ ...r, decision: "cancelled" as const })), NOW, 7), []);
   });
 
   test("a prepared booking is accepted by the normal recording code once, with no message, invoice or certificate", async () => {

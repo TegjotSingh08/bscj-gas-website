@@ -47,6 +47,7 @@ export const tenantJourneyHeaders = [
 ];
 
 export const MARKETING_ONLY_PRIVATE_PREFIXES = [
+  "/login",
   "/admin",
   "/portal",
   "/engineer",

@@ -9,6 +9,7 @@ import { fetchJobDeadline } from "@/lib/scheduling/deadline-lookup";
 import { isDeadlinePast, toNotice } from "@/lib/scheduling/deadline";
 import { business } from "@/lib/business";
 import { bookingConfig } from "@/lib/booking/config";
+import { tenantsMayChooseTimes } from "@/lib/config/tenant-requests";
 import { TenantScheduler } from "./TenantScheduler";
 
 export const dynamic = "force-dynamic";
@@ -36,15 +37,15 @@ export default async function AppointmentPage() {
   if (!job) redirect("/schedule?problem=1");
 
   const product = productFor(job.productId);
+  const open = tenantsMayChooseTimes();
 
   /*
     The job's own appointment is excluded, so a tenant who is changing their
     mind is not blocked by the reservation they already hold.
   */
-  const availability = await loadAvailability({
-    productId: job.productId,
-    ownJobId: job.jobId,
-  });
+  const availability = open
+    ? await loadAvailability({ productId: job.productId, ownJobId: job.jobId })
+    : null;
 
   /*
     The cutoff the picker filters on. Resolved here so the tenant's first view
@@ -67,14 +68,14 @@ export default async function AppointmentPage() {
         <div role="status" className="mt-4 rounded-2xl border-2 border-trust-600 bg-trust-50 p-5">
           <p className="text-sm font-bold text-navy-900">You are already booked</p>
           <p className="mt-1 text-lg font-extrabold text-navy-900">{booked}</p>
-          <p className="mt-1 text-sm text-navy-800">You do not need to do anything. To change it, choose a new time below.</p>
+          <p className="mt-1 text-sm text-navy-800">You do not need to do anything. To change it, {open ? "choose a new time below" : "call or WhatsApp us"}.</p>
         </div>
       )}
       <p className="mt-2 text-sm leading-relaxed text-navy-700">
         {job.requestedBy
-          ? `${job.requestedBy} has arranged for us to carry out work at your home.`
-          : "We have been asked to carry out work at your home."}{" "}
-        Choose a time that suits you.
+          ? `${job.requestedBy} has asked us to visit your home.`
+          : "We have been asked to visit your home."}{" "}
+        {booked ? "" : `No appointment is booked yet. ${open ? "Choose a time that suits you and confirm it." : ""}`}
       </p>
 
       <div className="mt-5 rounded-2xl border-2 border-navy-200 bg-white p-5">
@@ -108,6 +109,13 @@ export default async function AppointmentPage() {
         </p>
       </div>
 
+      {!availability ? (
+        <div className="mt-5 rounded-2xl border-2 border-flame-500 bg-white p-5">
+          <h2 className="text-lg font-extrabold text-navy-900">Call or WhatsApp us to agree a time</h2>
+          <p className="mt-1 text-sm text-navy-800">Times cannot be chosen online at the moment. Quote {job.reference}.</p>
+          <a href={business.phoneHref} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-flame-500 px-5 text-base font-bold text-navy-900">Call {business.phoneDisplay}</a>
+        </div>
+      ) : (
       <TenantScheduler
         /* The two facts the picker needs. The whole product would put its price in the page. */
         product={{ id: product.id, durationMinutes: product.durationMinutes }}
@@ -117,6 +125,7 @@ export default async function AppointmentPage() {
         deadline={toNotice(deadline)}
         deadlineOverdue={isDeadlinePast(deadline, new Date())}
       />
+      )}
     </main>
   );
 }

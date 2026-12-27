@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { destinationFor } from "@/lib/auth/destination";
 import { currentSession } from "@/lib/auth/session";
-import { isAgentRole } from "@/lib/auth/roles";
 import { business } from "@/lib/business";
 import { Wordmark } from "@/components/ui/Wordmark";
 import { PortalLoginForm } from "./PortalLoginForm";
@@ -30,11 +30,10 @@ export default async function PortalLoginPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const session = await currentSession();
-  // Already signed in as an agency? There is nothing to do here. A signed-in
-  // administrator is left on this page: they have no organisation to show.
-  if (session && isAgentRole(session.user.role)) redirect("/portal");
-
   const { next } = await searchParams;
+  // Already signed in: an agency to its portal, and anybody else, who has no
+  // organisation to show, to their own area rather than a second form.
+  if (session) redirect(destinationFor(session.user.role, next));
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-navy-900 px-4 py-12">

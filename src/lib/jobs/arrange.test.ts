@@ -32,6 +32,13 @@ describe("whose move it is", () => {
   });
 });
 
+test("somebody getting through after the email failed makes it the tenant's move, for three days", () => {
+  const failed = { invitation: "failed", lastContact: "sent_message" } as const;
+  assert.equal(code({ ...failed, contactSinceInvitation: true, quietDays: 0 }), "waiting_on_tenant");
+  assert.equal(code({ ...failed, contactSinceInvitation: true, quietDays: 3 }), "invitation_failed");
+  assert.equal(code({ ...failed, contactSinceInvitation: false, quietDays: 0 }), "invitation_failed", "a call made before the link was sent does not answer for it");
+});
+
 describe("keys", () => {
   const keys = { accessMethod: "collect_keys", lifecycleStatus: "awaiting_scheduling" } as const;
   test("a requested collection is confirmed before the visit is booked", () => {

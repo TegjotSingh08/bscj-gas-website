@@ -201,3 +201,17 @@ export const UNKNOWN_FROM_CALENDAR: readonly string[] = [
   "Whether an invoice was sent, and its number",
   "Whether, when and how the customer paid",
 ];
+
+/**
+ * Website visits in the next few days that no job here stands for, soonest first.
+ *
+ * They are the calendar's word and nothing more: not a job, not allocated to an
+ * engineer, not known to be done or paid.
+ */
+export function upcomingUnrecorded(rows: readonly PlannedBooking[], from: Date, days: number): PlannedBooking[] {
+  const until = from.getTime() + days * 86_400_000;
+  return rows
+    .filter((row) => ["needs_review", "incomplete", "possible_duplicate"].includes(row.decision))
+    .filter(({ booking }) => booking.start !== null && booking.start.getTime() >= from.getTime() && booking.start.getTime() < until)
+    .sort((a, b) => a.booking.start!.getTime() - b.booking.start!.getTime());
+}

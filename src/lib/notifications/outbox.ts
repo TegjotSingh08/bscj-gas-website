@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, gt, gte, inArray, isNotNull, lt, notInArray, or, sql } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
+import { tenantsMayChooseTimes } from "@/lib/config/tenant-requests";
 import { getDb } from "@/lib/db/client";
 import {
   activities,
@@ -766,6 +767,12 @@ async function deliverInvitation(
   */
   if (!INVITABLE.includes(job.lifecycleStatus)) {
     return stand(db, row.id, "job_not_schedulable");
+  }
+
+  /* Held, not failed: it goes out once this office and the website share one diary. */
+  if (!tenantsMayChooseTimes()) {
+    await refund(db, row);
+    return "stillQueued";
   }
 
   /*

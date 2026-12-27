@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { sharedDiaryProblems } from "./shared-diary";
-import { tenantRequestsOpen } from "./tenant-requests";
+import { tenantRequestsOpen, tenantsMayChooseTimes } from "./tenant-requests";
 import { conflictingSlotStarts, acquireHold } from "../booking/holds";
 import type { KvClient } from "../kv/store";
 
@@ -32,6 +32,15 @@ test("open only with one calendar, one store of held times and one daily limit, 
     { BSCJ_WEBSITE_DAY_PLACES: "" },
     { BSCJ_WEBSITE_DAY_PLACES: "shared-0" },
   ] as Record<string, string>[]) assert.equal(tenantRequestsOpen(env(change)), false, JSON.stringify(change));
+});
+
+test("no tenant chooses a time while the website keeps a diary of its own", () => {
+  assert.equal(tenantsMayChooseTimes(SHARED), true);
+  assert.equal(tenantsMayChooseTimes(env({ BSCJ_TENANT_REQUESTS: "" })), true, "a letting agent's tenants do not need the private landlords' page");
+  assert.equal(tenantsMayChooseTimes(env({ BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID: "" })), true, "no other site to clash with");
+  for (const change of [{ BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID: "website@calendar.example.invalid" }, { BSCJ_WEBSITE_HOLD_STORE: "" }, { BSCJ_WEBSITE_DAY_PLACES: "" }] as Record<string, string>[]) {
+    assert.equal(tenantsMayChooseTimes(env(change)), false, JSON.stringify(change));
+  }
 });
 
 test("what is wrong is said without repeating a calendar or store name", () => {

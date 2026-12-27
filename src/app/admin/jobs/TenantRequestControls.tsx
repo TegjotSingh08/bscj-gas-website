@@ -33,10 +33,10 @@ export function PrepareMessage({ jobId, reference }: { jobId: string; reference:
   return (
     <form action={action} className="mt-3" onSubmit={() => setCopied(false)}>
       <input type="hidden" name="jobId" value={jobId} />
-      <button type="submit" disabled={pending} className="ops-button">{pending ? "Preparing…" : state.text ? "Prepare a new one" : "Prepare a message to send"}<span className="sr-only"> for {reference}</span></button>
+      <button type="submit" disabled={pending} className="ops-button">{pending ? "Preparing…" : state.text ? "Prepare a new one" : "Prepare a WhatsApp or text message"}<span className="sr-only"> for {reference}</span></button>
       {state.text && (
         <div className="mt-2">
-          <label htmlFor={`message-${jobId}`} className="block text-sm font-semibold">Send this yourself{state.phone ? ` to ${state.phone}` : ""}. It has not been sent.</label>
+          <label htmlFor={`message-${jobId}`} className="block text-sm font-semibold">Send this yourself from the BSCJ WhatsApp or phone{state.phone ? `, to ${state.phone}` : ""}. It has not been sent.</label>
           <textarea id={`message-${jobId}`} readOnly rows={8} value={state.text} className="mt-1 w-full rounded-xl border p-3 text-sm" />
           <button type="button" className="ops-button mt-1" onClick={() => navigator.clipboard.writeText(state.text!).then(() => setCopied(true), () => setCopied(false))}>Copy</button>
           {copied && <span role="status" className="ml-3 text-sm">Copied, not sent. Once you have sent it, record it below.</span>}

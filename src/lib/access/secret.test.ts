@@ -29,7 +29,7 @@ describe("sealed key-safe details", () => {
   test("a tampered value, a wrong secret and garbage all read as nothing, never as a guess", () => {
     const sealed = sealSecret(SECRET)!;
     const parts = sealed.split(".");
-    assert.equal(openSecret([parts[0], parts[1], parts[2], parts[3].slice(0, -2) + "AA"].join(".")), null);
+    assert.equal(openSecret([parts[0], parts[1], parts[2], (parts[3][0] === "A" ? "B" : "A") + parts[3].slice(1)].join(".")), null);
     process.env.AUTH_SECRET = "a-different-long-enough-secret-value-123";
     assert.equal(openSecret(sealed), null);
     assert.equal(openSecret("not a sealed value"), null);

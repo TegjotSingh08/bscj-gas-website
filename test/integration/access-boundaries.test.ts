@@ -271,6 +271,74 @@ describe("every redirect chain ends somewhere", () => {
   });
 });
 
+/** The words on the page, without its scripts, styles or head. */
+const seen = (html: string) => html.replace(/<head[\s\S]*?<\/head>|<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ");
+
+describe("one login page for everybody", () => {
+  let engineer: HttpSession;
+  before(async () => {
+    engineer = await signIn("engineer@fixture.example.invalid", PASSWORD);
+  });
+
+  test("signed out, it is a plain form with no way to open an account", async () => {
+    const page = await fetch(`${BASE_URL}/login`, { redirect: "manual" });
+    const body = await page.text();
+    assert.equal(page.status, 200);
+    assert.match(body, /name="password"/);
+    assert.match(body, /noindex/);
+    assert.doesNotMatch(seen(body), /sign ?up|register|create an account/i);
+  });
+
+  test("the server sends each person to their own area", async () => {
+    for (const [session, home] of [[admin, "/admin"], [engineer, "/engineer"], [agent, "/portal"]] as const) {
+      const first = await get(session, "/login");
+      assert.equal(first.status, 307);
+      assert.equal(first.location, home);
+      const { finalPath, finalStatus } = await follow(session, "/login");
+      assert.deepEqual([finalPath, finalStatus], [home, 200]);
+    }
+  });
+
+  test("a link cannot carry anybody into another area, or off the site", async () => {
+    for (const next of ["/admin/invoices", "/portal", "/engineer/../admin", "//evil.example", "https://evil.example/engineer"]) {
+      assert.equal((await get(engineer, `/login?next=${encodeURIComponent(next)}`)).location, "/engineer", next);
+    }
+    assert.equal((await get(agent, "/login?next=%2Fadmin")).location, "/portal");
+    assert.equal((await get(engineer, "/login?next=%2Fengineer%3Fdate%3D2026-12-28")).location, "/engineer?date=2026-12-28");
+  });
+
+  test("the role is the account's own now, not the one it signed in with", async () => {
+    await conn.client.query("update app_user set is_active = false where role = 'engineer'");
+    try {
+      assert.equal((await get(engineer, "/login")).status, 200, "a suspended account gets the form, not a destination");
+    } finally {
+      await conn.client.query("update app_user set is_active = true where role = 'engineer'");
+    }
+  });
+
+  test("an engineer still cannot open the office or an agency's portal", async () => {
+    for (const path of ["/admin", "/admin/invoices", "/admin/website-bookings", "/admin/arrange"]) {
+      const { finalPath, finalStatus } = await follow(engineer, path);
+      assert.deepEqual([finalPath, finalStatus], ["/engineer", 200], path);
+    }
+    /* The portal sends its loading frame first, so its refusal arrives in the page. Nothing of an agency's is in it. */
+    const portal = await get(engineer, "/portal");
+    assert.match(portal.body, /url=\/portal\/login/);
+    assert.doesNotMatch(seen(portal.body), /Fixture|£|\bWV\d/);
+    assert.equal((await get(engineer, "/portal/login")).location, "/engineer");
+    assert.equal((await get(admin, "/portal/login")).location, "/admin");
+  });
+
+  test("the engineer's timetable shows no price and no way into the office", async () => {
+    const page = await get(engineer, "/engineer");
+    assert.equal(page.status, 200);
+    assert.match(page.body, /Coming up/);
+    assert.doesNotMatch(page.body, /pricePence/);
+    assert.doesNotMatch(seen(page.body), /£|invoice/i);
+    assert.doesNotMatch(page.body, /href="\/admin/);
+  });
+});
+
 describe("an agency user cannot perform an admin mutation", () => {
   test("the sweep refuses them, and writes nothing", async () => {
     /*

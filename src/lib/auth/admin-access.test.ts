@@ -186,10 +186,12 @@ describe("the admin gate", () => {
     const form = read(
       path.resolve(ROOT, "src/components/auth/CredentialsForm.tsx"),
     );
-    assert.match(form, /startsWith\("\/\/"\)/);
-    assert.match(form, /startsWith\("\/"\)/);
-    // And it cannot carry somebody into the other audience's surface.
-    assert.match(form, /startsWith\(home\)/);
+    // The browser only ever goes back to our own login page. The server then
+    // picks the destination: `destination.test.ts` covers what it accepts.
+    assert.equal([...form.matchAll(/location\.assign\(/g)].length, 1);
+    assert.match(form, /location\.assign\(next \? `\$\{SIGN_IN_PATH\}\?next=\$\{encodeURIComponent\(next\)\}` : SIGN_IN_PATH\)/);
+    const login = read(path.resolve(ROOT, "src/app/(account)/login/page.tsx"));
+    assert.match(login, /redirect\(destinationFor\(session\.user\.role, next\)\)/);
   });
 
   test("the cookie check is documented as a gate, not as the authorisation", () => {

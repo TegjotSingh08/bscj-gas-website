@@ -14,3 +14,15 @@ export function tenantRequestsOpen(env: NodeJS.ProcessEnv = process.env): boolea
   if (env.BSCJ_TENANT_REQUESTS !== "1" || env.BSCJ_MARKETING_ONLY === "1") return false;
   return sharedDiaryProblems(env).length === 0;
 }
+
+/**
+ * Whether any tenant, a letting agent's or a landlord's, may choose a time online.
+ *
+ * Where a public website is known to take bookings of its own, both have to work
+ * from one diary first, or a tenant could be given a time a customer already has.
+ * Until then no invitation goes out, a link says to call, and the office books the
+ * time by phone. Without a separate website there is no second diary to clash with.
+ */
+export function tenantsMayChooseTimes(env: NodeJS.ProcessEnv = process.env): boolean {
+  return !env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID?.trim() || sharedDiaryProblems(env).length === 0;
+}

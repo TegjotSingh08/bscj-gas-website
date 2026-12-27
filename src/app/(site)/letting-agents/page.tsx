@@ -355,7 +355,7 @@ export default function LettingAgentsPage() {
           <p className="mt-6 text-sm text-navy-200">
             Already set up?{" "}
             <Link
-              href="/portal/login"
+              href="/login"
               className="font-semibold text-white underline underline-offset-4"
             >
               Sign in to your portal

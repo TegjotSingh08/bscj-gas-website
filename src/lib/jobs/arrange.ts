@@ -41,6 +41,8 @@ export type ArrangeFacts = {
   /** The newest invitation to the tenant, if any was queued. */
   invitation: "none" | "pending" | "sent" | "failed";
   lastContact: ContactOutcome | null;
+  /** That contact came after the newest invitation, so it answers for one that failed. */
+  contactSinceInvitation?: boolean;
   /** Whole days since the tenant was last contacted, by link or by a person. Left out where nobody has. */
   quietDays?: number;
   /** A private landlord's own request: there is no agency to ask. */
@@ -100,13 +102,13 @@ export function arrangeStep(f: ArrangeFacts): ArrangeStep | null {
   if (f.lastContact === "wrong_details" || (!f.tenantEmail && !f.tenantPhone)) {
     return { code: "ask_agency_details", owner: "office", title: "Tenant’s contact details needed", next: `Ask ${them} for a working number or email address. ${f.privateRequest ? "Then correct it here." : "They can correct it in their portal."}` };
   }
-  if (f.invitation === "failed") {
-    return { code: "invitation_failed", owner: "office", title: "Invitation could not be delivered", next: f.tenantPhone ? "Phone the tenant, or correct the address and send the link again." : `Ask ${them} for a phone number, or correct the address and send the link again.` };
-  }
   /* A person has just been in touch, so it is the tenant's move whatever happened to the email. */
   const spokenTo = (f.lastContact === "sent_message" || f.lastContact === "will_reply") && (f.quietDays ?? 0) < QUIET_DAYS;
-  if ((!f.tenantEmail || f.invitation === "none") && spokenTo) {
-    return { code: "waiting_on_tenant", owner: "tenant", title: "Waiting for the tenant to reply", next: "You have been in touch. Phone them if you need it sooner." };
+  if (f.invitation === "failed" && !(spokenTo && f.contactSinceInvitation)) {
+    return { code: "invitation_failed", owner: "office", title: "Invitation could not be delivered", next: f.tenantPhone ? "Phone the tenant, or correct the address and send the link again." : `Ask ${them} for a phone number, or correct the address and send the link again.` };
+  }
+  if (spokenTo && (!f.tenantEmail || f.invitation === "none" || f.invitation === "failed")) {
+    return { code: "waiting_on_tenant", owner: "tenant", title: "Waiting for the tenant to reply", next: `${f.invitation === "failed" ? "The email could not be delivered, but you have been in touch since." : "You have been in touch."} Phone them if you need it sooner.` };
   }
   if (!f.tenantEmail || f.invitation === "none") {
     return { code: "phone_tenant", owner: "office", title: "Phone the tenant", next: f.tenantEmail ? "No invitation has been queued. Phone them, or send the link from the job." : "There is no email address, so no booking link was sent. Phone them and book the time they agree, or send them a message with a link." };
