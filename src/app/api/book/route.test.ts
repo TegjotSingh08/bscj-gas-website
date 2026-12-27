@@ -2,6 +2,7 @@ import { test, describe, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
 
 import { getPartsInZone, zonedTimeToUtc } from "@/lib/booking/time";
+import { findPlaces, keepPlace } from "@/lib/booking/day-places";
 import { setKvClientForTesting, type KvClient } from "@/lib/kv/store";
 import { TERMS_VERSION } from "@/lib/booking/terms";
 
@@ -22,6 +23,8 @@ let calls: string[] = [];
 
 let calendarBehaviour: "succeeds" | "fails" | "slot_busy" | "duplicate" =
   "succeeds";
+/** What Google answers when it "fails". */
+let calendarStatus = 502;
 let emailBehaviour: "sent" | "failed" | "not_configured" = "sent";
 let holdBehaviour: "valid" | "expired" | "unavailable" = "valid";
 let completedMarker: string | null = null;
@@ -187,11 +190,11 @@ mock.module("@/lib/google/calendar", {
       if (calendarBehaviour === "fails") {
         const error = new Error("calendar down");
         error.name = "CalendarApiError";
-        throw new CalendarApiError("calendar down", 502);
+        throw new CalendarApiError("calendar down", calendarStatus);
       }
       return { id: "event-abc123", htmlLink: "https://example.invalid" };
     },
-    buildEventId: () => "event-abc123",
+    buildEventId: (slot: string, key: string) => `event-${slot}-${key}`,
     CalendarApiError: class CalendarApiError extends Error {
       readonly status: number;
       constructor(message: string, status: number) {
@@ -421,6 +424,7 @@ function bookingRequest(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   calls = [];
   calendarBehaviour = "succeeds";
+  calendarStatus = 502;
   emailBehaviour = "sent";
   holdBehaviour = "valid";
   completedMarker = null;
@@ -1610,6 +1614,7 @@ describe("the daily booking limit is enforced at the write", () => {
   });
 
   test("seven existing entries still permit one more", async () => {
+    setKvClientForTesting(new FakeKv());
     fillDay(7);
     const response = await POST(bookingRequest());
 
@@ -1730,13 +1735,58 @@ describe("the daily booking limit is enforced at the write", () => {
     assert.equal((await POST(bookingRequest({ idempotencyKey: "refused-y" }))).status, 200);
   });
 
-  test("without a reservation store the booking still goes through", async () => {
-    // Degraded, not broken: the Google count is still the authority, and
-    // failing real bookings because Redis is down would be the worse outcome.
-    setKvClientForTesting(null);
+  test("two confirmations for different times cannot both take the eighth place", async () => {
+    setKvClientForTesting(new FakeKv());
     fillDay(7);
+    bookingReadBarrier = meetingPoint(2, 250);
 
+    const responses = await Promise.all([
+      POST(bookingRequest({ idempotencyKey: "attempt-early", slotStart: slotDaysAhead(3, 16) })),
+      POST(bookingRequest({ idempotencyKey: "attempt-late", slotStart: slotDaysAhead(3, 18) })),
+    ]);
+    assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
+    assert.equal(existingBookings.length, 8);
+  });
+
+  test("a place left by a visit saved in the office counts, and stops counting once the calendar shows it", async () => {
+    setKvClientForTesting(new FakeKv());
+    const at = new Date(slotDaysAhead(3, 18));
+    const end = new Date(at.getTime() + 45 * 60000);
+    fillDay(7);
+    assert.equal(await keepPlace({ start: at, end, owner: "job:x", seconds: 60 }), true);
+    assert.equal((await (await POST(bookingRequest())).json()).error, "day_full");
+
+    fillDay(6);
+    existingBookings.push({ id: "written", start: at, end });
+    assert.equal((await POST(bookingRequest())).status, 200, "one visit was counted twice");
+  });
+
+  test("a calendar failure that may have written keeps the place; a refusal gives it back", async () => {
+    const store = new FakeKv();
+    setKvClientForTesting(store);
+    const day = [new Date(SLOT_START).toISOString().slice(0, 10)];
+    calendarBehaviour = "fails";
+    await POST(bookingRequest());
+    assert.equal((await findPlaces(day))?.length, 1, "502: it may have landed");
+
+    calendarStatus = 403;
+    existingBookings = [];
+    await POST(bookingRequest());
+    assert.equal((await findPlaces(day))?.length, 0, "403: it did not");
+  });
+
+  test("without the shared store bookings go on, but the day's last place is not given out online", async () => {
+    // Nobody can be stopped from confirming at the same moment, so the last one is by phone.
+    setKvClientForTesting(null);
+    fillDay(6);
     assert.equal((await POST(bookingRequest())).status, 200);
+
+    fillDay(7);
+    calls = [];
+    const refused = await POST(bookingRequest());
+    assert.equal(refused.status, 503);
+    assert.match((await refused.json()).message, /call or WhatsApp/);
+    assert.equal(calls.includes("google:create-event"), false);
   });
 });
 

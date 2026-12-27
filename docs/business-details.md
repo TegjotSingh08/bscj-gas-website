@@ -222,14 +222,13 @@ with no deployment. Note that a 15:00-17:00 event removes **three** slots -
 15:00, 16:00 and 17:00 - because the 15 minute travel buffer widens it to
 17:15. Ending the event at 16:45 would return 17:00.
 
-**Concurrency.** Counting and writing are two steps, so a booking holds a short
-lock on its own local date while it counts and writes. Two customers
-confirming for the same day at the same moment are serialised, and the second
-counts after the first has landed. If the reservation store is unreachable the
-booking still proceeds on the Google count alone, which is the protection that
-existed before the cap was enforced at all. The live website does not take this
-lock, so with one shared diary the two sites confirming different times in the
-same moment could still reach nine.
+**Concurrency.** Confirmations for one day take turns, and each records a named
+place in the reservation store before it writes anything. A place counts until
+Google shows its visit. The website branch `work/public-day-limit` runs the same
+code, so once both are released and share one calendar and one store the limit
+holds across both. Until then it holds only within each site. If the store
+cannot be reached, bookings proceed on the Google count, except that a day's
+last place is not given out online. See `SHARED_SCHEDULING.md`.
 
 ## Service Areas
 

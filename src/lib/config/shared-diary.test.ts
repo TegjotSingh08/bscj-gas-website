@@ -12,10 +12,11 @@ const SHARED = {
   BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID: "diary@calendar.example.invalid",
   UPSTASH_REDIS_REST_URL: "https://one.store.example.invalid",
   BSCJ_WEBSITE_HOLD_STORE: "one.store.example.invalid",
+  BSCJ_WEBSITE_DAY_PLACES: "shared-1",
 } as unknown as NodeJS.ProcessEnv;
 const env = (change: Record<string, string>) => ({ ...SHARED, ...change }) as NodeJS.ProcessEnv;
 
-test("open only with one calendar and one store of held times, both named", () => {
+test("open only with one calendar, one store of held times and one daily limit, all named", () => {
   assert.deepEqual(sharedDiaryProblems(SHARED), []);
   assert.equal(tenantRequestsOpen(SHARED), true);
   assert.equal(tenantRequestsOpen(env({ BSCJ_WEBSITE_HOLD_STORE: "https://ONE.store.example.invalid/" })), true, "pasted as an address");
@@ -28,6 +29,8 @@ test("open only with one calendar and one store of held times, both named", () =
     { BSCJ_WEBSITE_HOLD_STORE: "two.store.example.invalid" },
     { BSCJ_WEBSITE_HOLD_STORE: "not a host" },
     { UPSTASH_REDIS_REST_URL: "" },
+    { BSCJ_WEBSITE_DAY_PLACES: "" },
+    { BSCJ_WEBSITE_DAY_PLACES: "shared-0" },
   ] as Record<string, string>[]) assert.equal(tenantRequestsOpen(env(change)), false, JSON.stringify(change));
 });
 

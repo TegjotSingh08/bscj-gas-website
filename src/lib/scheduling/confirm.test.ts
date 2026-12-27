@@ -285,15 +285,23 @@ mock.module("@/lib/booking/holds", {
   },
 });
 
-mock.module("@/lib/booking/daily-limit", {
+/** The day's places are proved in `booking/day-places.test.ts`; here they are given. */
+mock.module("@/lib/booking/day-places", {
   namedExports: {
-    acquireDailyBookingLock: async () => ({ status: "acquired", token: "t" }),
-    releaseDailyBookingLock: async () => true,
+    SAVED_PLACE_SECONDS: 1800,
+    takePlace: async (input: { readTaken: () => Promise<unknown> }) => {
+      await input.readTaken();
+      return { status: "taken_for_you" };
+    },
+    keepPlace: async () => true,
+    givePlaceBack: async () => {},
   },
 });
 
 mock.module("@/lib/booking/reservations", {
   namedExports: {
+    OCCUPYING_STATUSES: ["scheduled", "engineer_assigned", "in_progress", "remedial_required"],
+    jobPlaceOwner: (id: string) => `job:${id}`,
     fetchUnsyncedReservations: async () => ({ status: "ok", reservations: [] }),
     withReservations: (busy: unknown[]) => busy,
   },
@@ -333,13 +341,6 @@ mock.module("@/lib/notifications/outbox", {
       cancelledNotifications += 1;
       return 0;
     },
-  },
-});
-
-mock.module("@/lib/booking/slots", {
-  namedExports: {
-    countBookingsOnDate: () => 0,
-    isSlotStillAvailable: () => true,
   },
 });
 

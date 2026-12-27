@@ -176,6 +176,7 @@ const MESSAGES: Record<string, string> = {
   hold_expired: "Your reservation expired. Please choose an appointment again.",
   slot_taken: "Sorry — that time has just been taken. Please choose another.",
   day_full: "That day is now full. Please choose another date.",
+  day_busy: "Somebody else is booking that day. Please try again in a moment.",
   not_schedulable:
     "This appointment can no longer be changed here. Please call us.",
   not_found: "We could not find that appointment.",

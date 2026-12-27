@@ -10,18 +10,21 @@ import { canTransition, type JobLifecycleStatus } from "@/lib/jobs/lifecycle";
 import { bookingConfigFor } from "@/lib/booking/config";
 import { productFor, isProductId } from "@/lib/booking/products";
 import { checkHold } from "@/lib/booking/holds";
+import type { Interval } from "@/lib/booking/slots";
 import {
-  countBookingsOnDate,
-  isSlotStillAvailable,
-  type Interval,
-} from "@/lib/booking/slots";
-import { fetchUnsyncedReservations, withReservations } from "@/lib/booking/reservations";
+  fetchUnsyncedReservations,
+  jobPlaceOwner,
+  OCCUPYING_STATUSES,
+  withReservations,
+} from "@/lib/booking/reservations";
 import {
-  acquireDailyBookingLock,
-  releaseDailyBookingLock,
-} from "@/lib/booking/daily-limit";
+  givePlaceBack,
+  keepPlace,
+  SAVED_PLACE_SECONDS,
+  takePlace,
+} from "@/lib/booking/day-places";
 import { fetchBusyPeriods } from "@/lib/google/calendar";
-import { isoDateInZone, parseIsoDate, zonedTimeToUtc } from "@/lib/booking/time";
+import { isoDateInZone } from "@/lib/booking/time";
 import { appointmentSource, SOURCE_COLUMNS } from "./appointment-source";
 import {
   isDeadlinePast,
@@ -118,6 +121,8 @@ export type ConfirmResult =
   | { status: "hold_expired" }
   | { status: "slot_taken" }
   | { status: "day_full" }
+  /** Another confirmation for that day is going through. Trying again is right. */
+  | { status: "day_busy" }
   | { status: "not_schedulable" }
   /**
    * The job changed while this request was deciding.
@@ -321,304 +326,301 @@ export async function confirmTenantAppointment(
   // free. The re-checks below are what keep that safe, and they are never
   // skipped.
 
-  const bookingDate = isoDateInZone(start, config.timeZone);
-  const dayLock = await acquireDailyBookingLock(bookingDate);
+  const ownBlock =
+    mode === "reschedule" && job.appointmentStart && job.appointmentEnd
+      ? { start: job.appointmentStart, end: job.appointmentEnd }
+      : null;
 
-  try {
-    const windowStart = new Date(start.getTime() - 24 * 60 * 60000);
-    const windowEnd = new Date(start.getTime() + 24 * 60 * 60000);
+  /*
+    A reschedule inside the same day does not consume a new place: the job
+    already holds one. Only a first booking, or a move onto a different date,
+    has to pass the cap.
+  */
+  const alreadyCountedToday =
+    ownBlock !== null &&
+    isoDateInZone(ownBlock.start, config.timeZone) === isoDateInZone(start, config.timeZone);
 
-    const day = parseIsoDate(bookingDate);
-    if (!day) return { status: "unavailable" };
-    const dayStart = zonedTimeToUtc({ ...day, hour: 0, minute: 0 }, config.timeZone);
-    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60000);
-
-    const [busy, reserved] = await Promise.all([
-      fetchBusyPeriods(windowStart, windowEnd),
+  /*
+    The day's limit and the time itself, shared with the public website: see
+    `booking/day-places.ts`. The place is recorded **before** the appointment is
+    saved and stays until the calendar shows the visit, because the website cannot
+    see this database and would otherwise count the day one short.
+  */
+  const placeOwner = jobPlaceOwner(job.id);
+  const place = await takePlace({
+    start,
+    end,
+    owner: placeOwner,
+    seconds: SAVED_PLACE_SECONDS,
+    config: alreadyCountedToday ? { ...config, maximumBookingsPerDay: Infinity } : config,
+    readTaken: async () => {
+      const windowStart = new Date(start.getTime() - 24 * 60 * 60000);
+      const windowEnd = new Date(start.getTime() + 24 * 60 * 60000);
       /*
-        Committed appointments Google has not been told about yet. Excluding
-        this job keeps a tenant from being blocked by their own reservation
-        when they move; including everyone else's is what stops a public
-        booking and a tenant reschedule landing on one slot.
+        Committed appointments Google has not been told about yet, read before
+        Google so that one cannot be missed by both. Excluding this job keeps a
+        tenant from being blocked by their own reservation when they move.
       */
-      fetchUnsyncedReservations(dayStart, dayEnd, job.id),
-    ]);
+      const reserved = await fetchUnsyncedReservations(windowStart, windowEnd, job.id);
+      const busy = await fetchBusyPeriods(windowStart, windowEnd);
+      return withReservations(withoutOwnAppointment(busy, ownBlock), reserved);
+    },
+  });
+  if (place.status === "cannot_tell") return { status: "unavailable" };
+  if (place.status !== "taken_for_you") return { status: place.status };
 
-    const ownBlock =
-      mode === "reschedule" && job.appointmentStart && job.appointmentEnd
-        ? { start: job.appointmentStart, end: job.appointmentEnd }
-        : null;
-
-    const effectiveBusy = withReservations(withoutOwnAppointment(busy, ownBlock), reserved);
-
-    /*
-      A reschedule inside the same day does not consume a new place: the job
-      already holds one. Only a first booking, or a move onto a different date,
-      has to pass the cap.
-    */
-    const alreadyCountedToday =
-      mode === "reschedule" &&
-      job.appointmentStart !== null &&
-      isoDateInZone(job.appointmentStart, config.timeZone) === bookingDate;
-    const rules = alreadyCountedToday ? { ...config, maximumBookingsPerDay: Infinity } : config;
-
-    if (countBookingsOnDate(effectiveBusy, bookingDate, rules) >= rules.maximumBookingsPerDay) {
-      return { status: "day_full" };
-    }
-    if (!isSlotStillAvailable(input.slotStart, effectiveBusy, new Date(), rules)) {
-      return { status: "slot_taken" };
-    }
-
-    /*
-      Any cleanup still outstanding from an earlier move, resolved before this
-      one takes the column. Nothing is dropped silently: if Google cannot be
-      reached the old id is written to the timeline, where the reconciliation
-      sweep and a human can both still find it.
-    */
-    const carriedOver = job.calendarPreviousEventId;
-    if (carriedOver) {
-      const cleared = (await tryDeleteEvent(carriedOver)) !== "failed";
-      if (!cleared) {
-        try {
-          await db.insert(activities).values({
-            jobId: job.id,
-            propertyId: job.propertyId,
-            agentOrganisationId: job.agentOrganisationId,
-            kind: "calendar.cleanup_outstanding",
-            actor: "system",
-            // An opaque calendar id. No customer data, no secret.
-            detail: { eventId: carriedOver, reason: "superseded_again" },
-          });
-        } catch {
-          // The timeline is commentary; the move below is the record.
-        }
-      }
-    }
-
-    /*
-      The event this move supersedes, remembered *in the row*. Written by the
-      same UPDATE that changes the appointment, so the obsolete event and the
-      fact that it is obsolete become true at the same instant. A process that
-      dies on the next line leaves work that can be found, not a phantom
-      appointment in the engineer's diary.
-    */
-    const supersededEventId =
-      mode === "reschedule" && job.calendarEventId ? job.calendarEventId : null;
-
-    /** One instant for the exception and the acknowledgement it rests on. */
-    const acknowledgedAt = new Date();
-    /** Who is recorded as having made this appointment. */
-    const actorLabel = input.office ? `user:${input.office.userId}` : "tenant";
-
-    /*
-      Optimistic concurrency, on the exact row this request read.
-
-      The **appointment itself is the version**, alongside the status. Two
-      reschedules racing both read `scheduled`, so the status alone would have
-      let both through; both also read the same `appointment_start`, and the
-      first to land changes it, so the second matches nothing and is told the
-      job moved.
-
-      `updated_at` would have been the obvious version column and is the wrong
-      one: Postgres stores a `timestamptz` to the microsecond and a JavaScript
-      `Date` carries milliseconds, so a value read out and sent back never
-      compares equal and *every* confirmation would lose its own race. The
-      appointment does round-trip exactly, because this application is what
-      wrote it.
-    */
-    const updated = await db
-      .update(jobs)
-      .set({
-        appointmentStart: start,
-        appointmentEnd: end,
-        durationMinutes: product.durationMinutes,
-        lifecycleStatus: "scheduled",
-        schedulingMethod: input.office ? "admin_selected" : "tenant_selected",
-        // An allocated job moved by the office loses its allocation here, in
-        // the same statement. The engineer is never moved without anybody
-        // deciding it; the administrator allocates again.
-        ...(input.office && status === "engineer_assigned"
-          ? { assignedEngineerId: null }
-          : {}),
-        // The old event is no longer this job's event; the new one does not
-        // exist yet. Intent recorded, outcome written by the sync below.
-        calendarEventId: null,
-        calendarPreviousEventId: supersededEventId,
-        calendarSyncState: "pending",
-        /*
-          Set when this appointment is late, and **cleared when it is not**.
-
-          A tenant who reschedules from a late slot into a compliant one has
-          fixed the problem, and leaving the flag up would keep a job on the
-          needs-attention list forever for something that is no longer true.
-          The exception's own timeline entry stays either way — the history is
-          not rewritten, only the current position.
-        */
-        deadlineExceptionAt: late ? acknowledgedAt : null,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(jobs.id, job.id),
-          eq(jobs.lifecycleStatus, status),
-          job.appointmentStart
-            ? eq(jobs.appointmentStart, job.appointmentStart)
-            : isNull(jobs.appointmentStart),
-        ),
-      )
-      .returning({ id: jobs.id });
-
-    if (updated.length === 0) {
-      /*
-        Somebody else got there first. Report what the row now says rather than
-        inventing an outcome — and distinguish "you already have this
-        appointment" from "the job moved", because they need different words.
-      */
-      const [current] = await db
-        .select({
-          appointmentStart: jobs.appointmentStart,
-          appointmentEnd: jobs.appointmentEnd,
-        })
-        .from(jobs)
-        .where(eq(jobs.id, job.id))
-        .limit(1);
-
-      if (
-        current?.appointmentStart &&
-        current.appointmentStart.getTime() === start.getTime()
-      ) {
-        return {
-          status: "already",
-          start: current.appointmentStart,
-          end: current.appointmentEnd ?? end,
-        };
-      }
-      return { status: "conflict" };
-    }
-
-    /*
-      The timeline entry and the intent to tell people.
-
-      Reached **only** after the guarded UPDATE returned a row, so a
-      confirmation that lost the race writes neither — an activity claiming an
-      appointment that was never made, and a queued email announcing it, were
-      both possible before. Batched together because they describe one event:
-      recording that it happened and intending to say so belong in one
-      transaction.
-
-      Sending is the drain's job in a later phase, so a mail outage cannot
-      reach this path at all, and the unique key means a retry re-sends nothing
-      that already went.
-    */
-    /*
-      The exception, and the intent to tell people about it.
-
-      Both go in the **same transaction as the appointment**. A late booking
-      that was recorded without its exception would read as an ordinary one,
-      and an exception recorded without the intent to notify would leave an
-      agency to discover it themselves. The notification rows are the durable
-      intent; sending is the outbox's job, and no failure of it can reach here.
-
-      `onConflictDoNothing` on all three: a tenant who submits twice must not
-      record two exceptions or queue four emails.
-    */
-    const lateWrites =
-      late && notice
-        ? [
-            db
-              .insert(activities)
-              .values({
-                jobId: job.id,
-                propertyId: job.propertyId,
-                agentOrganisationId: job.agentOrganisationId,
-                kind: DEADLINE_EXCEPTION_KIND,
-                actor: actorLabel,
-                /*
-                  Frozen here, so a later change to either date cannot
-                  re-describe what the tenant was actually warned about. Both
-                  underlying dates are kept, never just the cutoff.
-                */
-                detail: {
-                  deadlineDate: notice.date,
-                  deadlineSource: notice.source,
-                  requestedBy: notice.requestedBy,
-                  certificateDueBy: notice.certificateDueBy,
-                  appointmentStart: start.toISOString(),
-                  appointmentEnd: end.toISOString(),
-                  acknowledgedAt: acknowledgedAt.toISOString(),
-                },
-              }),
-            ...lateBookingRows({ jobId: job.id, appointmentStart: start }).map(
-              (row) => db.insert(outboundEmails).values(row).onConflictDoNothing(),
-            ),
-          ]
-        : [];
-
-    try {
-      await db.batch([
-        db.insert(activities).values({
+  /*
+    Any cleanup still outstanding from an earlier move, resolved before this
+    one takes the column. Nothing is dropped silently: if Google cannot be
+    reached the old id is written to the timeline, where the reconciliation
+    sweep and a human can both still find it.
+  */
+  const carriedOver = job.calendarPreviousEventId;
+  if (carriedOver) {
+    const cleared = (await tryDeleteEvent(carriedOver)) !== "failed";
+    if (!cleared) {
+      try {
+        await db.insert(activities).values({
           jobId: job.id,
           propertyId: job.propertyId,
           agentOrganisationId: job.agentOrganisationId,
-          kind:
-            mode === "reschedule"
-              ? "appointment.rescheduled"
-              : "appointment.scheduled",
-          actor: actorLabel,
-          detail: {
-            start: start.toISOString(),
-            end: end.toISOString(),
-            ...(mode === "reschedule" && job.appointmentStart
-              ? { previousStart: job.appointmentStart.toISOString() }
-              : {}),
-            ...(late ? { afterDeadline: true } : {}),
-            ...(input.office ? { by: "office" } : {}),
-            ...(input.office && status === "engineer_assigned"
-              ? { engineerUnassigned: true, previousEngineerId: job.assignedEngineerId }
-              : {}),
-          },
-        }),
-        db
-          .insert(outboundEmails)
-          .values({
-            jobId: job.id,
-            kind: "tenant-appointment-confirmation",
-            recipient: "tenant",
-            idempotencyKey: `appointment:${job.id}:${start.toISOString()}`,
-          })
-          .onConflictDoNothing(),
-        /* A private landlord has no portal to look in, so they are told. Same transaction, same once-only key. */
-        ...(job.source === "website_landlord"
-          ? [db.insert(outboundEmails).values(landlordAppointmentRow(job.id, start)).onConflictDoNothing()]
-          : []),
-        ...lateWrites,
-      ]);
-    } catch {
-      // The appointment is the record. A missing timeline entry is a smaller
-      // problem than a refused booking, and the row above is already committed.
-    }
-
-    /*
-      Anything still queued for the time this job has just left would now
-      describe a visit that is not happening. Only unsent rows are stood down;
-      something the provider has already accepted cannot be recalled, and
-      rewriting its state to pretend otherwise would be a lie in the record.
-    */
-    try {
-      await cancelSupersededNotifications(job.id, start);
-    } catch {
-      // The drain recognises a stale row from its key regardless.
-    }
-
-    // The reservation is given back by `settleAppointment`, once the calendar
-    // shows the appointment. Until then it is all the public website can see.
-
-    return { status: "confirmed", start, end, mode };
-  } finally {
-    if (dayLock.status === "acquired") {
-      await releaseDailyBookingLock(bookingDate, dayLock.token);
+          kind: "calendar.cleanup_outstanding",
+          actor: "system",
+          // An opaque calendar id. No customer data, no secret.
+          detail: { eventId: carriedOver, reason: "superseded_again" },
+        });
+      } catch {
+        // The timeline is commentary; the move below is the record.
+      }
     }
   }
+
+  /*
+    The event this move supersedes, remembered *in the row*. Written by the
+    same UPDATE that changes the appointment, so the obsolete event and the
+    fact that it is obsolete become true at the same instant. A process that
+    dies on the next line leaves work that can be found, not a phantom
+    appointment in the engineer's diary.
+  */
+  const supersededEventId =
+    mode === "reschedule" && job.calendarEventId ? job.calendarEventId : null;
+
+  /** One instant for the exception and the acknowledgement it rests on. */
+  const acknowledgedAt = new Date();
+  /** Who is recorded as having made this appointment. */
+  const actorLabel = input.office ? `user:${input.office.userId}` : "tenant";
+
+  /*
+    Optimistic concurrency, on the exact row this request read.
+
+    The **appointment itself is the version**, alongside the status. Two
+    reschedules racing both read `scheduled`, so the status alone would have
+    let both through; both also read the same `appointment_start`, and the
+    first to land changes it, so the second matches nothing and is told the
+    job moved.
+
+    `updated_at` would have been the obvious version column and is the wrong
+    one: Postgres stores a `timestamptz` to the microsecond and a JavaScript
+    `Date` carries milliseconds, so a value read out and sent back never
+    compares equal and *every* confirmation would lose its own race. The
+    appointment does round-trip exactly, because this application is what
+    wrote it.
+  */
+  const updated = await db
+    .update(jobs)
+    .set({
+      appointmentStart: start,
+      appointmentEnd: end,
+      durationMinutes: product.durationMinutes,
+      lifecycleStatus: "scheduled",
+      schedulingMethod: input.office ? "admin_selected" : "tenant_selected",
+      // An allocated job moved by the office loses its allocation here, in
+      // the same statement. The engineer is never moved without anybody
+      // deciding it; the administrator allocates again.
+      ...(input.office && status === "engineer_assigned"
+        ? { assignedEngineerId: null }
+        : {}),
+      // The old event is no longer this job's event; the new one does not
+      // exist yet. Intent recorded, outcome written by the sync below.
+      calendarEventId: null,
+      calendarPreviousEventId: supersededEventId,
+      calendarSyncState: "pending",
+      /*
+        Set when this appointment is late, and **cleared when it is not**.
+
+        A tenant who reschedules from a late slot into a compliant one has
+        fixed the problem, and leaving the flag up would keep a job on the
+        needs-attention list forever for something that is no longer true.
+        The exception's own timeline entry stays either way — the history is
+        not rewritten, only the current position.
+      */
+      deadlineExceptionAt: late ? acknowledgedAt : null,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(jobs.id, job.id),
+        eq(jobs.lifecycleStatus, status),
+        job.appointmentStart
+          ? eq(jobs.appointmentStart, job.appointmentStart)
+          : isNull(jobs.appointmentStart),
+      ),
+    )
+    .returning({ id: jobs.id });
+
+  if (updated.length === 0) {
+    /*
+      Somebody else got there first. Report what the row now says rather than
+      inventing an outcome — and distinguish "you already have this
+      appointment" from "the job moved", because they need different words.
+    */
+    const [current] = await db
+      .select({
+        appointmentStart: jobs.appointmentStart,
+        appointmentEnd: jobs.appointmentEnd,
+      })
+      .from(jobs)
+      .where(eq(jobs.id, job.id))
+      .limit(1);
+
+    if (
+      current?.appointmentStart &&
+      current.appointmentStart.getTime() === start.getTime()
+    ) {
+      return {
+        status: "already",
+        start: current.appointmentStart,
+        end: current.appointmentEnd ?? end,
+      };
+    }
+    // Not this job's time after all, so the place taken for it goes back.
+    await givePlaceBack(start, placeOwner);
+    return { status: "conflict" };
+  }
+
+  // The time just left. Its calendar entry, if it had one, is removed separately.
+  if (job.appointmentStart && job.appointmentStart.getTime() !== start.getTime()) {
+    await givePlaceBack(job.appointmentStart, placeOwner);
+  }
+
+  /*
+    The timeline entry and the intent to tell people.
+
+    Reached **only** after the guarded UPDATE returned a row, so a
+    confirmation that lost the race writes neither — an activity claiming an
+    appointment that was never made, and a queued email announcing it, were
+    both possible before. Batched together because they describe one event:
+    recording that it happened and intending to say so belong in one
+    transaction.
+
+    Sending is the drain's job in a later phase, so a mail outage cannot
+    reach this path at all, and the unique key means a retry re-sends nothing
+    that already went.
+  */
+  /*
+    The exception, and the intent to tell people about it.
+
+    Both go in the **same transaction as the appointment**. A late booking
+    that was recorded without its exception would read as an ordinary one,
+    and an exception recorded without the intent to notify would leave an
+    agency to discover it themselves. The notification rows are the durable
+    intent; sending is the outbox's job, and no failure of it can reach here.
+
+    `onConflictDoNothing` on all three: a tenant who submits twice must not
+    record two exceptions or queue four emails.
+  */
+  const lateWrites =
+    late && notice
+      ? [
+          db
+            .insert(activities)
+            .values({
+              jobId: job.id,
+              propertyId: job.propertyId,
+              agentOrganisationId: job.agentOrganisationId,
+              kind: DEADLINE_EXCEPTION_KIND,
+              actor: actorLabel,
+              /*
+                Frozen here, so a later change to either date cannot
+                re-describe what the tenant was actually warned about. Both
+                underlying dates are kept, never just the cutoff.
+              */
+              detail: {
+                deadlineDate: notice.date,
+                deadlineSource: notice.source,
+                requestedBy: notice.requestedBy,
+                certificateDueBy: notice.certificateDueBy,
+                appointmentStart: start.toISOString(),
+                appointmentEnd: end.toISOString(),
+                acknowledgedAt: acknowledgedAt.toISOString(),
+              },
+            }),
+          ...lateBookingRows({ jobId: job.id, appointmentStart: start }).map(
+            (row) => db.insert(outboundEmails).values(row).onConflictDoNothing(),
+          ),
+        ]
+      : [];
+
+  try {
+    await db.batch([
+      db.insert(activities).values({
+        jobId: job.id,
+        propertyId: job.propertyId,
+        agentOrganisationId: job.agentOrganisationId,
+        kind:
+          mode === "reschedule"
+            ? "appointment.rescheduled"
+            : "appointment.scheduled",
+        actor: actorLabel,
+        detail: {
+          start: start.toISOString(),
+          end: end.toISOString(),
+          ...(mode === "reschedule" && job.appointmentStart
+            ? { previousStart: job.appointmentStart.toISOString() }
+            : {}),
+          ...(late ? { afterDeadline: true } : {}),
+          ...(input.office ? { by: "office" } : {}),
+          ...(input.office && status === "engineer_assigned"
+            ? { engineerUnassigned: true, previousEngineerId: job.assignedEngineerId }
+            : {}),
+        },
+      }),
+      db
+        .insert(outboundEmails)
+        .values({
+          jobId: job.id,
+          kind: "tenant-appointment-confirmation",
+          recipient: "tenant",
+          idempotencyKey: `appointment:${job.id}:${start.toISOString()}`,
+        })
+        .onConflictDoNothing(),
+      /* A private landlord has no portal to look in, so they are told. Same transaction, same once-only key. */
+      ...(job.source === "website_landlord"
+        ? [db.insert(outboundEmails).values(landlordAppointmentRow(job.id, start)).onConflictDoNothing()]
+        : []),
+      ...lateWrites,
+    ]);
+  } catch {
+    // The appointment is the record. A missing timeline entry is a smaller
+    // problem than a refused booking, and the row above is already committed.
+  }
+
+  /*
+    Anything still queued for the time this job has just left would now
+    describe a visit that is not happening. Only unsent rows are stood down;
+    something the provider has already accepted cannot be recalled, and
+    rewriting its state to pretend otherwise would be a lie in the record.
+  */
+  try {
+    await cancelSupersededNotifications(job.id, start);
+  } catch {
+    // The drain recognises a stale row from its key regardless.
+  }
+
+  // The reservation is given back by `settleAppointment`, once the calendar
+  // shows the appointment. Until then it is all the public website can see.
+
+  return { status: "confirmed", start, end, mode };
 }
 
 // ---------------------------------------------------------------------------
@@ -690,7 +692,9 @@ export async function syncJobToCalendar(jobId: string): Promise<SyncOutcome> {
 
   const { job, property } = row;
   if (
-    job.lifecycleStatus !== "scheduled" ||
+    // Not only `scheduled`: an engineer may be put on a visit while its calendar
+    // entry is still owed, and the visit needs one just the same.
+    !(OCCUPYING_STATUSES as readonly string[]).includes(job.lifecycleStatus) ||
     !job.appointmentStart ||
     !job.appointmentEnd
   ) {
@@ -707,6 +711,14 @@ export async function syncJobToCalendar(jobId: string): Promise<SyncOutcome> {
   if (job.calendarSyncState === "synced" && job.calendarEventId === eventId) {
     return "synced";
   }
+
+  /*
+    Not in the calendar yet, so the website is told in the only place it can see.
+    Renewed on every attempt: a visit that cannot be written for hours keeps its
+    place for as long as somebody is still trying.
+  */
+  const placeOwner = jobPlaceOwner(job.id);
+  await keepPlace({ start: appointmentStart, end: appointmentEnd, owner: placeOwner, seconds: SAVED_PLACE_SECONDS });
 
   const [arrangement] = await db
     .select({ id: jobAccess.id })
@@ -845,6 +857,9 @@ export async function syncJobToCalendar(jobId: string): Promise<SyncOutcome> {
     */
     return "failed";
   }
+
+  // The calendar shows it, or, just below, the visit is no longer at this time.
+  await givePlaceBack(appointmentStart, placeOwner);
 
   if (marked.length === 0) {
     // The event we just wrote belongs to an appointment that no longer exists.

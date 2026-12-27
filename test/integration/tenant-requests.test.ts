@@ -5,6 +5,7 @@ process.env.GOOGLE_CALENDAR_ID = "office@calendar.example.invalid";
 process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID = process.env.GOOGLE_CALENDAR_ID;
 process.env.UPSTASH_REDIS_REST_URL = "https://store.example.invalid";
 process.env.BSCJ_WEBSITE_HOLD_STORE = "store.example.invalid";
+process.env.BSCJ_WEBSITE_DAY_PLACES = "shared-1";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
@@ -119,6 +120,7 @@ beforeEach(async () => {
   process.env.BSCJ_TENANT_REQUESTS = "1";
   process.env.BSCJ_WEBSITE_BOOKINGS_CALENDAR_ID = process.env.GOOGLE_CALENDAR_ID;
   process.env.BSCJ_WEBSITE_HOLD_STORE = "store.example.invalid";
+  process.env.BSCJ_WEBSITE_DAY_PLACES = "shared-1";
   globalThis.fetch = (async (url: string) => {
     const code = decodeURIComponent(String(url).split("/").pop()!);
     if (code.startsWith("ZZ")) return new Response("{}", { status: 404 });

@@ -56,7 +56,7 @@ export type ReservationLookup =
  * needs the slot, the other has already used it. `draft`, `tenant_outreach`
  * and `awaiting_tenant` hold no appointment at all.
  */
-const OCCUPYING_STATUSES = [
+export const OCCUPYING_STATUSES = [
   "scheduled",
   "engineer_assigned",
   "in_progress",
@@ -135,6 +135,9 @@ export function withReservations(
     ...reservations.filter((slot) => !busy.some((period) => period.start <= slot.start && period.end >= slot.end)),
   ];
 }
+
+/** Whose place it is in the shared store (`day-places.ts`): the job's id, which means nothing outside this office. */
+export const jobPlaceOwner = (jobId: string) => `job:${jobId}`;
 
 /** Jobs whose calendar write is outstanding, for the reconciliation queue. */
 export async function fetchJobsAwaitingCalendarSync(

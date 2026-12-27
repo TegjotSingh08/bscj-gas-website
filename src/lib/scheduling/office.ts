@@ -5,6 +5,8 @@ import { and, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { recordAudit } from "@/lib/audit/record";
 import { assertCan } from "@/lib/auth/roles";
 import type { Session } from "@/lib/auth/session";
+import { givePlaceBack } from "@/lib/booking/day-places";
+import { jobPlaceOwner } from "@/lib/booking/reservations";
 import { getDb } from "@/lib/db/client";
 import {
   activities,
@@ -688,6 +690,8 @@ export async function cancelAppointment(input: {
   });
   if (!cancelled) return { status: "conflict" };
 
+  await givePlaceBack(job.appointmentStart, jobPlaceOwner(jobId));
+
   const engineerRemoved = job.assignedEngineerId !== null;
 
   try {
@@ -813,6 +817,8 @@ export async function cancelJob(input: {
     invitation: null,
   });
   if (!cancelled) return { status: "conflict" };
+
+  if (job.appointmentStart) await givePlaceBack(job.appointmentStart, jobPlaceOwner(jobId));
 
   /* Tenant links stop working: the job is not theirs to book any more. */
   try {

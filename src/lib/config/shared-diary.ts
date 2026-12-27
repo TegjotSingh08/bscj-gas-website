@@ -1,9 +1,13 @@
+import { DAY_PLACES_VERSION } from "@/lib/booking/day-places";
+
 /**
  * Whether this office and the public website are really working from one diary.
  *
- * Two things have to be the same: the calendar, and the store that holds a time
- * while somebody fills in the form. If either differs, one site can offer a time
- * the other has already given away.
+ * Three things have to be the same: the calendar, the store that holds a time while
+ * somebody fills in the form, and **the way a day's places are taken**. If either of
+ * the first two differs, one site can offer a time the other has already given away.
+ * If the third is missing from the website that is live, two customers can still
+ * share a day's last place, however carefully this office behaves.
  *
  * This office cannot look inside the website, so it is told what the website uses
  * and compares that with what it is using itself. **Not told is a problem too**, so
@@ -29,5 +33,9 @@ export function sharedDiaryProblems(env: NodeJS.ProcessEnv = process.env): strin
   const store = host(env.BSCJ_WEBSITE_HOLD_STORE);
   if (!store) problems.push("The website's store of held times has not been named (BSCJ_WEBSITE_HOLD_STORE).");
   else if (store !== host(env.UPSTASH_REDIS_REST_URL)) problems.push("The website keeps held times in a different store from this office.");
+
+  const places = env.BSCJ_WEBSITE_DAY_PLACES?.trim();
+  if (!places) problems.push("It has not been said that the live website shares the daily limit (BSCJ_WEBSITE_DAY_PLACES).");
+  else if (places !== DAY_PLACES_VERSION) problems.push("The live website takes a day's places in a different way from this office.");
   return problems;
 }

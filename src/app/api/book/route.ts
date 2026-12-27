@@ -5,6 +5,11 @@ import { bookingConfig, bookingConfigFor } from "@/lib/booking/config";
 import { productFor } from "@/lib/booking/products";
 import { calculatePrice } from "@/lib/booking/pricing";
 import {
+  givePlaceBack,
+  REQUEST_PLACE_SECONDS,
+  takePlace,
+} from "@/lib/booking/day-places";
+import {
   checkHold,
   findCompletedBooking,
   markBookingCompleted,
@@ -17,14 +22,6 @@ import {
   rateLimits,
 } from "@/lib/booking/rate-limit";
 import { bookingSchema, customerTypeLabels } from "@/lib/booking/schema";
-import {
-  countBookingsOnDate,
-  isSlotStillAvailable,
-} from "@/lib/booking/slots";
-import {
-  acquireDailyBookingLock,
-  releaseDailyBookingLock,
-} from "@/lib/booking/daily-limit";
 import { bookingReference } from "@/lib/booking/reference";
 import {
   cancellationPeriodLastDate,
@@ -65,6 +62,26 @@ import {
 } from "@/lib/google/calendar";
 
 export const dynamic = "force-dynamic";
+
+/** Why a time could not be given, in the customer's words. */
+const PLACE_REFUSALS = {
+  day_busy: {
+    status: 409,
+    message: "Someone else is confirming a booking for that day. Please try again in a moment.",
+  },
+  day_full: {
+    status: 409,
+    message: "Sorry — that day is now fully booked. Please choose another date.",
+  },
+  slot_taken: {
+    status: 409,
+    message: "Sorry — that appointment has just been taken. Please choose another time.",
+  },
+  cannot_tell: {
+    status: 503,
+    message: "We can't confirm that day online just now. Please call or WhatsApp us and we will book you in.",
+  },
+} as const;
 
 const postcodes = new PostcodesIoProvider();
 
@@ -276,79 +293,40 @@ export async function POST(request: Request) {
   const end = new Date(start.getTime() + product.durationMinutes * 60000);
   const now = new Date();
 
-  const bookingDate = isoDateInZone(start, bookingConfig.timeZone);
-
-  /*
-    The daily cap is decided from Google, but counting and then writing is two
-    steps. Without this, two customers confirming for the same day at the same
-    moment could both count seven and both write an eighth and a ninth. The lock serialises
-    them for that date, so the second one counts after the first has landed.
-
-    "unavailable" means there is no reservation store, not that the day is
-    free: the booking goes ahead on the Google count alone, which is the
-    protection that existed before the cap was enforced at all. Failing real
-    bookings because Redis is down would be the worse outcome.
-  */
-  const dayLock = await acquireDailyBookingLock(bookingDate);
-  if (dayLock.status === "busy") {
-    return NextResponse.json(
-      {
-        error: "day_busy",
-        message:
-          "Someone else is confirming a booking for that day. Please try again in a moment.",
-      },
-      { status: 409 },
-    );
-  }
+  const eventId = buildEventId(data.slotStart, data.idempotencyKey);
 
   try {
-    // Re-check availability against Google immediately before writing.
-    const windowStart = new Date(start.getTime() - 24 * 60 * 60000);
-    const windowEnd = new Date(start.getTime() + 24 * 60 * 60000);
-    const busy = await fetchBusyPeriods(windowStart, windowEnd);
-
     /*
-      Appointments that are committed but that Google has not been told about
-      yet — a tenant confirmation whose calendar write is `pending` or
-      `failed`. Without this the public flow would be offered, and would take,
-      a slot another customer already holds; the hold that used to cover that
-      window is released at commit and expires on a TTL either way.
+      The day's limit and the time itself, decided afresh and shared with the public
+      website: see `day-places.ts`. A place is taken before anything is written, so
+      two confirmations for different times on one day cannot both have the last one.
 
-      A database outage returns nothing and the booking proceeds on Google
-      alone, which is precisely the protection that existed before this check.
-      That is a deliberate choice, not an oversight: the public booking flow
-      has never depended on Postgres, and making a database outage able to
-      refuse a paying customer would be the worse failure. See
-      `lib/booking/reservations.ts`.
+      Visits saved here that the calendar does not show yet are read before it, so
+      one cannot be missed by both. A database outage reports none and the booking
+      goes ahead on the rest: this flow has never depended on Postgres.
     */
-    const reserved = await fetchUnsyncedReservations(windowStart, windowEnd);
-    const busyWithReservations = withReservations(busy, reserved);
-
-    // The day's limit, counted as the public website counts it and re-derived
-    // here rather than trusted from whatever the browser was shown.
-    if (countBookingsOnDate(busyWithReservations, bookingDate, config) >= config.maximumBookingsPerDay) {
+    const place = await takePlace({
+      start,
+      end,
+      owner: eventId,
+      seconds: REQUEST_PLACE_SECONDS,
+      config,
+      readTaken: async () => {
+        const windowStart = new Date(start.getTime() - 24 * 60 * 60000);
+        const windowEnd = new Date(start.getTime() + 24 * 60 * 60000);
+        const reserved = await fetchUnsyncedReservations(windowStart, windowEnd);
+        return withReservations(await fetchBusyPeriods(windowStart, windowEnd), reserved);
+      },
+    });
+    if (place.status !== "taken_for_you") {
+      const refusal = PLACE_REFUSALS[place.status];
       return NextResponse.json(
-        {
-          error: "day_full",
-          message:
-            "Sorry — that day is now fully booked. Please choose another date.",
-        },
-        { status: 409 },
+        { error: place.status, message: refusal.message },
+        { status: refusal.status },
       );
     }
 
-    if (!isSlotStillAvailable(data.slotStart, busyWithReservations, now, config)) {
-      return NextResponse.json(
-        {
-          error: "slot_taken",
-          message:
-            "Sorry — that appointment has just been taken. Please choose another time.",
-        },
-        { status: 409 },
-      );
-    }
-
-    const dateIso = bookingDate;
+    const dateIso = isoDateInZone(start, bookingConfig.timeZone);
     const tenantLine =
       data.tenantName || data.tenantPhone
         ? `Tenant: ${clean(data.tenantName || "not given")} — ${clean(
@@ -402,7 +380,7 @@ export async function POST(request: Request) {
     ].join("\n");
 
     const event = await createEvent({
-      eventId: buildEventId(data.slotStart, data.idempotencyKey),
+      eventId,
       summary: `${product.calendarName} — ${property.formattedAddress}`,
       description,
       location: property.formattedAddress,
@@ -582,6 +560,17 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
+    // The calendar refused, so there is no visit. Any other failure may still have
+    // been written: that place is left to run out rather than given away.
+    if (
+      error instanceof CalendarNotConfiguredError ||
+      (error instanceof CalendarApiError &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        ![408, 429].includes(error.status))
+    ) {
+      await givePlaceBack(start, eventId);
+    }
     if (error instanceof DuplicateBookingError) {
       // A repeat submission of the same attempt. Nothing new was created.
       return NextResponse.json(
@@ -596,11 +585,5 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "calendar_unavailable" }, { status: 502 });
     }
     return NextResponse.json({ error: "unknown" }, { status: 500 });
-  } finally {
-    // Every path, including the early returns above and a thrown error. The
-    // 15-second TTL is only the backstop for a request that dies outright.
-    if (dayLock.status === "acquired") {
-      await releaseDailyBookingLock(bookingDate, dayLock.token);
-    }
   }
 }

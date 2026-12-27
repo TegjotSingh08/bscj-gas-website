@@ -42,9 +42,10 @@ mock.module("@/lib/booking/holds", {
 let reservations: { start: Date; end: Date }[] = [];
 let reservationsAvailable = true;
 
-const { withReservations } = await import("@/lib/booking/reservations");
+const { jobPlaceOwner, withReservations } = await import("@/lib/booking/reservations");
 mock.module("@/lib/booking/reservations", {
   namedExports: {
+    jobPlaceOwner,
     withReservations,
     fetchUnsyncedReservations: async () =>
       reservationsAvailable

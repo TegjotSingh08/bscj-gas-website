@@ -2,6 +2,7 @@ import "server-only";
 
 import { bookingConfig, bookingConfigFor } from "./config";
 import { productFor, type ProductId } from "./products";
+import { findPlaces, withPlaces } from "./day-places";
 import { findHeldSlots } from "./holds";
 import {
   bookableDates,
@@ -10,7 +11,7 @@ import {
   type Interval,
 } from "./slots";
 import { parseIsoDate, zonedTimeToUtc } from "./time";
-import { fetchUnsyncedReservations, withReservations } from "./reservations";
+import { fetchUnsyncedReservations, jobPlaceOwner, withReservations } from "./reservations";
 import {
   CalendarNotConfiguredError,
   fetchBusyPeriods,
@@ -24,13 +25,18 @@ import {
  * assembling their own version of it. The engine itself is still pure and
  * still lives in `slots.ts`; this is the I/O around it.
  *
- * Two sources, and each answers something the others cannot:
+ * Three sources, and each answers something the others cannot:
  *
  * - **Google free/busy** — which times are occupied, by anything at all,
  *   including the engineer's own diary, and so how full each day is.
  * - **Postgres** — appointments that are committed but whose calendar write is
  *   `pending` or `failed`, and which Google therefore cannot report. See
  *   `reservations.ts`.
+ * - **The shared store** — places the public website or this office has just taken
+ *   and that neither of the above shows yet. See `day-places.ts`.
+ *
+ * Google is asked **last**: the other two stop reporting a visit only once Google
+ * shows it, so in this order one cannot slip between them.
  */
 
 export type AvailabilityOutcome =
@@ -79,6 +85,12 @@ export async function loadAvailability(input: {
     bookingConfig.timeZone,
   );
 
+  const [reserved, places] = await Promise.all([
+    // Both are allowed to fail: neither outage may take the booking pages down.
+    fetchUnsyncedReservations(timeMin, timeMax, input.ownJobId),
+    findPlaces(dates, input.ownJobId && jobPlaceOwner(input.ownJobId)).catch(() => null),
+  ]);
+
   let busy: Interval[];
   try {
     busy = await fetchBusyPeriods(timeMin, timeMax);
@@ -99,18 +111,8 @@ export async function loadAvailability(input: {
     return { status: "calendar_unavailable" };
   }
 
-  /*
-    Postgres is asked last and is allowed to fail. A database outage must not
-    take the public booking flow down with it — but when it answers, what it
-    says is added to Google's picture rather than compared with it, because
-    the two describe different appointments by construction: anything Postgres
-    reports here is `pending` or `failed`, which is exactly the set Google has
-    not been told about.
-  */
-  const reserved = await fetchUnsyncedReservations(timeMin, timeMax, input.ownJobId);
-
   // The same call, on the same rules, as the public website makes.
-  const days = buildAvailability(dates, withReservations(busy, reserved), now, config);
+  const days = buildAvailability(dates, withPlaces(withReservations(busy, reserved), places), now, config);
 
   // Slots reserved by another customer in Redis. An unreachable store returns
   // nothing held, and availability falls back to the two checks above.

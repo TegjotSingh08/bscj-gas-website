@@ -317,10 +317,10 @@ describe("what the tenant surface will not accept or reveal", () => {
   });
 
   test("availability is revalidated at confirmation, not trusted from the hold", () => {
-    assert.match(confirm, /isSlotStillAvailable\(/);
-    assert.match(confirm, /countBookingsOnDate\(/);
+    // The time, the day's count and the day's lock are all inside `takePlace`.
     assert.match(confirm, /checkHold\(/);
-    assert.match(confirm, /acquireDailyBookingLock\(/);
+    assert.match(confirm, /takePlace\(/);
+    assert.ok(confirm.indexOf("takePlace({") < confirm.indexOf('lifecycleStatus: "scheduled"'), "saved before a place was taken");
   });
 
   test("the status change is guarded by the row it was decided against", () => {

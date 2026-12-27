@@ -7,36 +7,26 @@ import {
 } from "@/lib/kv/store";
 
 /**
- * The daily booking cap, and the thing that stops two customers slipping past
- * it at once.
+ * One confirmation at a time for each day.
  *
- * The cap itself is decided from Google Calendar, which is the only source of
- * truth for what has actually been booked. But counting and then writing is
- * two steps, and two requests confirming for the same day at the same moment
- * could both count seven and both write. This serialises them: a
- * booking holds a short lock on its own local date while it counts and writes,
- * so the second request counts *after* the first has landed.
+ * Counting a day and then taking a place on it is two steps, and two requests
+ * could otherwise both count seven. The lock covers only those two steps; see
+ * `day-places.ts`, which is the one thing that takes it.
  *
- * The lock is a guard, never the authority. If the store is unreachable the
- * booking still proceeds on the Google count alone — which is exactly the
- * protection that existed before this module, and the same posture the
- * 30-minute slot holds take. Failing bookings closed because Redis is down
- * would be a worse outcome than the rare chance of one appointment too many.
+ * **Shared with the public website**, on the same key. The lock runs out by itself,
+ * so a request that dies cannot close a day.
  */
 
-/**
- * Long enough to cover a free/busy read, an events read and an event write;
- * short enough that a request dying mid-booking cannot wedge a whole day.
- */
+/** Long enough for one calendar read; short enough that a dead request clears quickly. */
 export const DAILY_LOCK_TTL_SECONDS = 15;
 
-/** Bounded retry, so ordinary contention is invisible to the customer. */
-const LOCK_ATTEMPTS = 4;
-const LOCK_RETRY_MS = 150;
+/** About six seconds in all, so two customers confirming together both get an answer. */
+const LOCK_ATTEMPTS = 24;
+const LOCK_RETRY_MS = 250;
 
 const LOCK_PREFIX = "booking-day:";
 
-function lockKey(isoDate: string): string {
+export function lockKey(isoDate: string): string {
   return `${LOCK_PREFIX}${isoDate}`;
 }
 
@@ -44,7 +34,7 @@ export type DailyLock =
   | { status: "acquired"; token: string }
   /** Another booking for this date is in flight. The caller should back off. */
   | { status: "busy" }
-  /** No store. The caller proceeds unguarded, on the Google count alone. */
+  /** No store, so nothing is shared. `takePlace` decides what that allows. */
   | { status: "unavailable" };
 
 function sleep(ms: number): Promise<void> {
@@ -61,9 +51,7 @@ function tokensMatch(a: string, b: string): boolean {
 
 /**
  * Takes the lock for one local date, retrying briefly if another booking holds
- * it. Contention is expected to be rare and short — the lock is held across
- * two Google reads and one write — so a few closely spaced attempts turn a
- * collision into a slight pause rather than an error.
+ * it. It is held across one calendar read, so a collision is a slight pause.
  */
 export async function acquireDailyBookingLock(
   isoDate: string,
