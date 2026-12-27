@@ -16,6 +16,7 @@ import {
   productFor,
   type ProductId,
 } from "@/lib/booking/products";
+import { requestedProduct } from "@/lib/booking/requested-product";
 import {
   requiresEarlyPerformanceRequest,
   TERMS_VERSION,
@@ -104,7 +105,7 @@ const emptyDetails: DetailsValues = {
  */
 export function BookingFlow() {
   const [attempt, dispatch] = useReducer(attemptReducer, initialAttemptState);
-  /** The service being booked. The CP12 is the default, as it is everywhere. */
+  /** The service being booked: the CP12, unless the link that led here named another. */
   const [productId, setProductId] = useState<ProductId>(DEFAULT_PRODUCT_ID);
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [days, setDays] = useState<DayAvailability[]>([]);
@@ -167,10 +168,21 @@ export function BookingFlow() {
     return () => window.removeEventListener("pagehide", release);
   }, []);
 
+  /*
+    Brings each new step to the top of the screen. Not on arrival: scrolling as
+    the page opens took somebody who had just followed a card or an advert past
+    the heading and the prices before they had read either.
+
+    Compared by value rather than "has this run before", so Strict Mode's
+    double-invoke in development cannot look like a change of step.
+  */
   const flowTop = useRef<HTMLDivElement | null>(null);
+  const position = `${step}|${changingTime}|${confirmed ? "confirmed" : ""}`;
+  const shownPosition = useRef(position);
   useEffect(() => {
     const target = flowTop.current;
-    if (!target) return;
+    if (!target || shownPosition.current === position) return;
+    shownPosition.current = position;
     const prefersReducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -178,7 +190,7 @@ export function BookingFlow() {
       behavior: prefersReducedMotion ? "auto" : "smooth",
       block: "start",
     });
-  }, [step, changingTime, confirmed]);
+  }, [position]);
 
   const idempotencyKey = useRef<string | null>(null);
   function ensureIdempotencyKey(): string {
@@ -191,11 +203,22 @@ export function BookingFlow() {
     return idempotencyKey.current;
   }
 
+  /**
+   * Only the newest question may set the calendar. Changing service while the
+   * first answer is still on its way would otherwise let the older one win and
+   * show times for the wrong length of appointment.
+   */
+  const latestRequest = useRef(0);
+
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const result = await fetchAvailability(DEFAULT_PRODUCT_ID);
-      if (cancelled) return;
+      const initial = requestedProduct(window.location.search);
+      const request = ++latestRequest.current;
+      const pending = fetchAvailability(initial);
+      setProductId(initial);
+      const result = await pending;
+      if (cancelled || request !== latestRequest.current) return;
       if (result) {
         setDays(result);
         setLoadState("ready");
@@ -210,8 +233,10 @@ export function BookingFlow() {
 
   const refreshAvailability = useCallback(
     async (forProduct: ProductId, current?: Reservation | null) => {
+      const request = ++latestRequest.current;
       setLoadState("loading");
       const result = await fetchAvailability(forProduct, current);
+      if (request !== latestRequest.current) return;
       if (result) {
         setDays(result);
         setLoadState("ready");
@@ -541,7 +566,7 @@ export function BookingFlow() {
 
   if (confirmed) {
     return (
-      <div ref={flowTop} className="scroll-mt-24">
+      <div ref={flowTop} className="scroll-mt-4">
         <Confirmation booking={confirmed} />
       </div>
     );
@@ -549,7 +574,7 @@ export function BookingFlow() {
 
   if (loadState === "failed") {
     return (
-      <div ref={flowTop} className="scroll-mt-24">
+      <div ref={flowTop} className="scroll-mt-4">
         <BookingFallback
           onRetry={() => void refreshAvailability(productId, reservation)}
         />
@@ -558,7 +583,7 @@ export function BookingFlow() {
   }
 
   return (
-    <div ref={flowTop} className="scroll-mt-24">
+    <div ref={flowTop} className="scroll-mt-4">
       {/*
         Above the step indicator rather than inside the funnel: choosing a
         service is not a fifth step, and someone who only wants the £45

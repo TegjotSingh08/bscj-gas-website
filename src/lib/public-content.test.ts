@@ -941,6 +941,32 @@ describe("both prices are stated up front", () => {
   });
 });
 
+describe("the homepage's two audiences", () => {
+  const home = withoutComments(copy.get("src/components/b2b/HomeB2B.tsx") ?? "");
+  const panel = withoutComments(copy.get("src/components/b2b/PrivateBooking.tsx") ?? "");
+
+  test("the private booking panel exists once, and comes before the agency headline", () => {
+    // One element at every width: a second copy for phones would give screen
+    // readers and the Tab key two of everything, or an order that is not the
+    // one on screen.
+    assert.equal((home.match(/<PrivateBooking\b/g) ?? []).length, 1);
+    assert.match(home, /lead=\{<PrivateBooking \/>\}/);
+    const parts = withoutComments(copy.get("src/components/b2b/parts.tsx") ?? "");
+    assert.ok(parts.indexOf("{lead &&") < parts.indexOf("<h1"));
+    assert.equal(/\border-(first|last|\d)|(^|[\s"])(sm:|lg:)?hidden\b|-reverse/.test(panel), false);
+  });
+
+  test("it leads to the booking page, with a quieter way to the other services", () => {
+    assert.match(panel, /href="\/book"/);
+    assert.match(panel, /href="\/landlords-and-homeowners"/);
+  });
+
+  test("agency services and login stay on the homepage", () => {
+    assert.match(home, /<PrimaryActions \/>/);
+    assert.match(home, /href="\/letting-agents"/);
+  });
+});
+
 describe("the agency-facing site (B2B release)", () => {
   const b2bFiles = [...copy].filter(
     ([file]) => file.includes("/b2b/") || /src\/app\/(letting-agents|portfolio-management|how-it-works|gas-safety-and-boiler-servicing|landlords-and-homeowners|request-a-demo|commercial-enquiries|agency-login)\//.test(file),

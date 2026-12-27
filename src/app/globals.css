@@ -29,6 +29,8 @@
 
 html {
   scroll-behavior: smooth;
+  /* Anything scrolled to, or reached with the keyboard, stops clear of the header. */
+  scroll-padding-top: 5rem;
 }
 
 body {
@@ -95,6 +97,10 @@ body {
   button or a validation error would otherwise end up underneath it.
 */
 @media (max-width: 767px) {
+  /* The keyboard moves focus by scrolling, so it needs the same room as the content. */
+  html {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
   body {
     padding-bottom: calc(4rem + env(safe-area-inset-bottom));
   }
@@ -138,4 +144,58 @@ body {
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse at 70% 30%, #000 0%, transparent 70%);
   -webkit-mask-image: radial-gradient(ellipse at 70% 30%, #000 0%, transparent 70%);
+}
+
+/* The booking panel: a lit edge rather than a glow, so it reads as the surface to use. */
+.book-panel {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.6),
+    0 0 0 5px rgba(255, 171, 46, 0.28),
+    0 32px 70px -28px rgba(0, 0, 0, 0.7);
+}
+
+/* The homepage's private-customer panel: lifted from the hero by light, edged once in orange. */
+.private-booking {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.07));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.24),
+    0 24px 48px -30px rgba(0, 0, 0, 0.8);
+}
+.private-booking::before {
+  content: "";
+  position: absolute;
+  inset-block: 1.25rem;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-flame-500);
+}
+
+/* A line joining the four steps, drawn only where they sit side by side. */
+@media (min-width: 64rem) {
+  .after-steps > li:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 2.75rem;
+    right: -1.5rem;
+    top: 1.375rem;
+    height: 2px;
+    background: linear-gradient(90deg, var(--color-flame-500), var(--color-navy-100));
+  }
+}
+
+/*
+  The grid drifts by a few pixels, slowly. Transform only, so the browser moves
+  a finished layer and repaints nothing. Never added on a phone, or for a reader
+  who has asked for less motion.
+*/
+@media (prefers-reduced-motion: no-preference) and (min-width: 64rem) {
+  .premium-grid {
+    animation: grid-drift 26s ease-in-out infinite alternate;
+  }
+  @keyframes grid-drift {
+    to {
+      transform: translate3d(-28px, 14px, 0);
+    }
+  }
 }

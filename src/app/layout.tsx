@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-GB" className={`${inter.variable} h-full`}>
+    <html lang="en-GB" data-scroll-behavior="smooth" className={`${inter.variable} h-full`}>
       <body className="flex min-h-full flex-col">
         <a
           href="#main"

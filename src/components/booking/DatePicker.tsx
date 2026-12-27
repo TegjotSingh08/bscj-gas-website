@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { initialCalendarMonth } from "@/lib/booking/calendar-month";
 import { bookingConfig } from "@/lib/booking/config";
+import { business } from "@/lib/business";
 import type { DayAvailability } from "./BookingFlow";
 
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -149,6 +150,46 @@ export function DatePicker({
           ))}
         </div>
       </div>
+    );
+  }
+
+  /*
+    Nothing free anywhere in the bookable range. Without this the customer sees
+    a calendar of grey dates and a line about orange ones that are not there.
+    Someone browsing for a different time keeps the calendar: their own
+    appointment is still held.
+  */
+  if (availableDates.length === 0 && !changingTime) {
+    return (
+      <section
+        aria-labelledby="no-dates"
+        className="rounded-2xl border border-navy-200 bg-navy-50 p-[min(1.25rem,6vw)] sm:p-7"
+      >
+        <h2 id="no-dates" className="text-xl font-extrabold text-navy-900">
+          No online appointments are free at the moment
+        </h2>
+        <p role="status" className="mt-2 text-base leading-relaxed text-navy-800">
+          Call or WhatsApp us and we will find you a time.
+        </p>
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <a
+            href={business.phoneHref}
+            data-analytics-id="no-dates-call"
+            className="inline-flex min-h-12 items-center justify-center rounded-xl bg-navy-900 px-6 py-3 text-center text-base font-bold text-white hover:bg-navy-800"
+          >
+            Call {business.phoneDisplay}
+          </a>
+          <a
+            href={business.whatsappHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-analytics-id="no-dates-whatsapp"
+            className="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-trust-600 px-6 py-3 text-center text-base font-bold text-trust-600"
+          >
+            WhatsApp us
+          </a>
+        </div>
+      </section>
     );
   }
 

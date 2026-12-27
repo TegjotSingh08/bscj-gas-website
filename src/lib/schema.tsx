@@ -6,6 +6,7 @@ import {
   serviceAreas,
 } from "./business";
 import { productList } from "./booking/products";
+import { bookHref } from "./booking/requested-product";
 import { faqs } from "./faqs";
 
 /**
@@ -82,8 +83,10 @@ export const serviceSchema = {
     price: product.price,
     priceCurrency: "GBP",
     availability: "https://schema.org/InStock",
-    description: `Fixed total price covering ${product.includes}. Additional appliances ${product.extraApplianceDisplay} each.`,
-    url: `${business.url}/book`,
+    description: product.appliancePricing
+      ? `Fixed total price covering ${product.includes}. Additional appliances ${product.extraApplianceDisplay} each.`
+      : `Fixed total price covering ${product.includes}.`,
+    url: `${business.url}${bookHref(product.id)}`,
     priceSpecification: {
       "@type": "PriceSpecification",
       price: product.price,

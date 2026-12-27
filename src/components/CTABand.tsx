@@ -1,17 +1,22 @@
 import Link from "next/link";
 import { business, cp12 } from "@/lib/business";
+import type { ProductId } from "@/lib/booking/products";
+import { bookHref } from "@/lib/booking/requested-product";
 
 export function CTABand({
   heading = "Ready to book your gas safety certificate?",
   body,
+  product,
 }: {
   heading?: string;
   body?: string;
+  /** The service the page was about, so the booking page opens on it. */
+  product?: ProductId;
 }) {
   return (
-    <section className="bg-navy-900 py-16">
+    <section className="premium-hero -mb-20 py-16 sm:py-20">
       <div className="mx-auto max-w-3xl px-4 text-center">
-        <h2 className="text-3xl font-extrabold text-white sm:text-4xl">
+        <h2 className="text-balance text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
           {heading}
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-navy-100">
@@ -20,7 +25,7 @@ export function CTABand({
         </p>
         <div className="action-row mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
           <Link
-            href="/book"
+            href={bookHref(product)}
             data-analytics-id="ctaband-book"
             className="rounded-xl bg-flame-500 px-8 py-4 text-base font-bold text-navy-900 hover:bg-flame-400"
           >

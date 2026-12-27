@@ -19,15 +19,15 @@ import { JsonLd, faqSchema, serviceSchema } from "@/lib/schema";
 export function generateMetadata(): Metadata {
   if (!b2bSitePublished()) return { alternates: { canonical: "/" } };
   return {
-    title: { absolute: "Gas safety and portfolio management for estate agencies | BSCJ" },
+    title: { absolute: `Gas Safety Checks & Boiler Servicing Wolverhampton | ${business.name}` },
     description:
-      "Gas safety inspections and boiler servicing for estate agencies, property managers and landlord portfolios, with one point of contact and a portfolio platform we can show you.",
+      `Book a gas safety check in Wolverhampton online for a fixed ${cp12.priceDisplay}, ${cp12.payment.toLowerCase()}. For letting agents, BSCJ contacts tenants and arranges the visits.`,
     alternates: { canonical: "/" },
     openGraph: {
       ...pageOpenGraph("/"),
-      title: "Your entire property portfolio. One gas safety solution. | BSCJ",
+      title: "Gas safety for your home or your whole portfolio | BSCJ",
       description:
-        "Gas safety inspections and boiler servicing for managed properties, with one point of contact.",
+        "Fixed-price gas safety checks and boiler servicing in Wolverhampton. Book online, or talk to us about the properties you manage.",
     },
   };
 }
@@ -372,7 +372,7 @@ function PrivateCustomerHome() {
         </div>
       </section>
 
-      <section id="areas" className="scroll-mt-20 bg-navy-50 py-12 sm:py-16">
+      <section id="areas" className="bg-navy-50 py-12 sm:py-16">
         <div className="mx-auto max-w-6xl px-4">
           <h2 className="text-center text-2xl font-extrabold text-navy-900 sm:text-4xl">
             Areas we cover

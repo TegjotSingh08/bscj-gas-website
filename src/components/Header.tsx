@@ -37,24 +37,44 @@ const navLinks = [
 ];
 
 /**
- * The agency-facing navigation, used only when the B2B site is published.
- * Private-customer booking stays one tap away ("Book a gas safety check"), and the
- * two actions an agency wants — see it, or sign in — are always visible.
+ * The navigation once the agency pages are published. Two visitors, two groups:
+ * nobody has to work out which "how it works" is theirs. Booking is the solid
+ * button and the agency login the outlined one beside it.
  */
-const b2bNavLinks = [
-  { href: "/", label: "Home" },
-  { href: "/letting-agents", label: "Estate agencies" },
-  { href: "/portfolio-management", label: "Portfolio management" },
-  { href: "/how-it-works", label: "How it works" },
-  { href: "/gas-safety-and-boiler-servicing", label: "Services" },
-  { href: "/landlords-and-homeowners", label: "Landlords & homeowners" },
-  { href: "/about", label: "About" },
-  { href: "/commercial-enquiries", label: "Commercial enquiries" },
+const b2bNavGroups = [
+  {
+    title: "Your home or rental",
+    links: [
+      { href: "/gas-safety-certificate-wolverhampton", label: "Gas safety checks" },
+      { href: "/gas-safety-and-boiler-servicing", label: "Boiler servicing" },
+      { href: "/landlords-and-homeowners", label: "Homeowners & landlords" },
+    ],
+  },
+  {
+    title: "Letting agents",
+    links: [
+      { href: "/letting-agents", label: "For letting agents" },
+      { href: "/how-it-works", label: "How it works for agents" },
+      { href: "/portfolio-management", label: "Portfolio portal" },
+      { href: "/request-a-demo", label: "Request a demonstration" },
+      { href: "/agency-login", label: "Agency login" },
+    ],
+  },
+  {
+    title: "BSCJ",
+    links: [
+      { href: "/about", label: "About" },
+      { href: "/contact", label: "Contact" },
+    ],
+  },
 ];
 
-const b2bDesktopLinks = b2bNavLinks.filter((link) =>
-  ["/letting-agents", "/portfolio-management", "/how-it-works", "/gas-safety-and-boiler-servicing"].includes(link.href),
-);
+const b2bDesktopLinks = [
+  { href: "/letting-agents", label: "Letting agents" },
+  { href: "/portfolio-management", label: "Portfolio management" },
+  { href: "/how-it-works", label: "How it works" },
+  { href: "/landlords-and-homeowners", label: "Homeowners & landlords" },
+];
 
 /** Desktop shows the four that earn the space. */
 const desktopLinks = navLinks.filter((link) =>
@@ -104,7 +124,6 @@ function PhoneIcon() {
 }
 
 export function Header({ b2b = false }: { b2b?: boolean }) {
-  const links = b2b ? b2bNavLinks : navLinks;
   const shownOnDesktop = b2b ? b2bDesktopLinks : desktopLinks;
   const pathname = usePathname();
   const menuId = useId();
@@ -159,6 +178,19 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
     return path === "/" ? pathname === "/" : pathname.startsWith(path);
   };
 
+  const menuItem = (link: { href: string; label: string }) => (
+    <li key={link.href}>
+      <Link
+        href={link.href}
+        onClick={() => setOpen(false)}
+        aria-current={isCurrent(link.href) ? "page" : undefined}
+        className="flex min-h-12 items-center border-b border-navy-100 text-base font-bold text-navy-800 aria-[current=page]:text-flame-600"
+      >
+        {link.label}
+      </Link>
+    </li>
+  );
+
   return (
     <header className="sticky top-0 z-40 border-b border-navy-100 bg-white/95 backdrop-blur">
       <div className={`mx-auto flex items-center justify-between gap-2 px-4 py-2.5 sm:py-3 ${b2b ? "max-w-7xl flex-wrap sm:px-6" : "max-w-6xl"}`}>
@@ -167,17 +199,16 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
             BSCJ <span className="text-brand-mark">Gas &amp; Heating</span>
           </span>
           {/*
-            "· Wolverhampton" only once there is room for it. At 320px the full
-            line truncated to "Gas Safe Registered · Wolv…", which reads worse
-            than simply not saying it.
+            Only what there is room for. At 320px the agency-site line pushed
+            the buttons on to a second row, so it waits for 360px.
           */}
-          <span className="text-[11px] font-medium text-navy-600 sm:text-xs">
-            {b2b ? "Gas safety & portfolio services" : "Gas Safe registered engineer"}
-            <span className="hidden min-[380px]:inline"> · Wolverhampton</span>
+          <span className={`text-xs font-medium text-navy-700 ${b2b ? "hidden min-[360px]:block" : ""}`}>
+            {b2b ? "Gas safety & boiler servicing" : "Gas Safe registered engineer"}
+            {!b2b && <span className="hidden min-[380px]:inline"> · Wolverhampton</span>}
           </span>
         </Link>
 
-        <nav className={`hidden items-center ${b2b ? "max-w-full flex-wrap gap-x-4 xl:flex 2xl:gap-x-5" : "gap-5 md:flex"}`} aria-label="Main">
+        <nav className={`hidden items-center ${b2b ? "mx-auto max-w-full flex-wrap gap-x-6 xl:flex" : "gap-5 md:flex"}`} aria-label="Main">
           {shownOnDesktop.map((link) => (
             <Link
               key={link.href}
@@ -188,46 +219,28 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
               {link.label}
             </Link>
           ))}
-          {b2b && (
-            <Link
-              href="/book"
-              data-analytics-id="header-book-check"
-              className="whitespace-nowrap py-3 text-sm font-bold text-flame-600 hover:text-flame-700"
-            >
-              Book a gas safety check
-            </Link>
-          )}
         </nav>
 
         <div className={`flex items-center gap-2 ${b2b ? "ml-auto max-w-full flex-wrap justify-end" : "shrink-0"}`}>
           {b2b && (
             <>
-              {/*
-                Between the phone bar (below 768px) and the full navigation
-                (from 1280px) the header had no way to book at all.
-              */}
-              <Link
-                href="/book"
-                data-analytics-id="header-book-check"
-                className="hidden min-h-11 items-center whitespace-nowrap px-2 text-sm font-bold text-flame-700 underline-offset-4 hover:underline min-[860px]:inline-flex xl:hidden"
-              >
-                Book a gas safety check
-              </Link>
               <Link
                 href="/agency-login"
                 data-analytics-id="header-agency-login"
-                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border-2 border-navy-800 px-3 text-sm font-bold text-navy-900 hover:bg-navy-50 sm:px-4"
+                aria-current={isCurrent("/agency-login") ? "page" : undefined}
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border-2 border-navy-200 px-3 text-sm font-bold text-navy-900 hover:border-navy-800 aria-[current=page]:border-navy-800 sm:px-4"
               >
                 {/* 320px phones have no room for both words beside the menu. */}
                 <span className="hidden min-[360px]:inline">Agency login</span>
                 <span className="min-[360px]:hidden">Login</span>
               </Link>
+              {/* Below 768px the bar at the foot of the screen carries this button. */}
               <Link
-                href="/request-a-demo"
-                data-analytics-id="header-demo"
-                className="hidden min-h-11 items-center whitespace-nowrap rounded-lg bg-flame-500 px-4 text-sm font-bold text-navy-900 hover:bg-flame-400 sm:inline-flex"
+                href="/book"
+                data-analytics-id="header-book-check"
+                className="hidden min-h-11 items-center whitespace-nowrap rounded-lg bg-flame-500 px-4 text-sm font-bold text-navy-900 hover:bg-flame-400 md:inline-flex"
               >
-                Request a demo
+                Book a gas safety check
               </Link>
             </>
           )}
@@ -264,7 +277,7 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
         ref={panelRef}
         id={menuId}
         hidden={!open}
-        className={`border-t border-navy-100 bg-white ${b2b ? "xl:hidden" : "md:hidden"}`}
+        className={`max-h-[calc(100dvh-8rem)] overflow-y-auto overscroll-contain border-t border-navy-100 bg-white md:max-h-[calc(100dvh-5rem)] ${b2b ? "xl:hidden" : "md:hidden"}`}
       >
         <nav aria-label="Mobile" className="mx-auto max-w-6xl px-4 py-2">
           {b2b && (
@@ -276,35 +289,31 @@ export function Header({ b2b = false }: { b2b?: boolean }) {
             >
               Book a gas safety check
               <span className="text-sm font-medium text-navy-700">
-                For homeowners and individual landlords
+                For homeowners and private landlords
               </span>
             </Link>
           )}
-          <ul>
-            {links.map((link) => (
-              <li key={link.href}>
-                <Link
-                  href={link.href}
-                  onClick={() => setOpen(false)}
-                  aria-current={isCurrent(link.href) ? "page" : undefined}
-                  className="flex min-h-12 items-center border-b border-navy-100 text-base font-bold text-navy-800 last:border-0 aria-[current=page]:text-flame-600"
-                >
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {b2b ? (
+            <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-3">
+              {b2bNavGroups.map((group) => (
+                <div key={group.title} className="pt-3">
+                  <p id={`${menuId}-${group.title}`} className="text-sm font-bold text-flame-700">
+                    {group.title}
+                  </p>
+                  <ul aria-labelledby={`${menuId}-${group.title}`}>
+                    {group.links.map(menuItem)}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <ul>{navLinks.map(menuItem)}</ul>
+          )}
           {b2b && (
-            <div className="grid gap-2 pb-3 pt-1">
-              <Link
-                href="/request-a-demo"
-                onClick={() => setOpen(false)}
-                className="flex min-h-12 items-center justify-center rounded-lg bg-flame-500 text-base font-bold text-navy-900"
-              >
-                Request a demo
-              </Link>
+            <div className="pb-3 pt-3">
               <a
                 href={business.phoneHref}
+                data-analytics-id="menu-call"
                 className="flex min-h-12 items-center justify-center rounded-lg border-2 border-navy-800 text-base font-bold text-navy-900"
               >
                 Call {business.phoneDisplay}

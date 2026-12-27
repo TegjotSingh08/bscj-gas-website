@@ -67,7 +67,7 @@ export function ServiceChoice({
               />
 
               <span className="min-w-0 flex-1 basis-[5.5rem]">
-                <span className="block text-[11px] font-bold uppercase leading-tight tracking-wider text-navy-600">
+                <span className="block text-sm font-bold leading-tight text-navy-900">
                   {product.name}
                 </span>
 
@@ -78,16 +78,16 @@ export function ServiceChoice({
                 */}
                 {saving && (
                   <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-full bg-navy-900 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                    <span className="rounded-full bg-navy-900 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
                       Best value
                     </span>
-                    <span className="text-[11px] font-bold uppercase tracking-wide text-trust-600">
+                    <span className="text-xs font-bold uppercase tracking-wide text-trust-600">
                       Save {saving.savingDisplay}
                     </span>
                   </span>
                 )}
 
-                <span className="mt-1 block text-xs leading-snug text-navy-600">
+                <span className="mt-1 block text-[13px] leading-snug text-navy-700">
                   {product.tagline}
                 </span>
               </span>
@@ -97,7 +97,7 @@ export function ServiceChoice({
                 <span className="block text-3xl font-extrabold leading-none tracking-tight text-navy-900">
                   {product.priceDisplay}
                 </span>
-                <span className="mt-0.5 block text-[11px] font-bold text-navy-600">
+                <span className="mt-0.5 block text-xs font-bold text-navy-600">
                   total
                 </span>
               </span>

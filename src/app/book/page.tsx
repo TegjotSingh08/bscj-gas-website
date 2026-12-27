@@ -12,8 +12,8 @@ import { products } from "@/lib/booking/products";
 import { JsonLd, breadcrumbSchema, serviceSchema } from "@/lib/schema";
 
 export const metadata: Metadata = {
-  title: "Book a Gas Safety Certificate Online",
-  description: `Book your ${cp12.priceDisplay} CP12 gas safety certificate in Wolverhampton. Pick a slot from the engineer's live calendar — confirmed instantly, ${cp12.payment.toLowerCase()}.`,
+  title: "Book a Gas Safety Certificate or Boiler Service Online",
+  description: `Book a ${cp12.priceDisplay} gas safety certificate (CP12) or a ${products["boiler-service"].priceDisplay} boiler service in Wolverhampton. Pick a slot from the engineer's live calendar — confirmed instantly, ${cp12.payment.toLowerCase()}.`,
   alternates: { canonical: "/book" },
   openGraph: pageOpenGraph("/book"),
 };
@@ -30,10 +30,11 @@ export default function BookPage() {
         block below is ~180px, and the four trust cards are now one line on a
         phone and the full row from `sm` up.
       */}
-      <section className="bg-gradient-to-b from-navy-900 to-navy-800 pb-6 pt-6 sm:pb-12 sm:pt-12">
-        <div className="mx-auto max-w-6xl px-4">
-          <h1 className="text-2xl font-extrabold leading-tight text-white sm:text-4xl lg:text-5xl">
-            Book your gas safety certificate
+      <section className="premium-hero relative overflow-hidden pb-6 pt-6 sm:pb-10 sm:pt-10">
+        <div className="premium-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+        <div className="relative mx-auto max-w-6xl px-4">
+          <h1 className="text-balance text-2xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
+            Book a gas safety check or boiler service
           </h1>
 
           {/*

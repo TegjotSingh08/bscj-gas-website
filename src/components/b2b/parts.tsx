@@ -27,6 +27,7 @@ export function Hero({
   children,
   aside,
   accentSecondSentence = false,
+  lead,
 }: {
   eyebrow: string;
   title: string;
@@ -36,13 +37,16 @@ export function Hero({
   aside?: ReactNode;
   /** Sets the second sentence of the title in the accent colour. */
   accentSecondSentence?: boolean;
+  /** Comes before everything else in the hero, on screen and in reading order. */
+  lead?: ReactNode;
 }) {
   const cut = accentSecondSentence ? title.indexOf(". ") : -1;
   const first = cut > -1 ? title.slice(0, cut + 1) : title;
   const second = cut > -1 ? title.slice(cut + 2) : "";
   return (
-    <section className="premium-hero relative overflow-hidden pb-16 pt-14 sm:pb-24 sm:pt-20">
+    <section className={`premium-hero relative overflow-hidden pb-16 sm:pb-24 ${lead ? "pt-4 sm:pt-6" : "pt-14 sm:pt-20"}`}>
       <div className="premium-grid pointer-events-none absolute inset-0" aria-hidden="true" />
+      {lead && <div className="relative mx-auto mb-10 max-w-7xl px-4 sm:px-6">{lead}</div>}
       <div
         className={`relative mx-auto max-w-7xl px-4 sm:px-6 ${aside ? "grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.05fr_1fr] lg:gap-16" : ""}`}
       >
@@ -73,7 +77,7 @@ export function Hero({
   );
 }
 
-export function PrimaryActions({ secondary = true }: { secondary?: boolean }) {
+export function PrimaryActions() {
   return (
     <div className="action-row mt-10 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
       <Link
@@ -84,15 +88,13 @@ export function PrimaryActions({ secondary = true }: { secondary?: boolean }) {
         Request a demonstration
         <span aria-hidden="true" className="transition group-hover:translate-x-1">→</span>
       </Link>
-      {secondary && (
-        <Link
-          href="/agency-login"
-          data-analytics-id="b2b-agency-login"
-          className="inline-flex items-center justify-center rounded-xl border border-white/25 bg-white/5 px-8 py-4 text-center text-base font-bold text-white backdrop-blur transition hover:border-white/60 hover:bg-white/10"
-        >
-          Agency login
-        </Link>
-      )}
+      <Link
+        href="/agency-login"
+        data-analytics-id="b2b-agency-login"
+        className="inline-flex items-center justify-center rounded-xl border border-white/25 bg-white/5 px-8 py-4 text-center text-base font-bold text-white backdrop-blur transition hover:border-white/60 hover:bg-white/10"
+      >
+        Agency login
+      </Link>
     </div>
   );
 }
@@ -240,6 +242,7 @@ export function Screenshot({
   priority = false,
   height = "max-h-[34rem]",
   tone = "light",
+  captionFirst = false,
 }: {
   src: string;
   alt: string;
@@ -247,15 +250,17 @@ export function Screenshot({
   priority?: boolean;
   height?: string;
   tone?: "light" | "dark";
+  /** Puts the "Demonstration data" label above, for a picture cropped at the foot. */
+  captionFirst?: boolean;
 }) {
   return (
-    <figure>
+    <figure className={captionFirst ? "flex flex-col-reverse gap-4" : undefined}>
       <div className="relative">
         <div
           aria-hidden="true"
           className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-tr from-flame-500/25 via-transparent to-navy-600/30 blur-2xl"
         />
-        <div className="overflow-hidden rounded-2xl bg-white shadow-[0_30px_80px_-20px_rgba(11,27,48,0.55)] ring-1 ring-navy-900/10">
+        <div className={`overflow-hidden bg-white ${captionFirst ? "rounded-t-2xl" : "rounded-2xl"} shadow-[0_30px_80px_-20px_rgba(11,27,48,0.55)] ring-1 ring-navy-900/10`}>
           <div className="flex items-center gap-1.5 border-b border-navy-100 bg-navy-50 px-4 py-2.5">
             <span className="h-2.5 w-2.5 rounded-full bg-navy-200" />
             <span className="h-2.5 w-2.5 rounded-full bg-navy-200" />
@@ -275,7 +280,7 @@ export function Screenshot({
         </div>
       </div>
       <figcaption
-        className={`mt-4 text-xs leading-relaxed ${tone === "dark" ? "text-navy-200" : "text-navy-700"}`}
+        className={`text-sm leading-relaxed ${captionFirst ? "" : "mt-4"} ${tone === "dark" ? "text-navy-200" : "text-navy-700"}`}
       >
         <span className={`font-bold ${tone === "dark" ? "text-flame-400" : "text-flame-600"}`}>Demonstration data.</span>{" "}
         {caption}
@@ -292,7 +297,7 @@ export function DemoCta({
   body?: string;
 }) {
   return (
-    <section className="premium-hero relative overflow-hidden py-24 sm:py-32">
+    <section className="premium-hero relative -mb-20 overflow-hidden py-24 sm:py-32">
       <div className="premium-grid pointer-events-none absolute inset-0" aria-hidden="true" />
       <div className="relative mx-auto max-w-3xl px-4 text-center">
         <h2 className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
@@ -418,8 +423,8 @@ export function TrustStrip() {
           <li key={item.title} className="flex items-start gap-3 px-2 py-5 lg:px-5">
             <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-trust-50 text-xs font-bold text-trust-600">✓</span>
             <span className="min-w-0">
-              <span className="block text-sm font-bold text-navy-900">{item.title}</span>
-              <span className="mt-0.5 block text-xs leading-relaxed text-navy-700">{item.body}</span>
+              <span className="block text-base font-bold text-navy-900">{item.title}</span>
+              <span className="mt-0.5 block text-sm leading-relaxed text-navy-700">{item.body}</span>
             </span>
           </li>
         ))}

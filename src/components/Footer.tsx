@@ -84,11 +84,11 @@ export function Footer({ b2b = false }: { b2b?: boolean }) {
           <ul className="mt-4 space-y-2 text-sm">
             {b2b &&
               [
-                ["/letting-agents", "Estate agencies"],
-                ["/portfolio-management", "Portfolio management"],
-                ["/how-it-works", "How BSCJ works"],
-                ["/gas-safety-and-boiler-servicing", "Services"],
-                ["/landlords-and-homeowners", "Landlords & homeowners"],
+                ["/landlords-and-homeowners", "Prices for homes and rentals"],
+                ["/gas-safety-and-boiler-servicing", "Boiler servicing"],
+                ["/letting-agents", "For letting agents"],
+                ["/how-it-works", "How it works for agents"],
+                ["/portfolio-management", "Portfolio portal"],
                 ["/request-a-demo", "Request a demonstration"],
                 ["/commercial-enquiries", "Commercial enquiries"],
                 ["/agency-login", "Agency login"],

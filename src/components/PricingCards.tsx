@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cp12, inspectionScope } from "@/lib/business";
 import { bundleSavingFor, products } from "@/lib/booking/products";
+import { bookHref } from "@/lib/booking/requested-product";
 
 /** Derived from the CP12 price and extra-appliance rate — never hardcoded. */
 const priceTiers = [
@@ -117,7 +118,7 @@ export function PricingCards() {
             ]}
           />
           <Link
-            href="/book"
+            href={bookHref(service.id)}
             data-analytics-id="pricing-book-service"
             className="mt-6 block rounded-xl border-2 border-navy-900 px-6 py-4 text-center text-base font-bold text-navy-900 hover:bg-navy-900 hover:text-white"
           >
@@ -171,7 +172,7 @@ export function PricingCards() {
             ]}
           />
           <Link
-            href="/book"
+            href={bookHref(bundle.id)}
             data-analytics-id="pricing-book-bundle"
             className="mt-6 block rounded-xl bg-navy-900 px-6 py-4 text-center text-base font-bold text-white hover:bg-navy-800"
           >

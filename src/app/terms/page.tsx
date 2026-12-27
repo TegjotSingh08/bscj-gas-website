@@ -52,7 +52,7 @@ function H2({ id, children }: { id: string; children: React.ReactNode }) {
   return (
     <h2
       id={id}
-      className="mt-11 scroll-mt-24 text-2xl font-extrabold text-navy-900"
+      className="mt-11 scroll-mt-4 text-2xl font-extrabold text-navy-900"
     >
       {children}
     </h2>
