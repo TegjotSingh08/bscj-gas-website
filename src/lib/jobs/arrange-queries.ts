@@ -10,6 +10,7 @@ import type { Session } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { activities, jobAccess, jobs, properties, tenancies } from "@/lib/db/schema";
 import { OUTBOX_KINDS } from "@/lib/notifications/kinds";
+import { TENANT_REQUEST_SOURCE } from "./tenant-request";
 import { arrangeStep, isContactOutcome, type ArrangeStep, type ContactOutcome } from "./arrange";
 import { TERMINAL_STATUSES } from "./lifecycle";
 
@@ -38,6 +39,10 @@ export type ArrangeRow = {
   lastContact: ContactOutcome | null;
   lastContactAt: Date | null;
   step: ArrangeStep;
+  /** Only for a private landlord's own request: what the office may correct, and when it was last changed. */
+  request: { tenant: { name: string; email: string; phone: string; seenAt: string } | null } | null;
+  /** A tenant is being asked and can be sent a link by hand. */
+  canMessage: boolean;
 };
 
 async function rowsFor(scope: AccessScope, jobId: string | null): Promise<ArrangeRow[] | null> {
@@ -80,6 +85,8 @@ async function rowsFor(scope: AccessScope, jobId: string | null): Promise<Arrang
       tenantPhone: tenancies.phone,
       tenantEmail: tenancies.email,
       tenancyEndedOn: tenancies.endedOn,
+      tenancyUpdatedAt: tenancies.updatedAt,
+      source: jobs.source,
       method: jobAccess.method,
       collectionState: jobAccess.collectionState,
       collectedAt: jobAccess.keysCollectedAt,
@@ -100,6 +107,12 @@ async function rowsFor(scope: AccessScope, jobId: string | null): Promise<Arrang
   const result: ArrangeRow[] = [];
   for (const r of rows) {
     const lastContact = isContactOutcome(r.contactOutcome) ? r.contactOutcome : null;
+    const contactAt = r.contactAt ? new Date(r.contactAt) : null;
+    const invitedAt = r.invitationState === "sent" && r.invitationAt ? new Date(r.invitationAt) : null;
+    const lastTouch = Math.max(contactAt?.getTime() ?? 0, invitedAt?.getTime() ?? 0);
+    const privateRequest = r.source === TENANT_REQUEST_SOURCE;
+    /* Details corrected since the call that found them wrong are not still wrong. */
+    const corrected = lastContact === "wrong_details" && contactAt !== null && r.tenancyUpdatedAt !== null && r.tenancyUpdatedAt > contactAt;
     const step = arrangeStep({
       lifecycleStatus: r.status,
       hasAppointment: r.appointmentStart !== null,
@@ -112,7 +125,9 @@ async function rowsFor(scope: AccessScope, jobId: string | null): Promise<Arrang
       tenantEmail: Boolean(r.tenantEmail?.trim()),
       tenantPhone: Boolean(r.tenantPhone?.trim()),
       invitation: r.invitationState === "sent" || r.invitationState === "failed" || r.invitationState === "pending" ? r.invitationState : "none",
-      lastContact,
+      lastContact: corrected ? null : lastContact,
+      quietDays: lastTouch ? Math.floor((Date.now() - lastTouch) / 86_400_000) : undefined,
+      privateRequest,
     });
     if (!step) continue;
     const askingTenant = r.method === null && r.tenancyEndedOn === null;
@@ -127,10 +142,14 @@ async function rowsFor(scope: AccessScope, jobId: string | null): Promise<Arrang
       tenantPhone: askingTenant ? r.tenantPhone : null,
       completeByDate: r.completeByDate,
       createdAt: r.createdAt,
-      invitedAt: r.invitationState === "sent" && r.invitationAt ? new Date(r.invitationAt) : null,
+      invitedAt,
       lastContact,
-      lastContactAt: r.contactAt ? new Date(r.contactAt) : null,
+      lastContactAt: contactAt,
       step,
+      request: privateRequest
+        ? { tenant: askingTenant && r.tenancyUpdatedAt && ["draft", "tenant_outreach", "awaiting_tenant"].includes(r.status) ? { name: r.tenantName ?? "", email: r.tenantEmail ?? "", phone: r.tenantPhone ?? "", seenAt: r.tenancyUpdatedAt.toISOString() } : null }
+        : null,
+      canMessage: askingTenant && r.tenancyId !== null && ["tenant_outreach", "awaiting_tenant"].includes(r.status),
     });
   }
   // The office's own moves first, oldest first within each.

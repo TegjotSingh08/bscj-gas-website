@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Wordmark } from "@/components/ui/Wordmark";
 import { business } from "@/lib/business";
+import { SCHEDULING_PRIVACY_PATH } from "@/lib/scheduling/paths";
 
 /**
  * The tenant scheduling shell.
@@ -20,8 +21,19 @@ import { business } from "@/lib/business";
  *
  * `noindex` on the whole group. A scheduling link is not a search result.
  */
+/*
+  Everything the root layout says about itself is replaced here, not only the
+  title. It describes the public site, prices included, and a page inherits
+  whatever its own layout leaves out.
+*/
+const description = "Choose a time for a visit from BSCJ Gas & Heating.";
 export const metadata: Metadata = {
   title: { default: "Book your appointment", template: "%s | BSCJ" },
+  description,
+  openGraph: { title: "Book your appointment", description, siteName: business.name, locale: "en_GB", type: "website", images: [] },
+  twitter: { card: "summary", title: "Book your appointment", description, images: [] },
+  alternates: { canonical: null },
+  referrer: "no-referrer",
   robots: { index: false, follow: false, nocache: true },
 };
 
@@ -53,7 +65,8 @@ export default function ScheduleLayout({
       </header>
       {children}
       <footer className="mx-auto max-w-2xl px-4 py-8 text-center text-xs text-navy-600">
-        Need help? Call or WhatsApp {business.phoneDisplay}.
+        <p>Need help? Call or WhatsApp <a href={`tel:${business.phone}`} className="font-bold underline">{business.phoneDisplay}</a>.</p>
+        <p className="mt-2"><Link href={SCHEDULING_PRIVACY_PATH} className="inline-flex min-h-6 items-center underline">How we use your details</Link></p>
       </footer>
     </div>
   );

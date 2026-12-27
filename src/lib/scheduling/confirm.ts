@@ -9,7 +9,7 @@ import { calendarAccessLine } from "@/lib/access/calendar-line";
 import { canTransition, type JobLifecycleStatus } from "@/lib/jobs/lifecycle";
 import { bookingConfigFor } from "@/lib/booking/config";
 import { productFor, isProductId } from "@/lib/booking/products";
-import { checkHold, releaseHold } from "@/lib/booking/holds";
+import { checkHold } from "@/lib/booking/holds";
 import {
   countBookingsByDate,
   isDayFullyBooked,
@@ -36,6 +36,7 @@ import {
   DEADLINE_EXCEPTION_KIND,
   lateBookingRows,
 } from "@/lib/notifications/outbox";
+import { landlordAppointmentRow } from "@/lib/notifications/kinds";
 
 /**
  * A tenant setting, or moving, an appointment.
@@ -221,6 +222,7 @@ export async function confirmTenantAppointment(
       calendarEventId: jobs.calendarEventId,
       calendarPreviousEventId: jobs.calendarPreviousEventId,
       assignedEngineerId: jobs.assignedEngineerId,
+      source: jobs.source,
       ...SOURCE_COLUMNS,
     })
     .from(jobs)
@@ -617,6 +619,10 @@ export async function confirmTenantAppointment(
             idempotencyKey: `appointment:${job.id}:${start.toISOString()}`,
           })
           .onConflictDoNothing(),
+        /* A private landlord has no portal to look in, so they are told. Same transaction, same once-only key. */
+        ...(job.source === "website_landlord"
+          ? [db.insert(outboundEmails).values(landlordAppointmentRow(job.id, start)).onConflictDoNothing()]
+          : []),
         ...lateWrites,
       ]);
     } catch {
@@ -636,13 +642,8 @@ export async function confirmTenantAppointment(
       // The drain recognises a stale row from its key regardless.
     }
 
-    // The reservation has done its job: the appointment is now a real row, and
-    // `reservations.ts` keeps the slot blocked until Google agrees.
-    try {
-      await releaseHold(input.slotStart, input.holdToken, product.id);
-    } catch {
-      // A hold that cannot be given back simply expires on its TTL.
-    }
+    // The reservation is given back by `settleAppointment`, once the calendar
+    // shows the appointment. Until then it is all the public website can see.
 
     return { status: "confirmed", start, end, mode };
   } finally {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { accessByToken } from "@/lib/scheduling/access";
+import { accessByToken, tokenProblem } from "@/lib/scheduling/access";
 import {
   SCHEDULING_PREFILL_COOKIE,
   issueSchedulingPrefill,
@@ -23,10 +23,11 @@ export const dynamic = "force-dynamic";
  * the property is still required, and `accessByReference` still decides —
  * generically, and rate limited per caller and per reference.
  *
- * A token that is unknown, expired, revoked or attached to a job that is no
- * longer schedulable all end in exactly the same place as one that was never
- * issued: the entry page, with the same words. Telling them apart would be an
- * oracle.
+ * A token this system never issued, or has withdrawn, ends at the entry page
+ * with the same words as any other failure: telling them apart would be an
+ * oracle. The holder of a **genuine** link that has run out, or whose visit is
+ * cancelled, arranged or finished, is told which. Those four words name no
+ * person, place or time, and only 32 random bytes can ask for them.
  *
  * A Route Handler rather than a page because it writes a cookie, which Next
  * refuses during an ordinary render.
@@ -41,7 +42,8 @@ export async function GET(
   // Relative destinations, resolved against this request. The token is never
   // reflected into either of them.
   if (!job) {
-    return NextResponse.redirect(new URL("/schedule?problem=1", request.url));
+    const problem = await tokenProblem(token);
+    return NextResponse.redirect(new URL(problem === "unknown" ? "/schedule?problem=1" : `/schedule/closed?why=${problem}`, request.url));
   }
 
   /*

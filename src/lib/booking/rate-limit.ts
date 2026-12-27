@@ -105,6 +105,12 @@ export const rateLimits = {
   paymentStart: { limit: 15, windowSeconds: 600 },
   /** Asking for a reset email. Deliberately tight: it sends somebody mail. */
   passwordResetRequest: { limit: 5, windowSeconds: 600 },
+  /** Sending the "arrange a time with my tenant" form, mistakes included. Each may ask the postcode service. */
+  tenantRequestTry: { limit: 20, windowSeconds: 600 },
+  /** Complete requests from one place in a day. A landlord with more than this has a portfolio, and should call. */
+  tenantRequest: { limit: 5, windowSeconds: 86_400 },
+  /** Complete requests from everywhere in a day. Each one is read by a person, so a flood stops here. */
+  tenantRequestAll: { limit: 40, windowSeconds: 86_400 },
   /** Sign-in attempts from one place, whoever they claim to be. A shared office sits behind one address. */
   signInCaller: { limit: 60, windowSeconds: 600 },
   /** Sign-in attempts from one place at one account. A second step makes each sign-in two. */

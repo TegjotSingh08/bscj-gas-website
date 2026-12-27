@@ -3,12 +3,12 @@ import { cookies } from "next/headers";
 
 import {
   confirmTenantAppointment,
-  reconcileJobCalendar,
 } from "@/lib/scheduling/confirm";
 import {
   readSchedulingSession,
   SCHEDULING_COOKIE,
 } from "@/lib/scheduling/session";
+import { settleAppointment } from "@/lib/scheduling/settle";
 import { checkSameOrigin } from "@/lib/scheduling/origin";
 import {
   clientKey,
@@ -134,9 +134,9 @@ export async function POST(request: Request) {
       not. The tenant is not told, because it is not their problem.
     */
     try {
-      await reconcileJobCalendar(session.jobId);
+      await settleAppointment({ jobId: session.jobId, slotStart, holdToken });
     } catch {
-      // `reconcileJobCalendar` does not throw; this is belt and braces.
+      // `settleAppointment` does not throw; this is belt and braces.
     }
 
     return NextResponse.json({

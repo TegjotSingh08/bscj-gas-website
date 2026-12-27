@@ -9,7 +9,7 @@ import { ReservationBar } from "@/components/booking/ReservationBar";
 import type { DayAvailability, Slot } from "@/components/booking/BookingFlow";
 import type { Reservation } from "@/lib/booking/attempt";
 import { HOLD_WARNING_SECONDS } from "@/lib/booking/holds";
-import type { Product, ProductId } from "@/lib/booking/products";
+import type { ProductId } from "@/lib/booking/products";
 import { SCHEDULING_CONFIRM_PATH } from "@/lib/scheduling/paths";
 import type { DeadlineNotice } from "@/lib/scheduling/deadline";
 import { laterDatesView } from "@/lib/scheduling/later-dates";
@@ -73,7 +73,8 @@ export function TenantScheduler({
   office = false,
   onConfirmed,
 }: {
-  product: Product;
+  /** Never the whole product: whatever is passed here is written into the tenant's page. */
+  product: { id: ProductId; durationMinutes: number };
   /** Set when the tenant has already chosen, and is changing their mind. */
   existingStart: string | null;
   /**

@@ -23,10 +23,12 @@ describe("the pilot asks to stay out of search results, and nothing else does", 
     }
   });
 
-  test("no rule without a host condition sends noindex", async () => {
+  test("no rule without a host condition sends noindex, bar the private journeys", async () => {
     const rules = await nextConfig.headers!();
     assert.ok(rules.includes(pilotNoIndex));
-    for (const rule of rules.filter((r) => !r.has)) {
+    const journeys = ["/schedule/:path*", "/arrange-with-tenant"];
+    assert.deepEqual(rules.filter((r) => journeys.includes(r.source)).map((r) => r.source), journeys);
+    for (const rule of rules.filter((r) => !r.has && !journeys.includes(r.source))) {
       assert.ok(!rule.headers.some((h) => h.key.toLowerCase() === "x-robots-tag"), rule.source);
     }
   });

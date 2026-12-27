@@ -78,6 +78,12 @@ const PRIVATE_ROOTS = [
   */
   path.join(APP_ROOT, "pay"),
   /*
+    A private landlord asking us to arrange a time with their tenant. Anyone can
+    open it when the feature is on, but it writes to the database and has none of
+    the public site around it: noindex, own shell, absent unless switched on.
+  */
+  path.join(APP_ROOT, "(request)"),
+  /*
     The payment provider's webhook. A provider's server is not a browser: no
     cookie, no origin. Authenticated by the HMAC signature over the raw body
     alone, verified before anything is parsed.

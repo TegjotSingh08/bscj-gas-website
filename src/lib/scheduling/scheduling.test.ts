@@ -349,7 +349,7 @@ describe("what the tenant surface will not accept or reveal", () => {
     assert.match(confirm, /calendarSyncState: "pending"/);
     assert.match(confirm, /calendarSyncState: "failed"/);
     assert.match(confirm, /calendarSyncState: "synced"/);
-    assert.match(confirmRoute, /reconcileJobCalendar/);
+    assert.match(confirmRoute, /settleAppointment/);
   });
 
   test("a duplicate calendar write is verified rather than believed", () => {

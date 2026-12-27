@@ -31,6 +31,7 @@ import {
   renderTenantAppointmentEmail,
   renderTenantInvitationEmail,
 } from "@/lib/email/tenant-scheduling";
+import { renderLandlordAppointmentEmail, renderRequestAcceptedEmail, renderRequestReceivedEmail } from "@/lib/email/tenant-request";
 import { renderCertificateReleaseEmail } from "@/lib/email/certificate-release";
 import { renderInvoiceEmail } from "@/lib/email/invoice-issue";
 import { renderReceiptEmail, renderReminderEmail } from "@/lib/email/invoice-payment";
@@ -53,6 +54,8 @@ import {
   sendOutboxEmail,
 } from "@/lib/email/send";
 import { getDocument } from "@/lib/storage/documents";
+import { requesterName } from "@/lib/scheduling/requester";
+import { SCHEDULING_PRIVACY_PATH } from "@/lib/scheduling/paths";
 import { createSchedulingToken } from "@/lib/scheduling/token";
 import { resolveAppOrigin } from "@/lib/config/origin";
 import { noticeStillTrue } from "@/lib/agency-notices/service";
@@ -77,6 +80,7 @@ import {
   invoiceFromKey,
   invoiceReceiptFromKey,
   invoiceReminderFromKey,
+  landlordAppointmentKey,
   lateBookingKey,
   LATE_BOOKING_RECIPIENTS,
   OUTBOX_KINDS,
@@ -138,6 +142,9 @@ const ALL_KINDS: string[] = [
   OUTBOX_KINDS.confirmation,
   OUTBOX_KINDS.lateBooking,
   OUTBOX_KINDS.cancellation,
+  OUTBOX_KINDS.requestReceived,
+  OUTBOX_KINDS.requestAccepted,
+  OUTBOX_KINDS.landlordAppointment,
   ...AGENCY_NOTICE_KIND_LIST,
   OUTBOX_KINDS.certificate,
   OUTBOX_KINDS.invoice,
@@ -176,6 +183,7 @@ export async function cancelSupersededNotifications(
   const keep = keepAppointmentStart
     ? [
         confirmationKey(jobId, keepAppointmentStart),
+        landlordAppointmentKey(jobId, keepAppointmentStart),
         ...LATE_BOOKING_RECIPIENTS.map((r) =>
           lateBookingKey(jobId, keepAppointmentStart, r),
         ),
@@ -513,6 +521,12 @@ async function deliverRow(row: ClaimedRow): Promise<RowOutcome> {
   if (row.kind === OUTBOX_KINDS.invitation) {
     return deliverInvitation(db, row, loaded);
   }
+  if (row.kind === OUTBOX_KINDS.requestReceived) {
+    return deliverRequestReceived(db, row, loaded);
+  }
+  if (row.kind === OUTBOX_KINDS.requestAccepted) {
+    return deliverRequestAccepted(db, row, loaded);
+  }
 
   /*
     A certificate is about a **record**, not an appointment. It must not go
@@ -573,6 +587,9 @@ async function deliverRow(row: ClaimedRow): Promise<RowOutcome> {
   }
   if (row.kind === OUTBOX_KINDS.lateBooking) {
     return deliverLateBooking(db, row, loaded);
+  }
+  if (row.kind === OUTBOX_KINDS.landlordAppointment) {
+    return deliverLandlordAppointment(db, row, loaded);
   }
 
   return stand(db, row.id, "unknown_kind");
@@ -813,7 +830,8 @@ async function deliverInvitation(
     productName: product.name,
     gasSafetyRecord: includesGasSafetyRecord(job.productId),
     appointmentMinutes: product.durationMinutes,
-    organisationName: loaded.organisationName,
+    requestedBy: requesterName({ organisationName: loaded.organisationName, source: job.source, customerSnapshot: job.customerSnapshot }),
+    privacyLink: `${origin.origin}${SCHEDULING_PRIVACY_PATH}`,
     link: `${origin.origin}/schedule/${minted.token}`,
     expiresAt: minted.expiresAt,
     timeZone: bookingConfig.timeZone,
@@ -1626,6 +1644,41 @@ async function deliverConfirmation(
       idempotencySuffix: `appointment-${row.id}`,
     }),
   );
+}
+
+// ---------------------------------------------------------------------------
+// A private landlord's request
+// ---------------------------------------------------------------------------
+
+/** To BSCJ: something needs checking. Carries the reference and nobody's details. */
+async function deliverRequestReceived(db: NonNullable<ReturnType<typeof getDb>>, row: ClaimedRow, loaded: LoadedJob): Promise<RowOutcome> {
+  if (loaded.job.lifecycleStatus !== "draft") return stand(db, row.id, "request_already_checked");
+  const to = internalNotificationRecipient();
+  if (!to) return await missing(db, row, "bscj_email_missing");
+  const origin = resolveAppOrigin();
+  const email = renderRequestReceivedEmail({ reference: loaded.job.reference, productName: productFor(loaded.job.productId).name, link: origin.ok ? `${origin.origin}/admin/jobs/${loaded.job.id}` : null });
+  return finish(db, row, await sendOutboxEmail({ kind: "tenant-request-received", to, email, reference: loaded.job.reference, idempotencySuffix: "received" }));
+}
+
+/** To the landlord, at the address on the request rather than one an older record may hold. */
+const landlordEmail = (job: typeof jobs.$inferSelect): string | null => (job.customerSnapshot as { email?: string | null } | null)?.email ?? null;
+
+async function deliverRequestAccepted(db: NonNullable<ReturnType<typeof getDb>>, row: ClaimedRow, loaded: LoadedJob): Promise<RowOutcome> {
+  const { job, property } = loaded;
+  /* They have a time already: the next message says so, and this one would contradict it. */
+  if (!["tenant_outreach", "awaiting_tenant"].includes(job.lifecycleStatus)) return stand(db, row.id, "job_not_schedulable");
+  const to = landlordEmail(job);
+  if (!to) return await missing(db, row, "customer_email_missing");
+  const email = renderRequestAcceptedEmail({ reference: job.reference, address: addressOf(property), postcode: property.postcode, productName: productFor(job.productId).name, totalDisplay: formatPence(job.priceTotalPence) });
+  return finish(db, row, await sendOutboxEmail({ kind: "tenant-request-accepted", to, email, reference: job.reference, idempotencySuffix: "accepted" }));
+}
+
+async function deliverLandlordAppointment(db: NonNullable<ReturnType<typeof getDb>>, row: ClaimedRow, loaded: LoadedJob): Promise<RowOutcome> {
+  const { job, property } = loaded;
+  const to = landlordEmail(job);
+  if (!to) return await missing(db, row, "customer_email_missing");
+  const email = renderLandlordAppointmentEmail({ reference: job.reference, address: addressOf(property), postcode: property.postcode, productName: productFor(job.productId).name, totalDisplay: formatPence(job.priceTotalPence), appointmentStart: job.appointmentStart!, timeZone: bookingConfig.timeZone });
+  return finish(db, row, await sendOutboxEmail({ kind: "landlord-appointment", to, email, reference: job.reference, idempotencySuffix: `appointment-${row.id}` }));
 }
 
 /**

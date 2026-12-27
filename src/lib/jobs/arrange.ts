@@ -6,11 +6,15 @@
  * together. It decides nothing and changes nothing: every action it names is
  * an existing control on the job's own page.
  *
- * No chasing schedule is invented here. "Waiting on the tenant" says how long
- * it has been and leaves the judgement to a person.
+ * Nothing is chased automatically. After `QUIET_DAYS` with no reply a job moves
+ * to the office's own list, and what happens then is up to a person.
  */
 
+/** Days without a reply before the office is asked to look. A working figure, for BSCJ to confirm. */
+export const QUIET_DAYS = 3;
+
 export const CONTACT_OUTCOMES = {
+  sent_message: "Sent them a message",
   no_answer: "Rang, no answer",
   left_message: "Left a message",
   will_reply: "Spoke to them, they will confirm a time",
@@ -37,10 +41,16 @@ export type ArrangeFacts = {
   /** The newest invitation to the tenant, if any was queued. */
   invitation: "none" | "pending" | "sent" | "failed";
   lastContact: ContactOutcome | null;
+  /** Whole days since the tenant was last contacted, by link or by a person. Left out where nobody has. */
+  quietDays?: number;
+  /** A private landlord's own request: there is no agency to ask. */
+  privateRequest?: boolean;
 };
 
 export type ArrangeStep = {
   code:
+    | "check_request"
+    | "no_response"
     | "ask_agency_tenant_left"
     | "ask_agency_no_access"
     | "ask_agency_details"
@@ -65,6 +75,7 @@ export function arrangeStep(f: ArrangeFacts): ArrangeStep | null {
     return { code: "return_keys", owner: "office", title: "Keys still to be returned", next: "The job is closed and the keys are recorded as collected. Return them, then record it on the job." };
   }
   if (FINISHED.includes(f.lifecycleStatus)) return null;
+  const them = f.privateRequest ? "the landlord" : "the agency";
 
   if (f.accessMethod === "collect_keys" && f.collectionState === "requested" && !f.keysCollected) {
     return { code: "confirm_collection", owner: "office", title: "Key collection to confirm", next: f.hasAppointment ? "The visit is booked. Confirm when the keys will be collected." : "Agree a collection time with the key holder, then book the visit." };
@@ -76,23 +87,35 @@ export function arrangeStep(f: ArrangeFacts): ArrangeStep | null {
   }
   if (!WAITING.includes(f.lifecycleStatus)) return null;
 
+  if (f.privateRequest && f.lifecycleStatus === "draft") {
+    return { code: "check_request", owner: "office", title: "New request to check", next: "Check that it looks genuine and is not already booked, then accept it. The tenant has not been contacted. If it is not genuine, cancel the job." };
+  }
+
   if (f.hasTenancy && f.tenancyEnded) {
-    return { code: "ask_agency_tenant_left", owner: "office", title: "The tenant has moved out", next: "Ask the agency who lives there now, or how to get in. Nothing goes to the new tenant until they say." };
+    return { code: "ask_agency_tenant_left", owner: "office", title: "The tenant has moved out", next: `Ask ${them} who lives there now, or how to get in. Nothing goes to the new tenant until they say.` };
   }
   if (!f.hasTenancy) {
-    return { code: "ask_agency_no_access", owner: "office", title: "No tenant and no access recorded", next: "Ask the agency how to get in, then record it under access controls." };
+    return { code: "ask_agency_no_access", owner: "office", title: "No tenant and no access recorded", next: `Ask ${them} how to get in, then record it under access controls.` };
   }
   if (f.lastContact === "wrong_details" || (!f.tenantEmail && !f.tenantPhone)) {
-    return { code: "ask_agency_details", owner: "office", title: "Tenant’s contact details needed", next: "Ask the agency for a working number or email address. They can correct it in their portal." };
+    return { code: "ask_agency_details", owner: "office", title: "Tenant’s contact details needed", next: `Ask ${them} for a working number or email address. ${f.privateRequest ? "Then correct it here." : "They can correct it in their portal."}` };
   }
   if (f.invitation === "failed") {
-    return { code: "invitation_failed", owner: "office", title: "Invitation could not be delivered", next: f.tenantPhone ? "Phone the tenant, or correct the address and send the link again." : "Ask the agency for a phone number, or correct the address and send the link again." };
+    return { code: "invitation_failed", owner: "office", title: "Invitation could not be delivered", next: f.tenantPhone ? "Phone the tenant, or correct the address and send the link again." : `Ask ${them} for a phone number, or correct the address and send the link again.` };
+  }
+  /* A person has just been in touch, so it is the tenant's move whatever happened to the email. */
+  const spokenTo = (f.lastContact === "sent_message" || f.lastContact === "will_reply") && (f.quietDays ?? 0) < QUIET_DAYS;
+  if ((!f.tenantEmail || f.invitation === "none") && spokenTo) {
+    return { code: "waiting_on_tenant", owner: "tenant", title: "Waiting for the tenant to reply", next: "You have been in touch. Phone them if you need it sooner." };
   }
   if (!f.tenantEmail || f.invitation === "none") {
-    return { code: "phone_tenant", owner: "office", title: "Phone the tenant", next: f.tenantEmail ? "No invitation has been queued. Phone them, or send the link from the job." : "There is no email address, so no booking link was sent. Phone them and book the time they agree." };
+    return { code: "phone_tenant", owner: "office", title: "Phone the tenant", next: f.tenantEmail ? "No invitation has been queued. Phone them, or send the link from the job." : "There is no email address, so no booking link was sent. Phone them and book the time they agree, or send them a message with a link." };
   }
   if (f.invitation === "pending") {
     return { code: "invitation_waiting", owner: "office", title: "Invitation not sent yet", next: "It is queued. If it stays here, open Reconciliation to see why." };
+  }
+  if ((f.quietDays ?? 0) >= QUIET_DAYS) {
+    return { code: "no_response", owner: "office", title: "No reply yet", next: `It has been ${f.quietDays} days. ${f.tenantPhone ? "Phone or message the tenant." : `Send the link again, or ask ${them} for a phone number.`}` };
   }
   return { code: "waiting_on_tenant", owner: "tenant", title: "Waiting for the tenant to choose", next: "They have their link. Phone them if you need it sooner." };
 }

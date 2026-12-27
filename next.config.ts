@@ -40,11 +40,18 @@ const securityHeaders = [
  * Absent by default: the pilot and local development are unchanged. `/book`
  * and the APIs it calls are deliberately not listed. Exported for its test.
  */
+export const tenantJourneyHeaders = [
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "Cache-Control", value: "private, no-store" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+];
+
 export const MARKETING_ONLY_PRIVATE_PREFIXES = [
   "/admin",
   "/portal",
   "/engineer",
   "/schedule",
+  "/arrange-with-tenant",
   "/account",
   "/pay",
   "/api/admin",
@@ -113,6 +120,12 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       pilotNoIndex,
+      /*
+        A tenant's link has its key in the address. Nothing on that journey is
+        sent onwards as a referrer, kept by a cache, or offered to a search engine.
+      */
+      { source: "/schedule/:path*", headers: tenantJourneyHeaders },
+      { source: "/arrange-with-tenant", headers: tenantJourneyHeaders },
       /*
         The one place that may be framed, and only by this origin: the phone
         certificate editor draws the certificate (preview and PDF) with the

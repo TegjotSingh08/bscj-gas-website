@@ -40,9 +40,9 @@ import {
   calendarEventIdForJob,
   cleanupSupersededEvent,
   confirmTenantAppointment,
-  reconcileJobCalendar,
   type ConfirmResult,
 } from "./confirm";
+import { settleAppointment } from "./settle";
 import {
   officeOption,
   type OfficeAction,
@@ -191,9 +191,9 @@ export async function officeSchedule(input: {
       superseded id on the row for the reconciliation sweep.
     */
     try {
-      await reconcileJobCalendar(jobId);
+      await settleAppointment({ jobId, slotStart: input.slotStart, holdToken: input.holdToken });
     } catch {
-      // `reconcileJobCalendar` does not throw; belt and braces.
+      // `settleAppointment` does not throw; belt and braces.
     }
 
     if (result.status === "confirmed") {

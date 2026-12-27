@@ -43,6 +43,9 @@ export const SCHEDULING_COOKIE_PATH = "/schedule";
  */
 export const SCHEDULING_CONFIRM_PATH = "/schedule/api/confirm";
 
+/** What a tenant is told about their details. Inside the journey, so reading it never leads out into the public site. */
+export const SCHEDULING_PRIVACY_PATH = "/schedule/privacy";
+
 /**
  * Whether the browser would attach the scheduling cookie to this path.
  *

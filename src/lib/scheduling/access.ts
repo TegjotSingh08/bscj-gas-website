@@ -12,6 +12,7 @@ import {
   websiteBookingSources,
 } from "@/lib/db/schema";
 import { appointmentSource, SOURCE_COLUMNS } from "./appointment-source";
+import { requesterName } from "./requester";
 import { hashToken, isWellFormedToken } from "./token";
 import { normaliseJobReference } from "@/lib/jobs/reference";
 import { normalisePostcode } from "@/lib/address/format";
@@ -77,7 +78,7 @@ function toView(row: {
       .filter(Boolean)
       .join(", "),
     postcode: row.property.postcode,
-    requestedBy: row.organisationName,
+    requestedBy: requesterName({ organisationName: row.organisationName, source: row.job.source, customerSnapshot: row.job.customerSnapshot }),
     lifecycleStatus: row.job.lifecycleStatus,
     appointmentStart: row.job.appointmentStart,
     appointmentEnd: row.job.appointmentEnd,
@@ -222,6 +223,36 @@ export async function accessByToken(
   }
 
   return view;
+}
+
+/**
+ * Why a genuine link no longer opens anything, for the person holding it.
+ *
+ * Only ever answered for a token this system issued and has not withdrawn. The
+ * token is 32 random bytes, so nobody can ask this about a job they were not
+ * sent, and the answer names no person, address or time. Anything else is
+ * `unknown`, in the same words as before.
+ */
+export type TokenProblem = "expired" | "cancelled" | "arranged" | "finished" | "unknown";
+
+export async function tokenProblem(token: string, now = new Date()): Promise<TokenProblem> {
+  const db = getDb();
+  if (!db || !isWellFormedToken(token)) return "unknown";
+  const [row] = await db
+    .select({ status: jobs.lifecycleStatus, expiresAt: schedulingTokens.expiresAt, revokedAt: schedulingTokens.revokedAt, tenancyEndedOn: tenancies.endedOn, organisationIsActive: agentOrganisations.isActive })
+    .from(schedulingTokens)
+    .innerJoin(jobs, eq(jobs.id, schedulingTokens.jobId))
+    .leftJoin(tenancies, eq(tenancies.id, jobs.tenancyId))
+    .leftJoin(agentOrganisations, eq(agentOrganisations.id, jobs.agentOrganisationId))
+    .where(eq(schedulingTokens.tokenHash, hashToken(token)))
+    .limit(1);
+  if (!row || row.tenancyEndedOn || row.organisationIsActive === false) return "unknown";
+  /* Cancelling a job also withdraws its links, so this comes before the check for a withdrawn one. */
+  if (row.status === "cancelled") return "cancelled";
+  if (row.revokedAt) return "unknown";
+  if (row.status === "completed") return "finished";
+  if (["engineer_assigned", "in_progress", "remedial_required"].includes(row.status)) return "arranged";
+  return row.expiresAt <= now ? "expired" : "unknown";
 }
 
 export type ReferenceAccessResult =

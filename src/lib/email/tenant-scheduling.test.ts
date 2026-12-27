@@ -6,7 +6,7 @@ import { renderTenantInvitationEmail } from "./tenant-scheduling";
 describe("the invitation subject follows the product", () => {
   const base = {
     reference: "BSCJ-ABC123", address: "7 Bee Street", postcode: "WV7 7BB",
-    productName: "Annual Boiler Service", appointmentMinutes: 60, organisationName: null,
+    productName: "Annual Boiler Service", appointmentMinutes: 60, requestedBy: null, privacyLink: "https://example.invalid/schedule/privacy",
     link: "https://example.invalid/schedule/x", expiresAt: new Date("2026-11-01T00:00:00Z"), timeZone: "Europe/London",
   };
   test("a boiler-service-only booking is not a gas safety appointment", () => {
@@ -21,7 +21,7 @@ describe("the invitation subject follows the product", () => {
 describe("the day a link stops working is the London day", () => {
   const facts = {
     reference: "BSCJ-ABC123", address: "7 Bee Street", postcode: "WV7 7BB",
-    productName: "Annual Boiler Service", appointmentMinutes: 60, organisationName: null,
+    productName: "Annual Boiler Service", appointmentMinutes: 60, requestedBy: null, privacyLink: "https://example.invalid/schedule/privacy",
     link: "https://example.invalid/schedule/x", timeZone: "Europe/London",
   };
   test("half past eleven at night in UTC is already tomorrow in summer", () => {

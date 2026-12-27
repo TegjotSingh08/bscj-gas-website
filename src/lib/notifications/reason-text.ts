@@ -53,6 +53,8 @@ export function reason(code: string | null): string {
       return "the test deployment's email limit could not be checked, so nothing was sent";
     case "recipient_not_allowed":
       return "this deployment is not allowed to send to that address";
+    case "request_already_checked":
+      return "somebody had already dealt with the request";
     case "job_cancelled":
       return "the job was cancelled";
     case "job_not_schedulable":

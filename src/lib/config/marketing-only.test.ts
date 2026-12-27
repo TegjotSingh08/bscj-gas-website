@@ -14,7 +14,7 @@ describe("marketing-only build", () => {
 
   test("hides every private surface and never the public site or booking", () => {
     const sources = marketingOnlyRewrites(env({ BSCJ_MARKETING_ONLY: "1" })).map((r) => r.source);
-    for (const p of ["/admin", "/portal", "/engineer", "/schedule", "/account", "/pay", "/api/webhooks", "/api/cron", "/api/auth"]) {
+    for (const p of ["/admin", "/portal", "/engineer", "/schedule", "/arrange-with-tenant", "/account", "/pay", "/api/webhooks", "/api/cron", "/api/auth"]) {
       assert.ok(sources.includes(p) && sources.includes(`${p}/:path*`), p);
     }
     for (const p of ["/book", "/api/book", "/api/availability", "/api/hold", "/api/address", "/", "/agency-login"]) {

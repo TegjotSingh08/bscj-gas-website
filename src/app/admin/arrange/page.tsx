@@ -9,6 +9,7 @@ import { CONTACT_OUTCOMES } from "@/lib/jobs/arrange";
 import { listToArrange, type ArrangeRow } from "@/lib/jobs/arrange-queries";
 import { AdminNav } from "../AdminNav";
 import { LogContact } from "../jobs/LogContact";
+import { PrepareMessage } from "../jobs/TenantRequestControls";
 
 export const metadata: Metadata = {
   title: "To arrange",
@@ -66,7 +67,7 @@ function Group({ title, empty, rows, now }: { title: string; empty: string; rows
                 <div className="min-w-0 text-sm">
                   <Link href={`/admin/jobs/${row.jobId}`} className="ops-link text-base">{row.reference}</Link>
                   <p className="mt-1 font-semibold [overflow-wrap:anywhere]">{row.address}</p>
-                  <p className="ops-muted">{productFor(row.productId).subjectName} for {row.organisationName ?? "a private customer"}</p>
+                  <p className="ops-muted">{productFor(row.productId).subjectName} for {row.organisationName ?? (row.request ? "a private landlord" : "a private customer")}</p>
                   <p className="ops-muted">
                     Requested {daysSince(row.createdAt, now) === 0 ? "today" : `${daysSince(row.createdAt, now)} days ago`}
                     {row.completeByDate && <>, wanted by {row.completeByDate}</>}
@@ -82,8 +83,10 @@ function Group({ title, empty, rows, now }: { title: string; empty: string; rows
                     </p>
                   )}
                   {row.invitedAt && <p className="ops-muted mt-1">Link sent {when(row.invitedAt)}</p>}
-                  {row.lastContact && row.lastContactAt && <p className="ops-muted mt-1">Last call {when(row.lastContactAt)}: {CONTACT_OUTCOMES[row.lastContact].toLowerCase()}</p>}
-                  {row.tenantPhone && <LogContact jobId={row.jobId} reference={row.reference} />}
+                  {row.lastContact && row.lastContactAt && <p className="ops-muted mt-1">Last contact {when(row.lastContactAt)}: {CONTACT_OUTCOMES[row.lastContact].toLowerCase()}</p>}
+                  {row.step.code === "check_request" && <Link href={`/admin/jobs/${row.jobId}`} className="ops-button mt-3">Check the request<span className="sr-only"> {row.reference}</span></Link>}
+                  {row.canMessage && <PrepareMessage jobId={row.jobId} reference={row.reference} />}
+                  {row.canMessage && <LogContact jobId={row.jobId} reference={row.reference} />}
                 </div>
               </div>
             </li>

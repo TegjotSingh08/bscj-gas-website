@@ -106,6 +106,9 @@ function label(kind: string): string {
   if (kind === "agency-approval-needed") return "Further work to answer";
   if (kind === "agency-access-needed") return "Help needed to arrange the visit";
   if (kind === "agency-visit-cancelled") return "Visit cancelled";
+  if (kind === "tenant-request-received") return "New request alert";
+  if (kind === "tenant-request-accepted") return "Landlord told we are contacting the tenant";
+  if (kind === "landlord-appointment-booked") return "Landlord told the time";
   if (kind === "late-booking-exception") return "Late-booking alert";
   if (kind === "certificate-release") return "Gas safety record email";
   if (kind === "invoice-issue") return "Invoice email";

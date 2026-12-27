@@ -25,7 +25,7 @@ export function TimePicker({
 }: {
   date: string;
   /** The service being booked — it decides how long an appointment runs. */
-  product: Product;
+  product: Pick<Product, "durationMinutes">;
   slots: Slot[];
   /** The slot this booking attempt currently holds, if any. */
   reservedSlotStart?: string | null;

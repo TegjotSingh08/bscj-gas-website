@@ -53,6 +53,8 @@ export default async function AppointmentPage() {
   */
   const { deadline } = await fetchJobDeadline(job.jobId, bookingConfig.timeZone);
 
+  const booked = job.appointmentStart?.toLocaleString("en-GB", { timeZone: bookingConfig.timeZone, dateStyle: "full", timeStyle: "short" }) ?? null;
+
   return (
     <main className="mx-auto max-w-2xl px-4 py-8">
       <h1 className="text-2xl font-extrabold text-navy-900">
@@ -60,6 +62,13 @@ export default async function AppointmentPage() {
           ? "Book your gas safety appointment"
           : "Book your appointment"}
       </h1>
+      {booked && (
+        <div role="status" className="mt-4 rounded-2xl border-2 border-trust-600 bg-trust-50 p-5">
+          <p className="text-sm font-bold text-navy-900">You are already booked</p>
+          <p className="mt-1 text-lg font-extrabold text-navy-900">{booked}</p>
+          <p className="mt-1 text-sm text-navy-800">You do not need to do anything. To change it, choose a new time below.</p>
+        </div>
+      )}
       <p className="mt-2 text-sm leading-relaxed text-navy-700">
         {job.requestedBy
           ? `${job.requestedBy} has arranged for us to carry out work at your home.`
@@ -99,7 +108,8 @@ export default async function AppointmentPage() {
       </div>
 
       <TenantScheduler
-        product={product}
+        /* The two facts the picker needs. The whole product would put its price in the page. */
+        product={{ id: product.id, durationMinutes: product.durationMinutes }}
         existingStart={job.appointmentStart?.toISOString() ?? null}
         initialDays={availability.status === "ok" ? availability.days : null}
         deadline={toNotice(deadline)}

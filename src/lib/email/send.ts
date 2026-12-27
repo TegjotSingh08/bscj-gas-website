@@ -122,6 +122,9 @@ type EmailKind =
   | "booking-confirmation"
   | "booking-notification"
   | "tenant-invitation"
+  | "tenant-request-received"
+  | "tenant-request-accepted"
+  | "landlord-appointment"
   | "tenant-appointment"
   | "appointment-cancelled"
   | "agency-notice"
@@ -399,19 +402,7 @@ export async function sendOutboxEmail({
   replyToAddress,
   attachments,
 }: {
-  kind:
-    | "tenant-invitation"
-    | "tenant-appointment"
-    | "appointment-cancelled"
-    | "agency-notice"
-    | "late-booking-agent"
-    | "late-booking-internal"
-    | "certificate-release"
-    | "invoice-issue"
-    | "invoice-receipt"
-    | "invoice-reminder"
-    | "account-invitation"
-    | "account-password-reset";
+  kind: Exclude<EmailKind, "booking-confirmation" | "booking-notification">;
   to: string;
   email: RenderedEmail;
   reference: string;

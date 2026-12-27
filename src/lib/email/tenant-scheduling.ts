@@ -7,6 +7,7 @@ import {
   heading,
   note,
   paragraph,
+  NAVY_800,
   shell, LEGAL_LINE } from "./theme";
 import type { RenderedEmail } from "./booking-confirmation";
 import { business } from "@/lib/business";
@@ -38,8 +39,10 @@ export type InvitationFacts = {
    */
   gasSafetyRecord?: boolean;
   appointmentMinutes: number;
-  /** Who commissioned the work, where naming them helps the tenant trust it. */
-  organisationName: string | null;
+  /** Who asked for the work, from `requesterName`. Null names nobody. */
+  requestedBy: string | null;
+  /** Where the tenant can read what we do with their details. */
+  privacyLink: string;
   /** The full URL. Built by the caller; never logged, never stored. */
   link: string;
   /** When the link stops working, so the tenant knows not to sit on it. */
@@ -62,9 +65,10 @@ export function renderTenantInvitationEmail(
     becomes "(cp12)" if it is, and a tenant reading an unfamiliar acronym in
     the wrong case has one more reason to think the message is not genuine.
   */
-  const who = facts.organisationName
-    ? `${escapeHtml(facts.organisationName)} has arranged for us to carry out work at your home.`
+  const who = facts.requestedBy
+    ? `${facts.requestedBy} has arranged for us to carry out work at your home.`
     : "We have been asked to carry out work at your home.";
+  const privacy = `${facts.requestedBy ? "They" : "The person who asked for this visit"} gave us your contact details so that we can arrange it. We use them only for this visit.`;
 
   const subject =
     facts.gasSafetyRecord === false
@@ -80,8 +84,9 @@ export function renderTenantInvitationEmail(
   */
   const body = [
     heading("Choose a time that suits you"),
-    paragraph(who),
+    paragraph(escapeHtml(who)),
     detailPanel([
+      { label: "Reference", value: escapeHtml(facts.reference) },
       { label: "Property", value: `${escapeHtml(facts.address)}<br />${escapeHtml(facts.postcode)}` },
       { label: "Service", value: escapeHtml(facts.productName) },
       { label: "How long", value: `About ${facts.appointmentMinutes} minutes` },
@@ -97,6 +102,7 @@ export function renderTenantInvitationEmail(
         formatLongDate(isoDateInZone(facts.expiresAt, facts.timeZone), facts.timeZone),
       )}.`,
     ),
+    note(`${escapeHtml(privacy)} <a href="${escapeHtml(facts.privacyLink)}" style="color:${NAVY_800};">How we use your details</a>.`),
   ].join("");
 
   const footer = note(
@@ -106,9 +112,7 @@ export function renderTenantInvitationEmail(
   const text = [
     "Choose a time that suits you",
     "",
-    facts.organisationName
-      ? `${facts.organisationName} has arranged for us to carry out work at your home.`
-      : "We have been asked to carry out work at your home.",
+    who,
     "",
     `Property: ${facts.address}, ${facts.postcode}`,
     `Service:  ${facts.productName}`,
@@ -122,6 +126,9 @@ export function renderTenantInvitationEmail(
       isoDateInZone(facts.expiresAt, facts.timeZone),
       facts.timeZone,
     )}.`,
+    "",
+    `${privacy} How we use your details: ${facts.privacyLink}`,
+    "",
     `Reference ${facts.reference}. To book by phone, call or WhatsApp ${business.phoneDisplay}.`,
     "",
     LEGAL_LINE,

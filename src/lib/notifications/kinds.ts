@@ -39,6 +39,17 @@ export const OUTBOX_KINDS = {
   agencyAccess: "agency-access-needed",
   agencyCancelled: "agency-visit-cancelled",
   /*
+    A private landlord asked us to arrange a time with their tenant.
+
+    Three moments: the office has something to check, the landlord is told we
+    have contacted the tenant, and the landlord is told the time chosen. The
+    first two are keyed on the job alone, because each happens once. The third
+    is about an appointment, so it is keyed on one and stands down with it.
+  */
+  requestReceived: "tenant-request-received",
+  requestAccepted: "tenant-request-accepted",
+  landlordAppointment: "landlord-appointment-booked",
+  /*
     A released certificate, to one explicitly chosen recipient.
 
     Keyed on the certificate **version** and the recipient, so a corrected
@@ -119,6 +130,7 @@ export type OutboxRecipient =
 export const APPOINTMENT_SCOPED_KINDS: OutboxKind[] = [
   OUTBOX_KINDS.confirmation,
   OUTBOX_KINDS.lateBooking,
+  OUTBOX_KINDS.landlordAppointment,
 ];
 
 export const LATE_BOOKING_RECIPIENTS: OutboxRecipient[] = ["agent", "bscj"];
@@ -229,7 +241,7 @@ export function appointmentFromKey(key: string): Date | null {
     // kind : jobId : <instant> : recipient
     if (parts.length < 4) return null;
     iso = parts.slice(2, -1).join(":");
-  } else if (parts[0] === "appointment") {
+  } else if (parts[0] === "appointment" || parts[0] === OUTBOX_KINDS.landlordAppointment) {
     // appointment : jobId : <instant>
     iso = parts.slice(2).join(":");
   } else {
@@ -268,6 +280,17 @@ export function invitationRow(input: {
     idempotencyKey: invitationKey(input.jobId, input.issuedAt),
   };
 }
+
+/** "There is a request to check", for the office. One per job. */
+export const tenantRequestReceivedRow = (jobId: string): OutboxRow => ({ jobId, kind: OUTBOX_KINDS.requestReceived, recipient: "bscj", idempotencyKey: `${OUTBOX_KINDS.requestReceived}:${jobId}` });
+
+/** "We are contacting your tenant", for the landlord. One per job. */
+export const landlordRequestAcceptedRow = (jobId: string): OutboxRow => ({ jobId, kind: OUTBOX_KINDS.requestAccepted, recipient: "customer", idempotencyKey: `${OUTBOX_KINDS.requestAccepted}:${jobId}` });
+
+export const landlordAppointmentKey = (jobId: string, appointmentStart: Date) => `${OUTBOX_KINDS.landlordAppointment}:${jobId}:${appointmentStart.toISOString()}`;
+
+/** "Your tenant has chosen a time", for the landlord. One per appointment. */
+export const landlordAppointmentRow = (jobId: string, appointmentStart: Date): OutboxRow => ({ jobId, kind: OUTBOX_KINDS.landlordAppointment, recipient: "customer", idempotencyKey: landlordAppointmentKey(jobId, appointmentStart) });
 
 /** The two rows for a late booking: the agency, and BSCJ. */
 export function lateBookingRows(input: {

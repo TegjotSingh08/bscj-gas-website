@@ -57,6 +57,8 @@ import { CONTACT_OUTCOMES } from "@/lib/jobs/arrange";
 import { arrangeStepFor } from "@/lib/jobs/arrange-queries";
 import { jobFacts } from "@/lib/jobs/list-facts";
 import { LogContact } from "../LogContact";
+import { AcceptRequest, CorrectTenant, PrepareMessage } from "../TenantRequestControls";
+import { otherOpenWork } from "@/lib/jobs/tenant-request";
 import { FurtherWork } from "../FurtherWork";
 import { officeRemedials } from "@/lib/jobs/remedial-actions";
 import { isoDateInZone } from "@/lib/booking/time";
@@ -293,6 +295,7 @@ export default async function AdminJobPage({
     arrangeStepFor(scope, job.id),
     officeRemedials(scope, job.id),
   ]);
+  const sameAddress = arrange?.step.code === "check_request" ? await otherOpenWork(job.id) : [];
   const accessEditable = ["draft", "tenant_outreach", "awaiting_tenant", "awaiting_scheduling", "scheduled", "engineer_assigned"].includes(
     job.lifecycleStatus,
   );
@@ -333,8 +336,11 @@ export default async function AdminJobPage({
             {arrange.tenantPhone && (
               <p className="mt-2 text-sm">Tenant: {arrange.tenantName ?? "name not given"}, <a href={`tel:${arrange.tenantPhone.replace(/\s/g, "")}`} className="ops-link">{arrange.tenantPhone}</a></p>
             )}
-            {arrange.lastContact && <p className="ops-muted mt-1 text-sm">Last call: {CONTACT_OUTCOMES[arrange.lastContact].toLowerCase()}</p>}
-            {arrange.tenantPhone && <LogContact jobId={job.id} reference={job.reference} />}
+            {arrange.lastContact && <p className="ops-muted mt-1 text-sm">Last contact: {CONTACT_OUTCOMES[arrange.lastContact].toLowerCase()}</p>}
+            {arrange.step.code === "check_request" && <AcceptRequest jobId={job.id} reference={job.reference} tenantHasEmail={Boolean(arrange.request?.tenant?.email)} others={sameAddress} />}
+            {arrange.canMessage && <PrepareMessage jobId={job.id} reference={job.reference} />}
+            {arrange.request?.tenant && <CorrectTenant jobId={job.id} tenant={arrange.request.tenant} />}
+            {arrange.canMessage && <LogContact jobId={job.id} reference={job.reference} />}
           </section>
         )}
 
