@@ -294,7 +294,7 @@ describe("the superseded terms stay available and are never current", () => {
 
   test("the current version is a later date than the one it replaced (no backdating)", () => {
     assert.ok(TERMS_VERSION > PREVIOUS_TERMS_VERSION);
-    assert.ok(TERMS_VERSION >= "2026-12-16", "stamped before the release was prepared");
+    assert.ok(TERMS_VERSION >= "2026-12-27", "stamped before the release was prepared");
   });
 
   test("a copy of the previous terms is published at its own address", () => {

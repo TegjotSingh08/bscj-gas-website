@@ -281,4 +281,4 @@ export const legal: {
   icoRegistrationNumber: null,
 };
 
-export const lastUpdated = "29 November 2026";
+export const lastUpdated = "29 December 2026";

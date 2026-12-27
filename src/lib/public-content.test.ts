@@ -1021,3 +1021,27 @@ describe("the agency-facing site (B2B release)", () => {
     assert.deepEqual(offenders, []);
   });
 });
+
+describe("terms and privacy say what the website does", () => {
+  const flat = (file: string) => copy.get(file)!.replace(/\s+/g, " ");
+
+  test("a private landlord tells their own tenant; a letting agent's tenant is contacted by BSCJ", () => {
+    const terms = flat("src/app/terms/page.tsx");
+    assert.match(terms, /Please tell your tenant about it/);
+    assert.match(terms, /we will contact them to arrange or confirm the appointment/);
+    assert.doesNotMatch(terms, /arranging that with your tenant is your responsibility/);
+  });
+
+  test("the privacy page names who handles a booking, and promises no automatic deletion", () => {
+    const privacy = flat("src/app/privacy/page.tsx");
+    for (const name of ["Google Calendar", "Vercel", "Resend", "Upstash", "Postcodes.io", "subcontractor", "outside the UK"]) {
+      assert.ok(privacy.includes(name), name);
+    }
+    assert.match(privacy, /not deleted automatically/);
+    assert.doesNotMatch(privacy, /embedded|Appointment Scheduling|ICO registration|registered with the ICO/i);
+  });
+
+  test("no unanswered placeholder is published on either", () => {
+    assert.doesNotMatch(flat("src/app/privacy/page.tsx"), />[^<{]*\[[A-Za-z][^\]]*\]/);
+  });
+});

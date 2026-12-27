@@ -3,13 +3,11 @@
 ## Brand
 
 - Public business name: BSCJ Gas & Heating
-- Legal company name: Supreme Gas Ltd
-- Companies House number: 12212412
-- Registered office: Marshall Industrial Estate, Unit 11b, Sedgley Street, Wolverhampton, England, WV2 3AJ
-- Incorporated: 17 September 2019
-- SIC code: 43220 - Plumbing, heat and air-conditioning installation
-- Company status: Active
-- Source: Companies House record, verified 19 August 2026
+- Legal company name: BSCJ SOLUTIONS LTD (the published terms before this release named Supreme Gas Ltd, 12212412)
+- Companies House number: 17513104
+- Registered office: Suite Ra01, 195–197 Wood Street, London, United Kingdom, E17 3NU
+- Incorporated: 12 October 2026
+- Source: Companies House record supplied by the owner, recorded 29 November 2026
 - Domain:www.bscj-solutions.com 
 - Public telephone: 07494949648
 - WhatsApp number: 07494949648

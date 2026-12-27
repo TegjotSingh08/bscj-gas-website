@@ -1,26 +1,27 @@
-# Public website: release candidate
+# Public website: final release version
 
-27 December 2026. **Prepared, not published.** Nothing has been pushed, merged, deployed or configured. Publishing needs
-the owner's explicit approval.
-
-## The candidate
+27 December 2026. **Prepared, not published.** Publishing needs the owner's approval of the rollout.
 
 | | |
 | --- | --- |
-| Branch | `work/public-booking` (on this computer only) |
-| Code commit | `36e366a` (later commits change only documents). It replaces `373fee5` |
-| Built on | `93b3ad8`, the corrected marketing work, which came from the approved design `711c498` |
+| Branch | `release/public-website` (on this computer only) |
+| Made from | `750cecb` (approved design, phone layout, private booking) and `5c46770` (eight a day held at the moment of confirming), plus the terms and privacy wording |
 | Live now | `main` at `ea3ccdd`, released 31 August 2026 |
-| Merge | 0 commits behind `main`, so it merges cleanly |
+| Terms and privacy date | **29 December 2026.** If it goes live on another day, change `TERMS_VERSION` in `src/lib/booking/terms.ts` and `lastUpdated` in `src/lib/business.ts` to that day |
 
-**Tenant scheduling is not in this release.** "Ask BSCJ to arrange a time with my tenant" is absent from every page here.
-It is a later, separate candidate: see "Next, not now" below.
+Tenant arranging, the agency portal and the office platform are not in it and it does not need them.
 
-**Three separate things.** This release is the first one only.
+## Terms and privacy: what changed
 
-1. **Public marketing and private booking**: this candidate, Vercel project `bscj-gas-website`.
-2. **Agency portal** and 3. **owner and engineer platform**: branch `v2-compliance-platform`, on the separate pilot
-   project. No code from it is here, and nothing here needs it.
+- **Terms 7, 8 and 16:** a private landlord chooses the time and tells their tenant; BSCJ contacts a letting agent's tenant.
+  They used to contradict each other.
+- **Terms 5 and 23:** "three services" (it said two), and the cancellation form covers whichever service was booked.
+- **Privacy:** no longer describes an embedded Google form that was removed. Names every company that handles a booking,
+  says a subcontracted engineer is given the booking details, says some information is handled abroad, and says plainly
+  that there is no fixed period or automatic deletion for everything else.
+- **Left out on purpose:** ICO status, insurance, a Gas Safe number, any deletion promise. Not reviewed by a solicitor.
+
+The live terms stay readable at `/terms/2026-08-31`. Nobody's existing booking changes.
 
 ## What changes for visitors
 
@@ -39,8 +40,9 @@ works, request a demonstration, commercial enquiries and agency login.
 **The panel is one element, not a phone copy and a desktop copy.** The order on screen, read aloud and by Tab key is
 the same at every width. That is why it is above the headline on a computer rather than in its old place below it.
 
-**Unchanged, checked by comparison with the live commit:** prices, appointment lengths, hours, limits, notice, 30-minute
-holds, calendar, duplicate protection, email, every booking API and all dependencies. `/book` and `/book?src=qr` still
+**Unchanged, checked by comparison with the live commit:** prices, appointment lengths, hours, the limit of eight, notice,
+30-minute holds, calendar, duplicate protection, email and all dependencies. **Changed:** the limit is now also held at the
+moment of confirming (`DAILY_LIMIT_RELEASE.md`). `/book` and `/book?src=qr` still
 open on the £45 certificate.
 
 ## Which page an advert should open
@@ -53,23 +55,6 @@ open on the £45 certificate.
 | Straight to booking | `/book`, `/book?product=boiler-service`, `/book?product=cp12-boiler-service` |
 
 No further landing page is needed.
-
-## Before accepting bookings from adverts
-
-**Needs a decision (recommended before adverts start):**
-
-1. **Terms, section 8.** The owner has decided that a private landlord chooses the time and tells the tenant, and the
-   website now says so. The live section 8 agrees for landlords but is wrong for letting agents, whose tenants BSCJ
-   contacts, and section 7 says something different again. New wording:
-   `docs/session-2026-12-27/WORDING_FOR_APPROVAL.md`.
-2. **Privacy page** is out of date. It describes an embedded Google booking form that no longer exists, and leaves out
-   services that handle booking details. The live site has the same fault. Wording is in the same document. Still
-   missing: ICO status, how the subcontractor receives website bookings and what they keep (there is no written agreement yet), and approval of how long records are kept.
-
-**Not blocking, left off the site until confirmed:** a Gas Safe registration number and whose it is, insurance, years of
-experience, agency prices. Terms have not been reviewed by a solicitor.
-
-**Unrelated:** the business details needed on operational invoices are a separate setup task on the pilot.
 
 ## Next, not now: the second landlord choice
 
@@ -89,12 +74,11 @@ candidate has been released and accepted: `docs/TENANT_ARRANGING_CANDIDATE.md` o
 
 ## Release day
 
-1. Apply any approved terms or privacy wording. Set `TERMS_VERSION` in `src/lib/booking/terms.ts` to **that day's date**
-   (it is `2026-12-16` now). Leave `PREVIOUS_TERMS_VERSION` alone. Run tests, types, lint and build. If the release
-   slips to another day, repeat this step.
+1. If it is not 29 December, change the two dates above. Leave `PREVIOUS_TERMS_VERSION` alone. Run tests, types, lint and
+   build.
 2. Confirm GitHub's `main` is still `ea3ccdd`.
 3. Add `BSCJ_AGENCY_PAGE` = `1` for Production in Vercel, project `bscj-gas-website`.
-4. Push `work/public-booking` and merge it into GitHub's `main`. **Never push this computer's `main`**: it holds the
+4. Push `release/public-website` and merge it into GitHub's `main`. **Never push this computer's `main`**: it holds the
    unapproved change `6bd7c91` to hours and daily limit. The candidate does not contain it.
 5. Wait for the Production deployment to be Ready.
 6. Look, without choosing a time (choosing one places a real hold): the homepage on a phone and a computer, a printed QR
@@ -102,7 +86,8 @@ candidate has been released and accepted: `docs/TENANT_ARRANGING_CANDIDATE.md` o
 
 A Preview build of the pushed branch uses the **real** calendar, so do not choose a time there either.
 
-**To undo it:** Vercel, Deployments, the `ea3ccdd` Production deployment, Instant Rollback. There is no database.
+**To undo it:** Vercel, Deployments, the `ea3ccdd` Production deployment, Instant Rollback. There is no database. If the
+platform has by then been told `BSCJ_WEBSITE_DAY_PLACES=shared-1`, close tenant arranging and clear that first.
 Existing bookings are calendar entries and are not affected in either direction. Then remove `BSCJ_AGENCY_PAGE` before
 any rebuild.
 
@@ -110,16 +95,11 @@ any rebuild.
 
 All on this computer, with a fake calendar, fake storage and fake email. This is not proof about the live accounts.
 
-- 807 tests, types and lint pass on `36e366a`. Production builds with the agency pages on and off.
-- The checks from here down were made on `373fee5`. Only words changed after it.
-- `node test/support/marketing-only-check.mjs`: 18 of 18, including one booking, one calendar entry of 45 minutes, no
-  duplicate on repeat, every internal link working, nothing outside contacted.
-- In a browser: home panel to confirmed booking on a 375px phone; six `/book` links; loading, no free dates, diary
-  unavailable then retried, slot just taken; changing service while times load; no field or button hidden by the bars.
-- Eight phone sizes from 320x568 to 430x932: the whole panel and its button are above the bottom bar.
-- 15 pages at 320, 375, 390 with text at 200%, 768, 1280 and 1440: nothing runs off the side. Automated accessibility
-  checks found one item, the orange in the BSCJ logo, which contrast rules exempt.
-- Keyboard: no focused control hidden on the home, booking and landlord pages. Reduced motion: nothing moves.
-- Not checked: a physical iPhone or Android phone, a screen reader, and the live accounts.
+- The combined code was tested before the wording was added (835 tests), and the branch was confirmed identical to it.
+- After the wording: 838 tests, types, lint and the production build with the agency pages on. `marketing-only-check.mjs`
+  18 of 18, including one booking, one calendar entry and one customer email.
+- Home, booking, terms, old terms and privacy open at phone and computer width with no sideways scrolling or page errors.
+- Layout, large text, keyboard and accessibility checks were made on `373fee5`. No page design has changed since.
+- Not checked: a physical phone, a screen reader, and the live accounts.
 
-Pictures: `docs/session-2026-12-27/evidence/`. The round "N" in some corners is a development tool, not part of the site.
+Pictures: `docs/session-2026-12-27/evidence/`.

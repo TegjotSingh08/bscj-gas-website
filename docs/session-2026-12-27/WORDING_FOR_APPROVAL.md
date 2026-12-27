@@ -1,5 +1,8 @@
 # Terms and privacy: wording for approval
 
+> **Applied on `release/public-website`, 27 December 2026.** What was published and what was left out is in
+> `docs/PUBLIC_RELEASE_CANDIDATE.md`. This file is the working history.
+
 27 December 2026, updated the same day with the owner's answers. **Review draft. The terms and privacy pages have not
 been changed.** Text in **[square brackets]** is an unanswered fact and
 must not be published. Not legal advice; neither page has been reviewed by a solicitor.
