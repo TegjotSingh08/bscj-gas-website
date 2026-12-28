@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import nextConfig from "../../../next.config";
 import {
   checkPdf,
   MAX_DOCUMENT_BYTES,
@@ -80,6 +81,16 @@ describe("what may be uploaded", () => {
     );
     const huge = pdf(MAX_DOCUMENT_BYTES + 1);
     assert.match((checkPdf(huge, "x.pdf") as { error: string }).error, /limit/i);
+  });
+
+  test("a file the page allows is one the server will accept", () => {
+    // Next refuses a form over its own limit (1 MB by default) and the host
+    // refuses a request over 4.5 MB, both before the check above can answer.
+    const limit = nextConfig.experimental?.serverActions?.bodySizeLimit;
+    assert.match(String(limit), /^\d+kb$/);
+    const bytes = Number.parseInt(String(limit), 10) * 1024;
+    assert.ok(bytes > MAX_DOCUMENT_BYTES + 64 * 1024, "room for the form itself");
+    assert.ok(bytes < 4_500_000, "below the host's own limit");
   });
 
   test("a filename cannot become a path or a header", () => {

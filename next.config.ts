@@ -99,6 +99,10 @@ const nextConfig: NextConfig = {
   // an attacker should be handed.
   poweredByHeader: false,
 
+  // Next stops a form's upload at 1 MB unless told otherwise, and a certificate
+  // PDF can be larger. Above MAX_DOCUMENT_BYTES, below the host's own 4.5 MB.
+  experimental: { serverActions: { bodySizeLimit: "4300kb" } },
+
   // The throwaway demonstration session hides the development badge so a
   // presentation is not distracted by it. Unset everywhere else.
   ...(process.env.BSCJ_DISPOSABLE_DB === "1" ? { devIndicators: false as const } : {}),

@@ -25,11 +25,13 @@ const MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d];
  * The size cap.
  *
  * A one-page A4 certificate rendered at scale 3 and re-encoded as JPEG comes
- * out around 200–600 KB. Ten megabytes is far more headroom than that needs
- * and still small enough that a bad upload cannot fill the store or hold a
- * request open. It is a guard, not a target.
+ * out around 200–600 KB, and one saved by the desktop generator about 1.3 MB.
+ * Four megabytes is the most that reliably arrives: the host refuses a request
+ * over 4.5 MB before this code runs, so a higher number here would be a promise
+ * the page cannot keep. `serverActions.bodySizeLimit` in `next.config.ts` sits
+ * between the two and must stay above this.
  */
-export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+export const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
 
 /** Below this it is not a document, it is a mistake or an empty file. */
 export const MIN_DOCUMENT_BYTES = 1024;

@@ -252,6 +252,14 @@ export async function connect(): Promise<Connection> {
   const base = drizzle(client, { schema });
 
   const batch = async (statements: readonly PromiseLike<unknown>[]) => {
+    // The live driver prepares every statement before sending any, so one it
+    // cannot prepare (a `select` with no table) fails the whole batch. Awaiting
+    // such an object here would quietly do nothing, and hide exactly that.
+    for (const statement of statements) {
+      if (typeof (statement as { _prepare?: unknown })._prepare !== "function") {
+        throw new TypeError("batch: a statement the live driver cannot prepare");
+      }
+    }
     await client.query("BEGIN");
     try {
       const results: unknown[] = [];

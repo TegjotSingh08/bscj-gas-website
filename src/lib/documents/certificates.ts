@@ -461,14 +461,13 @@ export async function releaseCertificate(input: {
         The re-check, after the lock. Raises (division by zero) when the
         document was returned in the moment since it was read above, which
         rolls the whole batch back — nothing is superseded and nothing is
-        inserted.
+        inserted. `execute`, not `select` without a table: the live driver
+        cannot run the latter in a batch and refuses the whole release.
       */
-      db.select({
-        ok: sql<number>`1 / (case when exists (
+      db.execute(sql`select 1 / (case when exists (
           select 1 from ${documents}
            where ${documents.id} = ${document.id} and ${documents.returnedAt} is not null
-        ) then 0 else 1 end)`,
-      }),
+        ) then 0 else 1 end)`),
     ] as unknown[];
     if (current) {
       statements.push(
@@ -703,16 +702,14 @@ export async function returnCertificateForCorrection(input: {
       // Serialise with a release (and another return) of this job.
       db.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, job.id)).for("update"),
       // Re-check under the lock; raises, and rolls everything back, if it changed.
-      db.select({
-        ok: sql<number>`1 / (case when exists (
+      db.execute(sql`select 1 / (case when exists (
           select 1 from ${documents}
            where ${documents.id} = ${documentId}
              and ${documents.jobId} = ${job.id}
              and ${documents.kind} = 'certificate'
              and ${documents.returnedAt} is null
              and not exists (select 1 from ${certificates} where ${certificates.documentId} = ${documents.id})
-        ) then 1 else 0 end)`,
-      }),
+        ) then 1 else 0 end)`),
       db
         .update(documents)
         .set({
