@@ -5,7 +5,8 @@ import { requireEngineer } from "@/lib/auth/session";
 import { getAssignedJob } from "@/lib/jobs/engineer-queries";
 import { getJobAccess } from "@/lib/access/service";
 import { includesGasSafetyRecord } from "@/lib/booking/products";
-import { EngineerHeader } from "../../../EngineerHeader";
+import { engineerView } from "@/lib/engineers/lead";
+import { EngineerNav } from "../../../EngineerNav";
 import { CertificateEditor } from "./CertificateEditor";
 
 export const metadata: Metadata = {
@@ -21,8 +22,10 @@ export const dynamic = "force-dynamic";
  * loaded and saved through the existing certificate API, which re-checks.
  */
 export default async function RecordPage({ params }: { params: Promise<{ id: string }> }) {
-  const { user, scope } = await requireEngineer();
+  const session = await requireEngineer();
+  const { user, scope } = session;
   const { id } = await params;
+  // The session's own scope, not a lead's wider view: a record is written by the engineer whose visit it is.
   const job = await getAssignedJob(scope, id);
   if (!job || !includesGasSafetyRecord(job.productId)) notFound();
 
@@ -31,9 +34,9 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
 
   return (
     <>
-      <EngineerHeader userName={user.name} back />
+      <EngineerNav user={user} lead={(await engineerView(session)).lead} current="certificates" form />
       <main className="mx-auto max-w-2xl px-4 pb-6">
-        <CertificateEditor jobId={job.id} occupancy={occupancy} />
+        <CertificateEditor jobId={job.id} occupancy={occupancy} includesService={job.productId === "cp12-boiler-service"} />
       </main>
     </>
   );

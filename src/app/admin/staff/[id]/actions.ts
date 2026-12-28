@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/auth/session";
 import { setEngineerAccess } from "@/lib/engineers/access";
+import { setLeadEngineer } from "@/lib/engineers/lead";
 import { saveEngineerProfile } from "@/lib/engineers/profile-store";
 
 /**
@@ -95,6 +96,22 @@ export async function setEngineerAccessAction(
   const result = await setEngineerAccess({ session, userId, isActive: wanted === "true" });
   if (!result.ok) return { error: result.error };
   revalidatePath("/admin/staff");
+  revalidatePath(`/admin/staff/${userId}`);
+  return { message: result.message };
+}
+
+/** Lets one engineer see every visit, certificate and renewal, or takes that away. It never lets them do more. */
+export async function setLeadEngineerAction(
+  _previous: EngineerAccessState,
+  form: FormData,
+): Promise<EngineerAccessState> {
+  const session = await requireAdmin();
+  const userId = String(form.get("userId") ?? "");
+  const wanted = form.get("lead");
+  if (wanted !== "true" && wanted !== "false") return { error: "Reload the page and try again." };
+
+  const result = await setLeadEngineer({ session, userId, lead: wanted === "true" });
+  if (!result.ok) return { error: result.error };
   revalidatePath(`/admin/staff/${userId}`);
   return { message: result.message };
 }

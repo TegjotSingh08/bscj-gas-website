@@ -33,6 +33,8 @@ export type Signatures = Partial<Record<"issued" | "received", Signature>>;
 type SessionPayload = {
   job: { id: string; reference: string; canSubmit: boolean };
   prefill: { fields: CertificateDraftFields; missing?: { id: string; label: string }[] };
+  /** Empty once anything has been saved. */
+  starter?: CertificateDraftFields;
   draft: { fields: CertificateDraftFields; revision: number; submittedAt: string | null; signatures: Signatures };
   returned: { reason: string; returnedAt: string } | null;
 };
@@ -205,7 +207,7 @@ export function useCertificateDraft(jobId: string) {
         const data = (await response.json()) as SessionPayload;
         if (cancelled) return;
 
-        const fields = mergeFields(data.prefill.fields, data.draft.fields);
+        const fields = mergeFields({ ...data.starter, ...data.prefill.fields }, data.draft.fields);
         live.current = {
           fields,
           revision: data.draft.revision,
@@ -287,7 +289,7 @@ export function useCertificateDraft(jobId: string) {
       return;
     }
     const data = (await response.json()) as SessionPayload;
-    const fields = mergeFields(data.prefill.fields, data.draft.fields);
+    const fields = mergeFields({ ...data.starter, ...data.prefill.fields }, data.draft.fields);
     live.current = { fields, revision: data.draft.revision, version: 0, savedVersion: 0, submitted: Boolean(data.draft.submittedAt) };
     setModel((current) => ({
       ...current,

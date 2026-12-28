@@ -1,5 +1,29 @@
 # What the engineer's login can see
 
+## The lead engineer, 28 December 2026
+
+The owner asked for one engineer to see almost what the office sees. The account stays an ordinary `engineer`. The office turns
+"Lead engineer" on or off for one person on their page in Team, and each change is recorded. Nobody is a lead until then.
+
+| | Any engineer | A lead engineer |
+| --- | --- | --- |
+| Visits, calendar and job list | Own jobs | Every job |
+| Names and phone numbers | Until the work is done, as below | Always |
+| Access notes and key details | Until the visit is done | Until the visit is done |
+| Gas safety records, drafts and issued PDFs | Own jobs | Every job's place in the queue, and every PDF |
+| Bookings from the website not added yet | No | Yes, to read. No price or email address |
+| Renewals due | No | Yes, to read |
+| Start or finish a visit, write or sign its record | Own jobs | **Own jobs only** |
+| Prices, invoices, payments, email addresses | No | **No** |
+| Release a certificate, add a website booking, manage accounts | No | **No** |
+
+`src/lib/engineers/lead.ts` is the only place this is decided, and `test/integration/lead-engineer.test.ts` proves the table.
+
+**The record form now starts with the customer's own address** when they have given one, for whoever is assigned, because it is
+printed on the record. Before, the engineer typed it.
+
+The rest of this page is the review of 27 December. What it says about any engineer still holds.
+
 **Fixes prepared later on 27 December, not released.** They are described under "Fixed in the candidate". Everything before
 that is what the live pilot does today.
 

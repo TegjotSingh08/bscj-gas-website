@@ -38,15 +38,15 @@ const q = (sql: string, params: unknown[] = []) => conn.client.query(sql, params
 const mine = () => scopeFor({ id: fx.engineerUserId, role: "engineer", agentOrganisationId: null });
 const stranger = () => scopeFor({ id: fx.adminUserId, role: "engineer", agentOrganisationId: null });
 
-const JOB = ["accessNotes", "appointmentEnd", "appointmentStart", "completedAt", "customerName", "customerPhone", "detailsClosed", "durationMinutes", "houseOrName", "id", "lifecycleStatus", "postcode", "productId", "reference", "street", "tenantEndedOn", "tenantName", "tenantPhone", "town", "workStartedAt"];
+const JOB = ["accessNotes", "appointmentEnd", "appointmentStart", "assignedEngineerId", "assignedTo", "completedAt", "customerName", "customerPhone", "detailsClosed", "durationMinutes", "houseOrName", "id", "lifecycleStatus", "postcode", "productId", "reference", "street", "tenantEndedOn", "tenantName", "tenantPhone", "town", "workStartedAt"];
 
 test("the job screens carry these fields and no others: no price, invoice or email address", async () => {
   const job = await getAssignedJob(mine(), fx.jobId);
-  assert.deepEqual(Object.keys(job!).sort(), [...JOB, "assignedEngineerId", "completionNotes"].sort());
+  assert.deepEqual(Object.keys(job!).sort(), [...JOB, "completionNotes"].sort());
   const [coming] = await listUpcomingJobs(mine(), new Date());
   assert.deepEqual(Object.keys(coming).sort(), JOB);
   const prefill = await getJobForPrefill(mine(), fx.jobId);
-  assert.deepEqual(Object.keys(prefill!).sort(), ["assignedEngineerId", "customerCompany", "customerName", "customerPhone", "engineerName", "houseOrName", "organisationName", "organisationPostcode", "postcode", "reference", "street", "tenantEndedOn", "tenantName", "tenantPhone", "town"]);
+  assert.deepEqual(Object.keys(prefill!).sort(), ["appointmentStart", "assignedEngineerId", "customerAddressLines", "customerCompany", "customerName", "customerPhone", "customerPostcode", "engineerName", "houseOrName", "organisationName", "organisationPostcode", "postcode", "productId", "reference", "street", "tenantEndedOn", "tenantName", "tenantPhone", "town", "workStartedAt"]);
   const further = await engineerRemedials(mine(), fx.jobId);
   assert.ok(!/[Pp]ence|£|@/.test(JSON.stringify({ job, coming, prefill, further })));
 });

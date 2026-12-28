@@ -9,9 +9,11 @@ import {
   isProfileEmpty,
 } from "@/lib/engineers/certificate-profile";
 import { openJobsFor } from "@/lib/engineers/access";
+import { isLeadEngineer } from "@/lib/engineers/lead";
 import { AdminNav } from "../../AdminNav";
 import { EngineerAccess } from "./EngineerAccess";
 import { EngineerProfileForm } from "./EngineerProfileForm";
+import { LeadEngineer } from "./LeadEngineer";
 
 export const metadata: Metadata = {
   title: "Engineer certificate profile",
@@ -72,8 +74,8 @@ export default async function EngineerProfilePage({
 
         <p className="mt-4 max-w-2xl text-sm text-navy-700">
           These fill the <strong>Company / Installer</strong> block when this
-          engineer opens a job they are assigned to. Nothing else is prefilled
-          — readings, outcomes, the date, the certificate number and both
+          engineer opens a job they are assigned to. The addresses, dates and
+          certificate number come from the job. Readings, checks and both
           signatures stay theirs.
         </p>
 
@@ -133,6 +135,8 @@ export default async function EngineerProfilePage({
             {engineer.updatedByName ? ` by ${engineer.updatedByName}` : ""}.
           </p>
         )}
+
+        <LeadEngineer userId={engineer.user.id} lead={await isLeadEngineer(engineer.user.id)} />
 
         <EngineerAccess userId={engineer.user.id} isActive={engineer.user.isActive} openJobs={openJobs} />
 

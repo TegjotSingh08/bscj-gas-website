@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { requireEngineer } from "@/lib/auth/session";
 import { getAssignedJob } from "@/lib/jobs/engineer-queries";
 import { bookingConfig } from "@/lib/booking/config";
 import { productFor } from "@/lib/booking/products";
-import { StatusPill } from "@/components/jobs/JobLabels";
 import {
   canComplete,
   canStart,
@@ -15,7 +15,11 @@ import {
   startRefusal,
 } from "@/lib/jobs/work";
 import type { JobLifecycleStatus } from "@/lib/jobs/lifecycle";
-import { EngineerHeader } from "../../EngineerHeader";
+import { EngineerNav } from "../../EngineerNav";
+import { addressOf, mapsLink, Whose } from "../../Visits";
+import { StatusBadge } from "@/components/ops/StatusBadge";
+import { OpsHeader, OpsPanel } from "@/components/ops/ui";
+import { engineerView } from "@/lib/engineers/lead";
 import { CompleteWork, StartWork } from "../../WorkControls";
 import { FurtherWork } from "../../FurtherWork";
 import { engineerRemedials } from "@/lib/jobs/remedial-actions";
@@ -62,18 +66,22 @@ export default async function EngineerJobPage({
   const session = await requireEngineer();
   const { user, scope } = session;
   const { id } = await params;
+  const { lead, view } = await engineerView(session);
 
   /*
     Out of scope, not assigned to this engineer, and non-existent are the
     same answer, decided in the query. Distinguishing them turns an id into a
     probe for whose jobs are whose.
   */
-  const job = await getAssignedJob(scope, id);
+  const job = await getAssignedJob(view, id, lead ? "always" : "while_needed");
   if (!job) notFound();
+
+  // A lead engineer may look at anybody's visit. Working it, and writing its record, needs it to be theirs.
+  const workable = scope.kind === "all" || job.assignedEngineerId === user.id;
 
   const timeZone = bookingConfig.timeZone;
   const status = job.lifecycleStatus as JobLifecycleStatus;
-  const furtherWork = await engineerRemedials(scope, job.id);
+  const furtherWork = await engineerRemedials(view, job.id);
   const facts = {
     lifecycleStatus: status,
     assignedEngineerId: job.assignedEngineerId,
@@ -81,9 +89,7 @@ export default async function EngineerJobPage({
     hasOpenRemedial: furtherWork?.hasOpen ?? false,
   };
 
-  const address = [job.houseOrName, job.street, job.town]
-    .filter(Boolean)
-    .join(", ");
+  const address = addressOf(job);
 
   const when = (value: Date | null) =>
     value
@@ -133,164 +139,172 @@ export default async function EngineerJobPage({
 
   return (
     <>
-      <EngineerHeader userName={user.name} back />
-      <main className="mx-auto max-w-2xl px-4 py-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-extrabold text-navy-900">
-            {job.reference}
-          </h1>
-          <StatusPill status={status} />
-        </div>
+      <EngineerNav user={user} lead={lead} current="jobs" />
+      <main className="mx-auto max-w-6xl px-4 pb-10 pt-4 sm:px-6 lg:pt-6">
+        <Link href="/engineer/jobs" className="ops-link inline-flex min-h-11 items-center text-sm">
+          Back to jobs
+        </Link>
+        <OpsHeader
+          title={address}
+          intro={<span className="text-lg font-extrabold tracking-wide text-navy-900">{job.postcode}</span>}
+          actions={
+            <a href={mapsLink(`${address}, ${job.postcode}`)} target="_blank" rel="noopener noreferrer" className="ops-button">
+              Map
+            </a>
+          }
+        />
+        <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <StatusBadge status={status} />
+          <Whose job={job} userId={user.id} />
+          <span className="ops-muted">{job.reference}</span>
+        </p>
 
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-navy-600">
-            Where
-          </p>
-          <p className="mt-1 text-lg font-bold text-navy-900">{address}</p>
-          <p className="text-xl font-extrabold tracking-wide text-navy-900">
-            {job.postcode}
-          </p>
+        <div className="ops-fit mt-5">
+          <div className="ops-columns">
+            <div className="grid content-start gap-4 [&>section]:mt-0">
+              <OpsPanel title="The visit" id="visit">
+                <p className="text-base font-bold">{productFor(job.productId).name}</p>
+                <p className="mt-1 text-sm">
+                  {when(job.appointmentStart)}
+                  {job.durationMinutes ? ` · ${job.durationMinutes} minutes` : ""}
+                </p>
+                {job.workStartedAt && <p className="ops-muted mt-1 text-sm">Started {when(job.workStartedAt)}</p>}
+                {job.completedAt && <p className="ops-muted mt-1 text-sm">Finished {when(job.completedAt)}</p>}
 
-          {job.accessNotes && (
-            <div className="mt-4 rounded-xl bg-flame-400/15 px-4 py-3">
-              <p className="text-xs font-bold uppercase tracking-wide text-navy-700">
-                Access
-              </p>
-              <p className="mt-1 text-base text-navy-900">{job.accessNotes}</p>
+                {job.accessNotes && (
+                  <p className="ops-inset mt-4 px-4 py-3 text-base">
+                    <span className="ops-muted block text-xs font-bold">Access</span>
+                    {job.accessNotes}
+                  </p>
+                )}
+
+                {job.detailsClosed && (
+                  <p className="ops-muted mt-4 text-sm">
+                    {returned
+                      ? "The names this record needs are filled in on its form. Phone numbers and access details are not shown again for a correction. Ask the office if you need to speak to somebody."
+                      : "This job is closed, so names, numbers and access notes are no longer shown. Ask the office if you need them."}
+                  </p>
+                )}
+
+                {!job.detailsClosed && (job.customerName || job.tenantName) && (
+                  <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                    {job.tenantName && (
+                      <div className="min-w-0">
+                        <dt className="ops-muted text-xs font-semibold">Tenant</dt>
+                        <dd className="font-semibold [overflow-wrap:anywhere]">{job.tenantName}</dd>
+                      </div>
+                    )}
+                    {job.customerName && (
+                      <div className="min-w-0">
+                        <dt className="ops-muted text-xs font-semibold">Customer</dt>
+                        <dd className="font-semibold [overflow-wrap:anywhere]">{job.customerName}</dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
+
+                <div className="mt-4 grid gap-2">
+                  {job.tenantEndedOn && !job.detailsClosed && (
+                    <p role="note" className="rounded-xl border-2 border-flame-500 px-4 py-3 text-sm font-semibold">
+                      The tenant on this job has moved out since it was booked, so
+                      their number is not shown. Check who will be there with the
+                      office before you go.
+                    </p>
+                  )}
+                  {job.tenantPhone && !job.tenantEndedOn && (
+                    <a href={`tel:${job.tenantPhone}`} className="ops-button">
+                      Ring {job.tenantName ?? "the tenant"} · {job.tenantPhone}
+                    </a>
+                  )}
+                  {job.customerPhone && (
+                    <a href={`tel:${job.customerPhone}`} className="ops-button">
+                      Ring {job.customerName ?? "the customer"} · {job.customerPhone}
+                    </a>
+                  )}
+                </div>
+              </OpsPanel>
+
+              {access && (
+                <div className="[&>section]:mt-0">
+                  <AccessCard access={access} viewer="engineer" />
+                  {access.method === "collect_keys" && (
+                    <EngineerKeys jobId={job.id} collected={Boolean(access.keysCollectedAt)} returned={Boolean(access.keysReturnedAt)} />
+                  )}
+                </div>
+              )}
+
+              {/*
+                Offered from the moment somebody is on site, and still there once
+                the job is done — the paperwork routinely follows the visit by an
+                hour. Not offered before: a certificate for a visit that has not
+                started is a certificate for a visit that has not happened.
+              */}
+              {certificateStage && (
+                <CertificateHandoff
+                  jobId={job.id}
+                  reference={job.reference}
+                  pending={pendingDocuments}
+                  released={releasedCertificates}
+                  storageRequirement={storage.ready ? null : storage.requirement}
+                  draft={draft}
+                  returned={returned}
+                  readOnly={!workable}
+                />
+              )}
+
+              {job.completionNotes && (
+                <OpsPanel title="What was recorded" id="recorded">
+                  <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{job.completionNotes}</p>
+                </OpsPanel>
+              )}
             </div>
-          )}
 
-          {job.detailsClosed && (
-            <p className="mt-4 text-sm text-navy-700">
-              {returned
-                ? "The names this record needs are filled in on its form. Phone numbers and access details are not shown again for a correction. Ask the office if you need to speak to somebody."
-                : "This job is closed, so names, numbers and access notes are no longer shown. Ask the office if you need them."}
-            </p>
-          )}
+            <div className="grid content-start gap-4 [&>section]:mt-0">
+              <section className="ops-panel p-4 sm:p-5" aria-label="The work">
+                {startable ? (
+                  <StartWork jobId={job.id} />
+                ) : completable ? (
+                  <CompleteWork jobId={job.id} />
+                ) : (
+                  <p className="text-sm font-semibold">
+                    {status === "completed"
+                      ? "This job is done."
+                      : !workable
+                        ? job.assignedEngineerId
+                          ? `This visit is ${job.assignedTo ?? "another engineer"}’s, so you can read it but not record work on it.`
+                          : "Nobody has been given this visit yet. The office does that."
+                        : ((status === "remedial_required" ? completeRefusal(facts, user.id) : null) ??
+                          startRefusal(facts, user.id) ??
+                          completeRefusal(facts, user.id) ??
+                          "There is nothing to do on this job right now.")}
+                  </p>
+                )}
+              </section>
 
-          <div className="mt-4 grid gap-2">
-            {job.tenantEndedOn && !job.detailsClosed && (
-              <p
-                role="note"
-                className="rounded-xl border-2 border-flame-500 bg-white px-4 py-3 text-sm font-semibold text-navy-900"
-              >
-                The tenant on this job has moved out since it was booked, so
-                their number is not shown. Check who will be there with the
-                office before you go.
-              </p>
-            )}
-            {job.tenantPhone && !job.tenantEndedOn && (
-              <a
-                href={`tel:${job.tenantPhone}`}
-                className="block rounded-xl border-2 border-navy-300 px-4 py-3 text-center text-base font-bold text-navy-900 hover:border-flame-500"
-              >
-                Ring {job.tenantName ?? "the tenant"} · {job.tenantPhone}
-              </a>
-            )}
-            {job.customerPhone && (
-              <a
-                href={`tel:${job.customerPhone}`}
-                className="block rounded-xl border-2 border-navy-300 px-4 py-3 text-center text-base font-bold text-navy-900 hover:border-flame-500"
-              >
-                Ring {job.customerName ?? "the customer"} · {job.customerPhone}
-              </a>
-            )}
+              {!certificateStage && includesGasSafetyRecord(job.productId) && status !== "cancelled" && workable && (
+                <OpsPanel title="Gas safety record" id="record-later">
+                  <p className="text-sm">Start the visit and the form opens here, with the addresses, dates and your details already filled in.</p>
+                </OpsPanel>
+              )}
+
+              {furtherWork === null ? (
+                <p role="status" className="ops-panel p-5 text-sm font-semibold">
+                  Further work on this job could not be read just now. Reload the page, or ring the office.
+                </p>
+              ) : (
+                (visitOpen || furtherWork.items.length > 0) && (
+                  <FurtherWork
+                    jobId={job.id}
+                    itemId={randomUUID()}
+                    items={furtherWork.items}
+                    canRecord={visitOpen && job.assignedEngineerId === user.id}
+                    mayDoOnVisit={furtherWork.mayDoOnVisit}
+                  />
+                )
+              )}
+            </div>
           </div>
-        </section>
-
-        {access && (
-          <>
-            <AccessCard access={access} viewer="engineer" />
-            {access.method === "collect_keys" && (
-              <EngineerKeys jobId={job.id} collected={Boolean(access.keysCollectedAt)} returned={Boolean(access.keysReturnedAt)} />
-            )}
-          </>
-        )}
-
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-navy-600">
-            What and when
-          </p>
-          <p className="mt-1 text-base font-bold text-navy-900">
-            {productFor(job.productId).name}
-          </p>
-          <p className="mt-1 text-sm text-navy-800">
-            {when(job.appointmentStart)}
-            {job.durationMinutes ? ` · ${job.durationMinutes} minutes` : ""}
-          </p>
-          {job.workStartedAt && (
-            <p className="mt-1 text-sm text-navy-700">
-              Started {when(job.workStartedAt)}
-            </p>
-          )}
-          {job.completedAt && (
-            <p className="mt-1 text-sm text-navy-700">
-              Finished {when(job.completedAt)}
-            </p>
-          )}
-        </section>
-
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
-          {startable ? (
-            <StartWork jobId={job.id} />
-          ) : completable ? (
-            <CompleteWork jobId={job.id} />
-          ) : (
-            <p className="text-sm font-semibold text-navy-800">
-              {status === "completed"
-                ? "This job is done."
-                : ((status === "remedial_required" ? completeRefusal(facts, user.id) : null) ??
-                  startRefusal(facts, user.id) ??
-                  completeRefusal(facts, user.id) ??
-                  "There is nothing to do on this job right now.")}
-            </p>
-          )}
-        </section>
-
-        {furtherWork === null ? (
-          <p role="status" className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5 text-sm font-semibold text-navy-900">
-            Further work on this job could not be read just now. Reload the page, or ring the office.
-          </p>
-        ) : (
-          (visitOpen || furtherWork.items.length > 0) && (
-            <FurtherWork
-              jobId={job.id}
-              itemId={randomUUID()}
-              items={furtherWork.items}
-              canRecord={visitOpen && job.assignedEngineerId === user.id}
-              mayDoOnVisit={furtherWork.mayDoOnVisit}
-            />
-          )
-        )}
-
-        {/*
-          Offered from the moment somebody is on site, and still there once
-          the job is done — the paperwork routinely follows the visit by an
-          hour. Not offered before: a certificate for a visit that has not
-          started is a certificate for a visit that has not happened.
-        */}
-        {certificateStage && (
-          <CertificateHandoff
-            jobId={job.id}
-            reference={job.reference}
-            pending={pendingDocuments}
-            released={releasedCertificates}
-            storageRequirement={storage.ready ? null : storage.requirement}
-            draft={draft}
-            returned={returned}
-          />
-        )}
-
-        {job.completionNotes && (
-          <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
-            <p className="text-xs font-bold uppercase tracking-wide text-navy-600">
-              What was recorded
-            </p>
-            <p className="mt-1 whitespace-pre-wrap text-sm text-navy-900">
-              {job.completionNotes}
-            </p>
-          </section>
-        )}
+        </div>
       </main>
     </>
   );

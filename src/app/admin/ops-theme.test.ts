@@ -47,12 +47,12 @@ describe("the office's colours", () => {
   });
 });
 
-describe("the office's look stays in the office", () => {
-  test("only the admin layout loads it", () => {
+describe("the staff look stays on staff screens", () => {
+  test("only the office's and the engineers' layouts load it", () => {
     const users = readdirSync("src", { recursive: true, encoding: "utf8" })
       .filter((f) => /\.(tsx?|css)$/.test(f) && !f.endsWith(".test.ts"))
       .filter((f) => /["']\.?\/?[^"']*ops\.css["']/.test(readFileSync(join("src", f), "utf8")));
-    assert.deepEqual(users, ["app/admin/layout.tsx"]);
+    assert.deepEqual(users.sort(), ["app/admin/layout.tsx", "app/engineer/layout.tsx"]);
   });
 
   test("every rule is under .ops-shell", () => {

@@ -330,7 +330,9 @@ describe("documents stay private", () => {
   });
 
   test("the download route decides permission from the row, not the surface", () => {
-    assert.match(ROUTE, /readDocumentFor\(session\.scope, id\)/);
+    // A lead engineer's wider reading is looked up from the account, never taken from the request.
+    assert.match(ROUTE, /readDocumentFor\(session\.scope, id, lead\)/);
+    assert.match(ROUTE, /lead = session\.user\.role === "engineer" && \(await isLeadEngineer\(session\.user\.id\)\)/);
     assert.match(ROUTE, /currentSession\(\)/);
   });
 

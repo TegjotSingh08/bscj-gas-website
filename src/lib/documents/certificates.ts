@@ -1523,6 +1523,8 @@ export type DocumentAccess =
 export async function readDocumentFor(
   scope: AccessScope,
   documentId: string,
+  /** The office made this engineer a lead: any job's certificate, and still never an invoice. */
+  leadEngineer = false,
 ): Promise<DocumentAccess> {
   const db = getDb();
   if (!db || !UUID.test(documentId)) {
@@ -1585,7 +1587,7 @@ export async function readDocumentFor(
         capability anywhere in this application, and being assigned to a job
         is not a route around that.
       */
-      permitted = !isInvoice && row.assignedEngineerId === scope.userId;
+      permitted = row.kind === "certificate" && (leadEngineer || row.assignedEngineerId === scope.userId);
       break;
     case "organisation":
       /*

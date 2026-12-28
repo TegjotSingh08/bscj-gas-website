@@ -2,8 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 /**
- * The office's building blocks. Styled by `src/app/admin/ops.css`, which only
- * the admin layout loads, so they are for office screens and nowhere else.
+ * The staff building blocks. Styled by `src/app/admin/ops.css`, which only the
+ * office's and the engineers' layouts load, so they are for those screens alone.
  */
 
 export type Tone = "neutral" | "info" | "good" | "warn" | "bad";

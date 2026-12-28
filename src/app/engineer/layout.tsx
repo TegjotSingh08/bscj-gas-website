@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 
+import { isPracticeCopy } from "@/lib/ops/practice";
+import "../admin/ops.css";
+
 /**
- * The engineer's shell.
+ * The engineer's shell, in the same look as the office.
  *
- * Its own route group and its own layout, for the same reason `/admin` and
- * `/portal` have one: nothing from the marketing site — the sticky call bar,
- * the customer header, the business JSON-LD — belongs around a tool somebody
- * is holding in a van, and none of it should ship to a public page either.
+ * Its own layout, for the same reason `/admin` and `/portal` have one: nothing
+ * from the marketing site belongs around a tool somebody is holding in a van,
+ * and none of it should ship to a public page either.
  *
  * `noindex` on the whole surface. These pages carry an address, an access
  * note and a tenant's phone number.
@@ -21,5 +23,14 @@ export default function EngineerLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <div className="app-shell min-h-screen bg-paper">{children}</div>;
+  return (
+    <div className="ops-shell min-h-screen">
+      {isPracticeCopy() && (
+        <p className="ops-practice px-4 py-2 text-center text-sm font-semibold" data-testid="practice-copy">
+          Practice copy. Every customer and job here is made up. Nothing is sent and nothing is real.
+        </p>
+      )}
+      {children}
+    </div>
+  );
 }

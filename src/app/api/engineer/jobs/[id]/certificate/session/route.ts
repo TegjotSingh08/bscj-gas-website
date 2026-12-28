@@ -8,6 +8,9 @@ import { getProfileFor } from "@/lib/engineers/profile-store";
 import { loadCertificateDraft } from "@/lib/documents/certificate-drafts";
 import { latestOpenReturn } from "@/lib/documents/certificates";
 import { canUploadCertificate } from "@/lib/documents/release";
+import { starterFields } from "@/lib/documents/certificate-starter";
+import { bookingConfig } from "@/lib/booking/config";
+import { getJobAccess } from "@/lib/access/service";
 import { describeSignatures } from "@/lib/documents/certificate-signatures";
 
 /**
@@ -102,6 +105,31 @@ export async function GET(
     },
   };
 
+  const prefill = buildCp12Payload(facts, new Date());
+  /*
+    What a record starts with beyond the names: its number, dates, the customer's
+    address and the printed names. Only before anything has been saved, so nothing an
+    engineer has typed or emptied is ever filled in again.
+  */
+  let starter = {};
+  if (loaded.draft.revision === 0) {
+    const access = await getJobAccess(id, session.user.role === "admin" ? { kind: "office" } : { kind: "engineer", userId: session.user.id });
+    starter = starterFields(
+      {
+        reference: job.reference,
+        appointmentStart: job.appointmentStart,
+        workStartedAt: job.workStartedAt,
+        property: { address: prefill.fields.jobAddress, postcode: prefill.fields.jobPostcode },
+        customerAddressLines: job.customerAddressLines,
+        customerPostcode: job.customerPostcode,
+        engineerName: prefill.fields.instEngineer,
+        occupierName: prefill.fields.jobName,
+        someoneThere: access?.occupancy !== "vacant",
+      },
+      bookingConfig.timeZone,
+    );
+  }
+
   return NextResponse.json(
     {
       job: {
@@ -113,7 +141,8 @@ export async function GET(
         */
         canSubmit: canUploadCertificate(loaded.job.lifecycleStatus),
       },
-      prefill: buildCp12Payload(facts, new Date()),
+      prefill,
+      starter,
       draft: {
         fields: loaded.draft.fields,
         revision: loaded.draft.revision,

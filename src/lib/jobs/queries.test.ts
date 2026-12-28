@@ -166,9 +166,10 @@ describe("every engineer read is scoped by assignment", () => {
 
     for (const body of SOURCE.split("export async function").slice(1)) {
       const name = body.slice(0, body.indexOf("("));
+      // Filtered here, or handed whole to the one that filters.
       assert.match(
         body,
-        /assignmentCondition\(/,
+        /assignmentCondition\(|listJobsBetween\(scope,/,
         `${name} builds its own filter instead of using the helper`,
       );
     }

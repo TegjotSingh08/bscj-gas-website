@@ -7,7 +7,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CertificateDraftFields } from "@/lib/documents/certificate-draft-fields";
 import {
   APPLIANCE_CHOICES,
-  APPLIANCE_CHECK_KEYS,
   EDITOR_STEPS,
   MAX_APPLIANCES,
   OUTCOME_CHOICES,
@@ -16,17 +15,18 @@ import {
   blockingIssues,
   inputModeFor,
   isoToUk,
-  setFlueType,
   nextFreeRow,
   readingIssue,
   removeAppliance,
   reviewIssues,
+  swappedReading,
   ukToIso,
   usedApplianceRows,
   type Issue,
   type StepId,
 } from "@/lib/documents/certificate-editor";
-import { CERTIFICATE_OUTCOME_FIELDS, isBoilerType, isFlueless } from "@/lib/documents/certificate-draft-fields";
+import { applianceGaps, CERTIFICATE_OUTCOME_FIELDS, isBoilerType, isFlueless } from "@/lib/documents/certificate-draft-fields";
+import { ALL_SATISFACTORY, addAppliance as withAppliance, allPassed, APPLIANCE_KINDS, chooseFlue, LOCATIONS, makesFor, nextInspectionFor, type ApplianceKind } from "@/lib/documents/certificate-starter";
 import { summariseDraft } from "@/lib/documents/draft-summary";
 import { drawCertificate } from "./draw";
 import { SignaturePad } from "./SignaturePad";
@@ -37,9 +37,10 @@ import { useCertificateDraft, type SaveState } from "./useCertificateDraft";
  *
  * This edits the same server draft the A4 sheet does and files through the same
  * submission route; the A4 layout is the *output* (preview and PDF), drawn by the
- * generator. Nothing here assumes a result: appliance checks and the six outcomes
- * begin blank, the one automatic answer is the stated rule that a flueless (FL) appliance has N/A for visual flue
- * condition, and a signature is only ever drawn by the person signing.
+ * generator. What the job knows, and how each kind of appliance usually is, is filled
+ * in to begin with (`certificate-starter.ts`), so mostly make, model and readings are
+ * typed. Whether anything passed is said by the engineer, in one tap when it all did,
+ * and a signature is only ever drawn by the person signing.
  */
 
 const input =
@@ -62,6 +63,8 @@ function Text({
   area,
   error,
   type,
+  placeholder,
+  choices,
 }: {
   id: string;
   label: string;
@@ -71,6 +74,10 @@ function Text({
   area?: boolean;
   error?: string | null;
   type?: string;
+  /** An example. Never a value: it is gone as soon as anything is typed, and is not saved. */
+  placeholder?: string;
+  /** Offered while typing. Anything can still be typed. */
+  choices?: readonly string[];
 }) {
   const mode = inputModeFor(id);
   return (
@@ -91,8 +98,11 @@ function Text({
           className={input}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
+          placeholder={placeholder}
+          list={choices?.length ? `${id}-choices` : undefined}
         />
       )}
+      {choices && choices.length > 0 && <datalist id={`${id}-choices`}>{choices.map((choice) => <option key={choice} value={choice} />)}</datalist>}
       {hint && <p className="mt-1 text-xs text-navy-600">{hint}</p>}
       {error && (
         <p id={`${id}-error`} role="alert" className="mt-1 text-xs font-semibold text-flame-700">
@@ -127,6 +137,7 @@ function Segmented({
   value,
   onChange,
   hint,
+  columns,
 }: {
   id: string;
   label: string;
@@ -134,13 +145,14 @@ function Segmented({
   value: string;
   onChange: (value: string) => void;
   hint?: string;
+  columns?: number;
 }) {
   return (
     <div className="mt-4">
       <p id={`${id}-label`} className="text-sm font-bold text-navy-900">
         {label}
       </p>
-      <div id={id} role="radiogroup" aria-labelledby={`${id}-label`} tabIndex={-1} className="mt-1 grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      <div id={id} role="radiogroup" aria-labelledby={`${id}-label`} tabIndex={-1} className="mt-1 grid gap-2" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => {
           const selected = value === option.value;
           return (
@@ -163,6 +175,24 @@ function Segmented({
       </div>
       {value === "" && <p className="mt-1 text-xs text-navy-600">{hint ?? "Not answered yet."}</p>}
     </div>
+  );
+}
+
+/** Something already filled in, shown as one line until it needs changing. */
+function Fold({ title, summary, startOpen, children }: { title: string; summary: React.ReactNode; startOpen: boolean; children: React.ReactNode }) {
+  // Decided once: a group must not fold itself up under somebody typing in it.
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="mt-3 rounded-2xl border-2 border-navy-200 bg-white px-4 py-3">
+      <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          <span className="block text-xs font-bold text-navy-600">{title}</span>
+          <span className="block whitespace-pre-line text-sm font-semibold text-navy-900">{summary}</span>
+        </span>
+        <span className="shrink-0 text-sm font-bold text-flame-700 underline">{open ? "Close" : "Change"}</span>
+      </summary>
+      <div className="pb-2">{children}</div>
+    </details>
   );
 }
 
@@ -201,10 +231,13 @@ type Submit =
 export function CertificateEditor({
   jobId,
   occupancy,
+  includesService,
 }: {
   jobId: string;
   /** What the agency declared for this property, when an access arrangement exists. */
   occupancy: "occupied" | "vacant" | "unconfirmed" | null;
+  /** The booking includes a boiler service, so a boiler starts as serviced. */
+  includesService: boolean;
 }) {
   const draft = useCertificateDraft(jobId);
   const { model, setField, replaceFields } = draft;
@@ -242,6 +275,8 @@ export function CertificateEditor({
     const timer = setTimeout(() => {
       const el = document.getElementById(id);
       if (el) {
+        const folded = el.closest("details");
+        if (folded) folded.open = true;
         el.scrollIntoView({ block: "center", behavior: "smooth" });
         el.focus({ preventScroll: true });
         pendingFocus.current = null;
@@ -268,29 +303,31 @@ export function CertificateEditor({
 
   // ------------------------------------------------------------ appliances
   const rows = usedApplianceRows(f);
-  const addAppliance = () => {
+  const addAppliance = (kind: ApplianceKind) => {
     const row = nextFreeRow(f);
     if (row === null) return;
-    // A new row needs a first character to exist (a row with nothing is "free").
-    // The location is the natural first answer; it starts as a single space-free
-    // marker the engineer replaces, so nothing is assumed about the appliance.
-    replaceFields({ ...f, [key(row, "location")]: "" });
+    replaceFields(withAppliance(f, row, kind, includesService));
     setEditing(row);
-    pendingFocus.current = key(row, "location");
-    setDraftRows((current) => new Set(current).add(row));
+    pendingFocus.current = key(row, kind === "other" ? "type" : "make");
   };
-  // Rows opened this session but not yet containing anything still show as cards.
-  const [draftRows, setDraftRows] = useState<Set<number>>(new Set());
-  const visibleRows = useMemo(
-    () => [...new Set([...rows, ...draftRows])].filter((r) => r >= 1 && r <= MAX_APPLIANCES).sort((a, b) => a - b),
-    [rows, draftRows],
-  );
 
   const deleteAppliance = (row: number) => {
     replaceFields(removeAppliance(f, row));
-    setDraftRows(new Set());
     setEditing(null);
   };
+
+  // --------------------------------------------------------------- details
+  const sameAddress = get("landlordAddress") !== "" && get("landlordAddress") === get("jobAddress") && get("landlordPostcode") === get("jobPostcode");
+  /** While the customer's address is the property's, correcting one corrects both. */
+  const setProperty = (id: "jobAddress" | "jobPostcode", value: string) =>
+    replaceFields({ ...f, [id]: value, ...(sameAddress ? { [id === "jobAddress" ? "landlordAddress" : "landlordPostcode"]: value } : {}) });
+  /** The next inspection follows the inspection date until somebody types their own. */
+  const setInspected = (value: string) => {
+    const follows = get("nextInspection") === "" || get("nextInspection") === nextInspectionFor(get("sigDate"));
+    replaceFields({ ...f, sigDate: value, ...(follows ? { nextInspection: nextInspectionFor(value) } : {}) });
+  };
+  const blank = (...ids: string[]) => ids.some((id) => get(id).trim() === "");
+  const summary = (...ids: string[]) => ids.map(get).map((v) => v.trim()).filter(Boolean).join("\n") || "Nothing yet";
 
   // ------------------------------------------------------------ signatures
   const applySignature = async (role: "issued" | "received", dataUrl: string) => {
@@ -445,8 +482,8 @@ export function CertificateEditor({
         </div>
         <nav aria-label="Steps" className="-mx-4 mt-2">
           <ScrollCue label="steps" currentKey={step}>
-          <ol className="flex gap-2">
-            {EDITOR_STEPS.map((s, index) => {
+          <ol className="flex gap-1 sm:gap-2">
+            {EDITOR_STEPS.map((s) => {
               const stepIssues = blocking.filter((i) => i.step === s.id).length;
               return (
                 <li key={s.id}>
@@ -456,11 +493,11 @@ export function CertificateEditor({
                     aria-current={step === s.id ? "step" : undefined}
                     className={
                       step === s.id
-                        ? "min-h-11 whitespace-nowrap rounded-full bg-navy-900 px-4 text-sm font-extrabold text-white"
-                        : "min-h-11 whitespace-nowrap rounded-full border-2 border-navy-300 px-4 text-sm font-bold text-navy-900"
+                        ? "min-h-11 whitespace-nowrap rounded-full border-2 border-navy-900 bg-navy-900 px-2 text-xs font-extrabold text-white sm:px-4 sm:text-sm"
+                        : "min-h-11 whitespace-nowrap rounded-full border-2 border-navy-300 px-2 text-xs font-bold text-navy-900 sm:px-4 sm:text-sm"
                     }
                   >
-                    {index + 1}. {s.label}
+                    {s.label}
                     {stepIssues > 0 && step !== s.id && <span className="ml-1 text-flame-700" aria-label={`${stepIssues} to fix`}>●</span>}
                   </button>
                 </li>
@@ -512,70 +549,89 @@ export function CertificateEditor({
         {step === "details" && (
           <section aria-labelledby="s-details">
             <h2 id="s-details" className="mt-5 text-lg font-extrabold text-navy-900">Check the details</h2>
-            <p className="text-sm text-navy-700">These came from the job. Correct anything that is wrong; what you type here is what is printed.</p>
+            <p className="text-sm text-navy-700">Filled in from the job. If it is all right, go to the appliances.</p>
 
-            <h3 className="mt-5 text-sm font-extrabold uppercase tracking-wide text-navy-600">This certificate</h3>
-            <Text id="certNo" label="Certificate number" value={get("certNo")} onChange={(v) => setField("certNo", v)} hint="Exactly as it should print. No numbering scheme is assumed." />
-            <DateField id="sigDate" label="Inspection date" value={get("sigDate")} onChange={(v) => setField("sigDate", v)} hint="The day you carried out the inspection. Never filled in for you." />
-
-            <h3 className="mt-7 text-sm font-extrabold uppercase tracking-wide text-navy-600">Property inspected</h3>
-            <Text id="jobName" label="Property name" value={get("jobName")} onChange={(v) => setField("jobName", v)} />
-            <Text id="jobAddress" label="Address" area value={get("jobAddress")} onChange={(v) => setField("jobAddress", v)} />
-            <Text id="jobPostcode" label="Postcode" value={get("jobPostcode")} onChange={(v) => setField("jobPostcode", v)} />
-            <Text id="jobTel" label="Occupier's phone" value={get("jobTel")} onChange={(v) => setField("jobTel", v)} hint={occupancy === "vacant" ? "The agency declared this property vacant: leave blank unless you were given a number." : undefined} />
-
-            <h3 className="mt-7 text-sm font-extrabold uppercase tracking-wide text-navy-600">Issued to (customer / landlord)</h3>
-            <Text id="landlordName" label="Name" value={get("landlordName")} onChange={(v) => setField("landlordName", v)} />
-            <Text id="landlordCompany" label="Company" value={get("landlordCompany")} onChange={(v) => setField("landlordCompany", v)} />
-            <Text id="landlordAddress" label="Address" area value={get("landlordAddress")} onChange={(v) => setField("landlordAddress", v)} hint="BSCJ does not hold this. Type it if you have it; it is not copied from the property." />
-            <Text id="landlordPostcode" label="Postcode" value={get("landlordPostcode")} onChange={(v) => setField("landlordPostcode", v)} />
-            <Text id="landlordTel" label="Phone" value={get("landlordTel")} onChange={(v) => setField("landlordTel", v)} />
-
-            <h3 className="mt-7 text-sm font-extrabold uppercase tracking-wide text-navy-600">Your details</h3>
-            <Text id="instEngineer" label="Engineer" value={get("instEngineer")} onChange={(v) => setField("instEngineer", v)} />
-            <Text id="instCompany" label="Company" value={get("instCompany")} onChange={(v) => setField("instCompany", v)} />
-            <Text id="instAddress" label="Address" area value={get("instAddress")} onChange={(v) => setField("instAddress", v)} />
-            <Text id="instPostcode" label="Postcode" value={get("instPostcode")} onChange={(v) => setField("instPostcode", v)} />
-            <Text id="instTel" label="Phone" value={get("instTel")} onChange={(v) => setField("instTel", v)} />
-            <Text id="instGasSafeReg" label="Gas Safe registration" value={get("instGasSafeReg")} onChange={(v) => setField("instGasSafeReg", v)} />
-            <Text id="instIdCard" label="Gas Safe ID card number" value={get("instIdCard")} onChange={(v) => setField("instIdCard", v)} />
+            <DateField id="sigDate" label="Inspection date" value={get("sigDate")} onChange={setInspected} hint="The day of the appointment. Change it if you inspected on another day." />
+            <Fold title="Certificate number and next inspection" summary={[get("certNo") || "No number yet", get("nextInspection") && `Next due ${get("nextInspection")}`].filter(Boolean).join("\n")} startOpen={blank("certNo")}>
+              <Text id="certNo" label="Certificate number" value={get("certNo")} onChange={(v) => setField("certNo", v)} hint="The job’s reference, as on past certificates." />
+              <DateField id="nextInspection" label="Next inspection due" value={get("nextInspection")} onChange={(v) => setField("nextInspection", v)} hint="A year from the inspection, less a day. The office confirms it when it issues the record." />
+            </Fold>
+            <Fold title="Property inspected" summary={summary("jobName", "jobAddress", "jobPostcode")} startOpen={blank("jobAddress", "jobPostcode")}>
+              <Text id="jobName" label="Name" value={get("jobName")} onChange={(v) => setField("jobName", v)} />
+              <Text id="jobAddress" label="Address" area value={get("jobAddress")} onChange={(v) => setProperty("jobAddress", v)} />
+              <Text id="jobPostcode" label="Postcode" value={get("jobPostcode")} onChange={(v) => setProperty("jobPostcode", v)} />
+              <Text id="jobTel" label="Occupier's phone" value={get("jobTel")} onChange={(v) => setField("jobTel", v)} hint={occupancy === "vacant" ? "The agency declared this property vacant: leave blank unless you were given a number." : undefined} />
+            </Fold>
+            <Fold title="Issued to (customer or landlord)" summary={sameAddress ? `${summary("landlordName", "landlordCompany")}\nSame address as the property` : summary("landlordName", "landlordCompany", "landlordAddress", "landlordPostcode")} startOpen={blank("landlordName", "landlordAddress")}>
+              <Text id="landlordName" label="Name" value={get("landlordName")} onChange={(v) => setField("landlordName", v)} />
+              <Text id="landlordCompany" label="Company" value={get("landlordCompany")} onChange={(v) => setField("landlordCompany", v)} />
+              <label className="mt-4 flex min-h-11 items-center gap-3 text-sm font-bold text-navy-900">
+                <input
+                  type="checkbox"
+                  checked={sameAddress}
+                  onChange={(e) => replaceFields({ ...f, landlordAddress: e.target.checked ? get("jobAddress") : "", landlordPostcode: e.target.checked ? get("jobPostcode") : "" })}
+                />
+                Same address as the property
+              </label>
+              {!sameAddress && (
+                <>
+                  <Text id="landlordAddress" label="Address" area value={get("landlordAddress")} onChange={(v) => setField("landlordAddress", v)} />
+                  <Text id="landlordPostcode" label="Postcode" value={get("landlordPostcode")} onChange={(v) => setField("landlordPostcode", v)} />
+                </>
+              )}
+              <Text id="landlordTel" label="Phone" value={get("landlordTel")} onChange={(v) => setField("landlordTel", v)} />
+            </Fold>
+            <Fold title="Your details" summary={summary("instEngineer", "instCompany", "instGasSafeReg")} startOpen={blank("instEngineer")}>
+              <Text id="instEngineer" label="Engineer" value={get("instEngineer")} onChange={(v) => setField("instEngineer", v)} />
+              <Text id="instCompany" label="Company" value={get("instCompany")} onChange={(v) => setField("instCompany", v)} />
+              <Text id="instAddress" label="Address" area value={get("instAddress")} onChange={(v) => setField("instAddress", v)} />
+              <Text id="instPostcode" label="Postcode" value={get("instPostcode")} onChange={(v) => setField("instPostcode", v)} />
+              <Text id="instTel" label="Phone" value={get("instTel")} onChange={(v) => setField("instTel", v)} />
+              <Text id="instGasSafeReg" label="Gas Safe registration" value={get("instGasSafeReg")} onChange={(v) => setField("instGasSafeReg", v)} />
+              <Text id="instIdCard" label="Gas Safe ID card number" value={get("instIdCard")} onChange={(v) => setField("instIdCard", v)} />
+            </Fold>
           </section>
         )}
 
         {step === "appliances" && editing === null && (
           <section aria-labelledby="s-appl">
             <h2 id="s-appl" className="mt-5 text-lg font-extrabold text-navy-900">Appliances</h2>
-            <p className="text-sm text-navy-700">One at a time, up to {MAX_APPLIANCES}. Tap one to enter or correct it.</p>
-            <ul className="mt-4 grid gap-3">
-              {visibleRows.map((row) => {
-                const answered = APPLIANCE_CHECK_KEYS.filter((c) => get(key(row, c)).trim()).length;
-                return (
-                  <li key={row}>
-                    <button
-                      type="button"
-                      onClick={() => setEditing(row)}
-                      className="flex min-h-16 w-full items-center justify-between gap-3 rounded-2xl border-2 border-navy-300 bg-white px-4 py-3 text-left"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate text-base font-extrabold text-navy-900">{applianceTitle(f, row)}</span>
-                        <span className="block text-xs text-navy-600">{answered} of {APPLIANCE_CHECK_KEYS.length} checks answered</span>
-                      </span>
-                      <span aria-hidden className="text-xl text-navy-600">›</span>
+            {rows.length > 0 && (
+              <ul className="mt-3 grid gap-3">
+                {rows.map((row) => {
+                  const left = applianceGaps(f).filter((gap) => gap.row === row).length;
+                  return (
+                    <li key={row}>
+                      <button
+                        type="button"
+                        onClick={() => setEditing(row)}
+                        className="flex min-h-16 w-full items-center justify-between gap-3 rounded-2xl border-2 border-navy-300 bg-white px-4 py-3 text-left"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-base font-extrabold text-navy-900">{applianceTitle(f, row)}</span>
+                          <span className={left === 0 ? "block text-sm font-bold text-trust-600" : "block text-sm text-navy-700"}>{left === 0 ? "Complete" : `${left} ${left === 1 ? "answer" : "answers"} still needed`}</span>
+                        </span>
+                        <span aria-hidden className="text-xl text-navy-600">›</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {nextFreeRow(f) === null ? (
+              <p className="mt-4 text-sm text-navy-700">All {MAX_APPLIANCES} rows on the certificate are used.</p>
+            ) : (
+              <div id="add-appliance" tabIndex={-1} className="mt-5">
+                <p className="text-sm font-bold text-navy-900">{rows.length === 0 ? "What did you inspect?" : "Add another"}</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {APPLIANCE_KINDS.map(({ kind, label }) => (
+                    <button key={kind} type="button" onClick={() => addAppliance(kind)} className="min-h-14 rounded-2xl border-2 border-navy-300 bg-white px-4 text-left text-base font-extrabold text-navy-900">
+                      + {label}
                     </button>
-                  </li>
-                );
-              })}
-            </ul>
-            {visibleRows.length === 0 && <p className="mt-4 text-sm text-navy-700">No appliance yet. A record needs at least one.</p>}
-            <button
-              id="add-appliance"
-              type="button"
-              onClick={addAppliance}
-              disabled={nextFreeRow(f) === null && draftRows.size === 0 ? true : visibleRows.length >= MAX_APPLIANCES}
-              className={`${bigButton} mt-5 w-full bg-flame-500 text-white`}
-            >
-              {visibleRows.length >= MAX_APPLIANCES ? "All six rows are used" : "Add an appliance"}
-            </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
         )}
 
@@ -585,7 +641,6 @@ export function CertificateEditor({
             fields={f}
             onField={setField}
             onReplace={replaceFields}
-            onDone={() => setEditing(null)}
             onDelete={() => deleteAppliance(editing)}
           />
         )}
@@ -593,19 +648,21 @@ export function CertificateEditor({
         {step === "checks" && (
           <section aria-labelledby="s-checks">
             <h2 id="s-checks" className="mt-5 text-lg font-extrabold text-navy-900">Safety checks</h2>
-            <p className="text-sm text-navy-700">All six need an answer. None is filled in for you.</p>
+            <p className="text-sm text-navy-700">If you checked all six and they were fine, one tap answers them.</p>
+            <AllGood
+              done={CERTIFICATE_OUTCOME_FIELDS.every((id) => get(id) === "yes")}
+              label="All six satisfactory"
+              doneLabel="All six marked satisfactory"
+              onClick={() => replaceFields({ ...f, ...ALL_SATISFACTORY })}
+            />
             {CERTIFICATE_OUTCOME_FIELDS.map((id) => (
-              <Segmented key={id} id={id} label={OUTCOME_LABELS[id]} options={OUTCOME_CHOICES} value={get(id)} onChange={(v) => setField(id, v)} hint="Choose Satisfactory or Not satisfactory." />
+              <Segmented key={id} id={id} label={OUTCOME_LABELS[id]} options={OUTCOME_CHOICES} value={get(id)} onChange={(v) => setField(id, v)} />
             ))}
-          </section>
-        )}
 
-        {step === "findings" && (
-          <section aria-labelledby="s-findings">
-            <h2 id="s-findings" className="mt-5 text-lg font-extrabold text-navy-900">Findings</h2>
-            <Text id="defects" label="Defects identified" area value={get("defects")} onChange={(v) => setField("defects", v)} hint="Number them 1, 2, 3… Leave blank if there are none." />
-            <Text id="labelsIssued" label="Warning label or notice issued" area value={get("labelsIssued")} onChange={(v) => setField("labelsIssued", v)} hint="Leave blank if none." />
-            <DateField id="nextInspection" label="Next inspection due" value={get("nextInspection")} onChange={(v) => setField("nextInspection", v)} hint="Optional. The office confirms the renewal date when it releases the record." />
+            <h2 className="mt-8 text-lg font-extrabold text-navy-900">Anything found</h2>
+            <p className="text-sm text-navy-700">Leave these blank if there was nothing.</p>
+            <Text id="defects" label="Defects identified" area value={get("defects")} onChange={(v) => setField("defects", v)} hint="Number them 1, 2, 3…" />
+            <Text id="labelsIssued" label="Warning label or notice issued" area value={get("labelsIssued")} onChange={(v) => setField("labelsIssued", v)} />
             <Text id="comments" label="Comments" area value={get("comments")} onChange={(v) => setField("comments", v)} />
           </section>
         )}
@@ -718,7 +775,7 @@ export function CertificateEditor({
             {submit.phase === "confirm_address" && (
               <div role="alert" className="mt-4 rounded-2xl border-2 border-flame-500 bg-flame-400/10 p-4 text-sm text-navy-900">
                 <p className="font-extrabold">The landlord&apos;s address or postcode is blank</p>
-                <p className="mt-1">BSCJ does not hold these. {get("landlordAddress") ? "If the postcode really is not known you can send the record as it stands; it will print blank, and the office is told." : "You can send the record as it stands, but the office cannot release the certificate without the landlord's address and will return it to you."}</p>
+                <p className="mt-1">{get("landlordAddress") ? "If the postcode really is not known you can send the record as it stands; it will print blank, and the office is told." : "You can send the record as it stands, but the office cannot release the certificate without the landlord's address and will return it to you."}</p>
                 <div className="mt-3 grid gap-2">
                   <button type="button" onClick={() => void submitForReview(true)} className="min-h-12 rounded-xl bg-navy-900 px-4 text-sm font-extrabold text-white">Send as it stands</button>
                   <button type="button" onClick={() => { setSubmit({ phase: "idle" }); goStep("details"); pendingFocus.current = get("landlordAddress") ? "landlordPostcode" : "landlordAddress"; }} className="min-h-12 rounded-xl border-2 border-navy-900 px-4 text-sm font-extrabold text-navy-900">Go and type them</button>
@@ -737,13 +794,15 @@ export function CertificateEditor({
       </fieldset>
 
       {/* Bottom bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-navy-200 bg-white px-4 py-3">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-navy-200 bg-white px-4 py-3 lg:left-[15.5rem]">
         <div className="mx-auto flex max-w-2xl gap-3">
           <button type="button" onClick={() => (editing !== null ? setEditing(null) : goStep(EDITOR_STEPS[Math.max(0, stepIndex - 1)].id))} disabled={stepIndex === 0 && editing === null} className={`${bigButton} flex-1 border-2 border-navy-300 text-navy-900`}>
-            {editing !== null ? "Appliances" : "Back"}
+            Back
           </button>
-          {step !== "review" ? (
-            <button type="button" onClick={() => goStep(EDITOR_STEPS[Math.min(EDITOR_STEPS.length - 1, stepIndex + 1)].id)} className={`${bigButton} flex-[2] bg-navy-900 text-white`}>
+          {editing !== null ? (
+            <button type="button" onClick={() => setEditing(null)} className={`${bigButton} flex-[2] bg-flame-500 text-white`}>Appliance done</button>
+          ) : step !== "review" ? (
+            <button type="button" onClick={() => goStep(EDITOR_STEPS[Math.min(EDITOR_STEPS.length - 1, stepIndex + 1)].id)} className={`${bigButton} flex-[2] bg-flame-500 text-white`}>
               Next: {EDITOR_STEPS[Math.min(EDITOR_STEPS.length - 1, stepIndex + 1)].label}
             </button>
           ) : (
@@ -781,6 +840,20 @@ export function CertificateEditor({
   );
 }
 
+/** The one tap that says everything was checked and was fine. It says it only when it is pressed. */
+function AllGood({ done, label, doneLabel, onClick }: { done: boolean; label: string; doneLabel: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={done}
+      className={done ? `${bigButton} mt-4 w-full border-2 border-trust-600 bg-trust-50 text-navy-900` : `${bigButton} mt-4 w-full bg-flame-500 text-white`}
+    >
+      {done ? `✓ ${doneLabel}` : label}
+    </button>
+  );
+}
+
 function SignatureBox({
   buttonId,
   role,
@@ -800,7 +873,7 @@ function SignatureBox({
     <div className="mt-4">
       <p className="text-sm font-bold text-navy-900">Signature</p>
       {signature ? (
-        <div className="mt-1 rounded-xl border-2 border-navy-200 bg-white p-2">
+        <div className="ops-sheet mt-1 rounded-xl border-2 p-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={signature} alt={`Signature (${role})`} className="mx-auto max-h-24" />
         </div>
@@ -828,14 +901,12 @@ function ApplianceEditor({
   fields,
   onField,
   onReplace,
-  onDone,
   onDelete,
 }: {
   row: number;
   fields: CertificateDraftFields;
   onField: (id: string, value: string) => void;
   onReplace: (next: CertificateDraftFields) => void;
-  onDone: () => void;
   onDelete: () => void;
 }) {
   const get = (column: string) => fields[key(row, column)] ?? "";
@@ -857,27 +928,97 @@ function ApplianceEditor({
   const [showLow, setShowLow] = useState(hasLow);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const reading = (column: string, label: string, unit?: string, required = false) => (
+  const [showCombustion, setShowCombustion] = useState(false);
+  const combustion = !flueless || showCombustion || ["highRatio", "highCO", "highCO2"].some((c) => get(c).trim() !== "");
+  const passed = fields === allPassed(fields, row) || Object.entries(allPassed(fields, row)).every(([id, value]) => (fields[id] ?? "") === value);
+
+  const reading = (column: string, label: string, unit: string | undefined, example: string, required = false) => (
     <Text
       id={key(row, column)}
-      label={`${unit ? `${label} (${unit})` : label}${required && boilerReadings ? " — required" : ""}`}
+      label={`${unit ? `${label} (${unit})` : label}${required && boilerReadings ? "" : ", if taken"}`}
       value={get(column)}
       onChange={set(column)}
-      error={readingIssue(get(column))}
+      placeholder={`e.g. ${example}`}
+      error={readingIssue(get(column)) ?? swappedReading(column, get(column))}
     />
   );
+  const chosen = [get("location"), get("type"), get("flueType") && `flue ${get("flueType")}`, get("landlordsAppliance") && `${get("landlordsAppliance")}’s appliance`].filter(Boolean).join(" · ");
 
   return (
     <section aria-labelledby="s-one">
-      <h2 id="s-one" className="mt-5 text-lg font-extrabold text-navy-900">Appliance {row}</h2>
-      <p className="text-sm text-navy-700">{applianceTitle(fields, row)}</p>
+      <h2 id="s-one" className="mt-5 text-lg font-extrabold text-navy-900">{get("type") || `Appliance ${row}`}</h2>
 
-      <h3 className="mt-5 text-sm font-extrabold uppercase tracking-wide text-navy-600">What it is</h3>
-      <Text id={key(row, "location")} label="Location" value={get("location")} onChange={set("location")} hint="For example Kitchen." />
-      <Text id={key(row, "type")} label="Appliance type" value={get("type")} onChange={set("type")} hint="For example Boiler, Hob, Fire." />
-      <Text id={key(row, "make")} label="Make" value={get("make")} onChange={set("make")} />
+      <Fold title="Where it is and what kind" summary={chosen || "Not described yet"} startOpen={!get("type") || !get("flueType")}>
+        <Text id={key(row, "type")} label="Appliance type" value={get("type")} onChange={set("type")} placeholder="e.g. Boiler, Gas Hob, Gas Fire" />
+        <Text id={key(row, "location")} label="Location" value={get("location")} onChange={set("location")} choices={LOCATIONS} />
+        <Segmented
+          id={`flue-${row}`}
+          label="Flue type"
+          options={[{ value: "RS", label: "RS room sealed" }, { value: "OF", label: "OF open flue" }, { value: "FL", label: "FL flueless" }, { value: "other", label: "Other" }]}
+          columns={2}
+          value={otherFlue ? "other" : ["RS", "OF", "FL"].find((code) => code === get("flueType").trim().toUpperCase()) ?? (get("flueType").trim() ? "other" : "")}
+          onChange={(v) => {
+            setOtherFlue(v === "other");
+            onReplace(chooseFlue(fields, row, v === "other" ? "" : v));
+          }}
+        />
+        {(otherFlue || (get("flueType").trim() !== "" && !["RS", "OF", "FL"].includes(get("flueType").trim().toUpperCase()))) && (
+          // Stays open while typing, so a word that passes through "Fl" does not take the box away.
+          <Text
+            id={key(row, "flueType")}
+            label="Which flue type"
+            value={get("flueType")}
+            onChange={(v) => {
+              setOtherFlue(true);
+              onReplace(chooseFlue(fields, row, v));
+            }}
+          />
+        )}
+        <Segmented id={key(row, "landlordsAppliance")} label="Whose appliance is it?" options={APPLIANCE_CHOICES.landlordsAppliance.map((v) => ({ value: v, label: v }))} value={get("landlordsAppliance")} onChange={set("landlordsAppliance")} />
+      </Fold>
+
+      <Text id={key(row, "make")} label="Make" value={get("make")} onChange={set("make")} choices={makesFor(get("type"))} placeholder={boiler ? "e.g. Worcester Bosch" : undefined} />
       <Text id={key(row, "model")} label="Model" value={get("model")} onChange={set("model")} />
-      <Segmented id={key(row, "landlordsAppliance")} label="Whose appliance is it?" options={APPLIANCE_CHOICES.landlordsAppliance.map((v) => ({ value: v, label: v }))} value={get("landlordsAppliance")} onChange={set("landlordsAppliance")} />
+
+      <h3 className="mt-7 text-base font-extrabold text-navy-900">Readings</h3>
+      {boiler ? (
+        <>
+          {reading("heatInput", "Heat input", "kW", "24", true)}
+          {reading("highRatio", "Combustion ratio", undefined, "0.0008", true)}
+          {reading("highCO", "CO", "ppm", "45", true)}
+          {reading("highCO2", "CO₂", "%", "9.2", true)}
+          {reading("operatingPressure", "Operating pressure", "mbar", "20")}
+        </>
+      ) : (
+        <>
+          {reading("operatingPressure", "Operating pressure", "mbar", "20")}
+          {reading("heatInput", "Heat input", "kW", "10")}
+          {combustion && (
+            <>
+              {reading("highRatio", "Combustion ratio", undefined, "0.0008")}
+              {reading("highCO", "CO", "ppm", "45")}
+              {reading("highCO2", "CO₂", "%", "9.2")}
+            </>
+          )}
+        </>
+      )}
+      {(showLow || hasLow) && (
+        <>
+          <p className="mt-5 text-sm font-bold text-navy-900">Low combustion reading</p>
+          {reading("lowRatio", "Ratio", undefined, "0.0008")}
+          {reading("lowCO", "CO", "ppm", "45")}
+          {reading("lowCO2", "CO₂", "%", "9.2")}
+        </>
+      )}
+      {!combustion ? (
+        <button type="button" onClick={() => setShowCombustion(true)} className="mt-4 min-h-12 rounded-xl border-2 border-navy-300 px-4 text-sm font-bold text-navy-900">Add a combustion reading</button>
+      ) : (
+        !(showLow || hasLow) && <button type="button" onClick={() => setShowLow(true)} className="mt-4 min-h-12 rounded-xl border-2 border-navy-300 px-4 text-sm font-bold text-navy-900">Add a low combustion reading</button>
+      )}
+
+      <h3 className="mt-7 text-base font-extrabold text-navy-900">Your checks</h3>
+      <p className="text-sm text-navy-700">One tap if you inspected it and everything was fine. Otherwise answer each one.</p>
+      <AllGood done={passed} label="Inspected, all passed, safe to use" doneLabel="Inspected, all passed, safe to use" onClick={() => onReplace(allPassed(fields, row))} />
       <Segmented id={key(row, "inspected")} label="Inspected?" options={yn} value={get("inspected")} onChange={set("inspected")} />
       {notInspected && (
         <>
@@ -896,66 +1037,16 @@ function ApplianceEditor({
           </p>
         </>
       )}
-
-      <h3 className="mt-7 text-sm font-extrabold uppercase tracking-wide text-navy-600">Flue</h3>
-      <Segmented
-        id={`flue-${row}`}
-        label="Flue type"
-        options={[{ value: "FL", label: "FL (flueless)" }, { value: "other", label: "Another flue type" }]}
-        value={flueless ? "FL" : get("flueType").trim() || otherFlue ? "other" : ""}
-        onChange={(v) => {
-          setOtherFlue(v === "other");
-          if (v === "FL") onReplace(setFlueType(fields, row, "FL"));
-          else if (flueless || v === "") onReplace(setFlueType(fields, row, ""));
-        }}
-      />
-      {(otherFlue || (!flueless && get("flueType").trim() !== "")) && (
-        // Stays open while typing, so a word that passes through "Fl" does not take the box away.
-        <Text
-          id={key(row, "flueType")}
-          label="Which flue type"
-          value={get("flueType")}
-          onChange={(v) => {
-            setOtherFlue(true);
-            onReplace(setFlueType(fields, row, v));
-          }}
-        />
-      )}
+      <Segmented id={key(row, "safetyDevice")} label="Safety device(s) correct operation" options={ynna} value={get("safetyDevice")} onChange={set("safetyDevice")} hint={answerHint} />
+      <Segmented id={key(row, "ventilation")} label="Ventilation provision satisfactory" options={ynna} value={get("ventilation")} onChange={set("ventilation")} hint={answerHint} />
       {flueless ? (
         <p id={key(row, "visualFlue")} tabIndex={-1} className="mt-3 rounded-xl bg-navy-50 p-3 text-sm text-navy-800">
-          <strong>Visual condition of flue and termination: N/A.</strong> Set automatically because the flue type is FL
-          (flueless). Change the flue type to answer it yourself. The flue performance test is yours to answer below.
+          <strong>Visual condition of flue and termination: N/A.</strong> It has no flue.
         </p>
       ) : (
         <Segmented id={key(row, "visualFlue")} label="Visual condition of flue and termination satisfactory" options={ynna} value={get("visualFlue")} onChange={set("visualFlue")} hint={answerHint} />
       )}
       <Segmented id={key(row, "fluePerformance")} label="Flue performance test" options={ynna} value={get("fluePerformance")} onChange={set("fluePerformance")} hint={answerHint} />
-
-      <h3 className="mt-7 text-sm font-extrabold uppercase tracking-wide text-navy-600">Readings</h3>
-      <p className="text-sm text-navy-700">Type what you measured. Nothing is filled in or judged.</p>
-      {reading("operatingPressure", "Operating pressure", "mbar")}
-      {reading("heatInput", "Heat input", "kW", true)}
-      <p className="mt-5 text-sm font-bold text-navy-900">High combustion reading</p>
-      {reading("highRatio", "Ratio", undefined, true)}
-      {reading("highCO", "CO", "ppm", true)}
-      {reading("highCO2", "CO₂", "%", true)}
-      {showLow ? (
-        <>
-          <p className="mt-5 text-sm font-bold text-navy-900">Low combustion reading</p>
-          {reading("lowRatio", "Ratio")}
-          {reading("lowCO", "CO", "ppm")}
-          {reading("lowCO2", "CO₂", "%")}
-        </>
-      ) : (
-        <button type="button" onClick={() => setShowLow(true)} className="mt-4 min-h-12 rounded-xl border-2 border-navy-300 px-4 text-sm font-bold text-navy-900">
-          Add a low combustion reading
-        </button>
-      )}
-
-      <h3 className="mt-7 text-sm font-extrabold uppercase tracking-wide text-navy-600">Checks</h3>
-      <Segmented id={key(row, "safetyDevice")} label="Safety device(s) correct operation" options={ynna} value={get("safetyDevice")} onChange={set("safetyDevice")} hint={answerHint} />
-      <Segmented id={key(row, "ventilation")} label="Ventilation provision satisfactory" options={ynna} value={get("ventilation")} onChange={set("ventilation")} hint={answerHint} />
-      <Segmented id={key(row, "serviced")} label="Appliance serviced" options={ynna} value={get("serviced")} onChange={set("serviced")} hint={answerHint} />
       <Segmented id={key(row, "safeToUse")} label="Appliance safe to use" options={yn} value={get("safeToUse")} onChange={set("safeToUse")} hint="Yes or No." />
       {notInspected && get("safeToUse") === "Yes" && (
         <p className="mt-3 rounded-xl bg-navy-50 p-3 text-sm text-navy-800">
@@ -969,12 +1060,12 @@ function ApplianceEditor({
           area
           value={get("unsafeReason")}
           onChange={set("unsafeReason")}
-          hint="Specific to this appliance. Also complete the defects and warning notice fields on the Findings step. This note does not replace your unsafe-situation procedure."
+          hint="Specific to this appliance. Also complete the defects and warning notice boxes on the Checks step. This note does not replace your unsafe-situation procedure."
         />
       )}
+      <Segmented id={key(row, "serviced")} label="Appliance serviced on this visit" options={ynna} value={get("serviced")} onChange={set("serviced")} hint={answerHint} />
 
       <div className="mt-8 grid gap-3">
-        <button type="button" onClick={onDone} className={`${bigButton} bg-navy-900 text-white`}>Done with this appliance</button>
         {confirmDelete ? (
           <div role="alert" className="rounded-2xl border-2 border-flame-500 bg-flame-400/10 p-4 text-sm text-navy-900">
             <p className="font-extrabold">Remove this appliance and everything entered for it?</p>

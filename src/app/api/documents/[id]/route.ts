@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { currentSession } from "@/lib/auth/session";
 import { recordAudit } from "@/lib/audit/record";
+import { isLeadEngineer } from "@/lib/engineers/lead";
 import { readDocumentFor } from "@/lib/documents/certificates";
 import { safeDocumentFilename } from "@/lib/documents/validate";
 
@@ -55,7 +56,8 @@ export async function GET(
   }
 
   const { id } = await params;
-  const result = await readDocumentFor(session.scope, id);
+  const lead = session.user.role === "engineer" && (await isLeadEngineer(session.user.id));
+  const result = await readDocumentFor(session.scope, id, lead);
 
   if (!result.ok) {
     if (result.status === 503) {
@@ -86,7 +88,7 @@ export async function GET(
     kind: "document.read",
     subjectType: "document",
     subjectId: id,
-    detail: { role: session.user.role },
+    detail: { role: session.user.role, ...(lead ? { lead: true } : {}) },
   });
 
   const filename = safeDocumentFilename(result.filename, "certificate.pdf");

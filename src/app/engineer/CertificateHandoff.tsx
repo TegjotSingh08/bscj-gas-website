@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { UploadCertificate } from "./UploadCertificate";
 import type { PendingDocument } from "@/lib/documents/certificates";
 import type { JobCertificate } from "@/lib/documents/certificates";
@@ -13,7 +11,7 @@ import type { JobCertificate } from "@/lib/documents/certificates";
  * somebody's hallway, and every certificate left a document full of a
  * customer's name and address in the device's Downloads folder.
  *
- * It is now one button. The generator opens against this job, fills in what
+ * It is now one button. The form opens against this job, fills in what
  * the application already knows, keeps the draft on the server, and submits
  * the finished PDF straight into the same review queue the upload fed. No
  * file is downloaded and nothing is imported.
@@ -37,6 +35,7 @@ export function CertificateHandoff({
   storageRequirement,
   draft,
   returned,
+  readOnly = false,
 }: {
   jobId: string;
   reference: string;
@@ -50,6 +49,8 @@ export function CertificateHandoff({
   draft: { exists: boolean; submittedAt: Date | null } | null;
   /** The office sent a record back and it has not been answered yet. */
   returned?: { reason: string; returnedAt: Date } | null;
+  /** A lead engineer looking at somebody else's visit: what has been filed, and no form. */
+  readOnly?: boolean;
 }) {
   const resuming = Boolean(draft?.exists) && !draft?.submittedAt;
   const submitted = Boolean(draft?.submittedAt);
@@ -60,7 +61,9 @@ export function CertificateHandoff({
         Gas safety record
       </h2>
 
-      {storageRequirement ? (
+      {readOnly ? (
+        pending.length + released.length === 0 && <p className="mt-2 text-sm text-navy-800">Nothing has been sent to the office yet.</p>
+      ) : storageRequirement ? (
         <p
           role="alert"
           className="mt-3 rounded-xl border-2 border-flame-500 bg-flame-400/10 px-4 py-3 text-sm font-semibold text-navy-900"
@@ -96,7 +99,7 @@ export function CertificateHandoff({
             <p className="mt-2 text-sm leading-relaxed text-navy-800">
               {resuming
                 ? "You have a record part-written for this job. It is saved on the office system, not on this phone, so it is here whichever device you pick up."
-                : "Opens the record with this property, the customer and your own details already filled in. The readings, the outcomes, the date and the number are yours to enter."}
+                : "The addresses, dates, certificate number and your own details are already filled in. You add the appliances, their readings and your checks."}
             </p>
           )}
 
@@ -110,7 +113,7 @@ export function CertificateHandoff({
                 ? "Correct and resubmit"
                 : resuming
                 ? "Continue draft"
-                : "Create gas safety record"}
+                : "Fill in the certificate"}
           </a>
           <a
             href={`/engineer/certificate?job=${encodeURIComponent(jobId)}`}
@@ -196,7 +199,7 @@ export function CertificateHandoff({
         the exception now, and an upload control sitting open next to the main
         button is an invitation to go back to carrying files about.
       */}
-      {!storageRequirement && (
+      {!storageRequirement && !readOnly && (
         <details className="mt-4 rounded-xl border-2 border-navy-200 bg-navy-50 px-4 py-3">
           <summary className="cursor-pointer text-sm font-bold text-navy-900">
             Prepared a PDF somewhere else? Upload it instead
@@ -208,12 +211,6 @@ export function CertificateHandoff({
           <UploadCertificate jobId={jobId} uploadedCount={pending.length} />
         </details>
       )}
-
-      <p className="mt-4 text-xs leading-relaxed text-navy-600">
-        <Link href="/engineer" className="font-bold text-flame-700 underline">
-          Back to today
-        </Link>
-      </p>
 
       <p className="sr-only">
         Reference {reference}. The record is authorised against this job and

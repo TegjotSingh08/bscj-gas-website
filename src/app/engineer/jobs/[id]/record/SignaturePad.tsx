@@ -148,7 +148,7 @@ export function SignaturePad({
           onPointerUp={end}
           onPointerCancel={end}
           onPointerLeave={end}
-          className="h-56 w-full touch-none rounded-xl border-2 border-dashed border-navy-400 bg-navy-50"
+          className="ops-sheet h-56 w-full touch-none rounded-xl border-2 border-dashed"
         />
         {error && (
           <p role="alert" className="mt-2 text-sm font-semibold text-flame-700">

@@ -9,8 +9,8 @@ import "./ops.css";
  * Its own layout, so nothing from the marketing site — the sticky call bar,
  * the booking CTA, the customer-facing header — appears around an internal
  * tool, and so none of the admin chrome is ever shipped to a public page. The
- * dark office theme is imported here for the same reason and scoped to
- * `.ops-shell`; the portal and the engineer's screens keep their own.
+ * dark staff theme is imported here for the same reason and scoped to
+ * `.ops-shell`. The engineers' layout uses it too; the portal keeps its own.
  */
 export const metadata: Metadata = {
   title: { default: "BSCJ Admin", template: "%s | BSCJ Admin" },

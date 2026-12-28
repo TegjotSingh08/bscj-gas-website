@@ -1,16 +1,9 @@
-import Link from "next/link";
-
-import { Icon, type IconName } from "@/components/ui/Icon";
-import { Wordmark } from "@/components/ui/Wordmark";
+import { OpsNav, type NavGroup } from "@/components/ops/OpsNav";
 import { SignOutButton } from "./SignOutButton";
 
 /**
- * The office navigation: a sidebar from laptop width, a menu below it.
- *
- * A server component: it renders what `requireAdmin()` has already resolved
- * rather than fetching anything of its own, so no page pays for it twice. The
- * small-screen menu is a native `<details>`, which works from the keyboard and
- * without JavaScript, and closes by itself because each page renders its own.
+ * The office navigation. It renders what `requireAdmin()` has already resolved
+ * rather than fetching anything of its own, so no page pays for it twice.
  *
  * Every entry opens a working screen. Nothing is listed ahead of being built.
  */
@@ -29,9 +22,7 @@ export type AdminSection =
   | "security"
   | "day";
 
-type Item = { href: string; label: string; key: AdminSection; icon: IconName };
-
-const GROUPS: { name: string; items: Item[] }[] = [
+const GROUPS: readonly NavGroup<AdminSection>[] = [
   {
     name: "Work",
     items: [
@@ -54,31 +45,13 @@ const GROUPS: { name: string; items: Item[] }[] = [
     items: [
       { href: "/admin/organisations", label: "Agencies", key: "organisations", icon: "building" },
       { href: "/admin/staff", label: "Engineers", key: "staff", icon: "users" },
-      { href: "/engineer", label: "Engineer’s day", key: "day", icon: "home" },
+      { href: "/engineer", label: "Engineer screens", key: "day", icon: "home" },
       { href: "/admin/reconcile", label: "Reconciliation", key: "reconcile", icon: "alert" },
       { href: "/admin/settings", label: "Business details", key: "settings", icon: "shield" },
       { href: "/admin/security", label: "Sign-in security", key: "security", icon: "key" },
     ],
   },
 ];
-
-function Links({ current }: { current: AdminSection }) {
-  return GROUPS.map((group) => (
-    <div key={group.name}>
-      <p className="ops-nav-group">{group.name}</p>
-      <ul>
-        {group.items.map((item) => (
-          <li key={item.key}>
-            <Link href={item.href} aria-current={current === item.key ? "page" : undefined} className="ops-nav-link">
-              <Icon name={item.icon} className="h-5 w-5 shrink-0" />
-              {item.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-  ));
-}
 
 export function AdminNav({
   userName,
@@ -88,46 +61,14 @@ export function AdminNav({
   current: AdminSection;
 }) {
   return (
-    <>
-      <a href="#ops-content" className="ops-skip">
-        Skip to content
-      </a>
-      <header className="ops-nav">
-        {/* Laptop and wider. */}
-        <div className="hidden min-h-full flex-col p-3 lg:flex">
-          <Link href="/admin" aria-label="BSCJ Gas & Heating — office overview" className="mb-1 rounded-lg px-2 py-3">
-            <Wordmark />
-          </Link>
-          <nav aria-label="Office">
-            <Links current={current} />
-          </nav>
-          <div className="mt-auto px-2 pb-2 pt-6">
-            <p className="ops-muted mb-2 text-sm [overflow-wrap:anywhere]">{userName}</p>
-            <SignOutButton variant="onDark" />
-          </div>
-        </div>
-
-        {/* Below it. */}
-        <details className="ops-menu lg:hidden">
-          <summary className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2">
-            <Wordmark />
-            <span className="ops-button">
-              <Icon name="menu" className="h-5 w-5" />
-              Menu
-            </span>
-          </summary>
-          <div className="max-h-[75vh] overflow-y-auto border-t border-navy-200 px-3 pb-4">
-            <nav aria-label="Office">
-              <Links current={current} />
-            </nav>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 px-3">
-              <p className="ops-muted text-sm [overflow-wrap:anywhere]">{userName}</p>
-              <SignOutButton variant="onDark" />
-            </div>
-          </div>
-        </details>
-      </header>
-      <div id="ops-content" tabIndex={-1} className="focus:outline-none" />
-    </>
+    <OpsNav
+      label="Office"
+      home="/admin"
+      homeLabel="BSCJ Gas & Heating — office overview"
+      groups={GROUPS}
+      current={current}
+      userName={userName}
+      signOut={<SignOutButton variant="onDark" />}
+    />
   );
 }

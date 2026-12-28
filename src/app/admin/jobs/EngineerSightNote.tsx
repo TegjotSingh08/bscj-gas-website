@@ -45,6 +45,7 @@ export function EngineerSightNote({ sight, assigned }: { sight: EngineerSight | 
             )}
           </>
         )}
+        <p className="ops-muted">A lead engineer sees names and phone numbers on every job, open or closed. Access details still close with the visit.</p>
       </div>
     </section>
   );

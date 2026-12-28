@@ -739,3 +739,13 @@ describe("an occupier nobody has been given the job for", () => {
     assert.equal(fields.jobAddress?.includes("Bee Street"), true, "the property itself is still filled");
   });
 });
+
+test("a house number is printed on the same line as its street, and a house name on its own", () => {
+  const address = (houseOrName: string | null, street: string | null) =>
+    buildCp12Payload(facts({ property: { houseOrName, street, town: "Wolverhampton", postcode: "WV1 1AA" } }), new Date(0)).fields.jobAddress;
+  assert.equal(address("14", "Practice Road"), "14 Practice Road\nWolverhampton");
+  assert.equal(address("14b", "Practice Road"), "14b Practice Road\nWolverhampton");
+  assert.equal(address("Rose Cottage", "Mill Lane"), "Rose Cottage\nMill Lane\nWolverhampton");
+  assert.equal(address("Flat 2", "Mill Lane"), "Flat 2\nMill Lane\nWolverhampton");
+  assert.equal(address("14", null), "14\nWolverhampton");
+});

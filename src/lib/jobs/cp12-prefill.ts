@@ -218,7 +218,7 @@ export function buildCp12Fields(
   }
   set(
     "jobAddress",
-    lines(facts.property.houseOrName, facts.property.street, facts.property.town),
+    lines(...numberAndStreet(facts.property.houseOrName, facts.property.street), facts.property.town),
   );
   set("jobPostcode", clean(facts.property.postcode));
 
@@ -358,6 +358,12 @@ export function cp12PropertyLabel(facts: Cp12PrefillFacts): string {
     .join(", ");
   const postcode = clean(facts.property.postcode);
   return [where, postcode].filter(Boolean).join(" · ") || facts.reference;
+}
+
+/** "14" and "Practice Road" are one line of an address. "Rose Cottage" and "Mill Lane" are two. */
+function numberAndStreet(house: string | null, street: string | null): (string | null)[] {
+  const number = house?.trim() ?? "";
+  return /^\d+\s?[a-z]?$/i.test(number) && street?.trim() ? [`${number} ${street.trim()}`] : [house, street];
 }
 
 /** The whole payload, ready to be serialised. */

@@ -1,9 +1,9 @@
 /*
-  The office's own look: dark navy with a restrained orange accent.
+  The staff look: dark navy with a restrained orange accent.
 
-  Imported by `src/app/admin/layout.tsx` only, and every rule sits under
-  `.ops-shell`, so nothing here can reach the public site, the booking pages,
-  the agency portal, the engineer's phone screens, a certificate or an invoice.
+  Imported by the office's and the engineers' layouts only, and every rule sits
+  under `.ops-shell`, so nothing here can reach the public site, the booking
+  pages, the agency portal, a certificate or an invoice.
 
   Two parts:
   1. the tokens, and a remap of the light utility classes the existing office
@@ -84,6 +84,7 @@
   .ops-shell .hover\:bg-flame-600:hover { background-color: var(--ops-accent-hover); }
 
   .ops-shell :is(.text-navy-100, .text-navy-200, .text-navy-300, .text-navy-400, .text-navy-500) { color: var(--ops-text-2); }
+  .ops-shell .text-red-800 { color: var(--ops-error-text); }
   .ops-shell .placeholder\:text-navy-400::placeholder { color: var(--ops-text-2); }
   .ops-shell :is(.border-navy-200, .border-navy-100, .border-navy-300, .border-navy-400) { border-color: var(--ops-border); }
   .ops-shell .border-navy-900 { border-color: var(--ops-edge); }
@@ -146,7 +147,21 @@
   .ops-shell .ops-nav { position: sticky; top: 0; z-index: 40; }
   html:has(.ops-shell) { scroll-padding-top: 5rem; }
 }
-@media print { .ops-shell .ops-nav { display: none; } }
+@media screen and (max-width: 63.99rem) {
+  .ops-shell .ops-nav[data-still] { position: static; }
+  .ops-shell .ops-tabs {
+    position: fixed; inset: auto 0 0 0; z-index: 40; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+    background: var(--ops-sidebar); border-top: 1px solid var(--ops-border); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .ops-shell:has(.ops-tabs) { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+}
+.ops-shell .ops-tab {
+  display: flex; min-height: 3.75rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem;
+  font-size: 0.75rem; font-weight: 700; color: #c3d0df; border-top: 3px solid transparent;
+}
+.ops-shell .ops-tab[aria-current="page"] { color: var(--ops-text); border-top-color: var(--ops-accent); }
+.ops-shell .ops-tab[aria-current="page"] svg { color: var(--ops-accent); }
+@media print { .ops-shell :is(.ops-nav, .ops-tabs) { display: none; } }
 
 /* ------------------------------------------------------------- components */
 
@@ -226,3 +241,28 @@
 .ops-shell main .grid > * { min-width: 0; }
 .ops-shell main .rounded-full.whitespace-nowrap { white-space: normal; }
 .ops-shell main { overflow-wrap: break-word; }
+
+/* ----------------------------------------------------------- the calendar */
+
+.ops-shell .ops-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--ops-border); border-radius: 0.875rem; overflow: hidden; background: var(--ops-border); }
+.ops-shell .ops-weekday { background: var(--ops-sidebar); padding: 0.5rem 0.25rem; text-align: center; font-size: 0.75rem; font-weight: 700; color: var(--ops-text-2); }
+.ops-shell .ops-day { display: flex; min-height: 3.75rem; flex-direction: column; gap: 0.25rem; background: var(--ops-panel); padding: 0.375rem; color: var(--ops-text); }
+.ops-shell .ops-day:hover { background: var(--ops-panel-2); }
+.ops-shell .ops-day[data-outside] { background: var(--ops-bg); color: var(--ops-text-2); }
+.ops-shell .ops-day[aria-current="date"] .ops-daynum { background: var(--ops-accent); color: var(--ops-on-accent); }
+.ops-shell .ops-day[data-chosen] { background: var(--ops-panel-2); box-shadow: inset 0 0 0 2px var(--ops-accent); }
+.ops-shell .ops-day:focus-visible { outline-offset: -3px; }
+.ops-shell .ops-daynum { display: inline-flex; min-width: 1.6rem; height: 1.6rem; align-self: flex-start; align-items: center; justify-content: center; border-radius: 999px; padding: 0 0.3rem; font-size: 0.8125rem; font-weight: 800; }
+.ops-shell .ops-daycount { align-self: center; border-radius: 999px; background: #2f4560; padding: 0.05rem 0.5rem; font-size: 0.75rem; font-weight: 800; color: var(--ops-text); }
+.ops-shell .ops-dayvisits { display: none; }
+@media screen and (min-width: 48rem) {
+  .ops-shell .ops-day { min-height: 6.75rem; }
+  .ops-shell .ops-daycount { display: none; }
+  .ops-shell .ops-dayvisits { display: grid; gap: 0.2rem; font-size: 0.75rem; line-height: 1.3; }
+  .ops-shell .ops-dayvisits > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-left: 3px solid #7dabe8; border-radius: 0.2rem; background: var(--ops-bg); padding: 0.1rem 0.3rem; }
+  .ops-shell .ops-dayvisits > span[data-kind="done"] { border-left-color: var(--ops-success); }
+  .ops-shell .ops-dayvisits > span[data-kind="website"] { border-left-color: var(--ops-warning); }
+}
+
+/* Ink is drawn dark, so what it is drawn on stays white whatever the theme. */
+.ops-shell .ops-sheet { background: #ffffff; border-color: var(--ops-edge); }

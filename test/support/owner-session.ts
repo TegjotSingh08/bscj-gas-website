@@ -66,6 +66,10 @@ await connection.client.query(
   `insert into app_user (email, name, role, is_active, password_hash, password_set_at) values ($1, 'Practice Owner', 'admin', true, $2, now())`,
   [OWNER_EMAIL, hash],
 );
+// The practice engineer is a lead, so every engineer screen has something on it. Turn it off on their page in Team.
+await connection.client.query(
+  `insert into business_setting (key, value) select 'engineer.lead.' || id, '{"lead":true}'::jsonb from app_user where email = 'engineer@demo.example.invalid'`,
+);
 
 rmSync(ACCESS_FILE, { force: true });
 writeFileSync(

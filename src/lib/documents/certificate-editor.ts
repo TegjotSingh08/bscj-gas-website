@@ -21,8 +21,9 @@ import {
  * engineer straight to it.
  *
  * Three promises are kept in this file:
- *  - **No result is assumed.** An appliance's checks, the six outcomes and every
- *    reading start blank. Nothing here fills a "Yes".
+ *  - **No result is assumed.** Whether an appliance was inspected, passed or is
+ *    safe, the six outcomes and every reading start blank. Known facts and usual
+ *    descriptions are filled in for a new record: see `certificate-starter.ts`.
  *  - **Conditional questions never lose required information.** A question that
  *    is not applicable is answered "N/A" and shown as such, not silently hidden
  *    and left empty. "N/A" is the engineer's choice, with one owner rule: a
@@ -32,13 +33,12 @@ import {
  *    holds the two together. Extra items are advisory and never block.
  */
 
-export type StepId = "details" | "appliances" | "checks" | "findings" | "sign" | "review";
+export type StepId = "details" | "appliances" | "checks" | "sign" | "review";
 
 export const EDITOR_STEPS: readonly { id: StepId; label: string }[] = [
   { id: "details", label: "Details" },
   { id: "appliances", label: "Appliances" },
   { id: "checks", label: "Checks" },
-  { id: "findings", label: "Findings" },
   { id: "sign", label: "Sign" },
   { id: "review", label: "Review" },
 ];
@@ -176,12 +176,26 @@ export function applianceTitle(fields: CertificateDraftFields, row: number): str
 /**
  * A reading must look like a number if it is given: digits, one decimal point.
  * Nothing is "too high" or "too low" here: that is a judgement for the engineer
- * and the office. Blank is fine. Returns a message, or null.
+ * and the office. One typed in the wrong box is asked about by `swappedReading`. Blank is fine. Returns a message, or null.
  */
 export function readingIssue(value: string): string | null {
   const text = value.trim();
   if (text === "") return null;
   if (!/^\d+(\.\d+)?$/.test(text)) return "Enter a number, for example 12.5";
+  return null;
+}
+
+/**
+ * A combustion reading that can only be another box's: a ratio of 1 or more, or CO₂
+ * above 20%. This has happened on a real certificate, with the columns one out.
+ * It asks. It never blocks, and it has no view on whether a reading is good.
+ */
+export function swappedReading(column: string, value: string): string | null {
+  const number = /^\d+(\.\d+)?$/.test(value.trim()) ? Number(value) : null;
+  if (number === null) return null;
+  if (/^(high|low)Ratio$/.test(column) && number >= 1) return "A ratio is a very small number, such as 0.0008. Is this the CO reading?";
+  if (/^(high|low)CO2$/.test(column) && number > 20) return "CO₂ is a percentage, such as 9.2. Is this the CO reading?";
+  if (/^(high|low)CO$/.test(column) && number > 0 && number < 0.1) return "CO is in ppm, such as 45. Is this the ratio?";
   return null;
 }
 
@@ -287,14 +301,15 @@ export function reviewIssues(
     if ((fields[key(row, "safeToUse")] ?? "").trim() === "No" && !has("defects") && !has("labelsIssued")) {
       issues.push({
         id: `unsafe-notice-${row}`,
-        message: `${name} is recorded as not safe to use: check the defects and the warning notice fields on the Findings step. A note here does not replace your unsafe-situation procedure.`,
-        step: "findings",
+        message: `${name} is recorded as not safe to use: check the defects and the warning notice fields on the Checks step. A note here does not replace your unsafe-situation procedure.`,
+        step: "checks",
         target: "defects",
         blocking: false,
       });
     }
     for (const reading of READING_KEYS) {
-      const problem = readingIssue(fields[key(row, reading)] ?? "");
+      const value = fields[key(row, reading)] ?? "";
+      const problem = readingIssue(value) ?? swappedReading(reading, value);
       if (problem) {
         issues.push({ id: `reading-${row}-${reading}`, message: `${name}: ${problem}`, step: "appliances", target: key(row, reading), blocking: false });
       }
@@ -307,8 +322,8 @@ export function reviewIssues(
     issues.push({
       id: "landlord-address",
       message: has("landlordAddress")
-        ? "The landlord's postcode is blank. BSCJ does not hold it: type it if you have it, or submit as it stands."
-        : "The landlord's address is blank. BSCJ does not hold it, so type it if you have it. You can still submit, but the office cannot release the certificate without it.",
+        ? "The landlord's postcode is blank. Type it if you have it, or submit as it stands."
+        : "The landlord's address is blank. Type it if you have it. You can still submit, but the office cannot release the certificate without it.",
       step: "details",
       target: has("landlordAddress") ? "landlordPostcode" : "landlordAddress",
       blocking: false,

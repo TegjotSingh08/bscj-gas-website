@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gte, isNotNull, lt, notInArray, sql, type AnyColumn } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, notInArray, or, sql, type AnyColumn } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import {
@@ -37,7 +37,13 @@ import { TERMINAL_STATUSES, type JobLifecycleStatus } from "./lifecycle";
  * **Contact and entry details last only as long as the work does.** The rules are in
  * `engineer-visibility.ts`. They are applied in the query, so what a finished job no
  * longer needs is not loaded. Nothing is deleted: the office still has it.
+ *
+ * **A lead engineer's lists pass a wider scope and `"always"`** (see `engineers/lead.ts`):
+ * every job, with its names and phone numbers. Access notes still go when the visit ends.
  */
+
+/** Whether names and phone numbers close with the work, or stay for a lead engineer. */
+export type ContactRule = "while_needed" | "always";
 
 const whileContactNeeded = (column: AnyColumn) => sql<string | null>`case when ${contactNeeded} then ${column} end`;
 const whileOnRecord = (column: AnyColumn) => sql<string | null>`case when ${recordNamesNeeded} then ${column} end`;
@@ -66,6 +72,9 @@ export type EngineerJobRow = {
   customerPhone: string | null;
   /** Nothing is left to do that needs them, so names, numbers and access notes were not read. */
   detailsClosed: boolean;
+  assignedEngineerId: string | null;
+  /** Whose visit it is. Null when nobody has been given it. */
+  assignedTo: string | null;
   workStartedAt: Date | null;
   completedAt: Date | null;
 };
@@ -92,9 +101,23 @@ const ROW = {
   customerName: whileContactNeeded(customers.name),
   customerPhone: whileContactNeeded(customers.phone),
   detailsClosed: sql<boolean>`not ${contactNeeded}`,
+  assignedEngineerId: jobs.assignedEngineerId,
+  assignedTo: appUsers.name,
   workStartedAt: jobs.workStartedAt,
   completedAt: jobs.completedAt,
 } as const;
+
+/** The same columns, with names and numbers that do not close. A tenant who has moved out is still not rung. */
+const OPEN_ROW = {
+  ...ROW,
+  tenantName: sql<string | null>`${tenancies.name}`,
+  tenantPhone: sql<string | null>`case when ${tenancies.endedOn} is null then ${tenancies.phone} end`,
+  customerName: sql<string | null>`${customers.name}`,
+  customerPhone: sql<string | null>`${customers.phone}`,
+  detailsClosed: sql<boolean>`false`,
+} as const;
+
+const rowFor = (contact: ContactRule) => (contact === "always" ? OPEN_ROW : ROW);
 
 /**
  * One day's work, in the order it happens.
@@ -107,32 +130,102 @@ const ROW = {
 export async function listDayJobs(
   scope: AccessScope,
   isoDate: string,
+  contact: ContactRule = "while_needed",
+): Promise<EngineerJobRow[]> {
+  const bounds = dayBoundsInZone(isoDate, bookingConfig.timeZone);
+  return bounds ? listJobsBetween(scope, bounds.start, bounds.end, contact) : [];
+}
+
+/** Every visit starting in a stretch of time, soonest first. The calendar's read. */
+export async function listJobsBetween(
+  scope: AccessScope,
+  start: Date,
+  end: Date,
+  contact: ContactRule = "while_needed",
 ): Promise<EngineerJobRow[]> {
   const db = getDb();
   if (!db) return [];
 
-  const bounds = dayBoundsInZone(isoDate, bookingConfig.timeZone);
-  if (!bounds) return [];
-
   const rows = await db
-    .select(ROW)
+    .select(rowFor(contact))
     .from(jobs)
     .innerJoin(properties, eq(properties.id, jobs.propertyId))
     .leftJoin(tenancies, eq(tenancies.id, jobs.tenancyId))
     .leftJoin(customers, eq(customers.id, jobs.customerId))
+    .leftJoin(appUsers, eq(appUsers.id, jobs.assignedEngineerId))
     .where(
       assignmentCondition(
         jobs.assignedEngineerId,
         scope,
-        and(
-          gte(jobs.appointmentStart, bounds.start),
-          lt(jobs.appointmentStart, bounds.end),
-        ),
+        and(gte(jobs.appointmentStart, start), lt(jobs.appointmentStart, end)),
       ),
     )
-    .orderBy(asc(jobs.appointmentStart));
+    .orderBy(asc(jobs.appointmentStart), asc(jobs.id));
 
   return rows as EngineerJobRow[];
+}
+
+export const JOB_LISTS = ["upcoming", "done", "all"] as const;
+export type JobListName = (typeof JOB_LISTS)[number];
+export const JOBS_PER_PAGE = 25;
+
+/**
+ * The jobs list: still to do, done, or everything, and a search.
+ *
+ * The search looks at the address, postcode and reference. Names only when the
+ * caller may always read them: otherwise finding a closed job by its customer's
+ * name would say what the row itself no longer does.
+ */
+export async function listEngineerJobs(
+  scope: AccessScope,
+  input: { list: JobListName; search?: string; page?: number; contact?: ContactRule },
+): Promise<{ rows: EngineerJobRow[]; total: number }> {
+  const db = getDb();
+  if (!db) return { rows: [], total: 0 };
+  const contact = input.contact ?? "while_needed";
+
+  const term = (input.search ?? "").trim().slice(0, 80);
+  const like = `%${term.replace(/[\\%_]/g, "\\$&")}%`;
+  const matches = term
+    ? or(
+        sql`concat_ws(' ', ${properties.houseOrName}, ${properties.street}, ${properties.town}) ilike ${like}`,
+        sql`replace(${properties.postcode}, ' ', '') ilike replace(${like}, ' ', '')`,
+        sql`${jobs.reference} ilike ${like}`,
+        ...(contact === "always" ? [sql`${customers.name} ilike ${like}`, sql`${tenancies.name} ilike ${like}`] : []),
+      )
+    : undefined;
+  const wanted =
+    input.list === "upcoming"
+      ? notInArray(jobs.lifecycleStatus, [...TERMINAL_STATUSES])
+      : input.list === "done"
+        ? inArray(jobs.lifecycleStatus, ["completed"])
+        : undefined;
+  const where = assignmentCondition(jobs.assignedEngineerId, scope, and(wanted, matches));
+
+  const [counted] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(jobs)
+    .innerJoin(properties, eq(properties.id, jobs.propertyId))
+    .leftJoin(tenancies, eq(tenancies.id, jobs.tenancyId))
+    .leftJoin(customers, eq(customers.id, jobs.customerId))
+    .where(where);
+
+  const rows = await db
+    .select(rowFor(contact))
+    .from(jobs)
+    .innerJoin(properties, eq(properties.id, jobs.propertyId))
+    .leftJoin(tenancies, eq(tenancies.id, jobs.tenancyId))
+    .leftJoin(customers, eq(customers.id, jobs.customerId))
+    .leftJoin(appUsers, eq(appUsers.id, jobs.assignedEngineerId))
+    .where(where)
+    .orderBy(
+      input.list === "upcoming" ? sql`${jobs.appointmentStart} asc nulls last` : sql`coalesce(${jobs.completedAt}, ${jobs.appointmentStart}) desc nulls last`,
+      desc(jobs.id),
+    )
+    .limit(JOBS_PER_PAGE)
+    .offset(Math.max(0, input.page ?? 0) * JOBS_PER_PAGE);
+
+  return { rows: rows as EngineerJobRow[], total: counted?.n ?? 0 };
 }
 
 /**
@@ -145,16 +238,18 @@ export async function listUpcomingJobs(
   scope: AccessScope,
   after: Date,
   limit = 10,
+  contact: ContactRule = "while_needed",
 ): Promise<EngineerJobRow[]> {
   const db = getDb();
   if (!db) return [];
 
   const rows = await db
-    .select(ROW)
+    .select(rowFor(contact))
     .from(jobs)
     .innerJoin(properties, eq(properties.id, jobs.propertyId))
     .leftJoin(tenancies, eq(tenancies.id, jobs.tenancyId))
     .leftJoin(customers, eq(customers.id, jobs.customerId))
+    .leftJoin(appUsers, eq(appUsers.id, jobs.assignedEngineerId))
     .where(
       assignmentCondition(
         jobs.assignedEngineerId,
@@ -181,24 +276,25 @@ export async function listUpcomingJobs(
 export async function getAssignedJob(
   scope: AccessScope,
   id: string,
-): Promise<(EngineerJobRow & { assignedEngineerId: string | null; completionNotes: string | null }) | null> {
+  contact: ContactRule = "while_needed",
+): Promise<(EngineerJobRow & { completionNotes: string | null }) | null> {
   const db = getDb();
   if (!db || !UUID.test(id)) return null;
 
   const [row] = await db
     .select({
-      ...ROW,
-      assignedEngineerId: jobs.assignedEngineerId,
+      ...rowFor(contact),
       completionNotes: jobs.completionNotes,
     })
     .from(jobs)
     .innerJoin(properties, eq(properties.id, jobs.propertyId))
     .leftJoin(tenancies, eq(tenancies.id, jobs.tenancyId))
     .leftJoin(customers, eq(customers.id, jobs.customerId))
+    .leftJoin(appUsers, eq(appUsers.id, jobs.assignedEngineerId))
     .where(assignmentCondition(jobs.assignedEngineerId, scope, eq(jobs.id, id)))
     .limit(1);
 
-  return (row as (EngineerJobRow & { assignedEngineerId: string | null; completionNotes: string | null }) | undefined) ?? null;
+  return (row as (EngineerJobRow & { completionNotes: string | null }) | undefined) ?? null;
 }
 
 /**
@@ -220,6 +316,7 @@ export async function nextAssignedJob(
     .innerJoin(properties, eq(properties.id, jobs.propertyId))
     .leftJoin(tenancies, eq(tenancies.id, jobs.tenancyId))
     .leftJoin(customers, eq(customers.id, jobs.customerId))
+    .leftJoin(appUsers, eq(appUsers.id, jobs.assignedEngineerId))
     .where(
       assignmentCondition(
         jobs.assignedEngineerId,
@@ -277,6 +374,12 @@ export async function getJobForPrefill(
    * inspection.
    */
   assignedEngineerId: string | null;
+  /** The customer's own address, where one has been given. Printed on the record, so it goes when the names do. */
+  customerAddressLines: unknown;
+  customerPostcode: string | null;
+  productId: string;
+  appointmentStart: Date | null;
+  workStartedAt: Date | null;
 } | null> {
   const db = getDb();
   if (!db || !UUID.test(id)) return null;
@@ -299,6 +402,11 @@ export async function getJobForPrefill(
       organisationPostcode: agentOrganisations.billingPostcode,
       engineerName: appUsers.name,
       assignedEngineerId: jobs.assignedEngineerId,
+      customerAddressLines: sql<unknown>`case when ${recordNamesNeeded} then ${customers.billingAddressLines} end`,
+      customerPostcode: whileOnRecord(customers.billingPostcode),
+      productId: jobs.productId,
+      appointmentStart: jobs.appointmentStart,
+      workStartedAt: jobs.workStartedAt,
     })
     .from(jobs)
     .innerJoin(properties, eq(properties.id, jobs.propertyId))
