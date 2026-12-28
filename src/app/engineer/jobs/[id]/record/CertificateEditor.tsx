@@ -1,7 +1,7 @@
 "use client";
 
-import { ScrollCue } from "@/components/ui/ScrollCue";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { CertificateDraftFields } from "@/lib/documents/certificate-draft-fields";
@@ -232,19 +232,27 @@ export function CertificateEditor({
   jobId,
   occupancy,
   includesService,
+  office = null,
+  startAt = "details",
 }: {
   jobId: string;
   /** What the agency declared for this property, when an access arrangement exists. */
   occupancy: "occupied" | "vacant" | "unconfirmed" | null;
   /** The booking includes a boiler service, so a boiler starts as serviced. */
   includesService: boolean;
+  /** Set when the office is copying a paper certificate. `signer` is who did the inspection, or null when nobody is on the job. */
+  office?: { signer: string | null } | null;
+  /** Where the form opens: at the signature when that is all that is left. */
+  startAt?: StepId;
 }) {
+  const router = useRouter();
+  const home = office ? `/admin/jobs/${jobId}` : `/engineer/jobs/${jobId}`;
   const draft = useCertificateDraft(jobId);
   const { model, setField, replaceFields } = draft;
   const f = model.fields;
   const get = (id: string) => f[id] ?? "";
 
-  const [step, setStep] = useState<StepId>("details");
+  const [step, setStep] = useState<StepId>(startAt);
   const [editing, setEditing] = useState<number | null>(null);
   const [signing, setSigning] = useState<"issued" | "received" | null>(null);
   const [signError, setSignError] = useState<string | null>(null);
@@ -263,6 +271,9 @@ export function CertificateEditor({
   // (no field carries it), so after a reload the note simply returns.
   const issues = useMemo(() => allIssues.filter((i) => !(i.id === "received" && received === "absent")), [allIssues, received]);
   const blocking = blockingIssues(issues);
+  /** The office has done its part: only the engineer's own mark is missing. */
+  const readyForEngineer = office?.signer != null && blocking.length > 0 && blocking.every((i) => i.id === "sig-issued");
+  const listed = readyForEngineer ? issues.filter((i) => i.id !== "sig-issued") : issues;
   const locked = model.submitted || !model.canSubmit;
 
   // Whether anyone received the certificate: derived from data, set only by a choice.
@@ -350,9 +361,17 @@ export function CertificateEditor({
     }
   };
 
+  const leaveForSigning = async () => {
+    if (submit.phase === "working") return;
+    setSubmit({ phase: "working", text: "Saving…" });
+    if (await draft.saveNow()) router.push(home);
+    else setSubmit({ phase: "error", message: "The record could not be saved. Your work is still on this screen. Check the connection and try again.", missing: [] });
+  };
+
   // ---------------------------------------------------------------- preview
   const openPreview = async () => {
-    setZoom(false);
+    // The whole sheet is too small to read on a phone, so it opens close up there and scrolls.
+    setZoom(window.innerWidth < 640);
     setPreview({ image: null, loading: true, error: null });
     const saved = await draft.saveNow();
     if (!saved) {
@@ -443,7 +462,7 @@ export function CertificateEditor({
     return (
       <div role="alert" className="mt-6 rounded-2xl border-2 border-flame-500 bg-flame-400/10 p-5 text-base text-navy-900">
         <p className="font-bold">{model.loadError}</p>
-        <p className="mt-2"><Link href="/engineer" className="font-bold underline">Back to today</Link></p>
+        <p className="mt-2"><Link href={office ? "/admin/jobs" : "/engineer"} className="font-bold underline">{office ? "Back to jobs" : "Back to today"}</Link></p>
       </div>
     );
   }
@@ -454,11 +473,11 @@ export function CertificateEditor({
   if (model.submitted) {
     return (
       <div ref={topRef} className="mt-6 rounded-2xl border-2 border-trust-600 bg-trust-50 p-6">
-        <h1 className="text-xl font-extrabold text-navy-900">Sent to the office</h1>
+        <h1 className="text-xl font-extrabold text-navy-900">{office ? "Signed and sent" : "Sent to the office"}</h1>
         <p className="mt-2 text-base text-navy-800">
-          {model.reference} is waiting for the office to review it. It has <strong>not</strong> been issued or released to the agency, and nobody has been emailed.
+          {model.reference} is {office ? "ready for you to read and release on the job" : "waiting for the office to review it"}. It has <strong>not</strong> been issued or released to the agency, and nobody has been emailed.
         </p>
-        <Link href={`/engineer/jobs/${jobId}`} className={`${bigButton} mt-5 block bg-navy-900 text-center text-white`}>
+        <Link href={home} className={`${bigButton} mt-5 block bg-navy-900 text-center text-white`}>
           Back to the job
         </Link>
       </div>
@@ -468,10 +487,10 @@ export function CertificateEditor({
   return (
     <div ref={topRef}>
       {/* Header: where you are, and whether it is saved */}
-      <div className="sticky top-0 z-30 -mx-4 border-b-2 border-navy-200 bg-white px-4 py-3">
+      <div className="sticky top-0 z-30 -mx-4 border-b-2 border-navy-200 bg-white px-4 py-2">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <Link href={`/engineer/jobs/${jobId}`} className="text-xs font-bold text-flame-700 underline">
+            <Link href={home} className="-my-2 inline-flex min-h-11 items-center text-xs font-bold text-flame-700 underline">
               ← Job {model.reference}
             </Link>
             <h1 className="truncate text-lg font-extrabold text-navy-900">Gas safety record</h1>
@@ -480,9 +499,8 @@ export function CertificateEditor({
             {pill.text}
           </p>
         </div>
-        <nav aria-label="Steps" className="-mx-4 mt-2">
-          <ScrollCue label="steps" currentKey={step}>
-          <ol className="flex gap-1 sm:gap-2">
+        <nav aria-label="Steps" className="mt-1">
+          <ol className="grid grid-cols-[1.05fr_1.4fr_1.05fr_0.8fr_1.05fr] gap-1 sm:gap-2">
             {EDITOR_STEPS.map((s) => {
               const stepIssues = blocking.filter((i) => i.step === s.id).length;
               return (
@@ -493,18 +511,17 @@ export function CertificateEditor({
                     aria-current={step === s.id ? "step" : undefined}
                     className={
                       step === s.id
-                        ? "min-h-11 whitespace-nowrap rounded-full border-2 border-navy-900 bg-navy-900 px-2 text-xs font-extrabold text-white sm:px-4 sm:text-sm"
-                        : "min-h-11 whitespace-nowrap rounded-full border-2 border-navy-300 px-2 text-xs font-bold text-navy-900 sm:px-4 sm:text-sm"
+                        ? "relative min-h-11 w-full whitespace-nowrap rounded-xl border-2 border-navy-900 bg-navy-900 text-xs font-extrabold text-white sm:text-sm"
+                        : "relative min-h-11 w-full whitespace-nowrap rounded-xl border-2 border-navy-300 text-xs font-bold text-navy-900 sm:text-sm"
                     }
                   >
                     {s.label}
-                    {stepIssues > 0 && step !== s.id && <span className="ml-1 text-flame-700" aria-label={`${stepIssues} to fix`}>●</span>}
+                    {stepIssues > 0 && step !== s.id && <span className="absolute right-1 top-0 text-[0.625rem] leading-4 text-flame-700" aria-label={`${stepIssues} to fix`}>●</span>}
                   </button>
                 </li>
               );
             })}
           </ol>
-          </ScrollCue>
         </nav>
       </div>
 
@@ -541,7 +558,7 @@ export function CertificateEditor({
       )}
       {!model.canSubmit && (
         <p role="alert" className="mt-4 rounded-2xl border-2 border-flame-500 bg-flame-400/10 p-4 text-sm font-semibold text-navy-900">
-          Start the visit on the job screen first. Nothing can be saved or submitted until you have; anything typed here before then is lost if you leave.
+          {office ? "Record the visit as finished on the job first. Nothing can be saved here until then." : "Start the visit on the job screen first. Nothing can be saved or submitted until you have; anything typed here before then is lost if you leave."}
         </p>
       )}
 
@@ -549,9 +566,9 @@ export function CertificateEditor({
         {step === "details" && (
           <section aria-labelledby="s-details">
             <h2 id="s-details" className="mt-5 text-lg font-extrabold text-navy-900">Check the details</h2>
-            <p className="text-sm text-navy-700">Filled in from the job. If it is all right, go to the appliances.</p>
+            <p className="text-sm text-navy-700">{office ? "Filled in from the job. Check it against the paper certificate, then go to the appliances." : "Filled in from the job. If it is all right, go to the appliances."}</p>
 
-            <DateField id="sigDate" label="Inspection date" value={get("sigDate")} onChange={setInspected} hint="The day of the appointment. Change it if you inspected on another day." />
+            <DateField id="sigDate" label="Inspection date" value={get("sigDate")} onChange={setInspected} hint={office ? "The day of the appointment. Change it if the paper says another day." : "The day of the appointment. Change it if you inspected on another day."} />
             <Fold title="Certificate number and next inspection" summary={[get("certNo") || "No number yet", get("nextInspection") && `Next due ${get("nextInspection")}`].filter(Boolean).join("\n")} startOpen={blank("certNo")}>
               <Text id="certNo" label="Certificate number" value={get("certNo")} onChange={(v) => setField("certNo", v)} hint="The job’s reference, as on past certificates." />
               <DateField id="nextInspection" label="Next inspection due" value={get("nextInspection")} onChange={(v) => setField("nextInspection", v)} hint="A year from the inspection, less a day. The office confirms it when it issues the record." />
@@ -581,7 +598,7 @@ export function CertificateEditor({
               )}
               <Text id="landlordTel" label="Phone" value={get("landlordTel")} onChange={(v) => setField("landlordTel", v)} />
             </Fold>
-            <Fold title="Your details" summary={summary("instEngineer", "instCompany", "instGasSafeReg")} startOpen={blank("instEngineer")}>
+            <Fold title={office ? "Engineer’s details" : "Your details"} summary={summary("instEngineer", "instCompany", "instGasSafeReg")} startOpen={blank("instEngineer")}>
               <Text id="instEngineer" label="Engineer" value={get("instEngineer")} onChange={(v) => setField("instEngineer", v)} />
               <Text id="instCompany" label="Company" value={get("instCompany")} onChange={(v) => setField("instCompany", v)} />
               <Text id="instAddress" label="Address" area value={get("instAddress")} onChange={(v) => setField("instAddress", v)} />
@@ -671,9 +688,23 @@ export function CertificateEditor({
           <section aria-labelledby="s-sign">
             <h2 id="s-sign" className="mt-5 text-lg font-extrabold text-navy-900">Sign</h2>
 
+            {office && (
+              <div className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-4 text-sm leading-relaxed text-navy-900">
+                <p className="font-extrabold">{office.signer ? `${office.signer} signs this, not you` : "The engineer who did the inspection signs this, not you"}</p>
+                <p className="mt-1">
+                  {office.signer
+                    ? "Leave the signature empty and finish the rest. It then shows as ready to sign on their phone. If they are here with you, they can sign on this screen instead."
+                    : "No engineer is on this job, so it cannot go to anybody’s phone. They need to sign on this screen."}
+                </p>
+              </div>
+            )}
+            <button type="button" onClick={() => void openPreview()} className="mt-4 min-h-12 w-full rounded-xl border-2 border-navy-300 px-4 text-sm font-bold text-navy-900">
+              Read the certificate{office ? "" : " before you sign"}
+            </button>
+
             <div className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-4">
-              <h3 className="text-base font-extrabold text-navy-900">Issued by — you</h3>
-              <Text id="issuedPrintName" label="Print your name" value={get("issuedPrintName")} onChange={(v) => setField("issuedPrintName", v)} />
+              <h3 className="text-base font-extrabold text-navy-900">{office ? "Issued by the engineer" : "Issued by — you"}</h3>
+              <Text id="issuedPrintName" label={office ? "Engineer’s printed name" : "Print your name"} value={get("issuedPrintName")} onChange={(v) => setField("issuedPrintName", v)} />
               {get("issuedPrintName") === "" && get("instEngineer") !== "" && (
                 <button type="button" onClick={() => setField("issuedPrintName", get("instEngineer"))} className="mt-2 min-h-11 rounded-xl border-2 border-navy-300 px-4 text-sm font-bold text-navy-900">
                   Use “{get("instEngineer")}”
@@ -684,6 +715,7 @@ export function CertificateEditor({
                 role="issued"
                 signature={model.signatures.issued?.dataUrl ?? null}
                 disabled={locked}
+                prominent={!office}
                 onSign={() => setSigning("issued")}
                 onClear={() => void clearSignature("issued")}
               />
@@ -725,13 +757,16 @@ export function CertificateEditor({
         {step === "review" && (
           <section aria-labelledby="s-review">
             <h2 id="s-review" className="mt-5 text-lg font-extrabold text-navy-900">Review and send</h2>
-            <p className="text-sm text-navy-700">Sending files this to the office for review. It does not issue the certificate or send anything to the agency.</p>
+            <p className="text-sm text-navy-700">{office ? "Nothing is issued or sent to the customer from here. You release it on the job once it is signed." : "Sending files this to the office for review. It does not issue the certificate or send anything to the customer."}</p>
 
-            {issues.length === 0 ? (
+            {readyForEngineer && (
+              <p className="mt-4 rounded-2xl bg-trust-50 p-4 text-base font-bold text-navy-900">Everything is filled in. Leave it for {office?.signer} to sign.</p>
+            )}
+            {listed.length === 0 ? !readyForEngineer && (
               <p className="mt-4 rounded-2xl bg-trust-50 p-4 text-base font-bold text-navy-900">Everything needed is in. You can preview and send it.</p>
             ) : (
               <ul className="mt-4 grid gap-2" aria-label="Things to check">
-                {issues.map((issue) => (
+                {listed.map((issue) => (
                   <li key={issue.id}>
                     <button
                       type="button"
@@ -805,6 +840,10 @@ export function CertificateEditor({
             <button type="button" onClick={() => goStep(EDITOR_STEPS[Math.min(EDITOR_STEPS.length - 1, stepIndex + 1)].id)} className={`${bigButton} flex-[2] bg-flame-500 text-white`}>
               Next: {EDITOR_STEPS[Math.min(EDITOR_STEPS.length - 1, stepIndex + 1)].label}
             </button>
+          ) : readyForEngineer ? (
+            <button type="button" onClick={() => void leaveForSigning()} disabled={locked || submit.phase === "working"} className={`${bigButton} flex-[2] bg-flame-500 text-white`}>
+              {submit.phase === "working" ? submit.text : "Save, ready to sign"}
+            </button>
           ) : (
             <button type="button" onClick={() => void submitForReview(false)} disabled={locked || submit.phase === "working"} className={`${bigButton} flex-[2] bg-flame-500 text-white`}>
               {submit.phase === "working" ? submit.text : blocking.length > 0 ? `Fix ${blocking.length} thing${blocking.length === 1 ? "" : "s"} first` : "Submit for review"}
@@ -831,7 +870,7 @@ export function CertificateEditor({
             {preview.error && <p role="alert" className="p-4 text-base font-bold text-flame-700">{preview.error}</p>}
             {preview.image && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={preview.image} alt="The certificate as it will be filed" className={zoom ? "max-w-none" : "w-full"} style={zoom ? { width: "250%" } : undefined} />
+              <img src={preview.image} alt="The certificate as it will be filed" className={zoom ? "max-w-none" : "w-full"} style={zoom ? { width: "max(250%, 60rem)" } : undefined} />
             )}
           </div>
         </div>
@@ -859,9 +898,12 @@ function SignatureBox({
   role,
   signature,
   disabled,
+  prominent = false,
   onSign,
   onClear,
 }: {
+  /** The one thing left to do on this step. */
+  prominent?: boolean;
   buttonId: string;
   role: "issued" | "received";
   signature: string | null;
@@ -881,7 +923,7 @@ function SignatureBox({
         <p className="mt-1 rounded-xl bg-navy-50 p-3 text-sm text-navy-700">Not signed.</p>
       )}
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <button id={buttonId} type="button" onClick={onSign} disabled={disabled} className="min-h-14 rounded-xl bg-navy-900 text-base font-extrabold text-white disabled:opacity-50">
+        <button id={buttonId} type="button" onClick={onSign} disabled={disabled} className={`min-h-14 rounded-xl text-base font-extrabold text-white disabled:opacity-50 ${prominent && !signature ? "bg-flame-500" : "bg-navy-900"}`}>
           {signature ? "Sign again" : "Sign"}
         </button>
         <button type="button" onClick={onClear} disabled={disabled || !signature} className="min-h-14 rounded-xl border-2 border-navy-300 text-base font-bold text-navy-900 disabled:opacity-50">

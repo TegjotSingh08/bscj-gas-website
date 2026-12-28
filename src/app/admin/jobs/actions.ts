@@ -10,7 +10,8 @@ import { OUTBOX_KINDS, invitationRow } from "@/lib/notifications/kinds";
 import { decideInvitationResend } from "@/lib/notifications/resend-guard";
 import { loadAppointmentSource } from "@/lib/scheduling/appointment-source";
 import { externalRefusal } from "@/lib/scheduling/office-effects";
-import { assignEngineer, unassignEngineer } from "@/lib/jobs/work-actions";
+import { londonLocalToIso, toLondonLocalInput } from "@/lib/access/form";
+import { assignEngineer, recordVisitFinished, unassignEngineer } from "@/lib/jobs/work-actions";
 import {
   queueCertificateEmail,
   releaseCertificate,
@@ -197,6 +198,26 @@ export async function unassignEngineerAction(
 
   revalidatePath(`/admin/jobs/${jobId}`);
   revalidatePath("/admin/jobs");
+  return { message: result.message };
+}
+
+/** A visit done on paper: the office says it happened, and when it finished. */
+export async function recordVisitFinishedAction(_previous: AssignState, form: FormData): Promise<AssignState> {
+  const session = await requireAdmin();
+  const jobId = String(form.get("jobId") ?? "");
+  if (!jobId) return { error: "No job was named." };
+  const typed = String(form.get("finishedAt") ?? "").slice(0, 16);
+  const iso = londonLocalToIso(typed);
+  const finishedAt = iso && iso !== "invalid" ? new Date(iso) : null;
+  // 31 February would otherwise roll on to a date that exists.
+  const real = finishedAt !== null && toLondonLocalInput(finishedAt) === typed;
+
+  const result = await recordVisitFinished({ session, jobId, finishedAt: real ? finishedAt : null });
+  if (!result.ok) return { error: result.error };
+
+  revalidatePath(`/admin/jobs/${jobId}`);
+  revalidatePath("/admin/jobs");
+  revalidatePath("/engineer", "layout");
   return { message: result.message };
 }
 

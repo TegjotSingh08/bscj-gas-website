@@ -29,6 +29,7 @@ export const dynamic = "force-dynamic";
 const COMING_UP = 6;
 /** And how many records. The tile says how many there are. */
 const TO_FINISH = 3;
+const urgency = (stage: string) => (stage === "sent_back" ? 0 : stage === "to_sign" ? 1 : 2);
 
 /**
  * Today, and what is waiting.
@@ -74,7 +75,8 @@ export default async function EngineerTodayPage({ searchParams }: { searchParams
   const websiteLater = visits.filter((v) => v.start >= bounds.end).slice(0, COMING_UP);
   const done = jobs.filter((job) => job.completedAt !== null).length;
   const todayCount = jobs.length + websiteToday.length;
-  const toDo = records?.filter((r) => r.stage !== "with_office") ?? null;
+  // Whatever the office is waiting on first, then the latest visit: the one just done.
+  const toDo = records?.filter((r) => r.stage !== "with_office").sort((a, b) => urgency(a.stage) - urgency(b.stage) || (b.appointmentStart?.getTime() ?? 0) - (a.appointmentStart?.getTime() ?? 0)) ?? null;
   const sentBack = toDo?.filter((r) => r.stage === "sent_back").length ?? 0;
   const later = [
     ...upcoming.map((job) => ({ at: job.appointmentStart!.getTime(), row: <VisitRow job={job} userId={user.id} withDay /> , key: job.id })),
@@ -85,13 +87,14 @@ export default async function EngineerTodayPage({ searchParams }: { searchParams
     <>
       <EngineerNav user={user} lead={lead} current="today" />
       <main className="mx-auto max-w-6xl px-4 pb-10 pt-6 sm:px-6 lg:pt-8">
-        <OpsHeader title="Today" intro={formatLongDate(today, timeZone)} actions={<Link href="/engineer/calendar" className="ops-button">Open the calendar</Link>} />
+        <OpsHeader title="Today" intro={formatLongDate(today, timeZone)} actions={<span className="hidden lg:block"><Link href="/engineer/calendar" className="ops-button">Open the calendar</Link></span>} />
 
-        <div className="ops-tiles mt-5">
+        {/* A phone goes straight to the visits: each list below says how many it holds. */}
+        <div className="mt-5 hidden sm:block"><div className="ops-tiles">
           <Metric label="Visits today" value={todayCount} note={done > 0 ? `${done} done` : todayCount === 0 ? "Nothing booked" : "Below, in order"} />
           <Metric label="Certificates to write" value={toDo === null ? null : toDo.length} note={sentBack > 0 ? `${sentBack} sent back to correct` : "Yours to finish and send"} href="/engineer/certificates" tone={toDo && toDo.length > 0 ? "warn" : undefined} />
           <Metric label="With the office" value={records === null ? null : records.length - toDo!.length} note="Sent, not issued yet" href="/engineer/certificates" />
-        </div>
+        </div></div>
 
         <div className="ops-fit mt-4">
           <div className="ops-columns">
@@ -106,9 +109,9 @@ export default async function EngineerTodayPage({ searchParams }: { searchParams
                 </div>
               </section>
 
-              <OpsPanel title="Certificates to finish" id="to-finish" action={{ href: "/engineer/certificates", label: "All certificates" }}>
+              <OpsPanel title={toDo && toDo.length > TO_FINISH ? `Certificates to finish (${toDo.length})` : "Certificates to finish"} id="to-finish" action={{ href: "/engineer/certificates", label: "All certificates" }}>
                 {toDo === null ? <CouldNotRead what="Your certificates" /> : toDo.length === 0 ? <Empty>Nothing to write. A visit appears here once you start it.</Empty> : (
-                  <ul className="grid gap-2">{toDo.slice(0, TO_FINISH).map((record) => <li key={record.jobId}><CertificateRow record={record} userId={user.id} /></li>)}</ul>
+                  <ul className="grid gap-2">{toDo.slice(0, TO_FINISH).map((record) => <li key={record.jobId}><CertificateRow record={record} userId={user.id} office={user.role === "admin"} /></li>)}</ul>
                 )}
               </OpsPanel>
             </div>

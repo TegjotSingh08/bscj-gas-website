@@ -147,6 +147,32 @@ export function completeRefusal(facts: WorkFacts, actorId: string): string | nul
 }
 
 /**
+ * Whether the office may record that a visit has happened.
+ *
+ * For a visit done on paper, where nobody pressed anything on site. Somebody must be
+ * named on it, because an engineer cannot be put on a finished job; its time must have
+ * come; and further work still open keeps it open, the same as for the engineer.
+ */
+export function officeFinishRefusal(facts: WorkFacts, appointmentStart: Date | null, now: Date): string | null {
+  if (facts.lifecycleStatus === "completed") return "Already recorded as done.";
+  if (facts.lifecycleStatus === "cancelled") return "This job was cancelled.";
+  if (facts.assignedEngineerId === null) return "Allocate the engineer who did the visit first. Nobody can be put on it once it is finished.";
+  if (!["engineer_assigned", "in_progress", "remedial_required"].includes(facts.lifecycleStatus)) return "This job is not ready to be recorded as done.";
+  if (appointmentStart === null || appointmentStart.getTime() > now.getTime()) return "This appointment is still to come, so it cannot be recorded as done.";
+  if (facts.hasOpenRemedial) return "Further work on this job is not settled yet. Settle it first.";
+  return null;
+}
+
+/** When the office says it finished: a time that has passed, on or after the day of the visit. */
+export function finishTimeProblem(finishedAt: Date | null, appointmentStart: Date, now: Date): string | null {
+  if (finishedAt === null || Number.isNaN(finishedAt.getTime())) return "Give the date and time the visit finished.";
+  if (finishedAt.getTime() > now.getTime()) return "That time has not come yet.";
+  const day = (value: Date) => value.toLocaleDateString("sv-SE", { timeZone: "Europe/London" });
+  if (day(finishedAt) < day(appointmentStart)) return "That is before the day of the appointment.";
+  return null;
+}
+
+/**
  * How long the engineer's note may be.
  *
  * Generous — an account of a visit is not a tweet — and capped all the same,

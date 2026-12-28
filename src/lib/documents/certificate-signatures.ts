@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import {
+  describeIncompleteDraft,
   CERTIFICATE_DRAFT_FIELDS,
   type CertificateDraftFields,
 } from "./certificate-draft-fields";
@@ -304,6 +305,15 @@ export function describeMissingSignatures(
     return ["Engineer signature (the record changed after it was signed)"];
   }
   return [];
+}
+
+/**
+ * Filled in, and waiting only for the engineer's own signature. `issuedHash` is what
+ * the stored signature was put against, or null: one put against an older version of
+ * the record does not count.
+ */
+export function awaitsOnlySignature(fields: CertificateDraftFields, issuedHash: string | null): boolean {
+  return describeIncompleteDraft(fields).length === 0 && issuedHash !== attestedContentHash(fields, "issued");
 }
 
 /**

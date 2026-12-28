@@ -237,6 +237,7 @@ describe("opening the record on an assigned job", () => {
     assert.deepEqual(await draftSummaryFor(engineer(), fixture.jobId), {
       exists: false,
       submittedAt: null,
+      readyToSign: false,
     });
 
     await saveComplete();
@@ -244,6 +245,7 @@ describe("opening the record on an assigned job", () => {
     const after = await draftSummaryFor(engineer(), fixture.jobId);
     assert.equal(after?.exists, true);
     assert.equal(after?.submittedAt, null);
+    assert.equal(after?.readyToSign, true, "everything but the signature");
   });
 });
 

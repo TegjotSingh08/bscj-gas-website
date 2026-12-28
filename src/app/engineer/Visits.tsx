@@ -47,10 +47,10 @@ export function VisitCard({ job, userId }: { job: EngineerJobRow; userId: string
         </span>
         {job.accessNotes && <span className="ops-inset mt-3 block px-3 py-2 text-sm">Access: {job.accessNotes}</span>}
       </Link>
-      <div className="flex flex-wrap gap-2 px-4 pb-4 sm:px-5">
-        <Link href={`/engineer/jobs/${job.id}`} className="ops-button" data-variant="primary">Open the job</Link>
-        {phone && <a href={`tel:${phone}`} className="ops-button"><Icon name="phone" className="h-4 w-4" />Ring {whom}</a>}
-        <a href={mapsLink(`${address}, ${job.postcode}`)} target="_blank" rel="noopener noreferrer" className="ops-button">Map</a>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 px-4 pb-4 sm:flex sm:flex-wrap sm:px-5">
+        <Link href={`/engineer/jobs/${job.id}`} className="ops-button col-span-2" data-variant="primary">Open the job</Link>
+        {phone && <a href={`tel:${phone}`} className="ops-button min-w-0"><Icon name="phone" className="h-4 w-4 shrink-0" /><span className="truncate">Ring {whom}</span></a>}
+        <a href={mapsLink(`${address}, ${job.postcode}`)} target="_blank" rel="noopener noreferrer" className={phone ? "ops-button" : "ops-button col-span-2"}>Map</a>
       </div>
     </article>
   );

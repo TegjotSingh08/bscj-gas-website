@@ -6,6 +6,8 @@ import { assignmentCondition, type AccessScope } from "@/lib/auth/scope";
 import { includesGasSafetyRecord, PRODUCT_IDS } from "@/lib/booking/products";
 import { getDb } from "@/lib/db/client";
 import { appUsers, certificateDrafts, certificates, jobs, properties } from "@/lib/db/schema";
+import { sanitiseDraftFields } from "./certificate-draft-fields";
+import { awaitsOnlySignature } from "./certificate-signatures";
 import { certificateStage, type CertificateStage } from "./certificate-stage";
 
 /**
@@ -70,6 +72,9 @@ export async function listOpenCertificates(scope: AccessScope): Promise<OpenCert
         waitingDocumentId: waiting,
         released,
         draftSavedAt: certificateDrafts.updatedAt,
+        draftFields: certificateDrafts.fields,
+        // What the signature was put against, never the picture of it.
+        signedHash: sql<string | null>`${certificateDrafts.signatures} -> 'issued' ->> 'contentHash'`,
       })
       .from(jobs)
       .innerJoin(properties, eq(properties.id, jobs.propertyId))
@@ -90,8 +95,8 @@ export async function listOpenCertificates(scope: AccessScope): Promise<OpenCert
       .orderBy(asc(jobs.appointmentStart), asc(jobs.id))
       .limit(LIMIT);
 
-    return rows.flatMap(({ released: isReleased, ...row }) => {
-      const stage = certificateStage({ returnReason: row.returnReason, waitingDocumentId: row.waitingDocumentId, released: isReleased, draftStarted: row.draftSavedAt !== null });
+    return rows.flatMap(({ released: isReleased, draftFields, signedHash, ...row }) => {
+      const stage = certificateStage({ returnReason: row.returnReason, waitingDocumentId: row.waitingDocumentId, released: isReleased, draftStarted: row.draftSavedAt !== null, readyToSign: row.draftSavedAt !== null && awaitsOnlySignature(sanitiseDraftFields(draftFields), signedHash) });
       return stage === "issued" ? [] : [{ ...row, stage }];
     });
   } catch {

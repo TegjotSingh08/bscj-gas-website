@@ -52,7 +52,7 @@ export function OpsPanel({
           {title}
         </h2>
         {action && (
-          <Link href={action.href} className="ops-link inline-flex min-h-8 items-center text-sm">
+          <Link href={action.href} className="ops-link -my-2 inline-flex min-h-11 items-center text-sm">
             {action.label}
           </Link>
         )}

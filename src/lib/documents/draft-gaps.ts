@@ -1,9 +1,11 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
 import { certificateDrafts } from "@/lib/db/schema";
+import { sanitiseDraftFields } from "./certificate-draft-fields";
+import { awaitsOnlySignature } from "./certificate-signatures";
 import { summariseDraft, type DraftSummary } from "./draft-summary";
 
 /**
@@ -64,4 +66,24 @@ export async function draftSummaryForOffice(
     .limit(1);
   if (!row || !row.documentId) return null;
   return { documentId: row.documentId, summary: summariseDraft(row.fields) };
+}
+
+export type OfficeRecord = "none" | "started" | "to_sign" | "sent";
+
+/** How far the form for a visit has got, for the office's job page. Null when it could not be read. */
+export async function officeRecordState(jobId: string): Promise<OfficeRecord | null> {
+  const db = getDb();
+  if (!db) return null;
+  try {
+    const [row] = await db
+      .select({ fields: certificateDrafts.fields, submittedAt: certificateDrafts.submittedAt, signedHash: sql<string | null>`${certificateDrafts.signatures} -> 'issued' ->> 'contentHash'` })
+      .from(certificateDrafts)
+      .where(eq(certificateDrafts.jobId, jobId))
+      .limit(1);
+    if (!row) return "none";
+    if (row.submittedAt) return "sent";
+    return awaitsOnlySignature(sanitiseDraftFields(row.fields), row.signedHash) ? "to_sign" : "started";
+  } catch {
+    return null;
+  }
 }

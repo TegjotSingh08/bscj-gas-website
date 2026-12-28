@@ -10,6 +10,8 @@ import {
   canUnassign,
   checkCompletionNote,
   completeRefusal,
+  finishTimeProblem,
+  officeFinishRefusal,
   MAX_COMPLETION_NOTE,
   startRefusal,
   type WorkFacts,
@@ -187,6 +189,34 @@ describe("finishing a visit that found further work", () => {
     assert.match(completeRefusal(attended(true), ME)!, /not settled/i);
     assert.equal(canComplete(attended(false), ME), true);
     assert.equal(canComplete(attended(false), SOMEBODY_ELSE), false);
+  });
+});
+
+describe("the office recording a visit done on paper", () => {
+  const start = new Date("2026-12-28T11:00:00Z");
+  const after = new Date("2026-12-28T15:00:00Z");
+  const refusal = (over: Partial<WorkFacts> = {}, appointment: Date | null = start, now = after) =>
+    officeFinishRefusal(facts({ lifecycleStatus: "engineer_assigned", assignedEngineerId: SOMEBODY_ELSE, ...over }), appointment, now);
+
+  test("an allocated or started visit whose time has come can be recorded", () => {
+    for (const lifecycleStatus of ["engineer_assigned", "in_progress", "remedial_required"] as const) assert.equal(refusal({ lifecycleStatus }), null, lifecycleStatus);
+  });
+  test("never before its time, without an engineer, twice, or over open further work", () => {
+    assert.match(refusal({}, start, new Date("2026-12-28T10:59:00Z"))!, /still to come/);
+    assert.match(refusal({}, null)!, /still to come/);
+    assert.match(refusal({ lifecycleStatus: "scheduled", assignedEngineerId: null })!, /Allocate the engineer/);
+    assert.match(refusal({ lifecycleStatus: "completed" })!, /Already/);
+    assert.match(refusal({ lifecycleStatus: "cancelled" })!, /cancelled/);
+    assert.match(refusal({ hasOpenRemedial: true })!, /not settled/);
+    for (const lifecycleStatus of ["draft", "awaiting_tenant", "awaiting_scheduling", "scheduled"] as const) assert.notEqual(refusal({ lifecycleStatus }), null, lifecycleStatus);
+  });
+  test("the finish time is real, past and not before the day of the visit", () => {
+    assert.equal(finishTimeProblem(new Date("2026-12-28T11:45:00Z"), start, after), null);
+    assert.equal(finishTimeProblem(new Date("2026-12-28T10:30:00Z"), start, after), null, "they can arrive early");
+    assert.match(finishTimeProblem(null, start, after)!, /Give the date/);
+    assert.match(finishTimeProblem(new Date("nonsense"), start, after)!, /Give the date/);
+    assert.match(finishTimeProblem(new Date("2026-12-28T15:01:00Z"), start, after)!, /not come yet/);
+    assert.match(finishTimeProblem(new Date("2026-12-27T23:59:00Z"), start, after)!, /before the day/);
   });
 });
 

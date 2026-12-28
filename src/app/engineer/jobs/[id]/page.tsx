@@ -145,13 +145,8 @@ export default async function EngineerJobPage({
           Back to jobs
         </Link>
         <OpsHeader
-          title={address}
+          title={<span className="block [text-wrap:wrap]">{address}</span>}
           intro={<span className="text-lg font-extrabold tracking-wide text-navy-900">{job.postcode}</span>}
-          actions={
-            <a href={mapsLink(`${address}, ${job.postcode}`)} target="_blank" rel="noopener noreferrer" className="ops-button">
-              Map
-            </a>
-          }
         />
         <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <StatusBadge status={status} />
@@ -204,6 +199,9 @@ export default async function EngineerJobPage({
                 )}
 
                 <div className="mt-4 grid gap-2">
+                  <a href={mapsLink(`${address}, ${job.postcode}`)} target="_blank" rel="noopener noreferrer" className="ops-button">
+                    Open in maps
+                  </a>
                   {job.tenantEndedOn && !job.detailsClosed && (
                     <p role="note" className="rounded-xl border-2 border-flame-500 px-4 py-3 text-sm font-semibold">
                       The tenant on this job has moved out since it was booked, so

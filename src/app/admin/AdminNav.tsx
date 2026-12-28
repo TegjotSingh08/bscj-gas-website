@@ -20,6 +20,7 @@ export type AdminSection =
   | "reconcile"
   | "settings"
   | "security"
+  | "certificates"
   | "day";
 
 const GROUPS: readonly NavGroup<AdminSection>[] = [
@@ -29,6 +30,7 @@ const GROUPS: readonly NavGroup<AdminSection>[] = [
       { href: "/admin", label: "Overview", key: "dashboard", icon: "dashboard" },
       { href: "/admin/jobs", label: "Jobs", key: "jobs", icon: "clipboard" },
       { href: "/admin/arrange", label: "To arrange", key: "arrange", icon: "phone" },
+      { href: "/engineer/certificates", label: "Certificates", key: "certificates", icon: "shield" },
       { href: "/admin/due", label: "Renewals due", key: "due", icon: "refresh" },
       { href: "/admin/website-bookings", label: "Website bookings", key: "website", icon: "calendar" },
     ],

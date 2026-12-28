@@ -5,6 +5,7 @@ import { requireEngineer } from "@/lib/auth/session";
 import { getAssignedJob } from "@/lib/jobs/engineer-queries";
 import { getJobAccess } from "@/lib/access/service";
 import { includesGasSafetyRecord } from "@/lib/booking/products";
+import { draftSummaryFor } from "@/lib/documents/certificate-drafts";
 import { engineerView } from "@/lib/engineers/lead";
 import { EngineerNav } from "../../../EngineerNav";
 import { CertificateEditor } from "./CertificateEditor";
@@ -29,6 +30,9 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
   const job = await getAssignedJob(scope, id);
   if (!job || !includesGasSafetyRecord(job.productId)) notFound();
 
+  const office = user.role === "admin" && job.assignedEngineerId !== user.id ? { signer: job.assignedTo } : null;
+  // Opened to sign, not to type: when only the signature is missing, start there.
+  const written = await draftSummaryFor(session, job.id);
   const access = await getJobAccess(job.id, user.role === "admin" ? { kind: "office" } : { kind: "engineer", userId: user.id });
   const occupancy = access && "occupancy" in access ? (access.occupancy as "occupied" | "vacant" | "unconfirmed") : null;
 
@@ -36,7 +40,7 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
     <>
       <EngineerNav user={user} lead={(await engineerView(session)).lead} current="certificates" form />
       <main className="mx-auto max-w-2xl px-4 pb-6">
-        <CertificateEditor jobId={job.id} occupancy={occupancy} includesService={job.productId === "cp12-boiler-service"} />
+        <CertificateEditor jobId={job.id} occupancy={occupancy} includesService={job.productId === "cp12-boiler-service"} office={office} startAt={written?.readyToSign && !office ? "sign" : "details"} />
       </main>
     </>
   );

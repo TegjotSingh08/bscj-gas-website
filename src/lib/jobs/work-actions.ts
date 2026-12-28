@@ -1,7 +1,7 @@
 import { autoInvoiceAfterCompletion } from "@/lib/billing/automation";
 import "server-only";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, lte, sql } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { assertCan } from "@/lib/auth/roles";
@@ -19,6 +19,8 @@ import {
   assignRefusal,
   checkCompletionNote,
   completeRefusal,
+  finishTimeProblem,
+  officeFinishRefusal,
   startRefusal,
   type WorkFacts,
 } from "./work";
@@ -445,6 +447,67 @@ export async function completeWork(input: {
   await autoInvoiceAfterCompletion(job.id);
 
   return { ok: true, message: "Recorded as done." };
+}
+
+/**
+ * The office records that a visit has happened: it was done on paper, and nobody
+ * pressed anything on site.
+ *
+ * The same ending as the engineer's own, reached by a person pressing a button and
+ * never by the time having passed. The timeline and the audit say the office recorded
+ * it. No start time is written: nobody recorded one.
+ */
+export async function recordVisitFinished(input: { session: Session; jobId: string; finishedAt: Date | null }): Promise<WorkResult> {
+  const { session, jobId, finishedAt } = input;
+  assertCan(session.user.role, "job:assign");
+
+  const db = getDb();
+  if (!db) return { ok: false, error: NO_DATABASE };
+
+  const job = await loadJob(session.scope, jobId);
+  if (!job) return { ok: false, error: NOT_FOUND };
+
+  const openRemedial = await hasOpenRemedial(job.id);
+  if (openRemedial === null) return { ok: false, error: "We could not check this job for further work. Try again." };
+  const now = new Date();
+  const refusal = officeFinishRefusal({ ...job.facts, hasOpenRemedial: openRemedial }, job.appointmentStart, now);
+  if (refusal) return { ok: false, error: refusal };
+  const problem = finishTimeProblem(finishedAt, job.appointmentStart!, now);
+  if (problem) return { ok: false, error: problem };
+
+  if (job.lifecycleStatus === "engineer_assigned") assertTransition("engineer_assigned", "in_progress");
+  assertTransition(job.lifecycleStatus === "engineer_assigned" ? "in_progress" : job.lifecycleStatus, "completed");
+
+  // The job row is locked first, for the same reason as in `completeWork`.
+  const [, updated] = await db.batch([
+    db.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, job.id)).for("update"),
+    db
+      .update(jobs)
+      .set({ lifecycleStatus: "completed", completedAt: finishedAt, updatedAt: now })
+      .where(
+        and(
+          eq(jobs.id, job.id),
+          eq(jobs.lifecycleStatus, job.lifecycleStatus),
+          eq(jobs.assignedEngineerId, job.assignedEngineerId!),
+          lte(jobs.appointmentStart, now),
+          sql`not exists (select 1 from remedial r where r.job_id = ${jobs.id} and r.status in ('recorded', 'awaiting_approval', 'approved'))`,
+        ),
+      )
+      .returning({ id: jobs.id }),
+  ]);
+  if (updated.length === 0) return { ok: false, error: MOVED };
+
+  await record(db, { job, kind: "job.completed", actor: session.user.id, detail: { completedAt: finishedAt!.toISOString(), recordedBy: "office", noteRecorded: false } });
+  await recordAudit({
+    actorUserId: session.user.id,
+    actorDescription: session.user.email,
+    kind: "job.completed",
+    subjectType: "job",
+    subjectId: job.id,
+    detail: { reference: job.reference, recordedBy: "office" },
+  });
+  await autoInvoiceAfterCompletion(job.id);
+  return { ok: true, message: "Recorded as finished." };
 }
 
 // ---------------------------------------------------------------------------

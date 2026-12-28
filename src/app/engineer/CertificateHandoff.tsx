@@ -46,7 +46,7 @@ export function CertificateHandoff({
   /** Set when documents cannot be stored yet; says what is missing. */
   storageRequirement: string | null;
   /** Whether a record is part-written, so the button says the right thing. */
-  draft: { exists: boolean; submittedAt: Date | null } | null;
+  draft: { exists: boolean; submittedAt: Date | null; readyToSign: boolean } | null;
   /** The office sent a record back and it has not been answered yet. */
   returned?: { reason: string; returnedAt: Date } | null;
   /** A lead engineer looking at somebody else's visit: what has been filed, and no form. */
@@ -54,6 +54,7 @@ export function CertificateHandoff({
 }) {
   const resuming = Boolean(draft?.exists) && !draft?.submittedAt;
   const submitted = Boolean(draft?.submittedAt);
+  const toSign = Boolean(draft?.readyToSign) && !returned;
 
   return (
     <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
@@ -97,7 +98,9 @@ export function CertificateHandoff({
             </p>
           ) : (
             <p className="mt-2 text-sm leading-relaxed text-navy-800">
-              {resuming
+              {toSign
+                ? "Everything is filled in. Read it through, sign it and send it to the office."
+                : resuming
                 ? "You have a record part-written for this job. It is saved on the office system, not on this phone, so it is here whichever device you pick up."
                 : "The addresses, dates, certificate number and your own details are already filled in. You add the appliances, their readings and your checks."}
             </p>
@@ -111,13 +114,15 @@ export function CertificateHandoff({
               ? "Open the record again"
               : returned
                 ? "Correct and resubmit"
+                : toSign
+                ? "Read and sign"
                 : resuming
                 ? "Continue draft"
                 : "Fill in the certificate"}
           </a>
           <a
             href={`/engineer/certificate?job=${encodeURIComponent(jobId)}`}
-            className="mt-2 block text-center text-sm font-bold text-flame-700 underline"
+            className="mt-2 flex min-h-11 items-center justify-center text-sm font-bold text-flame-700 underline"
           >
             Use the full A4 sheet instead
           </a>

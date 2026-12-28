@@ -19,6 +19,7 @@ import {
 } from "./certificate-draft-fields";
 import {
   attestedContentHash,
+  awaitsOnlySignature,
   describeMissingSignatures,
   normaliseSignatureImage,
   pruneSignatures,
@@ -1070,11 +1071,12 @@ async function releaseClaim(jobId: string, submissionKey: string): Promise<void>
 export async function draftSummaryFor(
   session: Session,
   jobId: string,
-): Promise<{ exists: boolean; submittedAt: Date | null } | null> {
+): Promise<{ exists: boolean; submittedAt: Date | null; readyToSign: boolean } | null> {
   const loaded = await loadCertificateDraft({ session, jobId });
   if (!loaded.ok) return null;
   return {
     exists: loaded.draft.revision > 0,
     submittedAt: loaded.draft.submittedAt,
+    readyToSign: loaded.draft.revision > 0 && loaded.draft.submittedAt === null && awaitsOnlySignature(loaded.draft.fields, loaded.draft.signatures.issued?.contentHash ?? null),
   };
 }

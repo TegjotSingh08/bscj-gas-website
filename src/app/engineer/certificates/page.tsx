@@ -20,7 +20,8 @@ export const dynamic = "force-dynamic";
 
 const SECTIONS: readonly { stage: CertificateStage; title: string; note: string }[] = [
   { stage: "sent_back", title: "Sent back to correct", note: "The office found something. Correct it, sign it again and send it back." },
-  { stage: "to_write", title: "To write", note: "The visit has started and nothing has been written yet." },
+  { stage: "to_sign", title: "Ready to sign", note: "Filled in. The engineer who did the inspection reads it, signs it and sends it." },
+  { stage: "to_write", title: "To write", note: "The visit has happened and nothing has been written yet." },
   { stage: "draft", title: "Drafts", note: "Part written and saved. Carry on from any phone or computer." },
   { stage: "with_office", title: "With the office", note: "Sent. The office reads each one before it is issued." },
 ];
@@ -30,6 +31,7 @@ export default async function EngineerCertificatesPage({ searchParams }: { searc
   const session = await requireEngineer();
   const { user } = session;
   const { lead, view } = await engineerView(session);
+  const office = user.role === "admin";
   const asked = (await searchParams).q;
   const search = typeof asked === "string" ? asked.trim().slice(0, 80) : "";
 
@@ -48,7 +50,7 @@ export default async function EngineerCertificatesPage({ searchParams }: { searc
           ) : (
             SECTIONS.filter(({ stage }) => at(stage).length > 0).map(({ stage, title, note }) => (
               <OpsPanel key={stage} title={`${title} (${at(stage).length})`} id={`stage-${stage}`} note={note}>
-                <ul className="grid gap-2">{at(stage).map((record) => <li key={record.jobId}><CertificateRow record={record} userId={user.id} /></li>)}</ul>
+                <ul className="grid gap-2">{at(stage).map((record) => <li key={record.jobId}><CertificateRow record={record} userId={user.id} office={office} /></li>)}</ul>
               </OpsPanel>
             ))
           )}

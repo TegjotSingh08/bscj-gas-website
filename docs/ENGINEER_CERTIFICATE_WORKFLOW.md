@@ -36,6 +36,25 @@ renewal date or lets anybody be emailed.
 
 ---
 
+## Copying a paper certificate (28 December 2026)
+
+The engineer often fills in a paper certificate on site and sends the office a picture of it.
+
+1. If the visit was never finished on the engineer's phone, the office records it on the job: **The visit has been done**.
+   It needs an engineer on the job and a time that has passed. The timeline and the audit say the office recorded it, and no
+   start time is made up. Like the engineer's own "Work is done", it cannot be undone and can raise an automatic invoice
+   where that is switched on (`recordVisitFinished`).
+2. **Fill in the certificate** on the office's job page opens the same form on the same draft.
+3. When only the signature is missing, the record is **Ready to sign** (`awaitsOnlySignature`). It comes near the top of the
+   engineer's Today and Certificates, and the form opens at the signature, with the certificate there to read first.
+4. The engineer signs and sends it. The office releases it as before.
+
+The office can write and change a draft; it cannot send one without the engineer's signature. The form lets the engineer sign on the office's
+screen when they are there in person. That is said in words, not enforced: the server cannot tell whose hand it was.
+A change after signing removes the signature. Proved by `test/integration/office-certificate.test.ts`.
+
+---
+
 ## What it reuses
 
 Nothing here is a second generator, a second certificate lifecycle or a second

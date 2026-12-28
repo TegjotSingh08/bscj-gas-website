@@ -22,10 +22,14 @@ import {
   ATTENTION_LABELS,
   ATTENTION_NOTES,
 } from "@/lib/jobs/attention";
-import { assignRefusal, canAssign, canUnassign } from "@/lib/jobs/work";
+import { assignRefusal, canAssign, canUnassign, officeFinishRefusal } from "@/lib/jobs/work";
 import type { JobLifecycleStatus } from "@/lib/jobs/lifecycle";
 import { ResendInvitation } from "../ResendInvitation";
 import { AssignEngineer } from "../AssignEngineer";
+import { FinishVisit } from "../FinishVisit";
+import { canUploadCertificate } from "@/lib/documents/release";
+import { officeRecordState } from "@/lib/documents/draft-gaps";
+import { OfficeCertificate } from "../OfficeCertificate";
 import {
   ReleaseCertificate,
   ReturnForCorrection,
@@ -292,6 +296,9 @@ export default async function AdminJobPage({
 
   // Office view: everything, including key-safe details.
   const access = await getJobAccess(job.id, { kind: "office" });
+  const now = new Date();
+  const finishable = officeFinishRefusal({ ...facts, hasOpenRemedial: false }, job.appointmentStart, now) === null;
+  const recordState = await officeRecordState(job.id);
   const sight = ["completed", "cancelled"].includes(job.lifecycleStatus) ? await engineerSight(job.id) : undefined;
   const [states, arrange, furtherWork] = await Promise.all([
     jobFacts([job.id]).then((all) => all?.get(job.id) ?? null),
@@ -326,7 +333,7 @@ export default async function AdminJobPage({
           <StateCell label="Appointment">
             <span className="text-sm font-bold">{job.appointmentStart ? job.appointmentStart.toLocaleString("en-GB", { timeZone: bookingConfig.timeZone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "No time agreed"}</span>
           </StateCell>
-          <StateCell label="Certificate">{states ? <Badge tone={states.certificate.tone}>{states.certificate.label}</Badge> : "Unavailable"}</StateCell>
+          <StateCell label="Certificate">{states ? <a href="#certificate" className="-my-2 inline-flex min-h-11 items-center" aria-label={`Certificate: ${states.certificate.label}. Go to it`}><Badge tone={states.certificate.tone}>{states.certificate.label}</Badge></a> : "Unavailable"}</StateCell>
           <StateCell label="Invoice">{states ? <Badge tone={states.invoice.tone}>{states.invoice.label}</Badge> : "Unavailable"}</StateCell>
           <StateCell label="Payment">{states ? <Badge tone={states.payment.tone}>{states.payment.label}</Badge> : "Unavailable"}</StateCell>
           <StateCell label="Access">{states ? <Badge tone={states.access.tone}>{states.access.label}</Badge> : "Unavailable"}</StateCell>
@@ -424,6 +431,14 @@ export default async function AdminJobPage({
             canUnassign={canUnassign(facts)}
             refusal={assignRefusal(facts)}
           />
+          {finishable && (
+            <FinishVisit
+              jobId={job.id}
+              finished={toLondonLocalInput(new Date(Math.min(job.appointmentEnd?.getTime() ?? now.getTime(), now.getTime())))!}
+              latest={toLondonLocalInput(now)!}
+              engineerName={engineerName ?? "the engineer"}
+            />
+          )}
         </section>
 
         <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
@@ -514,7 +529,7 @@ export default async function AdminJobPage({
           pendingDocuments.length > 0 ||
           returnedDocuments.length > 0 ||
           allCertificates.length > 0) && (
-        <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
+        <section id="certificate" className="mt-4 scroll-mt-20 rounded-2xl border-2 border-navy-200 bg-white p-5">
           <h2 className="text-sm font-extrabold text-navy-900">
             Gas safety record
           </h2>
@@ -528,14 +543,9 @@ export default async function AdminJobPage({
             </p>
           )}
 
-          {pendingDocuments.length === 0 &&
-          allCertificates.length === 0 &&
-          returnedDocuments.length === 0 ? (
-            <p className="mt-2 text-sm text-navy-700">
-              Nothing uploaded yet. The engineer uploads the PDF from their own
-              screen once they are on site.
-            </p>
-          ) : null}
+          {includesGasSafetyRecord(job.productId) && status !== "cancelled" && pendingDocuments.length === 0 && (allCertificates.length === 0 || openReturn) && (
+            <OfficeCertificate jobId={job.id} happened={canUploadCertificate(status)} state={recordState} sentBack={Boolean(openReturn)} engineerName={engineerName} />
+          )}
 
           {pendingDocuments.length > 0 && (
             <div className="mt-3">
