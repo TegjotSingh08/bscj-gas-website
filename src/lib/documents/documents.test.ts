@@ -448,13 +448,14 @@ describe("nothing is recorded that was not stored", () => {
     assert.match(CERTS, /That document has already been released\./);
   });
 
-  test("only an unfiltered scope may release or send", () => {
+  test("only the office or a lead engineer may release or send", () => {
+    // Who that lets in and keeps out is exercised in test/integration/release-and-send.test.ts.
     for (const fn of ["releaseCertificate", "queueCertificateEmail"]) {
       const body = CERTS.slice(CERTS.indexOf(`export async function ${fn}`));
       assert.match(
         body.slice(0, 800),
-        /session\.scope\.kind !== "all"/,
-        `${fn} can be called by an agency`,
+        /if \(!\(await mayReleaseCertificates\(session\)\)\) return \{ ok: false/,
+        `${fn} can be called by an agency or an ordinary engineer`,
       );
     }
   });
@@ -519,7 +520,7 @@ describe("certificate emails", () => {
 
   test("a storage failure retries rather than sending a bare message", () => {
     const block = deliver.slice(deliver.indexOf("const stored = await getDocument"));
-    assert.match(block.slice(0, 300), /await refund\(db, row\);[\s\S]*?return "stillQueued";/);
+    assert.match(block.slice(0, 300), /await refund\(db, row, "document_unavailable"\);[\s\S]*?return "stillQueued";/);
   });
 
   test("an oversized attachment is not retried forever", () => {

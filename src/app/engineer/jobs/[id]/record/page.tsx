@@ -36,11 +36,13 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
   const access = await getJobAccess(job.id, user.role === "admin" ? { kind: "office" } : { kind: "engineer", userId: user.id });
   const occupancy = access && "occupancy" in access ? (access.occupancy as "occupied" | "vacant" | "unconfirmed") : null;
 
+  const { lead } = await engineerView(session);
+
   return (
     <>
-      <EngineerNav user={user} lead={(await engineerView(session)).lead} current="certificates" form />
+      <EngineerNav user={user} lead={lead} current="certificates" form />
       <main className="mx-auto max-w-2xl px-4 pb-6">
-        <CertificateEditor jobId={job.id} occupancy={occupancy} includesService={job.productId === "cp12-boiler-service"} office={office} startAt={written?.readyToSign && !office ? "sign" : "details"} />
+        <CertificateEditor jobId={job.id} occupancy={occupancy} includesService={job.productId === "cp12-boiler-service"} office={office} canRelease={lead} startAt={written?.readyToSign && !office ? "sign" : "details"} />
       </main>
     </>
   );

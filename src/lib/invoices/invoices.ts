@@ -113,7 +113,7 @@ import { renderInvoicePdf, renderInvoiceSvg } from "./pdf/render";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type InvoiceResult =
-  | { ok: true; message: string; invoiceId?: string }
+  | { ok: true; message: string; invoiceId?: string; /** An email that was queued: its rows, so they can be sent straight away. */ queuedIds?: string[] }
   | { ok: false; error: string; errors?: Record<string, string> };
 
 /**

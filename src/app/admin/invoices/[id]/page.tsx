@@ -560,6 +560,7 @@ export default async function AdminInvoicePage({
                 blockers={preview.blockers}
                 warnings={preview.warnings}
                 reviewToken={preview.reviewToken}
+                recipients={monthly ? null : recipients}
               />
             )}
 

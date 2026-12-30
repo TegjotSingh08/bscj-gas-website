@@ -264,13 +264,16 @@ const EMPTY: DrainReport = {
  */
 export async function drainOutbox(
   limit = OUTBOX_BATCH_LIMIT,
+  /** Only these rows: the ones a person queued a moment ago. See `send-now.ts`. */
+  only: readonly string[] | null = null,
 ): Promise<DrainReport> {
   const db = getDb();
   if (!db) return { ...EMPTY };
 
   const report: DrainReport = { ...EMPTY };
 
-  await giveUpOnInterrupted(db);
+  if (only === null) await giveUpOnInterrupted(db);
+  else if (only.length === 0) return report;
 
   let rows: {
     id: string;
@@ -299,6 +302,7 @@ export async function drainOutbox(
       .where(
         and(
           inArray(outboundEmails.kind, ALL_KINDS),
+          only === null ? undefined : inArray(outboundEmails.id, [...only]),
           eq(outboundEmails.state, "pending"),
           lt(outboundEmails.attempts, MAX_ATTEMPTS),
           /*
@@ -981,7 +985,7 @@ async function deliverCertificate(
   */
   const stored = await getDocument(certificate.blobKey);
   if (!stored.ok) {
-    await refund(db, row);
+    await refund(db, row, "document_unavailable");
     return "stillQueued";
   }
 
@@ -1170,7 +1174,7 @@ async function deliverInvoice(
   */
   const stored = await getDocument(invoice.blobKey);
   if (!stored.ok) {
-    await refund(db, row);
+    await refund(db, row, "document_unavailable");
     return "stillQueued";
   }
 
@@ -1969,10 +1973,12 @@ async function missing(
 async function refund(
   db: NonNullable<ReturnType<typeof getDb>>,
   row: { id: string; attempts: number },
+  /** Why it is still waiting, so a message that never goes does not just say "queued". */
+  reason?: string,
 ): Promise<void> {
   await db
     .update(outboundEmails)
-    .set({ attempts: row.attempts - 1, updatedAt: new Date() })
+    .set({ attempts: row.attempts - 1, updatedAt: new Date(), ...(reason ? { lastError: reason } : {}) })
     .where(eq(outboundEmails.id, row.id));
 }
 

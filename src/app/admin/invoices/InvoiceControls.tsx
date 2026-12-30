@@ -72,9 +72,12 @@ export function IssueInvoice({
   invoiceId,
   blockers,
   warnings,
+  recipients,
   reviewToken = null,
 }: {
   invoiceId: string;
+  /** Who it is emailed to on issue. Null for a monthly invoice, which the office sends itself. */
+  recipients: InvoiceRecipientAddress[] | null;
   blockers: IssueBlocker[];
   warnings: string[];
   /** Set on a monthly draft: the box that carries it has to be ticked. */
@@ -152,6 +155,24 @@ export function IssueInvoice({
         </>
       )}
 
+      {recipients && (
+        <fieldset className="mt-3">
+          <legend className="text-xs font-bold uppercase tracking-wide text-navy-600">Email it on issue to</legend>
+          {recipients.length === 0 && <p className="mt-1 text-sm text-navy-700">Nobody is on file, so nothing is emailed.</p>}
+          {recipients.map((r) => (
+            <label key={r.recipient} className="mt-1 flex min-h-11 items-center gap-3 text-sm">
+              {/* The payer is who the invoice is addressed to, so theirs is the box that starts ticked. */}
+              <input type="checkbox" name="recipient" value={r.recipient} defaultChecked={r.recipient === "customer" && r.address !== null} disabled={r.address === null} className="size-5 shrink-0" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <span className="font-bold text-navy-900">{r.label}</span>{" "}
+                {r.address ?? <strong className="text-flame-700">No email address on file, so it cannot be sent.</strong>}
+              </span>
+            </label>
+          ))}
+          <p className="mt-1 text-xs text-navy-700">The PDF is emailed straight away. Untick them to issue it without an email. It goes from the system, so it will not be in your own Sent folder.</p>
+        </fieldset>
+      )}
+
       <label
         htmlFor="confirm"
         className="mt-3 block text-xs font-bold uppercase tracking-wide text-navy-600"
@@ -212,9 +233,8 @@ export function SendInvoice({
         Email the invoice
       </h3>
       <p className="mt-1 text-sm text-navy-700">
-        The exact PDF that was issued is attached. Nothing is sent until you
-        choose a recipient, and nothing is sent by this button — it goes into
-        the outbox and out on the next run.
+        For anybody it has not gone to yet. The exact PDF that was issued is
+        attached, and it goes straight away.
       </p>
 
       {sendable.length === 0 ? (
@@ -230,7 +250,7 @@ export function SendInvoice({
               disabled={pending}
               className="rounded-xl bg-flame-500 px-6 py-3 text-sm font-bold text-white hover:bg-flame-600 disabled:opacity-60"
             >
-              {pending ? "Queueing…" : "Queue for the selected recipients"}
+              {pending ? "Sending…" : "Send to the people ticked"}
             </button>
             <Feedback state={state} />
           </form>
@@ -301,7 +321,7 @@ export function SendInvoice({
                         type="submit"
                         className="rounded-lg border-2 border-navy-200 px-3 py-1.5 text-xs font-bold text-navy-900 hover:border-flame-500"
                       >
-                        Approve again for the address above
+                        Send again to the address above
                       </button>
                     </form>
                   )}

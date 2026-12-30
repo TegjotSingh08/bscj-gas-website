@@ -613,3 +613,22 @@ path for this workflow. Every document above went into the local store.
 Direct PDF submission through Blob, administrator review and release of a
 Blob-stored certificate, and an agency opening one, remain outstanding live
 acceptance steps.
+
+## Release and send in one press (30 December 2026)
+
+- **Releasing emails the PDF straight away.** `releaseAndSend()` releases, queues the
+  email and runs the outbox worker for those rows only (`sendNow()`). The agency is
+  ticked by default, or the customer on private work; unticking releases without an
+  email. Issuing an ordinary invoice does the same for the payer. A monthly invoice is
+  still sent by hand.
+- **The email never undoes the record.** If it cannot go, the certificate or invoice
+  stays issued, the screen says why, and the 15-minute timer tries again. Both use the
+  same claim, so neither can send twice. The overview warns when an email has been
+  waiting more than 45 minutes.
+- **"Sent" means the email provider accepted it.** It is not proof of delivery, and it
+  does not appear in anybody's own Sent folder.
+- **A lead engineer can release**, from the job on their phone, after opening the PDF.
+  The number and dates come from the signed record, not the form; an uploaded PDF still
+  needs them typed and the landlord details confirmed. The setting is read again on
+  every press. They never see the address, and an ordinary engineer still submits to
+  the office. Sending a record back stays with the office.

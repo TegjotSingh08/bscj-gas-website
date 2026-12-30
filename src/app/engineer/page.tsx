@@ -111,7 +111,7 @@ export default async function EngineerTodayPage({ searchParams }: { searchParams
 
               <OpsPanel title={toDo && toDo.length > TO_FINISH ? `Certificates to finish (${toDo.length})` : "Certificates to finish"} id="to-finish" action={{ href: "/engineer/certificates", label: "All certificates" }}>
                 {toDo === null ? <CouldNotRead what="Your certificates" /> : toDo.length === 0 ? <Empty>Nothing to write. A visit appears here once you start it.</Empty> : (
-                  <ul className="grid gap-2">{toDo.slice(0, TO_FINISH).map((record) => <li key={record.jobId}><CertificateRow record={record} userId={user.id} office={user.role === "admin"} /></li>)}</ul>
+                  <ul className="grid gap-2">{toDo.slice(0, TO_FINISH).map((record) => <li key={record.jobId}><CertificateRow record={record} userId={user.id} office={user.role === "admin"} lead={lead} /></li>)}</ul>
                 )}
               </OpsPanel>
             </div>

@@ -1,6 +1,8 @@
+import { ReleaseCertificate } from "./ReleaseCertificate";
 import { UploadCertificate } from "./UploadCertificate";
 import type { PendingDocument } from "@/lib/documents/certificates";
 import type { JobCertificate } from "@/lib/documents/certificates";
+import type { RecordDetails } from "@/lib/documents/release-and-send";
 
 /**
  * The gas safety record, from the job.
@@ -17,9 +19,9 @@ import type { JobCertificate } from "@/lib/documents/certificates";
  * file is downloaded and nothing is imported.
  *
  * **What has not changed, deliberately.** Submitting is not issuing. The
- * record goes to the office as *awaiting review*; an administrator opens it,
- * reads it and releases it, and only then is anybody emailed or a renewal
- * date moved. The wording below says so in as many words, because an engineer
+ * record is *awaiting review*; the office, or a lead engineer on this page,
+ * opens it, reads it and releases it, and only then is anybody emailed or a
+ * renewal date moved. The wording below says so in as many words, because an engineer
  * who believes the certificate has gone out will not chase it.
  *
  * **Manual upload is kept, and kept secondary.** A record prepared somewhere
@@ -36,6 +38,8 @@ export function CertificateHandoff({
   draft,
   returned,
   readOnly = false,
+  release = null,
+  emailNotes,
 }: {
   jobId: string;
   reference: string;
@@ -51,10 +55,16 @@ export function CertificateHandoff({
   returned?: { reason: string; returnedAt: Date } | null;
   /** A lead engineer looking at somebody else's visit: what has been filed, and no form. */
   readOnly?: boolean;
+  /** Set for a lead engineer, who may issue it from here. `emailTo` is words, never an address. */
+  release?: { emailTo: string | null; details: ReadonlyMap<string, RecordDetails> } | null;
+  /** What became of the email about each issued certificate. Null when that could not be read. */
+  emailNotes: ReadonlyMap<string, string> | null;
 }) {
   const resuming = Boolean(draft?.exists) && !draft?.submittedAt;
   const submitted = Boolean(draft?.submittedAt);
   const toSign = Boolean(draft?.readyToSign) && !returned;
+
+  const issued = pending.length === 0 && released.some((cert) => cert.status === "issued");
 
   return (
     <section className="mt-4 rounded-2xl border-2 border-navy-200 bg-white p-5">
@@ -93,13 +103,16 @@ export function CertificateHandoff({
               role="status"
               className="mt-3 rounded-xl border-2 border-trust-500 bg-trust-50 px-4 py-3 text-sm font-semibold text-navy-900"
             >
-              Submitted and waiting for the office to review it. It is not
-              issued yet — nobody has been emailed.
+              {issued
+                ? "This certificate is finished and issued."
+                : release
+                ? "Signed and ready to release below. It is not issued yet, and nobody has been emailed."
+                : "Submitted and waiting for the office to review it. It is not issued yet — nobody has been emailed."}
             </p>
           ) : (
             <p className="mt-2 text-sm leading-relaxed text-navy-800">
               {toSign
-                ? "Everything is filled in. Read it through, sign it and send it to the office."
+                ? `Everything is filled in. Read it through, sign it and ${release ? "then release it here" : "send it to the office"}.`
                 : resuming
                 ? "You have a record part-written for this job. It is saved on the office system, not on this phone, so it is here whichever device you pick up."
                 : "The addresses, dates, certificate number and your own details are already filled in. You add the appliances, their readings and your checks."}
@@ -108,7 +121,7 @@ export function CertificateHandoff({
 
           <a
             href={`/engineer/jobs/${encodeURIComponent(jobId)}/record`}
-            className="mt-3 block rounded-xl bg-flame-500 px-5 py-4 text-center text-base font-extrabold text-navy-900 hover:bg-flame-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-900"
+            className={`mt-3 block rounded-xl px-5 text-center text-base font-extrabold text-navy-900 ${submitted ? "border-2 border-navy-300 py-3" : "bg-flame-500 py-4 hover:bg-flame-400"} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-900`}
           >
             {submitted
               ? "Open the record again"
@@ -127,19 +140,29 @@ export function CertificateHandoff({
             Use the full A4 sheet instead
           </a>
 
-          <p className="mt-2 text-xs leading-relaxed text-navy-600">
-            Saving keeps your work. <strong>Submit for review</strong> sends it
-            to the office — it does not issue the certificate and emails
+          {!submitted && <p className="mt-2 text-xs leading-relaxed text-navy-600">
+            Saving keeps your work. <strong>{release ? "Finish and check" : "Submit for review"}</strong>{" "}
+            {release ? "finishes the PDF for you to check here" : "sends it to the office"} — it does not issue the certificate and emails
             nobody.
-          </p>
+          </p>}
         </>
       )}
 
       {pending.length > 0 && (
-        <section className="mt-4 rounded-xl bg-navy-50 px-4 py-3">
+        <section id="release" className="mt-4 scroll-mt-4 rounded-xl bg-navy-50 px-4 py-3">
           <h3 className="text-xs font-bold uppercase tracking-wide text-navy-600">
-            Waiting for the office
+            {release ? "Ready to release" : "Waiting for the office"}
           </h3>
+          {release && pending.map((doc) => (
+            <ReleaseCertificate
+              key={doc.id}
+              jobId={jobId}
+              document={{ id: doc.id, filename: doc.filename }}
+              recorded={release.details.get(doc.id) ?? null}
+              isCorrection={released.some((cert) => cert.status === "issued")}
+              emailTo={release.emailTo}
+            />
+          ))}
           <ul className="mt-2 grid gap-2 text-sm">
             {pending.map((doc) => (
               <li key={doc.id} className="flex flex-wrap items-baseline gap-2">
@@ -162,7 +185,7 @@ export function CertificateHandoff({
             ))}
           </ul>
           <p className="mt-2 text-xs text-navy-600">
-            Not issued yet. An administrator has to read it first.
+            {release ? "Not issued yet. The office can also release it." : "Not issued yet. An administrator has to read it first."}
           </p>
         </section>
       )}
@@ -192,6 +215,9 @@ export function CertificateHandoff({
                       open
                     </a>
                   </>
+                )}
+                {cert.status === "issued" && emailNotes && (
+                  <span className="block text-xs">{emailNotes.get(cert.id) ?? "It has not been emailed to anybody. The office can send it."}</span>
                 )}
               </li>
             ))}

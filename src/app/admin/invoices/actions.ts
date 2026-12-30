@@ -20,6 +20,7 @@ import {
 import { addFurtherWork, removeFurtherWork } from "@/lib/invoices/further-work";
 import { setInvoiceAddress } from "@/lib/invoices/address-corrections";
 import { MAX_LINES, type LineInput } from "@/lib/invoices/model";
+import { sendNow } from "@/lib/notifications/send-now";
 import {
   prepareMonthlyDraft,
   removeJobFromMonthlyDraft,
@@ -169,6 +170,12 @@ export async function discardDraftAction(
  * allocates a number, freezes the document and makes it visible to the agency,
  * and none of that is undoable by pressing back.
  */
+/** Sends what was just queued, now, and says what happened to it. */
+async function sendInvoice(queued: InvoiceResult): Promise<ActionState> {
+  if (!queued.ok) return toState(queued);
+  return { message: (await sendNow(queued.queuedIds ?? [])).message };
+}
+
 export async function issueInvoiceAction(
   _previous: ActionState,
   form: FormData,
@@ -188,7 +195,11 @@ export async function issueInvoiceAction(
 
   // A monthly invoice also needs the fingerprint of the draft the person ticked as checked.
   const result = await issueInvoice({ session, invoiceId, reviewed: form.get("reviewed") ?? undefined });
+  // The boxes left ticked. An email that cannot be queued never undoes the invoice; it says so instead.
+  const recipients = form.getAll("recipient").map(String);
+  const email = result.ok && recipients.length > 0 ? await sendInvoice(await queueInvoiceEmail({ session, invoiceId, recipients })) : null;
   refresh(invoiceId);
+  if (result.ok && email) return { message: `${result.message} ${email.message ?? `The invoice is issued, but it was not emailed. ${email.error}`}` };
   return toState(result);
 }
 
@@ -252,9 +263,10 @@ export async function sendInvoiceAction(
     invoiceId,
     recipients: form.getAll("recipient").map(String),
   });
+  const state = await sendInvoice(result);
 
   refresh(invoiceId);
-  return toState(result);
+  return state;
 }
 
 export async function resendInvoiceAction(
@@ -271,9 +283,10 @@ export async function resendInvoiceAction(
     invoiceId,
     recipient: form.get("recipient"),
   });
+  const state = await sendInvoice(result);
 
   refresh(invoiceId);
-  return toState(result);
+  return state;
 }
 
 /** One piece of approved further work, put on a draft or taken off it. The amount is the server's. */

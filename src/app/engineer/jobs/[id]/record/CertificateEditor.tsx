@@ -233,6 +233,7 @@ export function CertificateEditor({
   occupancy,
   includesService,
   office = null,
+  canRelease = false,
   startAt = "details",
 }: {
   jobId: string;
@@ -242,6 +243,8 @@ export function CertificateEditor({
   includesService: boolean;
   /** Set when the office is copying a paper certificate. `signer` is who did the inspection, or null when nobody is on the job. */
   office?: { signer: string | null } | null;
+  /** A lead engineer checks the finished PDF and releases it themselves, on the job page. */
+  canRelease?: boolean;
   /** Where the form opens: at the signature when that is all that is left. */
   startAt?: StepId;
 }) {
@@ -427,7 +430,7 @@ export function CertificateEditor({
         return;
       }
 
-      setSubmit({ phase: "working", text: "Sending to the office…" });
+      setSubmit({ phase: "working", text: canRelease ? "Finishing the PDF…" : "Sending to the office…" });
       const form = new FormData();
       form.append("pdf", drawn.blob, drawn.filename);
       form.append("submissionKey", submissionKey.current);
@@ -473,12 +476,12 @@ export function CertificateEditor({
   if (model.submitted) {
     return (
       <div ref={topRef} className="mt-6 rounded-2xl border-2 border-trust-600 bg-trust-50 p-6">
-        <h1 className="text-xl font-extrabold text-navy-900">{office ? "Signed and sent" : "Sent to the office"}</h1>
+        <h1 className="text-xl font-extrabold text-navy-900">{office ? "Signed and sent" : canRelease ? "Signed. One more step" : "Sent to the office"}</h1>
         <p className="mt-2 text-base text-navy-800">
-          {model.reference} is {office ? "ready for you to read and release on the job" : "waiting for the office to review it"}. It has <strong>not</strong> been issued or released to the agency, and nobody has been emailed.
+          {model.reference} is {office ? "ready for you to read and release on the job" : canRelease ? "ready for you to check and release" : "waiting for the office to review it"}. It has <strong>not</strong> been issued or released to the agency, and nobody has been emailed.
         </p>
-        <Link href={home} className={`${bigButton} mt-5 block bg-navy-900 text-center text-white`}>
-          Back to the job
+        <Link href={canRelease && !office ? `${home}#release` : home} className={`${bigButton} mt-5 block bg-navy-900 text-center text-white`}>
+          {canRelease && !office ? "Check it and release it" : "Back to the job"}
         </Link>
       </div>
     );
@@ -757,7 +760,7 @@ export function CertificateEditor({
         {step === "review" && (
           <section aria-labelledby="s-review">
             <h2 id="s-review" className="mt-5 text-lg font-extrabold text-navy-900">Review and send</h2>
-            <p className="text-sm text-navy-700">{office ? "Nothing is issued or sent to the customer from here. You release it on the job once it is signed." : "Sending files this to the office for review. It does not issue the certificate or send anything to the customer."}</p>
+            <p className="text-sm text-navy-700">{office ? "Nothing is issued or sent to the customer from here. You release it on the job once it is signed." : canRelease ? "This finishes the PDF. You then check it and release it to the customer on the next screen." : "Sending files this to the office for review. It does not issue the certificate or send anything to the customer."}</p>
 
             {readyForEngineer && (
               <p className="mt-4 rounded-2xl bg-trust-50 p-4 text-base font-bold text-navy-900">Everything is filled in. Leave it for {office?.signer} to sign.</p>
@@ -846,7 +849,7 @@ export function CertificateEditor({
             </button>
           ) : (
             <button type="button" onClick={() => void submitForReview(false)} disabled={locked || submit.phase === "working"} className={`${bigButton} flex-[2] bg-flame-500 text-white`}>
-              {submit.phase === "working" ? submit.text : blocking.length > 0 ? `Fix ${blocking.length} thing${blocking.length === 1 ? "" : "s"} first` : "Submit for review"}
+              {submit.phase === "working" ? submit.text : blocking.length > 0 ? `Fix ${blocking.length} thing${blocking.length === 1 ? "" : "s"} first` : canRelease ? "Finish and check" : "Submit for review"}
             </button>
           )}
         </div>

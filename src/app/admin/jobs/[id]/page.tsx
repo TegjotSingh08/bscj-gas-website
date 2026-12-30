@@ -563,6 +563,7 @@ export default async function AdminJobPage({
                       jobId={job.id}
                       document={doc}
                       isCorrection={currentCertificate !== null}
+                      recipients={recipients}
                       landlordDetails={
                         draftSummary?.documentId === doc.id
                           ? draftSummary.summary.landlordDetailsMissing

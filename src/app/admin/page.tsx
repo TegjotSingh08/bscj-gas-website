@@ -10,7 +10,7 @@ import { bookingConfig } from "@/lib/booking/config";
 import { productFor } from "@/lib/booking/products";
 import { dayBoundsInZone, isoDateInZone, timeLabelInZone } from "@/lib/booking/time";
 import { MONTHLY_RECEIVED_TARGET_PENCE } from "@/lib/ops/money";
-import { readOverview, SCHEDULE_DAYS, type Overview } from "@/lib/ops/overview";
+import { readOverview, SCHEDULE_DAYS, STUCK_AFTER_MINUTES, type Overview } from "@/lib/ops/overview";
 import { upcomingUnrecorded } from "@/lib/ops/website-booking-plan";
 import { readWebsiteBookings } from "@/lib/ops/website-bookings";
 import { KIND_LABELS } from "@/components/jobs/JobTimeline";
@@ -75,6 +75,12 @@ function Body({ o }: { o: Overview }) {
   const todays = o.schedule?.filter((job) => isoDateInZone(job.start, TZ) === o.today) ?? null;
   return (
     <>
+      {Boolean(o.stuckMessages) && (
+        <p role="alert" className="ops-panel mt-6 border-2 border-flame-500 p-4 text-sm font-semibold">
+          {o.stuckMessages === 1 ? "One email has" : `${o.stuckMessages} emails have`} been waiting to go for more than {STUCK_AFTER_MINUTES} minutes, so somebody has not been told something.{" "}
+          <Link href="/admin/reconcile" className="ops-link">See why and send now</Link>
+        </p>
+      )}
       <section aria-label="Today at a glance" className="ops-tiles mt-6">
         <Metric label="Today’s visits" value={todays?.length ?? null} note="Appointments on today’s date, not cancelled" href="/admin/jobs?view=today" />
         <Metric label="Needs attention" value={o.attention?.total ?? null} note="A message failed, a date is at risk or the diary is out of step" href="/admin/jobs?view=attention" tone={o.attention?.total ? "warn" : undefined} />

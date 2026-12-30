@@ -76,10 +76,14 @@ export type Overview = {
   activity: ActivityRow[] | null;
   /** Messages given up on, whether or not they belong to a job. */
   failedMessages: number | null;
+  /** Queued a while ago and still not gone. A healthy queue has none. */
+  stuckMessages: number | null;
 };
 
 /** How far ahead the schedule looks, counting today. */
 export const SCHEDULE_DAYS = 7;
+/** The timer comes every 15 minutes, so three missed turns means something is wrong. */
+export const STUCK_AFTER_MINUTES = 45;
 
 async function settle<T>(read: () => Promise<T | null>): Promise<T | null> {
   try {
@@ -197,7 +201,7 @@ export async function readOverview(scope: AccessScope, now: Date = new Date()): 
   const today = businessDate(now);
   const month = monthOf(today);
 
-  const [totals, schedule, attention, arrange, certificatesToReview, certificatesAwaited, recordsUnreleased, values, money, renewals, activity, failedMessages] =
+  const [totals, schedule, attention, arrange, certificatesToReview, certificatesAwaited, recordsUnreleased, values, money, renewals, activity, failedMessages, stuckMessages] =
     await Promise.all([
       settle(() => jobTotals(scope, now)),
       settle(() => readSchedule(now)),
@@ -214,7 +218,14 @@ export async function readOverview(scope: AccessScope, now: Date = new Date()): 
         const [row] = await requireDb().select({ n: sql<number>`count(*)::int` }).from(outboundEmails).where(eq(outboundEmails.state, "failed"));
         return row!.n;
       }),
+      settle(async () => {
+        const [row] = await requireDb()
+          .select({ n: sql<number>`count(*)::int` })
+          .from(outboundEmails)
+          .where(and(eq(outboundEmails.state, "pending"), lt(outboundEmails.createdAt, new Date(Date.now() - STUCK_AFTER_MINUTES * 60_000))));
+        return row!.n;
+      }),
     ]);
 
-  return { today, month, totals, schedule, attention, arrange, certificatesToReview, certificatesAwaited, recordsUnreleased, values, money, renewals, activity, failedMessages };
+  return { today, month, totals, schedule, attention, arrange, certificatesToReview, certificatesAwaited, recordsUnreleased, values, money, renewals, activity, failedMessages, stuckMessages };
 }

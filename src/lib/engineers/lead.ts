@@ -15,12 +15,15 @@ import { putSetting } from "@/lib/settings/store";
  *
  * Decided by the owner, 28 December 2026. A lead sees every visit, the names and
  * phone numbers on it, every gas safety record, the renewals and the website's own
- * bookings. Being lead never lets anybody **do** more: starting a visit, finishing
- * it, writing its record and signing it still need the job to be theirs, because
- * those all use the session's own scope and this module never changes that.
+ * bookings. Starting a visit, finishing it, writing its record and signing it still
+ * need the job to be theirs, because those all use the session's own scope and this
+ * module never changes that.
  *
- * Never shown to a lead: prices, invoices, payments and email addresses. Releasing a
- * certificate, adding a website booking and managing accounts stay with the office.
+ * One thing a lead may **do** as well, decided by the owner on 30 December 2026: read a
+ * finished certificate and release it to the customer without waiting for the office.
+ *
+ * Never shown to a lead: prices, invoices, payments and email addresses. Adding a
+ * website booking, sending a record back and managing accounts stay with the office.
  *
  * Kept as one setting per account rather than a column, so no migration is needed.
  */
@@ -51,6 +54,12 @@ export async function engineerView(session: Session): Promise<EngineerView> {
   if (session.scope.kind === "all") return { lead: true, view: session.scope };
   if (session.user.role === "engineer" && (await isLeadEngineer(session.user.id))) return { lead: true, view: { kind: "all" } };
   return { lead: false, view: session.scope };
+}
+
+/** Whether this person may issue a certificate and have it emailed: the office, or a lead engineer. */
+export async function mayReleaseCertificates(session: Session): Promise<boolean> {
+  if (session.scope.kind === "all") return true;
+  return session.user.role === "engineer" && (await isLeadEngineer(session.user.id));
 }
 
 export async function setLeadEngineer(input: { session: Session; userId: string; lead: boolean }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {

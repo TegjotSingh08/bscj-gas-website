@@ -14,11 +14,12 @@ import { londonLocalToIso, toLondonLocalInput } from "@/lib/access/form";
 import { assignEngineer, recordVisitFinished, unassignEngineer } from "@/lib/jobs/work-actions";
 import {
   queueCertificateEmail,
-  releaseCertificate,
   returnCertificateForCorrection,
   requeueCertificateEmail,
   updateRenewalFromCertificate,
 } from "@/lib/documents/certificates";
+import { releaseAndSend } from "@/lib/documents/release-and-send";
+import { sendNow } from "@/lib/notifications/send-now";
 import { isoDateInZone } from "@/lib/booking/time";
 import { bookingConfig } from "@/lib/booking/config";
 import { and, count, eq } from "drizzle-orm";
@@ -250,7 +251,7 @@ export async function releaseCertificateAction(
   const documentId = String(form.get("documentId") ?? "");
   if (!jobId || !documentId) return { error: "Nothing was named to release." };
 
-  const result = await releaseCertificate({
+  const result = await releaseAndSend({
     session,
     jobId,
     documentId,
@@ -263,6 +264,8 @@ export async function releaseCertificateAction(
     },
     // The server's day, not the browser's.
     today: isoDateInZone(new Date(), bookingConfig.timeZone),
+    // The boxes left ticked, each checked again against the closed list of roles.
+    recipients: form.getAll("recipients").map(String),
   });
 
   if (!result.ok) return { error: result.error, errors: result.errors };
@@ -357,8 +360,9 @@ export async function queueCertificateEmailAction(
   });
   if (!result.ok) return { error: result.error };
 
+  const sent = await sendNow(result.queuedIds ?? []);
   if (jobId) revalidatePath(`/admin/jobs/${jobId}`);
-  return { message: result.message };
+  return { message: sent.message };
 }
 
 export async function requeueCertificateEmailAction(
@@ -378,6 +382,7 @@ export async function requeueCertificateEmailAction(
   });
   if (!result.ok) return { error: result.error };
 
+  const sent = await sendNow(result.queuedIds ?? []);
   if (jobId) revalidatePath(`/admin/jobs/${jobId}`);
-  return { message: result.message };
+  return { message: sent.message };
 }

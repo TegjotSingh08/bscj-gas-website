@@ -47,6 +47,18 @@ export function isCertificateRecipient(
   );
 }
 
+/**
+ * Who a released certificate goes to unless somebody says otherwise: the agency that
+ * asked for it, or the customer on private work. Null when there is no address to use,
+ * and never the other one instead.
+ */
+export function defaultRecipient(
+  addresses: readonly { recipient: CertificateRecipient; address: string | null }[],
+): CertificateRecipient | null {
+  const asked = addresses.find((a) => a.recipient === "agent") ?? addresses.find((a) => a.recipient === "customer");
+  return asked?.address ? asked.recipient : null;
+}
+
 /** How long a certificate number may be. A label, not a paragraph. */
 export const MAX_CERTIFICATE_NUMBER = 40;
 /** A correction has to say why. Long enough for a sentence. */

@@ -26,6 +26,13 @@ const SECTIONS: readonly { stage: CertificateStage; title: string; note: string 
   { stage: "with_office", title: "With the office", note: "Sent. The office reads each one before it is issued." },
 ];
 
+/** A lead can finish the job off themselves, so what is waiting to be read comes near the top. */
+const LEAD_SECTIONS: typeof SECTIONS = [
+  SECTIONS[0]!,
+  { stage: "with_office", title: "Ready to release", note: "Signed. Read the PDF, then release it and it is emailed straight away." },
+  ...SECTIONS.slice(1, -1),
+];
+
 /** Every gas safety record this person may see, by what it is waiting for. */
 export default async function EngineerCertificatesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await requireEngineer();
@@ -48,9 +55,9 @@ export default async function EngineerCertificatesPage({ searchParams }: { searc
           {open === null ? <CouldNotRead what="Unfinished certificates" /> : open.length === 0 ? (
             <Empty>Nothing is waiting. Start a visit from its job page and its record appears here to fill in.</Empty>
           ) : (
-            SECTIONS.filter(({ stage }) => at(stage).length > 0).map(({ stage, title, note }) => (
+            (lead ? LEAD_SECTIONS : SECTIONS).filter(({ stage }) => at(stage).length > 0).map(({ stage, title, note }) => (
               <OpsPanel key={stage} title={`${title} (${at(stage).length})`} id={`stage-${stage}`} note={note}>
-                <ul className="grid gap-2">{at(stage).map((record) => <li key={record.jobId}><CertificateRow record={record} userId={user.id} office={office} /></li>)}</ul>
+                <ul className="grid gap-2">{at(stage).map((record) => <li key={record.jobId}><CertificateRow record={record} userId={user.id} office={office} lead={lead} /></li>)}</ul>
               </OpsPanel>
             ))
           )}

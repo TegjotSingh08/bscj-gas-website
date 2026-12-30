@@ -4,6 +4,7 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { recordAudit } from "@/lib/audit/record";
 import { assertCan } from "@/lib/auth/roles";
+import { mayReleaseCertificates } from "@/lib/engineers/lead";
 import { canAccessAssignedJob, type AccessScope } from "@/lib/auth/scope";
 import type { Session } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
@@ -85,6 +86,10 @@ export type DocumentResult =
        * offer the retry rather than leaving the two records quietly disagreeing.
        */
       complianceOutstanding?: boolean;
+      /** Set by `releaseCertificate`: the version that was just issued. */
+      certificateId?: string;
+      /** Set when an email was queued: the rows, so they can be sent straight away. */
+      queuedIds?: string[];
     }
   | { ok: false; error: string; errors?: Record<string, string> };
 
@@ -328,8 +333,9 @@ export async function uploadCertificate(input: {
  * An administrator says they have read it.
  *
  * This is the step that turns a stored file into a record. It requires
- * `certificate:issue` **and** an administrator scope — an agency may read
- * its own released certificates and may never release one.
+ * `certificate:issue` **and** to be the office or a lead engineer (the owner's
+ * decision, 30 December 2026) — an ordinary engineer may not release, and an
+ * agency may read its own released certificates and may never release one.
  *
  * The number and both dates are taken from the form because nothing may
  * invent them: no numbering scheme exists, and the renewal rule, though
@@ -345,7 +351,7 @@ export async function releaseCertificate(input: {
 }): Promise<DocumentResult> {
   const { session, jobId, documentId } = input;
   assertCan(session.user.role, "certificate:issue");
-  if (session.scope.kind !== "all") return { ok: false, error: NOT_FOUND };
+  if (!(await mayReleaseCertificates(session))) return { ok: false, error: NOT_FOUND };
 
   const db = getDb();
   if (!db) return { ok: false, error: NO_DATABASE };
@@ -589,11 +595,14 @@ export async function releaseCertificate(input: {
 
   const released = isCorrection
     ? `Released as version ${nextVersion}. The previous version is kept and marked superseded.`
-    : "Released. The agency can now see it.";
+    : job.agentOrganisationId
+      ? "Released. The agency can now see it."
+      : "Released.";
 
   if (applied.status === "failed" || applied.status === "not_configured") {
     return {
       ok: true,
+      certificateId,
       message: `${released} The renewal date could not be updated — the certificate is released, but this property's next-due date has not moved. Use "Update the renewal from this certificate" on this job to try again.`,
       complianceOutstanding: true,
     };
@@ -601,6 +610,7 @@ export async function releaseCertificate(input: {
 
   return {
     ok: true,
+    certificateId,
     message:
       applied.status === "ok" && applied.message
         ? `${released} ${applied.message}`
@@ -888,7 +898,7 @@ export async function queueCertificateEmail(input: {
 }): Promise<DocumentResult> {
   const { session, certificateId } = input;
   assertCan(session.user.role, "message:write");
-  if (session.scope.kind !== "all") return { ok: false, error: NOT_FOUND };
+  if (!(await mayReleaseCertificates(session))) return { ok: false, error: NOT_FOUND };
 
   const db = getDb();
   if (!db) return { ok: false, error: NO_DATABASE };
@@ -952,7 +962,7 @@ export async function queueCertificateEmail(input: {
     })),
   });
 
-  let queued = 0;
+  const queuedIds: string[] = [];
   for (const row of rows) {
     try {
       const inserted = await db
@@ -960,13 +970,13 @@ export async function queueCertificateEmail(input: {
         .values(row)
         .onConflictDoNothing()
         .returning({ id: outboundEmails.id });
-      queued += inserted.length;
+      queuedIds.push(...inserted.map((entry) => entry.id));
     } catch {
       // One recipient failing to queue must not lose the others.
     }
   }
 
-  if (queued === 0) {
+  if (queuedIds.length === 0) {
     return {
       ok: false,
       error: "Already queued for those recipients. Nothing was queued twice.",
@@ -998,7 +1008,8 @@ export async function queueCertificateEmail(input: {
 
   return {
     ok: true,
-    message: `Queued for ${queued} recipient${queued === 1 ? "" : "s"}. It goes out on the next run of the outbox.`,
+    queuedIds,
+    message: `Queued for ${queuedIds.length} recipient${queuedIds.length === 1 ? "" : "s"}.`,
   };
 }
 
@@ -1168,6 +1179,7 @@ export async function requeueCertificateEmail(input: {
 
   return {
     ok: true,
+    queuedIds: inserted.map((entry) => entry.id),
     message:
       "Approved again, to the address shown. It is a new send — the earlier attempt is kept in the history.",
   };

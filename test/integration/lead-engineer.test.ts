@@ -19,7 +19,8 @@ import { completeWork, startWork } from "../../src/lib/jobs/work-actions";
 import { websiteVisitsFor } from "../../src/lib/ops/engineer-website-visits";
 
 /**
- * A lead engineer sees everybody's work and can do nothing new with it.
+ * A lead engineer sees everybody's work. The one new thing they can do with it, releasing a
+ * certificate, is tested in release-and-send.test.ts.
  * The job here is given to the *other* engineer throughout, unless a test says so.
  */
 let conn: Connection;

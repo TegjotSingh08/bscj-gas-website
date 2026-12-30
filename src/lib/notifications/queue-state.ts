@@ -197,6 +197,8 @@ export function describeError(lastError: string | null): string | null {
       return "What the agency was being told had been answered or changed before this went. Nothing was sent, and that was right.";
     case "approved_address_changed":
       return "The address changed after somebody approved the send, so it was not sent to the new one. Approve it again if that is still right.";
+    case "document_unavailable":
+      return "The stored PDF could not be fetched, so the email was held rather than sent without it. It is tried again on its own.";
     case "payer_missing":
       return "The payer on this invoice is no longer on the record.";
     case "unknown":

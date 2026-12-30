@@ -28,10 +28,13 @@ import { AccessCard } from "@/components/access/AccessCard";
 import { getJobAccess } from "@/lib/access/service";
 import { CertificateHandoff } from "../../CertificateHandoff";
 import {
+  certificateRecipientAddresses,
   listJobCertificates,
   latestOpenReturn,
   listPendingDocuments,
 } from "@/lib/documents/certificates";
+import { defaultRecipient } from "@/lib/documents/release";
+import { certificateEmailNotes, recordDetailsFor, type RecordDetails } from "@/lib/documents/release-and-send";
 import { storageStatus } from "@/lib/storage/documents";
 import { draftSummaryFor } from "@/lib/documents/certificate-drafts";
 import { includesGasSafetyRecord } from "@/lib/booking/products";
@@ -123,6 +126,18 @@ export default async function EngineerJobPage({
     ? await Promise.all([listPendingDocuments(job.id), listJobCertificates(job.id)])
     : [[], []];
   const storage = storageStatus();
+  const emailNotes = releasedCertificates.length > 0 ? await certificateEmailNotes(job.id) : null;
+  /* A lead may issue what is waiting. The address decides only whether one exists; it goes no further than this. */
+  let release: { emailTo: string | null; details: Map<string, RecordDetails> } | null = null;
+  if (lead && certificateStage) {
+    const to = pendingDocuments.length > 0 ? defaultRecipient(await certificateRecipientAddresses(job.id)) : null;
+    const details = new Map<string, RecordDetails>();
+    for (const document of pendingDocuments) {
+      const recorded = await recordDetailsFor(job.id, document.id);
+      if (recorded) details.set(document.id, recorded);
+    }
+    release = { emailTo: to === "agent" ? "the agency" : to === "customer" ? "the customer" : null, details };
+  }
 
   /*
     Whether a record is already part-written, so the button can say "Continue
@@ -247,6 +262,8 @@ export default async function EngineerJobPage({
                   draft={draft}
                   returned={returned}
                   readOnly={!workable}
+                  release={release}
+                  emailNotes={emailNotes}
                 />
               )}
 

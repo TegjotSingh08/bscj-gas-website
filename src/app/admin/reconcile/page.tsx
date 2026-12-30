@@ -138,8 +138,8 @@ export default async function ReconcilePage({
         Appointments whose calendar entry has not been written, calendar entries
         left behind by a change of time, and bookings that exist in the calendar
         but were never recorded here. Running the sweep writes what should
-        already have been written. It never creates a second appointment and
-        never sends a customer anything.
+        already have been written and sends any email that is still waiting. It
+        never creates a second appointment or sends the same email twice.
       </p>
 
       <ReconcileRunner />

@@ -293,7 +293,7 @@ export async function queueInvoiceEmail(input: {
     })),
   });
 
-  let queued = 0;
+  const queuedIds: string[] = [];
   for (const row of rows) {
     try {
       const inserted = await db
@@ -301,13 +301,13 @@ export async function queueInvoiceEmail(input: {
         .values(row)
         .onConflictDoNothing()
         .returning({ id: outboundEmails.id });
-      queued += inserted.length;
+      queuedIds.push(...inserted.map((entry) => entry.id));
     } catch {
       // One recipient failing to queue must not lose the others.
     }
   }
 
-  if (queued === 0) {
+  if (queuedIds.length === 0) {
     return {
       ok: false,
       error: "Already queued for those recipients. Nothing was queued twice.",
@@ -338,7 +338,8 @@ export async function queueInvoiceEmail(input: {
 
   return {
     ok: true,
-    message: `Queued for ${queued} recipient${queued === 1 ? "" : "s"}. It goes out on the next run of the outbox.`,
+    queuedIds,
+    message: `Queued for ${queuedIds.length} recipient${queuedIds.length === 1 ? "" : "s"}.`,
   };
 }
 
@@ -423,6 +424,7 @@ export async function requeueInvoiceEmail(input: {
     ],
   });
 
+  let queuedIds: string[];
   try {
     const inserted = await db
       .insert(outboundEmails)
@@ -433,6 +435,7 @@ export async function requeueInvoiceEmail(input: {
     if (inserted.length === 0) {
       return { ok: false, error: "That send is already queued." };
     }
+    queuedIds = inserted.map((entry) => entry.id);
   } catch {
     return { ok: false, error: "That could not be queued." };
   }
@@ -448,6 +451,7 @@ export async function requeueInvoiceEmail(input: {
 
   return {
     ok: true,
-    message: `Approved again for ${recipient}. It goes out on the next run of the outbox.`,
+    queuedIds,
+    message: `Approved again for ${recipient}.`,
   };
 }

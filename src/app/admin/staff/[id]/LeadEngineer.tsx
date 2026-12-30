@@ -13,7 +13,8 @@ export function LeadEngineer({ userId, lead }: { userId: string; lead: boolean }
       <p className="mt-1 text-sm">{lead ? "They are a lead engineer." : "They see only the jobs given to them."}</p>
       <p className="ops-muted mt-2 text-sm leading-relaxed">
         A lead engineer can see every visit with its names and phone numbers, bookings from the website, every certificate and
-        the renewals. They cannot see prices, invoices, payments or email addresses, and can only record work on their own jobs.
+        the renewals. They can check a finished certificate and release it, which emails it to the customer or the agency. They
+        cannot see prices, invoices, payments or email addresses, and can only record work on their own jobs.
       </p>
       <form action={action} className="mt-4">
         <input type="hidden" name="userId" value={userId} />

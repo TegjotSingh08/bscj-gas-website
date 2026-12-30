@@ -19,6 +19,7 @@ import type {
   PendingDocument,
   RecipientAddress,
 } from "@/lib/documents/certificates";
+import { defaultRecipient } from "@/lib/documents/release";
 
 /**
  * Reading a certificate, releasing it, and deciding who is told.
@@ -77,11 +78,14 @@ export function ReleaseCertificate({
   jobId,
   document,
   isCorrection,
+  recipients,
   landlordDetails = "ok",
 }: {
   jobId: string;
   document: PendingDocument;
   isCorrection: boolean;
+  /** Who it is emailed to on release, with the address each one resolves to now. */
+  recipients: RecipientAddress[];
   /**
    * ok: nothing to say. known_missing: a generated record lacks them, so release is refused (return it).
    * unverified: an upload with no record behind it, so the reviewer must verify the PDF.
@@ -94,6 +98,7 @@ export function ReleaseCertificate({
   );
   const [opened, setOpened] = useState(false);
   const errors = state.errors ?? {};
+  const first = defaultRecipient(recipients);
 
   return (
     <div className="rounded-xl border-2 border-navy-200 bg-navy-50 p-4">
@@ -203,6 +208,20 @@ export function ReleaseCertificate({
           </Field>
         )}
 
+        <fieldset className="sm:col-span-2">
+          <legend className="text-xs font-bold uppercase tracking-wide text-navy-600">Email it on release to</legend>
+          {recipients.length === 0 && <p className="mt-1 text-sm text-navy-700">Nobody is on file, so nothing is emailed.</p>}
+          {recipients.map((r) => (
+            <label key={r.recipient} className="mt-1 flex min-h-11 items-center gap-3 text-sm">
+              <input type="checkbox" name="recipients" value={r.recipient} defaultChecked={r.recipient === first} disabled={r.address === null} className="h-5 w-5 shrink-0" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <span className="font-bold text-navy-900">{r.label}</span>{" "}
+                {r.address ?? <strong className="text-flame-700">No email address on file, so it cannot be sent.</strong>}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+
         <div className="sm:col-span-2">
           <button
             type="submit"
@@ -221,8 +240,9 @@ export function ReleaseCertificate({
             </p>
           )}
           <p className="mt-2 text-xs text-navy-600">
-            Releasing makes it visible to the agency. Nobody is emailed until
-            you choose to send it.
+            Releasing issues it and emails the PDF straight away to whoever is
+            ticked. Untick them to release it without an email. It goes from
+            the system, so it will not be in your own Sent folder.
           </p>
         </div>
       </form>
@@ -241,13 +261,6 @@ export function ReleaseCertificate({
   );
 }
 
-/**
- * Choosing who gets told, with the addresses in front of you.
- *
- * Nothing is ticked by default. A recipient list that arrives pre-selected
- * is a list somebody sends without reading, and this is the step where a
- * document about somebody's property leaves the building.
- */
 /** One recipient's delivery state, as the outbox records it. */
 export type RecipientState = {
   recipient: string;
@@ -262,7 +275,7 @@ export type RecipientState = {
 /** Failure reasons that mean "somebody changed something", not "try again". */
 const REVOKED: Record<string, string> = {
   approved_address_changed:
-    "The address on file changed after this was approved, so it was not sent there. Check the address below and queue it again.",
+    "The address on file changed after this was approved, so it was not sent there. Check the address below and send it again.",
   agency_deactivated: "That agency has been deactivated.",
   agency_no_longer_on_job: "That agency is no longer on this job.",
   customer_deactivated: "That customer has been deactivated.",
@@ -279,14 +292,14 @@ function StateLine({ state }: { state: RecipientState }) {
         {state.sentAt
           ? ` on ${state.sentAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`
           : ""}
-        . Acceptance is not proof of delivery.
+        . That is not proof it was delivered: if they cannot find it, ask them to check their junk folder.
       </span>
     );
   }
   if (state.state === "pending") {
     return (
       <span className="block text-xs font-bold text-navy-700">
-        Queued{state.attempts > 0 ? ` · ${state.attempts} attempt${state.attempts === 1 ? "" : "s"} so far` : ""} — it goes out on the next run of the outbox.
+        Queued{state.attempts > 0 ? ` · ${state.attempts} attempt${state.attempts === 1 ? "" : "s"} so far` : ""} — it is tried again on its own, about every 15 minutes.
       </span>
     );
   }
@@ -329,7 +342,7 @@ function RetryRecipient({
         disabled={pending}
         className="rounded-lg border-2 border-navy-300 bg-white px-3 py-1.5 text-xs font-bold text-navy-900 hover:border-flame-500 disabled:opacity-60"
       >
-        {pending ? "Queueing…" : "Queue again to the address above"}
+        {pending ? "Sending…" : "Send again to the address above"}
       </button>
       {state.message && (
         <span role="status" className="ml-2 text-xs font-bold text-navy-900">
@@ -408,6 +421,11 @@ export function UpdateRenewal({
   );
 }
 
+/**
+ * Sending a released certificate to somebody it has not gone to yet, with the
+ * addresses in front of you. The usual send happens on release; this is for the rest,
+ * so nothing is ticked.
+ */
 export function SendCertificate({
   jobId,
   certificate,
@@ -527,12 +545,11 @@ export function SendCertificate({
                 disabled={pending}
                 className="mt-3 rounded-xl border-2 border-navy-300 bg-white px-5 py-2.5 text-sm font-bold text-navy-900 hover:border-flame-500 disabled:opacity-60"
               >
-                {pending ? "Queueing…" : "Queue the email"}
+                {pending ? "Sending…" : "Send the email"}
               </button>
               <p className="mt-2 text-xs text-navy-600">
-                The address is fixed when you queue it. If it changes
-                afterwards, the send stops and says so rather than going
-                somewhere you did not approve.
+                It goes straight away, with the PDF attached. If it cannot go
+                yet it is kept for the address above and tried again.
               </p>
             </>
           )}
