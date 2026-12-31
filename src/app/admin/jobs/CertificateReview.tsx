@@ -20,6 +20,7 @@ import type {
   RecipientAddress,
 } from "@/lib/documents/certificates";
 import { defaultRecipient } from "@/lib/documents/release";
+import { CopiesSent, CopyTo } from "../CopyTo";
 
 /**
  * Reading a certificate, releasing it, and deciding who is told.
@@ -220,6 +221,7 @@ export function ReleaseCertificate({
               </span>
             </label>
           ))}
+          <CopyTo id={`copy-${document.id}`} />
         </fieldset>
 
         <div className="sm:col-span-2">
@@ -263,6 +265,7 @@ export function ReleaseCertificate({
 
 /** One recipient's delivery state, as the outbox records it. */
 export type RecipientState = {
+  id: string;
   recipient: string;
   /** The address that was approved, frozen when it was queued. */
   approvedAddress: string | null;
@@ -566,10 +569,28 @@ export function SendCertificate({
           )}
         </>
       )}
+      <SendCopy jobId={jobId} certificateId={certificate.id} />
+      <CopiesSent copies={states.filter((s) => s.recipient === "copy").map((s) => ({ id: s.id, address: s.approvedAddress, state: s.state, at: s.sentAt }))} />
     </div>
   );
 }
 
+/** A copy for somebody who is not on file, such as a second landlord. Its own form, so nothing else is sent with it. */
+function SendCopy({ jobId, certificateId }: { jobId: string; certificateId: string }) {
+  const [state, action, pending] = useActionState<ReleaseActionState, FormData>(queueCertificateEmailAction, {});
+  return (
+    <form action={action} className="mt-3 border-t-2 border-navy-200 pt-2">
+      <input type="hidden" name="certificateId" value={certificateId} />
+      <input type="hidden" name="jobId" value={jobId} />
+      <CopyTo id={`copy-${certificateId}`} label="Send a copy to somebody else" />
+      <button type="submit" disabled={pending} className="mt-2 min-h-11 rounded-xl border-2 border-navy-300 bg-white px-5 text-sm font-bold text-navy-900 hover:border-flame-500 disabled:opacity-60">
+        {pending ? "Sending…" : "Send the copy"}
+      </button>
+      {state.message && <p role="status" className="mt-2 text-sm font-bold text-navy-900">{state.message}</p>}
+      {state.error && <p role="alert" className="mt-2 text-sm font-bold text-flame-700">{state.error}</p>}
+    </form>
+  );
+}
 
 /**
  * Sending a record back instead of releasing it.

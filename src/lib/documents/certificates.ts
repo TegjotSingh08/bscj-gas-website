@@ -5,6 +5,7 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { recordAudit } from "@/lib/audit/record";
 import { assertCan } from "@/lib/auth/roles";
 import { mayReleaseCertificates } from "@/lib/engineers/lead";
+import { nextCopy, readCopyAddress } from "@/lib/notifications/copies";
 import { canAccessAssignedJob, type AccessScope } from "@/lib/auth/scope";
 import type { Session } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
@@ -895,6 +896,8 @@ export async function queueCertificateEmail(input: {
   session: Session;
   certificateId: string;
   recipients: unknown;
+  /** One more address, typed by the office. See `notifications/copies.ts`. */
+  copyTo?: unknown;
 }): Promise<DocumentResult> {
   const { session, certificateId } = input;
   assertCan(session.user.role, "message:write");
@@ -906,7 +909,10 @@ export async function queueCertificateEmail(input: {
 
   const chosen = Array.isArray(input.recipients) ? input.recipients : [];
   const recipients = [...new Set(chosen.filter(isCertificateRecipient))];
-  if (recipients.length === 0) {
+  // A typed address is for the office alone; a lead engineer never handles one.
+  const copy = session.scope.kind === "all" ? readCopyAddress(input.copyTo) : { ok: true as const, address: null };
+  if (!copy.ok) return copy;
+  if (recipients.length === 0 && !copy.address) {
     return { ok: false, error: "Choose at least one recipient." };
   }
 
@@ -962,6 +968,14 @@ export async function queueCertificateEmail(input: {
     })),
   });
 
+  // The same address twice would be the same email twice.
+  if (copy.address && !rows.some((row) => row.recipientAddress?.toLowerCase() === copy.address!.toLowerCase())) {
+    const next = await nextCopy(db, { kind: OUTBOX_KINDS.certificate, jobId: found.jobId, subjectId: found.id, address: copy.address });
+    if (!next.ok) return next;
+    rows.push(...certificateRows({ jobId: found.jobId, certificateId: found.id, recipients: [{ recipient: "copy", address: copy.address, approval: next.number }] }));
+  }
+  const roles = rows.map((row) => row.recipient);
+
   const queuedIds: string[] = [];
   for (const row of rows) {
     try {
@@ -991,7 +1005,7 @@ export async function queueCertificateEmail(input: {
       kind: "certificate.email_queued",
       actor: `user:${session.user.id}`,
       // The roles chosen and the version. Never the addresses.
-      detail: { recipients, version: found.version },
+      detail: { recipients: roles, version: found.version },
     });
   } catch {
     /* ignored */
@@ -1003,7 +1017,7 @@ export async function queueCertificateEmail(input: {
     kind: "certificate.email_queued",
     subjectType: "certificate",
     subjectId: found.id,
-    detail: { reference: found.reference, recipients },
+    detail: { reference: found.reference, recipients: roles },
   });
 
   return {

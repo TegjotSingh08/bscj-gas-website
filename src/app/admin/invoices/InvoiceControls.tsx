@@ -1,5 +1,6 @@
 "use client";
 
+import { CopiesSent, CopyTo } from "../CopyTo";
 import { useActionState, useState } from "react";
 
 import {
@@ -169,7 +170,8 @@ export function IssueInvoice({
               </span>
             </label>
           ))}
-          <p className="mt-1 text-xs text-navy-700">The PDF is emailed straight away. Untick them to issue it without an email. It goes from the system, so it will not be in your own Sent folder.</p>
+          <CopyTo id="issue-copy" />
+          <p className="mt-2 text-xs text-navy-700">The PDF is emailed straight away. Untick them to issue it without an email. It goes from the system, so it will not be in your own Sent folder.</p>
         </fieldset>
       )}
 
@@ -332,6 +334,8 @@ export function SendInvoice({
           <Feedback state={resendState} />
         </>
       )}
+      <SendInvoiceCopy invoiceId={invoiceId} />
+      <CopiesSent copies={history.filter((row) => row.recipient === "copy").map((row) => ({ id: row.id, address: row.recipientAddress, state: row.state, at: row.sentAt }))} />
 
       {history.length > 0 && (
         <details className="mt-4">
@@ -351,6 +355,21 @@ export function SendInvoice({
         </details>
       )}
     </div>
+  );
+}
+
+/** A copy for somebody who is not on file, such as a second landlord. Its own form, so nothing else is sent with it. */
+function SendInvoiceCopy({ invoiceId }: { invoiceId: string }) {
+  const [state, action, pending] = useActionState<ActionState, FormData>(sendInvoiceAction, {});
+  return (
+    <form action={action} className="mt-4 border-t-2 border-navy-200 pt-2">
+      <input type="hidden" name="invoiceId" value={invoiceId} />
+      <CopyTo id="invoice-copy" label="Send a copy to somebody else" />
+      <button type="submit" disabled={pending} className="mt-2 min-h-11 rounded-xl border-2 border-navy-200 px-5 text-sm font-bold text-navy-900 hover:border-flame-500 disabled:opacity-60">
+        {pending ? "Sending…" : "Send the copy"}
+      </button>
+      <Feedback state={state} />
+    </form>
   );
 }
 

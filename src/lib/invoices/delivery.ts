@@ -20,6 +20,7 @@ import {
   OUTBOX_KINDS,
   type OutboxRecipient,
 } from "@/lib/notifications/kinds";
+import { nextCopy, readCopyAddress } from "@/lib/notifications/copies";
 import { isIssued, type InvoiceStatus } from "./model";
 import type { InvoiceResult } from "./invoices";
 
@@ -182,6 +183,7 @@ export async function listInvoiceEmails(
     createdAt: row.createdAt,
     approval: invoiceApprovalFromKey(row.idempotencyKey),
     addressStale:
+      row.recipient !== "copy" &&
       row.recipientAddress !== null &&
       current.find((c) => c.recipient === row.recipient)?.address !== row.recipientAddress,
   }));
@@ -237,6 +239,8 @@ export async function queueInvoiceEmail(input: {
   session: Session;
   invoiceId: string;
   recipients: unknown;
+  /** One more address, typed by the office. See `notifications/copies.ts`. */
+  copyTo?: unknown;
 }): Promise<InvoiceResult> {
   const { session, invoiceId } = input;
   assertCan(session.user.role, "invoice:write");
@@ -249,7 +253,9 @@ export async function queueInvoiceEmail(input: {
 
   const chosen = Array.isArray(input.recipients) ? input.recipients : [];
   const recipients = [...new Set(chosen.filter(isInvoiceRecipient))];
-  if (recipients.length === 0) {
+  const copy = readCopyAddress(input.copyTo);
+  if (!copy.ok) return copy;
+  if (recipients.length === 0 && !copy.address) {
     return { ok: false, error: "Choose at least one recipient." };
   }
 
@@ -293,6 +299,14 @@ export async function queueInvoiceEmail(input: {
     })),
   });
 
+  // The same address twice would be the same email twice.
+  if (copy.address && !rows.some((row) => row.recipientAddress?.toLowerCase() === copy.address!.toLowerCase())) {
+    const next = await nextCopy(db, { kind: OUTBOX_KINDS.invoice, jobId: invoice.primaryJobId, subjectId: invoice.id, address: copy.address });
+    if (!next.ok) return next;
+    rows.push(...invoiceRows({ jobId: invoice.primaryJobId, invoiceId: invoice.id, recipients: [{ recipient: "copy", address: copy.address, approval: next.number }] }));
+  }
+  const roles = rows.map((row) => row.recipient);
+
   const queuedIds: string[] = [];
   for (const row of rows) {
     try {
@@ -321,7 +335,7 @@ export async function queueInvoiceEmail(input: {
       kind: "invoice.email_queued",
       actor: `user:${session.user.id}`,
       // The roles chosen and the number. Never the addresses.
-      detail: { recipients, number: invoice.number },
+      detail: { recipients: roles, number: invoice.number },
     });
   } catch {
     /* ignored */
@@ -333,7 +347,7 @@ export async function queueInvoiceEmail(input: {
     kind: "invoice.email_queued",
     subjectType: "invoice",
     subjectId: invoice.id,
-    detail: { number: invoice.number, reference: invoice.reference, recipients },
+    detail: { number: invoice.number, reference: invoice.reference, recipients: roles },
   });
 
   return {

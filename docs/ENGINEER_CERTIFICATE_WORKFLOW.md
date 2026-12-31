@@ -632,3 +632,7 @@ acceptance steps.
   needs them typed and the landlord details confirmed. The setting is read again on
   every press. They never see the address, and an ordinary engineer still submits to
   the office. Sending a record back stays with the office.
+- **A copy can go to any address the office types**, when releasing or issuing, or
+  afterwards. It is the same email, design and PDF. The address is used once and is not
+  added to the customer, and a copy alone never marks an invoice as sent to its payer.
+  A lead engineer has no such box.

@@ -209,6 +209,8 @@ describe("the same tenant's details corrected in place", () => {
 
   test("an edit based on a stale form is refused rather than overwriting", async () => {
     const t = await addTenancy();
+    // The form is recognised by its time to the millisecond, so the first edit must not share one with the record's creation.
+    await new Promise((resolve) => setTimeout(resolve, 5));
     const first = await mutations.updateTenancyContact(
       fixture.organisationId, fixture.propertyId, t.id,
       input({ email: "a@fixture.example.invalid" }), t.updatedAt, fixture.agentUserId,

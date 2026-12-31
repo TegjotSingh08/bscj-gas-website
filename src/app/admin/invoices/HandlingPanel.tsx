@@ -17,8 +17,10 @@ export function HandlingPanel({
   handling: InvoiceHandling;
   monthly: boolean;
 }) {
-  const accepted = handling.emails.filter((e) => e.state === "sent");
-  const waiting = handling.emails.filter((e) => e.state === "pending");
+  // A copy to somebody else says nothing about whether the payer has it.
+  const emails = handling.emails.filter((e) => e.recipient !== "copy");
+  const accepted = emails.filter((e) => e.state === "sent");
+  const waiting = emails.filter((e) => e.state === "pending");
   const lastAccepted = accepted[accepted.length - 1];
 
   const sent = lastAccepted
@@ -29,12 +31,14 @@ export function HandlingPanel({
       ? "Queued. Not sent yet."
       : monthly
         ? "No. Monthly invoices are not emailed or reminded by the app."
-        : handling.emails.length > 0
+        : emails.length > 0
           ? "No. An email was prepared and did not go out; see the send history."
-          : "No email has been sent by the app.";
+          : handling.emails.length > 0
+            ? "Only a copy, to somebody else. The payer has not been emailed."
+            : "No email has been sent by the app.";
 
   const rows: [string, string][] = [
-    ["Issued", issuedOn ? `Yes, dated ${formatInvoiceDate(issuedOn)}. Issuing does not send it.` : "Yes. Issuing does not send it."],
+    ["Issued", issuedOn ? `Yes, dated ${formatInvoiceDate(issuedOn)}.` : "Yes."],
     ["Sent by the app", sent],
     ["Agency portal", opened(handling.openedByAgency)],
     ["Office", opened(handling.openedByOffice)],

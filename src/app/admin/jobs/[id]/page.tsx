@@ -241,6 +241,7 @@ export default async function AdminJobPage({
           n.idempotencyKey.includes(certificateId),
       )
       .map((n) => ({
+        id: n.idempotencyKey,
         recipient: n.recipient,
         approvedAddress: n.recipientAddress,
         state: n.state,

@@ -521,6 +521,7 @@ export async function runBillingSweep(limit = 25): Promise<BillingSweepReport> {
                       and not exists (
                         select 1 from ${outboundEmails}
                          where ${outboundEmails.kind} = ${OUTBOX_KINDS.invoice}
+                           and ${outboundEmails.recipient} <> 'copy'
                            and ${outboundEmails.jobId} = ${jobs.id}))))`,
           ),
         ),

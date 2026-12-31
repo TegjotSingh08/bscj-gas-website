@@ -123,6 +123,8 @@ export type OutboxRecipient =
   | "agent"
   | "bscj"
   | "customer"
+  /** An address the office typed for one copy of a certificate or invoice. Always frozen on the row. */
+  | "copy"
   /** The account holder themselves. The only address a credential may go to. */
   | "account";
 
@@ -380,6 +382,13 @@ export function approvalFromKey(key: string): number | null {
   if (parts.length !== 4 || parts[0] !== OUTBOX_KINDS.certificate) return null;
   const approval = Number.parseInt(parts[3], 10);
   return Number.isInteger(approval) && approval > 0 ? approval : null;
+}
+
+/** Which copy of a certificate or an invoice a key is for, or null when it is not a copy. */
+export function copyNumberFromKey(key: string): number | null {
+  const parts = key.split(":");
+  if (parts.length !== 4 || parts[2] !== "copy") return null;
+  return approvalFromKey(key) ?? invoiceApprovalFromKey(key);
 }
 
 // ---------------------------------------------------------------------------

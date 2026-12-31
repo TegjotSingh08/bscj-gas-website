@@ -266,6 +266,7 @@ export async function releaseCertificateAction(
     today: isoDateInZone(new Date(), bookingConfig.timeZone),
     // The boxes left ticked, each checked again against the closed list of roles.
     recipients: form.getAll("recipients").map(String),
+    copyTo: form.get("copyTo"),
   });
 
   if (!result.ok) return { error: result.error, errors: result.errors };
@@ -357,6 +358,7 @@ export async function queueCertificateEmailAction(
     session,
     certificateId,
     recipients,
+    copyTo: form.get("copyTo"),
   });
   if (!result.ok) return { error: result.error };
 

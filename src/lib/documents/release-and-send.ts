@@ -1,11 +1,12 @@
 import "server-only";
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 
 import type { Session } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
 import { certificateDrafts, outboundEmails } from "@/lib/db/schema";
 import { certificateFromKey, OUTBOX_KINDS } from "@/lib/notifications/kinds";
+import { readCopyAddress } from "@/lib/notifications/copies";
 import { sendNow } from "@/lib/notifications/send-now";
 import { mayReleaseCertificates } from "@/lib/engineers/lead";
 import { ukToIso } from "./certificate-editor";
@@ -20,13 +21,16 @@ import { defaultRecipient } from "./release";
  * is one) is tried again by the timer.
  */
 export async function releaseAndSend(
-  input: Parameters<typeof releaseCertificate>[0] & { recipients: readonly string[] },
+  input: Parameters<typeof releaseCertificate>[0] & { recipients: readonly string[]; copyTo?: unknown },
 ): Promise<DocumentResult> {
-  const { recipients, ...release } = input;
+  const { recipients, copyTo, ...release } = input;
+  // Checked before anything is issued, so a slip in the address does not split one decision in two.
+  const copy = readCopyAddress(copyTo);
+  if (!copy.ok) return copy;
   const released = await releaseCertificate(release);
-  if (!released.ok || recipients.length === 0 || !released.certificateId) return released;
+  if (!released.ok || (recipients.length === 0 && !copy.address) || !released.certificateId) return released;
 
-  const queued = await queueCertificateEmail({ session: input.session, certificateId: released.certificateId, recipients });
+  const queued = await queueCertificateEmail({ session: input.session, certificateId: released.certificateId, recipients, copyTo: copy.address });
   const email = queued.ok ? (await sendNow(queued.queuedIds ?? [])).message : `It was not emailed. ${queued.error}`;
   return { ...released, message: `${released.message} ${email}` };
 }
@@ -62,7 +66,7 @@ export async function certificateEmailNotes(jobId: string): Promise<Map<string, 
     const rows = await db
       .select({ key: outboundEmails.idempotencyKey, recipient: outboundEmails.recipient, state: outboundEmails.state, sentAt: outboundEmails.sentAt })
       .from(outboundEmails)
-      .where(and(eq(outboundEmails.jobId, jobId), eq(outboundEmails.kind, OUTBOX_KINDS.certificate), inArray(outboundEmails.state, ["sent", "pending", "failed"])))
+      .where(and(eq(outboundEmails.jobId, jobId), eq(outboundEmails.kind, OUTBOX_KINDS.certificate), ne(outboundEmails.recipient, "copy"), inArray(outboundEmails.state, ["sent", "pending", "failed"])))
       .orderBy(desc(outboundEmails.createdAt));
     for (const row of rows) {
       const id = certificateFromKey(row.key);

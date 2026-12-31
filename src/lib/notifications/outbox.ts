@@ -937,7 +937,7 @@ async function deliverCertificate(
   */
   const to =
     row.recipientAddress ??
-    (recipient === "agent" ? loaded.organisationEmail : loaded.customerEmail);
+    (recipient === "agent" ? loaded.organisationEmail : recipient === "copy" ? null : loaded.customerEmail);
 
   if (!to) {
     return await missing(
@@ -1139,7 +1139,7 @@ async function deliverInvoice(
   const recipient = row.recipient as OutboxRecipient;
   const to =
     row.recipientAddress ??
-    (recipient === "agent" ? loaded.organisationEmail : loaded.customerEmail);
+    (recipient === "agent" ? loaded.organisationEmail : recipient === "copy" ? null : loaded.customerEmail);
 
   if (!to) {
     return await missing(
@@ -1149,7 +1149,8 @@ async function deliverInvoice(
     );
   }
 
-  const eligible = await invoiceRecipientStillEligible(
+  // A copy went to an address typed for this one send, so there is no record it could have moved on from.
+  const eligible = recipient === "copy" ? ({ ok: true } as const) : await invoiceRecipientStillEligible(
     db,
     invoice.agentOrganisationId,
     invoice.billingCustomerId,
@@ -1251,8 +1252,9 @@ async function deliverInvoice(
           .update(invoices)
           .set({ status: "sent", sentAt: new Date(), updatedAt: new Date() })
           // Only from `issued`. A payment recorded in the meantime is a later
-          // fact than this send and must not be walked back by it.
-          .where(and(eq(invoices.id, invoice.id), eq(invoices.status, "issued"))),
+          // fact than this send and must not be walked back by it. A copy on its
+          // own does not count as sent: the payer has not had it.
+          .where(and(eq(invoices.id, invoice.id), eq(invoices.status, "issued"), recipient === "copy" ? sql`false` : undefined)),
       ] as unknown as Parameters<typeof db.batch>[0]);
     } catch {
       // The message went. A missing note about it is not worth a retry that
@@ -1480,6 +1482,8 @@ async function recipientStillEligible(
     .limit(1);
 
   if (!current) return { ok: false, reason: "job_missing" };
+  // Typed for this one send, so there is no record it could have moved on from.
+  if (recipient === "copy") return { ok: true };
 
   if (recipient === "agent") {
     if (!current.organisationId) return { ok: false, reason: "agency_no_longer_on_job" };

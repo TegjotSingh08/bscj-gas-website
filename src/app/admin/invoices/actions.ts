@@ -20,6 +20,7 @@ import {
 import { addFurtherWork, removeFurtherWork } from "@/lib/invoices/further-work";
 import { setInvoiceAddress } from "@/lib/invoices/address-corrections";
 import { MAX_LINES, type LineInput } from "@/lib/invoices/model";
+import { readCopyAddress } from "@/lib/notifications/copies";
 import { sendNow } from "@/lib/notifications/send-now";
 import {
   prepareMonthlyDraft,
@@ -193,11 +194,15 @@ export async function issueInvoiceAction(
     };
   }
 
+  // Checked before anything is issued, so a slip in the address does not split one decision in two.
+  const copy = readCopyAddress(form.get("copyTo"));
+  if (!copy.ok) return { error: `${copy.error} Nothing was issued.` };
+
   // A monthly invoice also needs the fingerprint of the draft the person ticked as checked.
   const result = await issueInvoice({ session, invoiceId, reviewed: form.get("reviewed") ?? undefined });
   // The boxes left ticked. An email that cannot be queued never undoes the invoice; it says so instead.
   const recipients = form.getAll("recipient").map(String);
-  const email = result.ok && recipients.length > 0 ? await sendInvoice(await queueInvoiceEmail({ session, invoiceId, recipients })) : null;
+  const email = result.ok && (recipients.length > 0 || copy.address) ? await sendInvoice(await queueInvoiceEmail({ session, invoiceId, recipients, copyTo: copy.address })) : null;
   refresh(invoiceId);
   if (result.ok && email) return { message: `${result.message} ${email.message ?? `The invoice is issued, but it was not emailed. ${email.error}`}` };
   return toState(result);
@@ -262,6 +267,7 @@ export async function sendInvoiceAction(
     session,
     invoiceId,
     recipients: form.getAll("recipient").map(String),
+    copyTo: form.get("copyTo"),
   });
   const state = await sendInvoice(result);
 

@@ -452,8 +452,9 @@ describe("choosing a time", () => {
       () => confirmTenantAppointment({ jobId: b.id, slotStart: at, holdToken: "f".repeat(64) }),
       () => confirmTenantAppointment({ jobId: a.id, slotStart: at, holdToken: token }),
     );
-    assert.ok(!["hold_expired", "slot_taken"].includes(repeat.status), repeat.status);
-    assert.equal(first.status, "confirmed");
+    // One tenant pressing twice at once: either press may be the one that lands.
+    assert.ok([first, repeat].some((press) => press.status === "confirmed"), `${first.status}, ${repeat.status}`);
+    for (const press of [first, repeat]) assert.ok(!["hold_expired", "slot_taken"].includes(press.status), press.status);
     assert.notEqual(second.status, "confirmed");
     await settleAppointment({ jobId: a.id, slotStart: at, holdToken: token });
     assert.equal((await confirmTenantAppointment({ jobId: b.id, slotStart: at, holdToken: await held(at) })).status, "slot_taken");

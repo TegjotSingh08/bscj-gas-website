@@ -12,13 +12,13 @@ import type { Session } from "../../src/lib/auth/session";
  * Releasing a certificate emails it there and then, for the office and for a lead engineer.
  * Nothing leaves this process: the provider and the file store are both replaced.
  */
-let sent: { to: string; attachments: number }[] = [];
+let sent: { to: string; attachments: number; html: string }[] = [];
 let answer: { status: string; reason?: string } = { status: "sent" };
 let stored = true;
 mock.module("@/lib/email/send", {
   namedExports: {
-    sendOutboxEmail: async (input: { to: string; attachments?: unknown[] }) => {
-      if (answer.status === "sent") sent.push({ to: input.to, attachments: input.attachments?.length ?? 0 });
+    sendOutboxEmail: async (input: { to: string; attachments?: unknown[]; email: { html: string } }) => {
+      if (answer.status === "sent") sent.push({ to: input.to, attachments: input.attachments?.length ?? 0, html: input.email.html });
       return answer.status === "sent" ? { status: "sent", id: "x" } : answer;
     },
     internalNotificationRecipient: () => "bscj@fixture.example.invalid",
@@ -41,6 +41,7 @@ const { certificateEmailNotes, recordDetailsFor, releaseAndSend, releaseFromPhon
 const { queueCertificateEmail, requeueCertificateEmail, returnCertificateForCorrection } = await import("../../src/lib/documents/certificates");
 const { setLeadEngineer } = await import("../../src/lib/engineers/lead");
 const { drainOutbox } = await import("../../src/lib/notifications/outbox");
+const { queueInvoiceEmail } = await import("../../src/lib/invoices/delivery");
 const { sendNow } = await import("../../src/lib/notifications/send-now");
 const { readOverview } = await import("../../src/lib/ops/overview");
 
@@ -73,7 +74,7 @@ describe("the office releases", () => {
   test("the PDF goes to whoever is ticked straight away, once", async () => {
     const result = await releaseAndSend({ ...input(office()), recipients: ["agent"] });
     assert.ok(result.ok && /has been sent/.test(result.message), JSON.stringify(result));
-    assert.deepEqual(sent, [{ to: "agency@fixture.example.invalid", attachments: 1 }]);
+    assert.deepEqual(sent.map((s) => [s.to, s.attachments]), [["agency@fixture.example.invalid", 1]]);
     await drainOutbox();
     assert.equal(sent.length, 1, "the timer finds nothing left to do");
   });
@@ -142,7 +143,7 @@ describe("a lead engineer releases", () => {
     assert.ok(result.ok && /has been sent/.test(result.message), JSON.stringify(result));
     assert.ok(!/@/.test(result.message), "no address reaches a lead");
     assert.deepEqual(await issued(), [{ certificate_number: "BSCJ-FIXT01", next_due_date: "2027-12-27", issued_by: fx.engineerUserId }]);
-    assert.deepEqual(sent, [{ to: "ada@fixture.example.invalid", attachments: 1 }]);
+    assert.deepEqual(sent.map((s) => [s.to, s.attachments]), [["ada@fixture.example.invalid", 1]]);
     const notes = [...(await certificateEmailNotes(fx.jobId))!.values()];
     assert.equal(notes.length, 1);
     assert.match(notes[0]!, /^Emailed to the customer/);
@@ -189,4 +190,85 @@ describe("a lead engineer releases", () => {
 test("the overview counts an email that has been waiting too long, and not one that has just been queued", async () => {
   await q(`insert into outbound_email (job_id, kind, recipient, idempotency_key, created_at) values ($1, 'late-booking', 'internal', 'late-booking:new:internal', now()), ($1, 'late-booking', 'internal', 'late-booking:old:internal', now() - interval '2 hours')`, [fx.jobId]);
   assert.equal((await readOverview({ kind: "all" }))!.stuckMessages, 1);
+});
+
+describe("a copy to an address the office types", () => {
+  const SECOND = "second.landlord@fixture.example.invalid";
+  const rows = () => q<{ recipient: string; recipient_address: string; state: string; idempotency_key: string }>(`select recipient, recipient_address, state, idempotency_key from outbound_email order by created_at, recipient`);
+  const release = async (extra: Record<string, unknown> = {}) => {
+    const result = await releaseAndSend({ ...input(office()), recipients: ["customer"], ...extra });
+    assert.ok(result.ok, JSON.stringify(result));
+    return result;
+  };
+
+  test("goes with the release, as the same email with the PDF, and is not saved to the customer", async () => {
+    await release({ copyTo: `  ${SECOND} ` });
+    assert.deepEqual(sent.map((s) => s.to).sort(), ["ada@fixture.example.invalid", SECOND]);
+    assert.ok(sent.every((s) => s.attachments === 1));
+    assert.equal(new Set(sent.map((s) => s.html)).size, 1, "one design and one wording for both");
+    assert.match(sent[0]!.html, /BSCJ Gas &amp; Heating/);
+    assert.deepEqual(await q(`select email from customer where email = $1`, [SECOND]), []);
+    assert.equal((await q(`select 1 from audit_event where detail::text like $1`, [`%${SECOND}%`])).length, 0, "the address stays out of the audit trail");
+  });
+
+  test("can be sent afterwards, once per press, and again later", async () => {
+    const { certificateId } = await release();
+    sent = [];
+    const send = (copyTo: unknown, session = office()) => queueCertificateEmail({ session, certificateId: certificateId!, recipients: [], copyTo });
+    const first = await send(SECOND);
+    assert.ok(first.ok);
+    assert.equal((await send(SECOND)).ok, false, "still waiting");
+    assert.equal((await sendNow(first.queuedIds!)).sent, true);
+    assert.equal((await send(SECOND.toUpperCase())).ok, false, "a double press");
+    await q(`update outbound_email set created_at = now() - interval '1 hour'`);
+    const again = await send(SECOND);
+    assert.ok(again.ok);
+    await sendNow(again.queuedIds!);
+    assert.deepEqual(sent.map((s) => s.to), [SECOND, SECOND]);
+    assert.deepEqual((await rows()).filter((r) => r.recipient === "copy").map((r) => r.idempotency_key.split(":").at(-1)).sort(), ["1", "2"]);
+  });
+
+  test("a wrong address stops before anything is issued, and nothing hides extra addresses", async () => {
+    for (const copyTo of ["nobody", "a@b", "a@b.co, c@d.co", "a@b.co\nBcc: c@d.co", "A <a@b.co>", `${"x".repeat(250)}@b.co`]) {
+      assert.equal((await releaseAndSend({ ...input(office()), recipients: ["customer"], copyTo })).ok, false, copyTo);
+    }
+    assert.deepEqual([await issued(), await rows(), sent], [[], [], []]);
+  });
+
+  test("the customer's own address is not sent the same email twice", async () => {
+    await release({ copyTo: "ADA@fixture.example.invalid" });
+    assert.equal(sent.length, 1);
+  });
+
+  test("a lead engineer cannot send one, and is not shown that one went", async () => {
+    await makeLead();
+    const { certificateId } = await release({ recipients: [], copyTo: SECOND });
+    assert.equal((await certificateEmailNotes(fx.jobId))!.size, 0);
+    sent = [];
+    assert.equal((await queueCertificateEmail({ session: engineer(), certificateId: certificateId!, recipients: [], copyTo: SECOND })).ok, false);
+    assert.deepEqual(sent, []);
+  });
+});
+
+describe("a copy of an invoice", () => {
+  const invoice = async () => {
+    const [document] = await q<{ id: string }>(`insert into document (job_id, kind, filename, blob_key, content_type, size_bytes, uploaded_by) values ($1, 'invoice', 'i.pdf', 'fixture/i', 'application/pdf', 10, $2) returning id`, [fx.jobId, fx.adminUserId]);
+    const [row] = await q<{ id: string }>(`insert into invoice (number, status, issued_at, billing_customer_id, primary_job_id, document_id, total_pence, subtotal_pence) values ('BSCJ-009001', 'issued', now(), $1, $2, $3, 4500, 4500) returning id`, [fx.landlordId, fx.jobId, document!.id]);
+    return row!.id;
+  };
+  const status = async (id: string) => (await q<{ status: string }>(`select status from invoice where id = $1`, [id]))[0]!.status;
+
+  test("carries the PDF, and does not count as sent to the payer until the payer has it", async () => {
+    const id = await invoice();
+    const copy = await queueInvoiceEmail({ session: office(), invoiceId: id, recipients: [], copyTo: "accounts@fixture.example.invalid" });
+    assert.ok(copy.ok, JSON.stringify(copy));
+    assert.equal((await sendNow(copy.queuedIds!)).sent, true);
+    assert.deepEqual([sent.map((s) => [s.to, s.attachments]), await status(id)], [[["accounts@fixture.example.invalid", 1]], "issued"]);
+    const payer = await queueInvoiceEmail({ session: office(), invoiceId: id, recipients: ["customer"] });
+    assert.ok(payer.ok);
+    await sendNow(payer.queuedIds!);
+    assert.equal(await status(id), "sent");
+    assert.equal((await queueInvoiceEmail({ session: office(), invoiceId: id, recipients: [], copyTo: "not an address" })).ok, false);
+    assert.equal((await queueInvoiceEmail({ session: engineer(), invoiceId: id, recipients: [], copyTo: "x@y.co" }).catch(() => ({ ok: false }))).ok, false);
+  });
 });
